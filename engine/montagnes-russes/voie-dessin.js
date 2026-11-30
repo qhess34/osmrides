@@ -31,7 +31,7 @@ const TLIST=(function(){const CF=SITE.tunnels||[],cfO=CF.filter(c=>!c.s&&!c.poly
   const T=(OSM.tunnels||[]).map((r,ti)=>({r:rockExt(r).concat(r.slice(2)),cf:cfO[ti]||{}})).concat(CF.filter(c=>c.s).map(c=>({r:rockExt(c.s),cf:c})));
   const P=TPOLY.map(p=>({r:p.s.slice(),poly:p.p,id:p.id,cf:null,dflt:null,lay:p.lay,mat:p.mat}));
   for(const t of T){let pc=[[t.r[0],t.r[1],0,0]];
-    for(const p of P){if(p.r[0]>t.r[1]||p.r[1]<t.r[0])continue;if(!p.cf){p.cf=t.cf;p.dflt=t.r[2]||(p.lay>0?'roof':'ground');} // polygone sur un tunnel de voie : son réglage et sa couverture par défaut (remblai, galerie si 'roof')
+    for(const p of P){if(p.r[0]>t.r[1]||p.r[1]<t.r[0])continue;if(!p.cf){p.cf=t.cf;p.dflt=t.r[2]||'ground';} // polygone sur un tunnel de voie : son réglage et sa couverture par défaut (remblai, galerie si 'roof')
       pc=pc.flatMap(([a,b,m0,m1])=>{if(p.r[1]<a||p.r[0]>b)return [[a,b,m0,m1]];const o=[];if(p.r[0]>a)o.push([a,p.r[0],m0,1]);if(p.r[1]<b)o.push([p.r[1],b,1,m1]);return o;});}
     for(const [a,b,m0,m1] of pc)if(!(m0||m1)||b-a>=2)L.push({r:[a,b].concat(t.r.slice(2)),cf:t.cf,nm:[m0,m1]});}
   for(const p of P)L.push({r:rockExt(p.r),cf:Object.assign({dflt:p.dflt||(p.lay>0?'roof':'ground')},p.cf,CF.find(c=>c.poly===p.id)),poly:p.poly,mat:p.mat,nm:[0,0]});

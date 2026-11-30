@@ -15,4 +15,8 @@ require('./lib.js').essai('tunnel-poly', async ({ ouvrir, ok }) => {
   ok('matière inconnue : gris neutre par défaut', col[9] === '#77746c', col);
   ok('texture béton seulement pour concrete', B[0].conc && B.slice(1).every(t => !t.conc), B.map(t => t.conc));
   ok('tunnel:material lu quand material absent', B[10].c === B[1].c, B[10]);
+  // polygone layer=1 posé sur un tunnel de voie sans galerie : c'est la voie qui décide (remblai), comme avant ; Zeus (propriétaire 30/11, non-régression)
+  const page = await ouvrir({ tunnelPoly: [{ layer: '1' }], tunnelVoie: [[0, 9999]] });
+  const V = await page.evaluate(() => { render(1 / 30); return TUN.filter(t => t.poly).map(t => t.under); }); await page.close();
+  ok('polygone layer=1 sur un tunnel de voie sans galerie : remblai ground (la voie décide)', V.length >= 1 && V.every(u => u === 'ground'), V);
 });
