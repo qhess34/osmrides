@@ -38,7 +38,7 @@ function circuit(o) {
   const at = (x, z) => { let b = 0, d = 1e9; pts.forEach((p, i) => { const e = Math.hypot(p[0] - x, p[2] - z); if (e < d) { d = e; b = i; } }); return b; };
   // hauteurs (ESTIMÉES) : gare et retour à 4 m, lift de 4 à 12 m sur B, descente de 12 à 4 m le long de C
   const iL0 = at(X0 + R, Z1), iL1 = at(X1 - R, Z1), iC1 = at(X1, Z0 + R);
-  pts.forEach((p, i) => { p[1] = i <= iL0 ? 4 : i <= iL1 ? 4 + 8 * (i - iL0) / (iL1 - iL0) : i <= iC1 ? 12 - 8 * (i - iL1) / (iC1 - iL1) : 4; });
+  pts.forEach((p, i) => { p[1] = i <= iL0 ? 4 : i <= iL1 ? 4 + 8 * (i - iL0) / (iL1 - iL0) : i <= iC1 ? (o.plateau ? ((i - iL1) / (iC1 - iL1) < .4 ? 12 - 2 * (i - iL1) / (iC1 - iL1) / .4 : 10 - 10 * ((i - iL1) / (iC1 - iL1) - .4) / .6) : 12 - 8 * (i - iL1) / (iC1 - iL1)) : 4; }); // plateau : pente douce (2 m sur les 40 % premiers) puis chute de 10 m
   const rep = (i, n) => pts[i].push(n);
   const ST = o.quaiCourt ? [-10, -6] : [-14, 0]; // gare taguée station : 14 m, ou 4 m (plus courte que le train de 6 m) avec quaiCourt
   rep(at(X0, ST[0]), 'st0'); rep(at(X0, ST[1]), 'st1'); rep(iL0, 'lift0'); rep(iL1, 'lift1');

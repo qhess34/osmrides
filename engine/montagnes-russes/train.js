@@ -25,16 +25,15 @@ function stationStop(){const s0=TAG.stp!=null?TAG.stp:TAG.st1-(SITE.stopBack||0)
   if(Q){let e=a;for(let q=a;q<=a+TLEN+60;q+=.1){frameAt(q,f);if(!pinP(Q,f.p.x,f.p.z))break;e=q;}return Math.min(e-.3,Math.max(s0,a+.3+TLEN));}
   return a+TLEN-s0>.1?Math.min(TAG.st1,a+.3+TLEN):s0;} // dépassement de plus de 10 cm : on avance (marge 0,3 m)
 /* Valeurs déduites (osmrides#53, décision du propriétaire : SITE ne les donne plus, l'éditeur ne sert qu'à corriger un cas particulier ; priorité GAME.site > SITE > déduction) :
-   - dropAfter : distance entre le haut du lift (S_LIFT1) et le point où la voie redescend, déduite du profil des hauteurs : sommet atteint dans les 60 m qui suivent le lift,
-     puis premier point à plus de 1 m sous ce sommet (seuil de 1 m ESTIMÉ ; sert au cri des passagers). Sans lift : 14 m (valeur d'origine du moteur).
+   - dropAfter : distance entre le haut du lift (S_LIFT1) et le point où la voie redescend, déduite du profil des hauteurs : début de la première descente, premier point après le haut du lift
+     d'où la voie perd au moins 1 m sur les 5 m suivants (pente de 0,2, seuil ESTIMÉ ; sert au cri des passagers ; un plateau ou une pente douce ne compte pas). Sans lift : 14 m (valeur d'origine du moteur).
    - loadSide : voir quai.js (côté de la file par rapport à la voie de gare).
    Les valeurs déduites sont exposées dans DEDUIT (éditeur, comparaison avec SITE). */
 /* Arrêt dans la zone de freinage ZF (S_HOLD), même règle que les autres zones : fin de la zone lue dans OSM (repère fin), sinon 4 m avant la gare ; pont droit : bout du
    rail de transfert (tr1 - yard.post) ; ramené 0,6 m (ESTIMÉ) avant un aiguillage en amont de la gare (yard.back) qui commence dans la zone. SITE.holdBack : ignoré. */
 function holdStop(){const Y=SITE.yard||{},P=(SITE_BASE.yard||Y).post;if(Y.device==='traverser'&&TAG.tr1!=null)return TAG.tr1-(P!=null?P:.6);
   let s=TAG.fin!=null?TAG.fin:L-4;if(Y.back&&Y.device!=='traverser'&&(Y.at==null||Y.at==='station'||Y.at==='St')&&Y.b>0){const a=S_ST-Y.b+L;if(a>TAG.brk&&a-.6<s)s=a-.6;}return s;}
-const D_DROP=(()=>{if(TAG.lift1==null)return null;const a=TAG.lift1;let top=-1e9,sTop=a;for(let s=a;s<=a+60&&s<L-5;s+=.5){const h=hAt(s);if(h>top){top=h;sTop=s;}}
-  for(let s=sTop;s<=a+150&&s<L-5;s+=.5)if(hAt(s)<top-1)return +(s-a).toFixed(1);return null;})();
+const D_DROP=(()=>{if(TAG.lift1==null)return null;const a=TAG.lift1;for(let s=a;s<=a+150&&s<L-6;s+=.5)if(hAt(s)-hAt(s+5)>=1)return +(s-a).toFixed(1);return null;})(); // première descente : première pente soutenue après le haut du lift (>= 1 m perdu sur 5 m, 0,2 de pente : seuil ESTIMÉ)
 const S_ST=stationStop(),S_LIFT0=TAG.lift0,S_LIFT1=TAG.lift1,S_REL=S_LIFT1+TLEN*.75,S_BRK=TAG.brk,S_HOLD=holdStop(),S_DROP=S_LIFT1+(SITE.dropAfter!=null?SITE.dropAfter:D_DROP!=null?D_DROP:14);
 
 /* Faisabilité du profil (osmrides#53 lot 2, éditeur) : le train part du haut du lift (S_REL, 5,5 m/s) et suit la gravité jusqu'au début de la première zone de freinage,
