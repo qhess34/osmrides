@@ -65,6 +65,10 @@ Non pris en charge : `roof:ridge`, `roof:edge`, `quadruple_saltbox`, `roof:slope
 
 Polygone fermé `man_made=excavation` (`LY.exc`, `drawExc`) : tranchée ouverte dans les surfaces au sol qu'elle perce (eau, pelouses, sable), dessinée après elles et sous la voie, les chemins, les passerelles et les couvertures (niveaux supérieurs) ; fond en béton (`material=concrete|cement`) sinon en terre, murs ombrés, chaperon clair. Niveau lu (`lvOf`) ; ordre de la voie : `voie.md` (« Ordre vertical »).
 
+## Polygones `man_made=tunnel` (osmrides#68, #63)
+
+Sans tunnel de voie recoupé, couverture par défaut = remblai enherbé (`ground`) ; galerie (`roof`) seulement si OSM l'indique (`layer` > 0 du polygone, ou tronçon de voie recoupé en `roof`). Matière de la galerie : `material` (sinon `tunnel:material`, transporté par `TKEYS`) lue dans la table commune `ROOF_MAT` (`matOf` : concrete, stone, brick, wood, metal / steel / iron, glass, plaster…), teinte sourde, texture béton seulement pour `concrete` ; absente ou inconnue : gris neutre `#77746c` ESTIMÉ. Code : `TLIST` (`voie-dessin.js`), `drawTunnel`.
+
 ## Structures (`man_made=structure`, issue #68)
 
 Polygone fermé `man_made=structure` (`LY.str`, `drawStruct`) : dessiné tel qu'OSM le donne, fixe ; `material` steel|metal|iron : acier sourd, concrete : béton, sinon gris neutre ; `level` relatif au rail (niveau 0) : <= 0 ou absent : sous le rail, avec le sol ; > 0 : au-dessus de la voie et des trains (`STRUCT_H`, rang de tri, convention de dessin). Usage : structures sous les rails mobiles (`docs/manoeuvres.md`). Le moteur ne calcule **aucun** dessin sous le rail mobile ni autour : dalle des voies de garage du pont droit, heurtoirs des voies de garage, carter du tambour de l'appareil rotatif, fosse, chemins de roulement et chariot n'existent que si OSM les décrit en `man_made=structure` (`material`, `level`) ; sans objet, rien. Restent dessinés : rail, rail tournant avec ses faces et supports, voies de garage. `SITE.yard.buffer` (2 m, ESTIMÉ) est une marge d'arrêt sans dessin ; `SITE.yard.slab` est toléré et ignoré.
