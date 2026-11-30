@@ -90,20 +90,52 @@ const BLD_H=(k,f)=>numOf(f,'height')||(numOf(f,'building:levels')||0)*3||f&&f.bh
 const OSM_COL={grey:'#8a8f96',gray:'#8a8f96',darkgrey:'#5f6368',darkgray:'#5f6368',lightgrey:'#b4b6b4',lightgray:'#b4b6b4',silver:'#a9adb0',white:'#d8d6d0',black:'#3c3c3a',
   red:'#9a4a3c',brown:'#7a5a44',maroon:'#6e3d33',orange:'#b0694a',beige:'#c8b996',tan:'#b9a27a',yellow:'#c2a85a',green:'#5f7458',blue:'#56687a'};
 const colOf=v=>{if(!v)return null;v=String(v).split(';')[0].trim().toLowerCase();if(/^#[0-9a-f]{6}$/.test(v))return v;if(/^#[0-9a-f]{3}$/.test(v))return '#'+[1,2,3].map(i=>v[i]+v[i]).join('');return OSM_COL[v.replace(/[\s_-]/g,'')]||null;};
-// Toit d'un bâtiment lu dans OSM (issue #68) : roof:shape (flat, gabled, hipped ; autre forme : plat), roof:orientation (along : faîtage dans le sens de la plus grande
-// longueur, défaut OSM ; across : en travers), roof:height (sinon roof:angle ; sinon pente de 30° ESTIMÉE, ombrage seul). Géométrie en plan sur le rectangle d'emprise
-// minimal du polygone : centre c, sens du faîtage d, demi-longueur hl, demi-largeur hw, faîtage ridge, pans {P, n (normale horizontale), sl (pente, rad)}. Sans roof:shape : null.
-function roofGeom(pts,f){const sh=tagOf(f,'roof:shape');if(!sh)return null;const P=pts.length>1&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1]?pts.slice(0,-1):pts;
+// roof:material -> teinte sourde (aucune couleur vive) ; valeur multiple : la première ; absente ou inconnue : null. Priorité : roof:colour > roof:material > couleur par défaut.
+const ROOF_MAT={roof_tiles:'#9a5a48',tile:'#9a5a48',tiles:'#9a5a48',clay_tiles:'#9a5a48',concrete_tiles:'#80736b',metal:'#7d8489',metal_sheet:'#7d8489',tin:'#7d8489',steel:'#7d8489',zinc:'#979da0',aluminium:'#a0a5a8',
+  copper:'#78897a',slate:'#5d6066',stone:'#85837c',concrete:'#9a9a94',eternit:'#8c8c86',fibre_cement:'#8c8c86',glass:'#7f9aa3',thatch:'#9b8a62',reed:'#9b8a62',grass:'#6a7c55',green:'#6a7c55',gravel:'#8f8a80',
+  asphalt:'#4e4f50',tar_paper:'#4e4f50',roofing_felt:'#4e4f50',wood:'#7a6248',wood_shingle:'#7a6248',plastic:'#8d9094',membrane:'#8d9094'};
+const matOf=v=>v?ROOF_MAT[String(v).split(';')[0].trim().toLowerCase()]||null:null;
+// roof:direction : degrés (0 = nord, sens horaire) ou N, NE, E… -> vecteur [x est, z sud] de la descente de la pente ; absent ou illisible : null
+const DIR8={N:0,NNE:22.5,NE:45,ENE:67.5,E:90,ESE:112.5,SE:135,SSE:157.5,S:180,SSW:202.5,SW:225,WSW:247.5,W:270,WNW:292.5,NW:315,NNW:337.5};
+const dirOf=v=>{if(v==null)return null;const t=String(v).trim().toUpperCase(),a=DIR8[t]!=null?DIR8[t]:parseFloat(t);return isFinite(a)?[Math.sin(a*Math.PI/180),-Math.cos(a*Math.PI/180)]:null;};
+// Toit d'un bâtiment lu dans OSM (issue #68). Formes (roof:shape, tirets ou soulignés) : flat, skillion, gabled, half-hipped, hipped, pyramidal, gambrel, mansard, saltbox, dome, round, onion, cone ;
+// toute autre valeur (dont quadruple_saltbox, non prise en charge) : plat. roof:orientation (along : faîtage dans le sens de la plus grande longueur, défaut OSM ; across : en travers), roof:direction
+// (skillion : descente de la pente). Hauteur du toit : roof:height, sinon roof:angle, sinon roof:levels × 2,5 m ESTIMÉ, sinon pente par défaut ESTIMÉE (30° ; skillion 15° ; dôme demi-sphère ; cône 1,5 × rayon ;
+// ombrage seul). Géométrie en plan sur le rectangle d'emprise minimal du polygone : centre c, sens du faîtage d, demi-longueur hl, demi-largeur hw, ridge (premier faîtage ou null), lines (faîtage, arêtiers,
+// ruptures de pente), pans {P, n (normale horizontale), sl (pente, rad)}, calculés une fois. Sans roof:shape : null. Docs : docs/ref/decor.md « Toits lus dans OSM ».
+const ROOF_SH=['flat','skillion','gabled','half-hipped','hipped','pyramidal','gambrel','mansard','saltbox','dome','round','onion','cone'];
+const ROOF_PROF={dome:[[1,0],[.85,.527],[.6,.8],[.3,.954],[0,1]],onion:[[1,0],[.9,.2],[.65,.4],[.4,.6],[.2,.8],[.07,.93],[0,1]],cone:[[1,0],[0,1]]};
+function roofGeom(pts,f){let sh=tagOf(f,'roof:shape');if(!sh)return null;sh=sh.toLowerCase().replace(/_/g,'-');if(!ROOF_SH.includes(sh))sh='flat';
+  const P=pts.length>1&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1]?pts.slice(0,-1):pts;
   let best=null;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.01)continue;const u=[(b[0]-a[0])/l,(b[1]-a[1])/l],v=[-u[1],u[0]];
     let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(const q of P){const pu=q[0]*u[0]+q[1]*u[1],pv=q[0]*v[0]+q[1]*v[1];u0=Math.min(u0,pu);u1=Math.max(u1,pu);v0=Math.min(v0,pv);v1=Math.max(v1,pv);}
     const ar=(u1-u0)*(v1-v0);if(!best||ar<best.ar-1e-6)best={ar,u,v,cu:(u0+u1)/2,cv:(v0+v1)/2,lu:(u1-u0)/2,lv:(v1-v0)/2};}
   if(!best)return null;const B=best,c=[B.u[0]*B.cu+B.v[0]*B.cv,B.u[1]*B.cu+B.v[1]*B.cv],longU=B.lu>=B.lv,along=tagOf(f,'roof:orientation')!=='across';
   const d=longU===along?B.u:B.v,e=[-d[1],d[0]],hl=longU===along?B.lu:B.lv,hw=longU===along?B.lv:B.lu;
-  const g={shape:sh==='gabled'||sh==='hipped'?sh:'flat',c,d,hl,hw,rh:0,ridge:null,pans:[]};if(g.shape==='flat')return g;
-  const ang=numOf(f,'roof:angle');g.rh=numOf(f,'roof:height')||(ang?hw*Math.tan(ang*Math.PI/180):hw*Math.tan(Math.PI/6));const sl=Math.atan2(g.rh,hw);
-  const at=(a,b)=>[c[0]+d[0]*a+e[0]*b,c[1]+d[1]*a+e[1]*b],rl=g.shape==='hipped'?Math.max(0,hl-hw):hl,M=1.5; // M : marge (le dessin est découpé par le polygone)
-  g.ridge=[at(-rl,0),at(rl,0)];
-  if(g.shape==='gabled'){for(const s of [-1,1])g.pans.push({P:[at(-hl-M,0),at(hl+M,0),at(hl+M,s*(hw+M)),at(-hl-M,s*(hw+M))],n:[e[0]*s,e[1]*s],sl});}
-  else{for(const s of [-1,1]){g.pans.push({P:[at(-rl,0),at(rl,0),at(hl+M,s*(hw+M)),at(-hl-M,s*(hw+M))],n:[e[0]*s,e[1]*s],sl});
-    g.pans.push({P:[at(s*rl,0),at(s*(hl+M),hw+M),at(s*(hl+M),-hw-M)],n:[d[0]*s,d[1]*s],sl:Math.atan2(g.rh,Math.max(.1,hl-rl))});}}
+  const g={shape:sh,c,d,hl,hw,rh:0,ridge:null,lines:[],pans:[]};if(sh==='flat')return g;
+  const ang=numOf(f,'roof:angle'),rlv=numOf(f,'roof:levels'),M=1.5; // M : marge (le dessin est découpé par le polygone)
+  const hOf=(run,dflt)=>numOf(f,'roof:height')||(ang?run*Math.tan(ang*Math.PI/180):rlv?rlv*2.5:dflt),T30=Math.tan(Math.PI/6);
+  const at=(a,b)=>[c[0]+d[0]*a+e[0]*b,c[1]+d[1]*a+e[1]*b],ln=(a,b,x,y)=>g.lines.push([at(a,b),at(x,y)]);
+  const pl=(Q,na,nb,sl)=>g.pans.push({P:Q.map(q=>at(q[0],q[1])),n:[d[0]*na+e[0]*nb,d[1]*na+e[1]*nb],sl});
+  const S=[-1,1],H=hl+M,W=hw+M;
+  if(sh==='skillion'){const t=dirOf(tagOf(f,'roof:direction'))||e,q=[-t[1],t[0]],ht=Math.abs(t[0]*d[0]+t[1]*d[1])*hl+Math.abs(t[0]*e[0]+t[1]*e[1])*hw,hq=Math.abs(q[0]*d[0]+q[1]*d[1])*hl+Math.abs(q[0]*e[0]+q[1]*e[1])*hw;
+    g.rh=hOf(2*ht,2*ht*Math.tan(Math.PI/12));const w=(a,b)=>[c[0]+t[0]*a+q[0]*b,c[1]+t[1]*a+q[1]*b];
+    g.pans.push({P:[w(-ht-M,-hq-M),w(ht+M,-hq-M),w(ht+M,hq+M),w(-ht-M,hq+M)],n:t,sl:Math.atan2(g.rh,2*ht)});g.ridge=[w(-ht,-hq),w(-ht,hq)];g.lines.push(g.ridge);return g;}
+  if(sh==='gabled'||sh==='round'||sh==='gambrel'||sh==='saltbox'){g.rh=hOf(hw,hw*T30);const rh=g.rh,o=sh==='saltbox'?hw*.33:0;ln(-hl,o,hl,o);g.ridge=g.lines[0];
+    if(sh==='gabled')for(const s of S)pl([[-H,0],[H,0],[H,s*W],[-H,s*W]],0,s,Math.atan2(rh,hw));
+    else if(sh==='saltbox'){pl([[-H,o],[H,o],[H,W],[-H,W]],0,1,Math.atan2(rh,hw-o));pl([[-H,o],[H,o],[H,-W],[-H,-W]],0,-1,Math.atan2(rh,hw+o));}
+    else if(sh==='gambrel'){const kn=hw*.5;for(const s of S){pl([[-H,s*kn],[H,s*kn],[H,s*W],[-H,s*W]],0,s,Math.atan2(rh*.7,hw-kn));pl([[-H,0],[H,0],[H,s*kn],[-H,s*kn]],0,s,Math.atan2(rh*.3,kn));ln(-hl,s*kn,hl,s*kn);}}
+    else{const TT=[0,.4,.7,.9,1],hh=t=>Math.sqrt(Math.max(0,1-t*t));for(const s of S)for(let i=0;i<4;i++){const a=TT[i],b=TT[i+1],bw=b===1?W:b*hw;pl([[-H,s*a*hw],[H,s*a*hw],[H,s*bw],[-H,s*bw]],0,s,Math.atan2((hh(a)-hh(b))*rh,(b-a)*hw));}}
+    return g;}
+  if(sh==='hipped'||sh==='pyramidal'){g.rh=hOf(hw,hw*T30);const rl=sh==='pyramidal'?0:Math.max(0,hl-hw),sle=Math.atan2(g.rh,Math.max(.1,hl-rl));ln(-rl,0,rl,0);g.ridge=g.lines[0];
+    for(const s of S){pl([[-rl,0],[rl,0],[H,s*W],[-H,s*W]],0,s,Math.atan2(g.rh,hw));pl([[s*rl,0],[s*H,W],[s*H,-W]],s,0,sle);for(const t of S)ln(s*rl,0,s*hl,t*hw);}return g;}
+  if(sh==='half-hipped'){g.rh=hOf(hw,hw*T30);const hr=Math.min(hw*.5,hl),rl=hl-hr,k=(hl+M-rl)/hr,q=hr,sle=Math.atan2(g.rh*.5,hr);ln(-rl,0,rl,0);g.ridge=g.lines[0];
+    for(const s of S){pl([[-rl,0],[rl,0],[H,s*q*k],[H,s*W],[-H,s*W],[-H,s*q*k]],0,s,Math.atan2(g.rh,hw));pl([[s*rl,0],[s*H,q*k],[s*H,-q*k]],s,0,sle);for(const t of S)ln(s*rl,0,s*hl,t*q);}return g;}
+  if(sh==='mansard'){g.rh=hOf(hw,hw*T30);const i=Math.min(hw,hl)*.4,A=hl-i,Bw=hw-i,sl=Math.atan2(g.rh*.8,i);
+    for(const s of S){pl([[-A,s*Bw],[A,s*Bw],[H,s*W],[-H,s*W]],0,s,sl);pl([[s*A,-Bw],[s*A,Bw],[s*H,W],[s*H,-W]],s,0,sl);for(const t of S)ln(s*A,t*Bw,s*hl,t*hw);}
+    pl([[-A,-Bw],[A,-Bw],[A,Bw],[-A,Bw]],0,0,Math.atan2(g.rh*.2,Bw));ln(-A,-Bw,A,-Bw);ln(A,-Bw,A,Bw);ln(A,Bw,-A,Bw);ln(-A,Bw,-A,-Bw);return g;}
+  // dôme, oignon, cône : facettes par anneaux et secteurs sur l'ellipse de l'emprise (rayons × 1,15 : le polygone en est découpé)
+  const Rm=Math.min(hl,hw),pr=ROOF_PROF[sh],N=12,K=1.15;g.rh=hOf(Rm,sh==='dome'?Rm:sh==='onion'?1.4*Rm:1.5*Rm);
+  for(let j=0;j<N;j++){const a0=2*Math.PI*j/N,a1=2*Math.PI*(j+1)/N,am=(a0+a1)/2,nm=Math.hypot(hw*Math.cos(am),hl*Math.sin(am))||1,rad=Math.hypot(hl*Math.cos(am),hw*Math.sin(am)),px=(r,a)=>[K*hl*r*Math.cos(a),K*hw*r*Math.sin(a)];
+    for(let i=0;i<pr.length-1;i++){const [ro,ho]=pr[i],[ri,hi]=pr[i+1];pl([px(ro,a0),px(ro,a1),px(ri,a1),px(ri,a0)],hw*Math.cos(am)/nm,hl*Math.sin(am)/nm,Math.atan2((hi-ho)*g.rh,(ro-ri)*K*rad));}}
   return g;}
