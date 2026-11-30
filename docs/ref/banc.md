@@ -26,6 +26,7 @@ Options du constructeur (toutes fausses par défaut) : `inverse` (coaster invers
 | `gare` | gare lue dans OSM : quai = zone `railway=platform` (profondeurs lues), toit = bâtiment OSM, arrêt le long du quai plus court que le train, places d'attente jamais superposées, zone d'attente éditée trop courte | f1ed74a |
 | `descente` | `dropAfter` déduit = début de la première descente (première pente soutenue après le lift : 1 m perdu sur 5 m), pas d'un plateau doux (option `plateau`) | |
 | `toits` | toits OSM (`roofGeom`) : un bâtiment par `roof:shape` (nombre de pans, faîtage, hauteur `roof:height` / `roof:angle` / `roof:levels`, orientation, `roof:direction` du skillion, matériau et couleur), formes inconnues = plat, rendu sans erreur de page ; `CAPTURE=<fichier.jpg>` : une vue des toits | |
+| `tunnel-poly` | polygone `man_made=tunnel` sans tunnel de voie : `ground` par défaut, `roof` si layer > 0, matière (`material`, `tunnel:material`) -> teinte ; option `tunnelPoly` | #68, #63 |
 | `niveaux` | tranchées, voie de niveau -1 (`PROF_AFF`), structures `man_made=structure` lues et dessinées ; rien sans objet OSM | #68 |
 | `tour` | un tour complet (gare, lift, bloc, zone finale, retour) sans erreur de page : assis, inversé + passerelle, pont, gare / tranchée / structures | |
 | `evacuation` | évacuation devant une barrière de file fermée (osmrides#73) : deux évacués partis collés, celui qui suit plus rapide : il ne traverse ni ne double celui qui le précède, écart `QD` en marche, arrêtés à `QPW` au moins | #73 |
