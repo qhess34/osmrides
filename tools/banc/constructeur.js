@@ -10,6 +10,7 @@
      quai         zone railway=platform le long de la voie (quai lu dans OSM, de 3 m et 4 m de part et d'autre de l'axe)
      quaiCourt    gare taguée station de 4 m, plus courte que le train de 6 m, quai commençant à 1 m de st0 (arrêt au-delà de st1)
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
+     toits        un bâtiment OSM par valeur de roof:shape (id w10…, rangée au sud du circuit : 13 formes, quadruple_saltbox et valeur inconnue = plat) et quelques combinaisons de tags (orientation, direction, matériau, couleur)
      structure    structure man_made=structure (acier, niveaux -1 et 1) sous le rail mobile
      (garage)     toujours déclaré (le moteur exige SITE.yard) : aiguillage coulissant et une voie
      railsS       aiguillage à deux groupes de rails (yard.rails, osmrides#72) : tronçon droit du circuit seul (en ligne / retiré) et tronçon en S seul (retiré, attente, voie 1)
@@ -64,6 +65,14 @@ function construire(opt) {
   if (o.quai) OSM.feats.push({ k: 'railway=platform', n: null, c: 1, p: rect(-4, o.quaiCourt ? -9 : -16, 3, 2), id: 'w2', v: 1, t: { railway: 'platform', level: '1' } });
   if (o.tranchee) { OSM.feats.push({ k: 'man_made=excavation', n: null, c: 1, p: rect(18, 24, 30, 32), id: 'w3', v: 1, t: { man_made: 'excavation', level: '-2', material: 'concrete' } }); OSM.levels = [[120, 150, -1]]; }
   if (o.structure) for (const [i, lv] of [-1, 1].entries()) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(-3 + i * 6, 12 + i * 6, 3 + i * 6, 18 + i * 6), id: 'w' + (4 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: String(lv) } });
+  if (o.toits) { // rangée de bâtiments 16 x 10 m au sud du circuit, un par roof:shape ; ids w10, w11… dans l'ordre de TOITS
+    const TOITS = ['flat', 'skillion', 'gabled', 'half-hipped', 'hipped', 'pyramidal', 'gambrel', 'mansard', 'saltbox', 'dome', 'round', 'onion', 'cone', 'quadruple_saltbox', 'bogus']
+      .map(sh => ({ 'roof:shape': sh, 'roof:height': '3' }))
+      .concat([{ 'roof:shape': 'gabled', 'roof:orientation': 'across', 'roof:angle': '40' }, { 'roof:shape': 'skillion', 'roof:direction': '90', 'roof:height': '2', 'roof:material': 'metal' },
+        { 'roof:shape': 'skillion', 'roof:direction': 'N', 'roof:levels': '1', 'roof:colour': '#7a5a44' }, { 'roof:shape': 'hipped', 'roof:material': 'slate' }, { 'roof:shape': 'gabled', 'roof:material': 'unknown_stuff' }]);
+    TOITS.forEach((t, i) => { const x = (i % 10) * 22, z = 60 + Math.floor(i / 10) * 18;
+      OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(x, z, x + 16, z + 10), id: 'w' + (10 + i), v: 1, t: Object.assign({ building: 'yes', height: '6' }, t) }); });
+  }
   const site = {
     id: 'banc', title: 'Banc d\'essai', kind: o.inverse ? 'inverted' : 'steel', trackName: 'Voie', goal: 100,
     car: { len: 1.5, n: o.wagons, seats: 2 },

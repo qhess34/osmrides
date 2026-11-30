@@ -59,7 +59,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     else if(k==='barrier=hedge'||k==='natural=tree_row')LY.hedge.push(p);
     else if(k==='man_made=tunnel'){if(!tunnelP){tunnelP=1;tunnelC=cen(f.p);}} // polygone man_made=tunnel : seulement l'étiquette (le premier) ; couverture le long de la voie (TPOLY, drawTunnel, issue #42)
     else if(k.startsWith('building'))addBld(f.p,{ // rf, rc : forme et couleur du toit lues dans OSM (f.t, issue #68) ; mh : min_height (sans effet en vue aérienne)
-      col:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rc:colOf(tagOf(f,'roof:colour')),mh:numOf(f,'min_height')});
+      col:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),mh:numOf(f,'min_height')});
   });
   for(const p of SITE.paths||[]){LY.foot.push(...cutStairs(p).map(q=>mkPath(q)));stroll(p);}          // allées ajoutées par la configuration
   for(const b of SITE.buildings||[])addBld(b.p,Object.assign({col:'#8a8f96',un:vrai('sousVoie',b.p)},b)); // bâtiments ajoutés par la configuration
@@ -465,11 +465,9 @@ function leaf(g,t){if(g.off)return; // vantail métallique : pivot h en bordure,
 function drawQSide(P,PP){if(!PP.length)return;railDraw(P,PP,1,1);}
 // Pans d'un toit OSM (roofGeom) : chaque pan éclairé selon sa normale et sa pente (lumière du nord-ouest, comme les arêtes des toits plats), faîtage et arêtiers clairs
 const ROOF_L=[-.8,-.6];
-function drawPans(g,a){for(const p of g.pans){const k=(p.n[0]*ROOF_L[0]+p.n[1]*ROOF_L[1])*Math.sin(p.sl)*2.2;
-    ctx.fillStyle=k>0?`rgba(255,255,255,${Math.min(.24,k*.3)})`:`rgba(0,0,0,${Math.min(.3,-k*.36)})`;ctx.globalAlpha=a;ctx.beginPath();p.P.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.fill();}
-  ctx.strokeStyle='rgba(255,250,235,.3)';lw(.14,.6);ctx.beginPath();ctx.moveTo(g.ridge[0][0],g.ridge[0][1]);ctx.lineTo(g.ridge[1][0],g.ridge[1][1]);
-  if(g.shape==='hipped')for(const s of [-1,1])for(const t of [-1,1]){const r=g.ridge[s<0?0:1],x=g.c[0]+g.d[0]*s*g.hl-g.d[1]*t*g.hw,z=g.c[1]+g.d[1]*s*g.hl+g.d[0]*t*g.hw;ctx.moveTo(r[0],r[1]);ctx.lineTo(x,z);}
-  ctx.stroke();}
+function drawPans(g,a){ctx.globalAlpha=a;for(const p of g.pans){if(!p.fs){const k=(p.n[0]*ROOF_L[0]+p.n[1]*ROOF_L[1])*Math.sin(p.sl)*2.2;p.fs=k>0?`rgba(255,255,255,${Math.min(.24,k*.3)})`:`rgba(0,0,0,${Math.min(.3,-k*.36)})`;}
+    ctx.fillStyle=p.fs;ctx.beginPath();p.P.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.fill();}
+  if(g.lines.length){ctx.strokeStyle='rgba(255,250,235,.3)';lw(.14,.6);ctx.beginPath();for(const l of g.lines){ctx.moveTo(l[0][0],l[0][1]);ctx.lineTo(l[1][0],l[1][1]);}ctx.stroke();}} // faîtage, arêtiers et ruptures de pente (g.lines)
 // Tranchée OSM (man_made=excavation fermé, issue #68) : une ouverture dans les surfaces au sol (eau, pelouses, sable) qu'elle perce ; voie, chemins, passerelles
 // et couvertures, de niveau supérieur, restent dessus. Fond en béton (material=concrete|cement) sinon en terre, ombre portée des murs vers l'intérieur, chaperon clair.
 function drawExc(){for(const e of LY.exc){const be=/^(concrete|cement|reinforced_concrete)$/.test(e.m||'');

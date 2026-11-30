@@ -35,14 +35,28 @@ Bâtiment survolé par la voie (issue #14, `engine/render.js` `ROOFB`, `drawBld`
 
 Format d'import (à produire par `tools/make_site.py` des jeux) : chaque objet de `OSM.feats` peut porter `t`, table des tags OSM bruts **utiles au moteur**, valeurs telles qu'OSM les donne (chaînes) ; clés absentes = non transmises ; `t` absent = comportement d'avant. Exemple : `{"k":"building=yes","c":1,"p":[…],"id":"w148160405","v":11,"t":{"height":"8","min_height":"5","roof:shape":"gabled","roof:orientation":"along","roof:height":"2","roof:colour":"#ccb281"}}`.
 
-- clés lues : `height`, `min_height`, `building:levels`, `roof:shape`, `roof:orientation`, `roof:height`, `roof:angle`, `roof:colour` (bâtiments) ; `layer`, `level`, `material` (tous objets, dont `man_made=tunnel`, `man_made=excavation`, `man_made=structure`, plans d'eau, chemins). Lecture : `tagOf`, `numOf`, `lvOf`, `colOf` (`engine/noyau/carte.js`).
+- clés lues : `height`, `min_height`, `building:levels`, `roof:shape`, `roof:orientation`, `roof:height`, `roof:angle`, `roof:levels`, `roof:direction`, `roof:material`, `roof:colour` (bâtiments ; l'import de l'éditeur, `TKEYS`, les transporte, un jeu dont `make_site.py` est plus ancien doit être réimporté pour les trois dernières) ; `layer`, `level`, `material` (tous objets, dont `man_made=tunnel`, `man_made=excavation`, `man_made=structure`, plans d'eau, chemins). Lecture : `tagOf`, `numOf`, `lvOf`, `colOf` (`engine/noyau/carte.js`).
 - objets à exporter avec `t` : bâtiments (`building=*`), `man_made=tunnel|excavation|structure`, et tout objet portant `layer` / `level`.
 - zones `railway=platform` (quai de la gare, `quai.md`) : dans `OSM.feats` (`k`, `c`, `p`), `t` facultatif.
 - les anciennes clés restent lues : `f.bh` (hauteur), `f.lv` (niveau < 0 d'un chemin).
 
 ## Toits lus dans OSM
 
-Toit d'un bâtiment OSM (`roofGeom`, `drawPans`) : `roof:shape=flat` (ou forme inconnue) : toit plat d'avant ; `gabled` : deux pans ; `hipped` : quatre pans. Faîtage sur le rectangle d'emprise minimal du polygone, dans le sens de sa plus grande longueur (`roof:orientation=along`, défaut OSM) ou en travers (`across`) ; pente = `roof:height` sur la demi-largeur, sinon `roof:angle`, sinon 30° ESTIMÉ (ombrage seul). Pans éclairés selon leur orientation (lumière du nord-ouest), faîtage clair. Couleur `roof:colour` (hex, ou nom courant ramené à une teinte sourde ; valeur multiple `white;red` : la première) ; hauteur `height`, sinon `building:levels` × 3 m, sinon `f.bh`, sinon ESTIMÉE (« Bâtiment survolé ») ; `min_height` lu (`b.mh`), sans effet en vue aérienne.
+Toit d'un bâtiment OSM : `roofGeom` (`engine/noyau/carte.js`, calculé une fois à la construction du calque : pans, arêtes) et `drawPans` (`decor.js`, pans éclairés selon leur normale et leur pente, lumière du nord-ouest ; faîtage, arêtiers et ruptures de pente en trait clair). Géométrie sur le rectangle d'emprise minimal du polygone, dessin découpé par le polygone. Clé absente : repli ci-dessous ; ce qui est ESTIMÉ ne sert qu'à l'ombrage.
+
+| Clé | Valeurs prises en charge | Repli |
+|---|---|---|
+| `roof:shape` | `flat`, `skillion` (1 pan), `gabled` (2), `half-hipped` (4 : croupes à mi-hauteur), `hipped` (4), `pyramidal` (4), `gambrel` (4 : bas raide, haut doux), `mansard` (5 : pourtour raide, dessus presque plat), `saltbox` (2 inégaux, faîtage décalé de 0,33 × demi-largeur), `round` (voûte en 8 bandes), `dome` (48 facettes), `onion` (72), `cone` (12) ; tirets ou soulignés (`half_hipped`) | autre valeur (dont `quadruple_saltbox`, non prise en charge) : plat, jamais inventée ; clé absente : aucun toit calculé (dessin d'avant) |
+| `roof:orientation` | `along` (faîtage dans le sens de la plus grande longueur), `across` | `along` (défaut OSM) |
+| `roof:direction` | skillion seulement : sens de descente de la pente, degrés (0 = nord, horaire) ou `N`…`NNW` | perpendiculaire au faîtage |
+| `roof:height` | m, hauteur du toit | sinon `roof:angle` (× la demi-largeur ; skillion : × la largeur ; dôme, cône : × le rayon) |
+| `roof:angle` | degrés | sinon `roof:levels` × 2,5 m ESTIMÉ |
+| `roof:levels` | nombre | sinon pente par défaut ESTIMÉE : 30° (skillion 15° ; dôme = demi-sphère ; oignon 1,4 × rayon ; cône 1,5 × rayon) |
+| `roof:colour` | hex ou nom courant (valeur multiple : la première) | sinon `roof:material` |
+| `roof:material` | `roof_tiles` / `tile` / `clay_tiles`, `concrete_tiles`, `metal` / `metal_sheet` / `tin` / `steel`, `zinc`, `aluminium`, `copper`, `slate`, `stone`, `concrete`, `eternit`, `glass`, `thatch` / `reed`, `grass` / `green`, `gravel`, `asphalt` / `tar_paper` / `roofing_felt`, `wood` / `wood_shingle`, `plastic` / `membrane` (teintes sourdes, `ROOF_MAT`) | couleur par défaut du bâtiment |
+| `height`, `building:levels` (× 3 m), `f.bh`, `min_height` | hauteur du bâtiment (« Bâtiment survolé ») ; `min_height` lu (`b.mh`), sans effet en vue aérienne | hauteur ESTIMÉE par type |
+
+Non pris en charge : `roof:ridge`, `roof:edge`, `quadruple_saltbox`, `roof:slope:direction`, `building:colour` (inchangé : non lu pour le toit). Test : `tools/banc/toits.test.js` (`banc.md`).
 
 - gare : couleur `GAME.look.roof` > `roof:colour` OSM (`OSM.attrs` ou `f.t`) > `SITE.stationRoofCol` ; forme OSM > `SITE.draw.stationRoof` (ancien dessin d'un jeu, gardé seulement si OSM ne donne aucune `roof:shape`). Le toit est le polygone OSM tel quel (`quai.md`).
 - jamais de toit hors d'un bâtiment ou abri OSM (`AGENTS.md`).
