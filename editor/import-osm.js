@@ -133,7 +133,7 @@
     ['decor', 'Sol, végétation, rochers, arbres et points nommés'],
     ['tags', 'Attributs de traçabilité OSM (OSM.attrs : rôle, version) hors objets des autres catégories']];
   const catOfFeat = k => /^building/.test(k) ? 'batiments' : /^highway=/.test(k) ? 'chemins' : /^(natural=water|waterway=|water=)/.test(k) ? 'eau' : /^(man_made=|railway=)/.test(k) ? 'structures' : 'decor';
-  const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', levels: 'circuit', others: 'circuit', deco: 'circuit',
+  const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', levels: 'circuit', yardLv: 'circuit', others: 'circuit', deco: 'circuit',
     polys: 'batiments', ctl: 'batiments', paths: 'chemins', stairs: 'chemins', widths: 'chemins', doors: 'chemins', barriers: 'chemins', trees: 'decor', pois: 'decor', attrs: 'tags' };
   const SRCCAT = { track: 'circuit', others: 'circuit', paths: 'chemins', polys: 'batiments', trees: 'decor' };
   const TKEYS = ['height', 'min_height', 'building:levels', 'roof:shape', 'roof:orientation', 'roof:height', 'roof:angle', 'roof:colour', 'roof:direction', 'roof:levels', 'roof:material', 'layer', 'level', 'material', 'tunnel:material', 'floor:material', 'surface'];
@@ -148,6 +148,7 @@
     const [lat0, lon0] = spec.origin, kx = 111320 * Math.cos(lat0 * RAD);
     const W = m => { const w = WAY.get(String(m)); if (!w) throw new Missing(m); return w; };
     const nds = w => w.nd.filter(r => NODE.has(r)), tags = w => w.t, ver = w => w.v;
+    const lvOfWay = t => { for (const k of ['layer', 'level']) { const v = pyFloat(String(t[k] ?? '').split(';')[0]); if (v != null && isFinite(v) && v !== 0) return v; } return null; }; // niveau OSM d'un tronçon (layer d'abord, puis level ; non nul)
     const WSRC = m => ['w' + m, BigInt(W(m).v)], NSRC = i => ['n' + i, BigInt(NODE.get(i).v)];
     const xy = (i, r = 2) => { const n = NODE.get(i); return [pyRound((n.lo - lon0) * kx, r), pyRound(-(n.la - lat0) * 111320, r)]; };
     const dist = (a, b) => hyp(b[0] - a[0], b[1] - a[1]);
@@ -350,7 +351,6 @@
       const stations = st_groups.length > 1 || st_groups.some(g => g[0]) ? st_groups.map(g => ({ role: g[0] || 'load', s0: pyRound(engine_s(g[1]), 1), s1: pyRound(engine_s(g[2]), 1), id: g[3].map(m => 'w' + m) })) : [];
       const ele_out = ele_pts.map(([a, h]) => [pyRound(engine_s(a), 1), h]);
       // niveaux OSM des tronçons du circuit (layer d'abord, puis level ; non nuls) -> OSM.levels=[[s0,s1,lv],…] (s du moteur ; docs/ref/voie.md « Ordre vertical »)
-      const lvOfWay = t => { for (const k of ['layer', 'level']) { const v = pyFloat(String(t[k] ?? '').split(';')[0]); if (v != null && isFinite(v) && v !== 0) return v; } return null; };
       const lv_iv = [];
       for (let i = 0; i < N0; i++) { const v = lvOfWay(tags(W(ewy[i]))); if (v === null) continue; const L = lv_iv[lv_iv.length - 1]; if (L && L[2] === v && Math.abs(L[1] - cumr[i]) < 1e-6) L[1] = cumr[i + 1]; else lv_iv.push([cumr[i], cumr[i + 1], v]); }
       const levels = lv_iv.map(([a, b, v]) => [pyRound(engine_s(a), 1), pyRound(engine_s(b), 1), Number.isInteger(v) ? BigInt(v) : v]);
@@ -493,6 +493,8 @@
     if (C && C.tunnels.length) res.tunnels = C.tunnels; if (C && C.inversions.length) res.inversions = C.inversions;
     res.feats = feats; res.others = others;
     res.paths = {}; for (const k of Object.keys(paths)) { try { res.paths[k] = chain_pts(paths[k]); } catch (e) { if (!(e instanceof Missing || e instanceof Stop)) throw e; skipped.paths[k] = true; warn('chemin « ' + k + ' » de la fiche non importé : ' + e.message); } }
+    // niveau OSM des voies hors circuit (garage, aiguillage, rails mobiles, maintenance : clés garage, switch, moving, garA/garB, gar1…n de la fiche) -> OSM.yardLv (layer sinon level, max, entier ; absent sans niveau). Nouveauté du portage JS, non comparée à make_site.py
+    if (!opt.sansNouveaux) { let yl = null; for (const k of Object.keys(paths)) if (/^(garage|switch|moving|gar[AB]|gar\d+)$/.test(k)) for (const m of pathIds(paths[k])) { const w = WAY.get(m); if (!w) continue; const v = lvOfWay(tags(w)); if (v !== null && (yl === null || v > yl)) yl = v; } if (yl !== null) res.yardLv = BigInt(Math.trunc(yl)); }
     res.polys = {}; for (const k of Object.keys(spec.polys || {})) { const w = WAY.get(String(spec.polys[k])); if (w) res.polys[k] = nds(w).map(i => xy(i, 1)); else { skipped.polys[k] = true; warn('polygone « ' + k + ' » de la fiche absent d\'OSM : w' + spec.polys[k]); } }
     res.trees = [...NTAG].filter(([i, t]) => t.natural === 'tree' && inb(xy(i))).map(([i]) => xy(i, 1));
     res.pois = [...NTAG].filter(([i, t]) => t.name && inb(xy(i))).map(([i, t]) => [xy(i, 1), t.name, ...NSRC(i)]);
@@ -624,6 +626,7 @@
       out.circuit.changes.push('~ tracé : ' + (O.cps || []).length + ' → ' + (N.cps || []).length + ' points de contrôle' + (mv.length ? ' ; repères déplacés : ' + mv.join(', ') : '')); }
     const LBL = { tunnels: 'tunnels de la voie', inversions: 'inversions', elements: 'éléments de la voie', stations: 'gares', ele: 'profil de hauteur', levels: 'niveaux de la voie' };
     for (const k of ['tunnels', 'inversions', 'elements', 'stations', 'ele', 'levels']) if (S(O[k]) !== S(N[k])) out.circuit.changes.push('~ ' + LBL[k] + ' modifiés : ' + (O[k] ? (Array.isArray(O[k]) ? O[k].length + ' entrée(s)' : 'présents') : 'absents') + ' → ' + (N[k] ? (Array.isArray(N[k]) ? N[k].length + ' entrée(s)' : 'présents') : 'absents'));
+    if (S(O.yardLv) !== S(N.yardLv)) out.circuit.changes.push('~ Niveau des voies de garage : ' + (O.yardLv == null ? '—' : O.yardLv) + ' → ' + (N.yardLv == null ? '—' : N.yardLv));
     return out;
   }
   function counts(res) { const c = {}; for (const k of ['cps', 'feats', 'others', 'stairs', 'doors', 'barriers', 'widths', 'trees', 'pois', 'tunnels', 'attrs', 'deco', 'levels']) if (Array.isArray(res[k])) c[k] = res[k].length; c.paths = Object.keys(res.paths || {}).length; c.tags = (res.feats || []).filter(f => f.t).length; return c; }

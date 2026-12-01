@@ -192,13 +192,22 @@ const QGATE_CLR=GDEPTH+.2,QGATE_WMIN=.6; // 2e demande (2026-11-18) : dégagemen
 function gateClear(S){for(const q of S){for(const b of BAYS){const dx=q.x-b.x,dz=q.z-b.z,u=dx*b.tx+dz*b.tz;if(Math.abs(u)>CAR/2+.3)continue;
   const lat=dx*b.rx+dz*b.rz;if(lat<PGATE||COV.some(P=>onPl(q,P,.3)))break;const m=2*(lat-PGATE-QGATE_CLR);if(q.w>m)q.w=Math.max(QGATE_WMIN,Math.min(q.w,m));break;}}}
 
+/* Voies hors circuit sous un polygone : voies de garage (LANES) et emprise balayée par les rails mobiles (aiguillage, pont : de SW_A à SW_B, du côté du circuit jusqu'à la voie la plus écartée) ; échantillonnage ~1 m. Niveau commun : OSM.yardLv. */
+function yardSous(pts){if(typeof LANES==='undefined'||!LANES.length)return false;
+  for(const l of LANES)for(const q of l.path||[])if(pipXZ(pts,q.x,q.z))return true;
+  const mx=Math.max(...LANES.map(l=>Math.abs(l.d!=null?l.d:l.off||0)),0)+(typeof GAP==='number'?GAP:0),len=Math.max(0,SW_B-SW_A);
+  for(let u=0;u<=len+.01;u+=1)for(let v=-mx;v<=(typeof RET==='number'?Math.max(RET,GAP):GAP)+.01;v+=1)if(pipXZ(pts,SW0.x+SW0.tx*u+SW0.vx*v,SW0.z+SW0.tz*u+SW0.vz*v))return true;
+  return false;}
 /* Ce que le décor du noyau (engine/noyau/decor.js) demande à la couche : voie, garage, quais, gare */
 extension({nom:'montagnes-russes',
   surVoieDeGarage(pts){if(!LANES.length||!pts.length)return false;let n=0;for(const q of pts)if(LANES.some(l=>l.path.some(r=>(r.x-q[0])**2+(r.z-q[1])**2<2.25)))n++;return n*2>=pts.length;}, // voie voisine OSM qui suit une voie de garage
   couvreVoie:pts=>LANES.some(l=>(l.path||[]).some(q=>pipXZ(pts,q.x,q.z))), // remise au-dessus d'une voie de garage (toit effaçable)
   // niveau dominant de la voie sous un polygone (structure man_made=structure, decor.js) : voie échantillonnée tous les ~1 m, niveau OSM du tronçon (lvAt, sans niveau = 0), majorité des points dans l'emprise ; null si aucune voie
   niveauVoieSous(pts){const k=Math.max(1,Math.round(1/DS)),c=new Map();let n=0;for(let i=0;i<N;i+=k){const q=TR[i].p;if(!pipXZ(pts,q.x,q.z))continue;const v=lvAt(i*DS)||0;c.set(v,(c.get(v)||0)+1);n++;}
-    if(!n)return null;let b=0,bn=-1;for(const [v,m] of c)if(m>bn){bn=m;b=v;}return b;},
+    let b=null;if(n){let bn=-1;for(const [v,m] of c)if(m>bn){bn=m;b=v;}}
+    // voies hors circuit (garage, rails mobiles : OSM.yardLv, absent = 0) : le niveau retenu est le plus élevé des voies sous l'emprise
+    if(yardSous(pts)){const y=+OSM.yardLv||0;if(b==null||y>b)b=y;}
+    return b;},
   voiesHorsCircuit:()=>LANES.map(l=>(l.path||[]).map(q=>[q.x,q.z])).concat((OSM.deco||[]).map(d=>d.p||d)), // voies de garage et décoratives immobiles (sol de remise, decor.js)
   sousVoie:p=>ROOFB.some(r=>r.p===p), // bâtiment survolé par la voie (ROOFB)
   pointsAbri(){const PQ=Object.assign({load:7.9,exit:0},SITE.plat),out=[];for(const B of BAYS)for(const l of [PQ.load/2,PQ.load-.3,-PQ.exit/2])if(l)out.push([B.x+B.rx*l,B.z+B.rz*l]);return out;}, // quais : un toit au-dessus est un abri

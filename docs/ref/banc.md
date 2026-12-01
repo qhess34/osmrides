@@ -32,7 +32,7 @@ Options du constructeur (toutes fausses par défaut) : `remise` (bâtiments w40-
 | `niveaux` | tranchées, voie de niveau -1 (`PROF_AFF`), structures `man_made=structure` lues et dessinées ; rien sans objet OSM | #68 |
 | `remise` | sol intérieur des remises (`voiesHorsCircuit`, `b.fl`) : bâtiment sur la voie de garage ou une voie décorative = dalle ; sans voie, voie hors bâtiment, rail mobile sur structure = aucun sol ; option `remise` ; `CAPTURE=<png>` | 1/12 |
 | `bois` | gabarit réel de la voie en bois (propriétaire 1/12) : rails à 1 m, lit 1,4 m, travée 3 m mesurés sur `strip()` ; l'acier garde le sien |
-| `structures` | ordre vertical des structures selon le niveau de la voie dessous (`niveauVoieSous`, `strAbove`) et acier dessiné en poutrelles IPN ; `CAPTURE=<png>` pour une vue | |
+| `structures` | ordre vertical des structures selon le niveau de la voie dessous, circuit ou hors circuit (`yardLv`, options `structureGarage`, `yardLv` ; `niveauVoieSous`, `strAbove`) et acier dessiné en poutrelles IPN ; `CAPTURE=<png>` pour une vue | |
 | `tour` | un tour complet (gare, lift, bloc, zone finale, retour) sans erreur de page : assis, inversé + passerelle, pont, gare / tranchée / structures | |
 | `evacuation` | évacuation devant une barrière de file fermée (osmrides#73) : deux évacués partis collés, celui qui suit plus rapide : il ne traverse ni ne double celui qui le précède, écart `QD` en marche, arrêtés à `QPW` au moins | #73 |
 | `reserve` | premier arrivé, premier servi : réserve de la zone d'attente pleine (`resFree() < 0`), place de portillon libre : l'arrivant de la file attend, il ne passe jamais devant ceux de la réserve (`jumpQ`, `passQ` de Goudurix) | — |
