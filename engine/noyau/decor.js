@@ -50,7 +50,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     else if(k==='landuse=construction'||k==='natural=bare_rock'){if(c)LY.dirt.push(p);}
     else if(k==='amenity=parking'){if(c)LY.asph.push(p);}
     else if(k==='man_made=pier')LY.pier.push(p);
-    else if(k==='man_made=structure'){if(c)LY.str.push({p,lv:lvOf(f),m:tagOf(f,'material')});} // structure sous / sur un rail mobile (issue #68) : drawStruct
+    else if(k==='man_made=structure'){if(c)LY.str.push({p,pts:f.p,lv:lvOf(f),m:tagOf(f,'material')});} // structure sous / sur un rail mobile (issue #68) : drawStruct
     else if(k==='man_made=excavation'){if(c)LY.exc.push({p,lv:lvOf(f),m:tagOf(f,'material')});} // tranchée (issue #68) : drawExc
     else if(k==='highway=footway'||k==='highway=pedestrian'||k==='highway=steps'){
       if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br)LY.foot.push(...(c?[p]:cutStairs(f.p).map(q=>mkPath(q)))); // escaliers (drawSteps) et passerelles (drawBridge) dessinés à part // f.in : chemin fondu dans une zone piétonne (non dessiné, les promeneurs le suivent encore)
@@ -478,7 +478,32 @@ function drawExc(){for(const e of LY.exc){const be=/^(concrete|cement|reinforced
 // qu'OSM la donne, fixe ; matière material (steel|metal|iron : acier sourd ; concrete : béton ; sinon gris neutre) ; ordre par level relatif au rail (niveau 0) : <= 0 ou absent
 // sous le rail (avec le sol), > 0 au-dessus de la voie et des trains (STRUCT_H : rang de tri au-dessus de toute voie, convention de dessin).
 const STRUCT_H=200;
+// Ordre vertical (propriétaire 1/12, Hourra : structure level=1 sous un tronçon de niveau 2) : le niveau de la structure se compare à celui de la voie sur son emprise, donné par la
+// couche du type (niveauVoieSous : niveau dominant, sans niveau = 0 ; null = aucune voie). Voie de niveau > structure : structure SOUS le rail ; sinon level > 0 au-dessus, <= 0 sous. Calculé une fois.
+function strAbove(o){if(o.up===undefined){const v=fournit('niveauVoieSous',null,o.pts),l=o.lv||0;o.up=!(v!=null&&v>l)&&l>0;}return o.up;}
+// Charpente en profilés IPN (acier seulement) : poutres principales parallèles au grand axe du polygone (rectangle orienté d'aire minimale), entretoises transversales, cadre sur le contour.
+// ESTIMÉ (aucune donnée OSM) : écartement des poutres ~0,8 m, des entretoises ~1,6 m, semelle ~0,2 m. Géométrie en Path2D calculée à la première image, jamais ensuite ; 3 traits par poutre,
+// lumière du nord-ouest comme les ombres du décor (SHX, SHZ) : semelle claire, âme sombre.
+const IPN_SP=.8,IPN_CR=1.6,IPN_FL=.2,IPN_MAX=90;
+function ipnGeom(o){const P=o.pts,n=P.length;let best=null;
+  for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<.01)continue;const ux=(b[0]-a[0])/d,uz=(b[1]-a[1])/d;let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
+    for(const q of P){const u=q[0]*ux+q[1]*uz,v=-q[0]*uz+q[1]*ux;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}
+    if(!best||(u1-u0)*(v1-v0)<best.A-1e-6)best={A:(u1-u0)*(v1-v0),ux,uz,u0,u1,v0,v1};}
+  if(!best)return null;let {ux,uz,u0,u1,v0,v1}=best;if(v1-v0>u1-u0){[ux,uz,u0,u1,v0,v1]=[-uz,ux,v0,v1,-u1,-u0];} // grand axe en u
+  const W=v1-v0,Ln=u1-u0,nb=Math.max(1,Math.min(IPN_MAX,Math.round(W/IPN_SP))),nc=Math.max(1,Math.min(IPN_MAX,Math.round(Ln/IPN_CR))),W_=new Path2D,X_=new Path2D,at=(u,v)=>[u*ux-v*uz,u*uz+v*ux];
+  for(let k=0;k<=nb;k++){const v=v0+W*k/nb,a=at(u0,v),b=at(u1,v);W_.moveTo(a[0],a[1]);W_.lineTo(b[0],b[1]);}
+  for(let k=0;k<=nc;k++){const u=u0+Ln*k/nc,a=at(u,v0),b=at(u,v1);X_.moveTo(a[0],a[1]);X_.lineTo(b[0],b[1]);}
+  return {W:W_,X:X_};}
+function drawIPN(o){if(o.g===undefined)o.g=ipnGeom(o);const g=o.g;if(!g)return false;
+  ctx.fillStyle='#34383d';ctx.fill(o.p);ctx.save();ctx.clip(o.p);
+  ctx.strokeStyle='#565b62';lw(IPN_FL*.8,.8);ctx.stroke(g.X); // entretoises : un cran plus claires que l'âme
+  ctx.strokeStyle='#44484e';lw(IPN_FL*1.25,1);ctx.stroke(g.W); // âme et ombre propre de la poutre
+  ctx.save();ctx.translate(-.05,-.04);ctx.strokeStyle='#8b9097';lw(IPN_FL,.9);ctx.stroke(g.W);ctx.restore(); // semelle haute, face à la lumière
+  ctx.save();ctx.translate(-.03,-.025);ctx.strokeStyle='#767b82';lw(IPN_FL*.6,.7);ctx.stroke(g.X);ctx.restore();
+  ctx.restore();ctx.strokeStyle='#3b3f44';lw(IPN_FL*1.8,1.2);ctx.stroke(o.p); // cadre de contour : profilé
+  ctx.save();ctx.translate(-.05,-.04);ctx.strokeStyle='#8b9097';lw(IPN_FL,.9);ctx.stroke(o.p);ctx.restore();return true;}
 function drawStruct(o){const st=/^(steel|metal|iron)$/.test(o.m||''),be=/^(concrete|cement|reinforced_concrete)$/.test(o.m||'');
+  if(st&&drawIPN(o))return;
   ctx.fillStyle=st?'#666b71':be?'#9d9a92':'#7d7b75';ctx.fill(o.p);ctx.save();ctx.clip(o.p);ctx.fillStyle=TEX.rows;ctx.globalAlpha=.22;ctx.fill(o.p);ctx.globalAlpha=1;
   ctx.strokeStyle='rgba(255,255,255,.12)';lw(.5,1);ctx.translate(-.2,-.15);ctx.stroke(o.p);ctx.restore();ctx.strokeStyle=st?'#3c4045':'#5e5b55';lw(.12,.6);ctx.stroke(o.p);}
 function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
@@ -506,7 +531,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   ctx.strokeStyle=TEX.water;ctx.lineWidth=5;for(const p of LY.canal)ctx.stroke(p);
   ctx.fillStyle='#9a7b55';for(const p of LY.pier)ctx.fill(p);
   drawExc(); // tranchées OSM : ouvertes dans le sol (eau, pelouses), sous la voie et les chemins
-  for(const o of LY.str)if(!(o.lv>0))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail
+  for(const o of LY.str)if(!strAbove(o))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail
   appel('dessin','sol',D); // sol propre au type (terre battue sous une charpente en bois…)
   ctx.strokeStyle='#6f7176';ctx.lineWidth=5.2;for(const p of LY.road)ctx.stroke(p);ctx.strokeStyle=TEX.asph;ctx.lineWidth=4.4;for(const p of LY.road)ctx.stroke(p);
   // bordures des allées et de la file : seulement hors des zones piétonnes (propriétaire, lot 4 : pas de trait noir à la jonction allée / zone piétonne)
@@ -556,7 +581,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   // voie + trains, triés par hauteur
   const items=[];
   appel('objets',items,dt,vis); // voie, trains, tunnels, passerelles… (couche du type : {h, …}, dessinés par dessinObjet)
-  for(const o of LY.str)if(o.lv>0)items.push({h:STRUCT_H+o.lv,stc:o}); // structures OSM de niveau > 0 : au-dessus du rail et des trains
+  for(const o of LY.str)if(strAbove(o))items.push({h:STRUCT_H+o.lv,stc:o}); // structures OSM au-dessus (strAbove) du rail et des trains
   for(const r of ROCKS)items.push({h:r.h,rock:r});for(const b of BRIDGES)items.push({h:b.h,br:b});
   items.sort((a,b)=>a.h-b.h);
   for(const o of items){
