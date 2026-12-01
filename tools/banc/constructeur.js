@@ -14,6 +14,7 @@
      tunnelVoie   [[s0, s1]] : OSM.tunnels (tunnel de voie sans galerie) recoupé par les polygones de tunnelPoly
      tunnelPoly   liste de tags (objets) : un polygone man_made=tunnel de 4 m sur le lift par élément, tags fusionnés (layer, material, tunnel:material), sans tunnel de voie (ids w20…)
      structure    structure man_made=structure (acier, niveaux -1 et 1) sous le rail mobile
+     structureNiveaux  trois structures acier level=1 : s1 sous le lift dont le tronçon est de niveau 2 (ids w31), s2 sans voie dessous (w32), s3 sous le retour de niveau 1 (w33) ; OSM.levels les deux tronçons
      (garage)     toujours déclaré (le moteur exige SITE.yard) : aiguillage coulissant et une voie
      railsS       aiguillage à deux groupes de rails (yard.rails, osmrides#72) : tronçon droit du circuit seul (en ligne / retiré) et tronçon en S seul (retiré, attente, voie 1)
      pont         pont transbordeur à la place de l'aiguillage : rail mobile sur la zone finale (SITE.yard device 'traverser', deux voies)
@@ -67,6 +68,7 @@ function construire(opt) {
   if (o.quai) OSM.feats.push({ k: 'railway=platform', n: null, c: 1, p: rect(-4, o.quaiCourt ? -9 : -16, 3, 2), id: 'w2', v: 1, t: { railway: 'platform', level: '1' } });
   if (o.tranchee) { OSM.feats.push({ k: 'man_made=excavation', n: null, c: 1, p: rect(18, 24, 30, 32), id: 'w3', v: 1, t: { man_made: 'excavation', level: '-2', material: 'concrete' } }); OSM.levels = [[120, 150, -1]]; }
   if (o.structure) for (const [i, lv] of [-1, 1].entries()) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(-3 + i * 6, 12 + i * 6, 3 + i * 6, 18 + i * 6), id: 'w' + (4 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: String(lv) } });
+  if (o.structureNiveaux) { [[12, 30, 20, 34], [10, 0, 18, 6], [12, -39, 20, -33]].forEach((r, i) => OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(...r), id: 'w' + (31 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: '1' } })); OSM.levels = [[66, 92, 2], [178, 195, 1]]; } // lift s ~66-93 (x 6-34), retour sur D s ~175-196
   if (o.tunnelPoly) o.tunnelPoly.forEach((tg, i) => OSM.feats.push({ k: 'man_made=tunnel', n: null, c: 1, p: rect(7 + i * 5.5, 28, 11 + i * 5.5, 36), id: 'w' + (20 + i), v: 1, t: Object.assign({ man_made: 'tunnel' }, tg) }));
   if (o.tunnelVoie) OSM.tunnels = o.tunnelVoie;
   if (o.toits) { // rangée de bâtiments 16 x 10 m au sud du circuit, un par roof:shape ; ids w10, w11… dans l'ordre de TOITS
