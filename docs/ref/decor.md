@@ -6,7 +6,7 @@ Fiche de référence (extraite d'`AGENTS.md`, 21/11). Une règle n'est écrite q
 
 ## Décor OSM (`tools/make_site.py`)
 
-Décor OSM (`tools/make_site.py`) : zones piétonnes (`highway=pedestrian` + `area=yes`, `area:highway`, `place=square`, multipolygones assemblés avec leurs trous) → surfaces praticables partout (rendu sable, `tools/offpath.js`)
+Décor OSM (`tools/make_site.py`) : zones piétonnes (`highway=pedestrian` + `area=yes`, `area:highway` piéton seulement (`footway`, `pedestrian`, `path`, `steps`, `living_street`, `cycleway` ; `service` et autres : rien d'importé, ni zone piétonne ni autre objet, 1/12), `place=square`, multipolygones assemblés avec leurs trous) → surfaces praticables partout (rendu sable, `tools/offpath.js`)
 
 - chemins à l'intérieur → `f.in` (non dessinés)
 - chemins couverts (`tunnel`, `covered`, `indoor`, `layer<0`) → `f.cv` : le bâtiment qui les couvre s'efface au zoom et ils sont redessinés dessous, les visiteurs y passent sous la voie
@@ -80,3 +80,5 @@ Polygone fermé `man_made=structure` (`LY.str`, `drawStruct`) : dessiné tel qu'
 ## Gabarit de la voie en bois (propriétaire 1/12, valeurs réelles)
 
 Constantes en tête de `engine/montagnes-russes/voie-dessin.js` : `WOOD_GAUGE`=1 m (écartement des rails), `WOOD_BED`=1,4 m (lit des rails : traverses et bande sombre), `WOOD_DECK`=3 m (travée `DECKW` ; garde-corps à ±1,5 m). Dérivés : rails, traverses, garde-corps, ombre, bord de quai (`LIP`), voies de garage et pont transbordeur (même `strip`). Les supports et longerons de charpente (`wid`) ne changent pas. Largeur du train : `SITE.car.w` (défaut 1,24 inchangé, à régler par attraction, 1,4 m pour un bois). acier, inversé et bob : constantes propres, inchangés.
+
+**Largeur du sable des allées** (propriétaire, 1/12) : une allée `LY.foot` dont un point suit un chemin à `width` OSM (`OSM.widths`, la plus petite si plusieurs) est dessinée à `width` + 0,4 m (`FOOT_MARGE`, ESTIMÉ) et son liseré à +0,6 m ; sans `width` OSM, `FOOT_W` = 3,2 m inchangé. Calcul paresseux au premier dessin (`footGroups()`, mis en cache), allées groupées par largeur (un seul `stroke` par largeur). Micro-test `allees`.

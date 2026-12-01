@@ -41,6 +41,11 @@ const bat = O.feats.find(f => f.id === 'w20'), st = O.feats.find(f => f.k === 'm
 ok(bat && bat.t && bat.t['roof:shape'] === 'gabled' && st.t && st.t.material === 'steel' && O.feats.find(f => f.k === 'natural=water').t.layer === '-1', 'tags transportés f.t (toit, structure, niveau)');
 ok(Array.isArray(O.levels) && O.levels.length === 1 && O.levels[0][2] === 1n && O.levels[0][0] > 0, 'OSM.levels : tronçon du circuit à layer=1 (s du moteur)');
 ok(O.paths.queue.length === 2 && O.doors.length === 1 && O.trees.length === 1 && O.attrs.some(a => a.role === 'queue') && O.attrs.some(a => a.role === 'roof'), 'chemins, entrées, arbres, attributs');
+// area:highway : seules les valeurs piétonnes donnent une zone piétonne ; service (aire de service) n'est importé en rien (1/12)
+{ const E = extrait(), N = (id, x, z) => E.elements.push(Object.assign({ type: 'node', id }, ll(x, z)));
+  for (const [i, v] of ['service', 'footway'].entries()) { const b = 3000 + i * 10; N(b + 1, 60, 30 + i * 12); N(b + 2, 70, 30 + i * 12); N(b + 3, 70, 38 + i * 12); N(b + 4, 60, 38 + i * 12);
+    E.elements.push({ type: 'way', id: 300 + i, version: 1, nodes: [b + 1, b + 2, b + 3, b + 4, b + 1], tags: { 'area:highway': v } }); }
+  const R = I.build(E, FICHE).res; ok(!R.feats.some(f => f.id === 'w300') && R.feats.some(f => f.id === 'w301' && f.k === 'highway=pedestrian'), 'area:highway=service : pas de zone piétonne ; footway : zone piétonne'); }
 const xml = '<osm>' + extrait().elements.map(e => e.type === 'node' ? `<node id="${e.id}" version="1" lat="${e.lat}" lon="${e.lon}">${Object.entries(e.tags || {}).map(([k, v]) => `<tag k="${k}" v="${v}"/>`).join('')}</node>`
   : e.type === 'way' ? `<way id="${e.id}" version="${e.version}">${e.nodes.map(n => `<nd ref="${n}"/>`).join('')}${Object.entries(e.tags).map(([k, v]) => `<tag k="${k}" v="${v}"/>`).join('')}</way>`
   : `<relation id="${e.id}" version="1">${e.members.map(m => `<member type="${m.type}" ref="${m.ref}" role="${m.role}"/>`).join('')}${Object.entries(e.tags).map(([k, v]) => `<tag k="${k}" v="${v}"/>`).join('')}</relation>`).join('') + '</osm>';

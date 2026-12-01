@@ -397,7 +397,8 @@
     const feats = [], others = [], others_src = [];
     const area = P => fsum(P.map((q, i) => q[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * q[1])) / 2;
     const inside = (pt, P) => { let c = false, j = P.length - 1; for (let i = 0; i < P.length; i++) { if ((P[i][1] > pt[1]) !== (P[j][1] > pt[1]) && pt[0] < (P[j][0] - P[i][0]) * (pt[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; j = i; } return c; };
-    const isped = t => (t.highway === 'pedestrian' && (t.area === 'yes' || t.type === 'multipolygon')) || 'area:highway' in t || t.place === 'square';
+    const PED_AREA = ['footway', 'pedestrian', 'path', 'steps', 'living_street', 'cycleway']; // area:highway piéton ; service et autres : pas de zone piétonne
+    const isped = t => (t.highway === 'pedestrian' && (t.area === 'yes' || t.type === 'multipolygon')) || PED_AREA.includes(t['area:highway']) || t.place === 'square';
     const lay = t => { const v = pyFloat(t.layer ?? '0'); return v == null ? 0 : v; };
     const lvl = t => { let v = 0; for (const k of ['layer', 'level']) for (const x of String(t[k] ?? '').replace(/,/g, ';').split(';')) { const f = pyFloat(x); if (f != null && f < v) v = f; } return v; };
     const numTag = (s, m) => pyFloat(String(s ?? '').replace(/,/g, '.').replace(/m/g, '').trim());
@@ -405,6 +406,7 @@
     const wnum = t => { const v = numTag(t.width); return v != null && 0.3 < v && v < 20 ? v : null; };
     const iscov = t => TUNV.includes(t.tunnel) || t.covered === 'yes' || ['yes', 'corridor'].includes(t.indoor) || lay(t) < 0;
     function add(t, pp, closed, holes, src) {
+      if ('area:highway' in t && !isped(t)) return; // aire de service, parking… : ni zone piétonne ni autre objet
       let kind = isped(t) ? 'highway=pedestrian' : (k => k ? k + '=' + t[k] : null)(KEYS.find(k => k in t));
       if (kind === 'natural=bare_rock') kind = 'natural=rock';
       if (!(kind && kind !== 'landuse=commercial' && pp.some(inb))) return;
