@@ -482,9 +482,9 @@ const STRUCT_H=200;
 // couche du type (niveauVoieSous : niveau dominant, sans niveau = 0 ; null = aucune voie). Voie de niveau > structure : structure SOUS le rail ; sinon level > 0 au-dessus, <= 0 sous. Calculé une fois.
 function strAbove(o){if(o.up===undefined){const v=fournit('niveauVoieSous',null,o.pts),l=o.lv||0;o.up=!(v!=null&&v>l)&&l>0;}return o.up;}
 // Charpente en profilés IPN (acier seulement) : poutres principales parallèles au grand axe du polygone (rectangle orienté d'aire minimale), entretoises transversales, cadre sur le contour.
-// ESTIMÉ (aucune donnée OSM) : écartement des poutres ~0,8 m, des entretoises ~1,6 m, semelle ~0,2 m. Géométrie en Path2D calculée à la première image, jamais ensuite ; 3 traits par poutre,
+// ESTIMÉ (aucune donnée OSM) : écartement des poutres ~2,4 m, des entretoises ~4,8 m, semelle ~0,28 m ; ajouré : aucun fond, on voit le sol, la voie et les trains entre les profilés (propriétaire 1/12). Géométrie en Path2D calculée à la première image, jamais ensuite ; 3 traits par poutre,
 // lumière du nord-ouest comme les ombres du décor (SHX, SHZ) : semelle claire, âme sombre.
-const IPN_SP=.8,IPN_CR=1.6,IPN_FL=.2,IPN_MAX=90;
+const IPN_SP=2.4,IPN_CR=4.8,IPN_FL=.28,IPN_MAX=60;
 function ipnGeom(o){const P=o.pts,n=P.length;let best=null;
   for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<.01)continue;const ux=(b[0]-a[0])/d,uz=(b[1]-a[1])/d;let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
     for(const q of P){const u=q[0]*ux+q[1]*uz,v=-q[0]*uz+q[1]*ux;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}
@@ -495,7 +495,7 @@ function ipnGeom(o){const P=o.pts,n=P.length;let best=null;
   for(let k=0;k<=nc;k++){const u=u0+Ln*k/nc,a=at(u,v0),b=at(u,v1);X_.moveTo(a[0],a[1]);X_.lineTo(b[0],b[1]);}
   return {W:W_,X:X_};}
 function drawIPN(o){if(o.g===undefined)o.g=ipnGeom(o);const g=o.g;if(!g)return false;
-  ctx.fillStyle='#34383d';ctx.fill(o.p);ctx.save();ctx.clip(o.p);
+  ctx.save();ctx.clip(o.p);ctx.save();ctx.translate(.3,.24);ctx.strokeStyle='rgba(0,0,0,.2)';lw(IPN_FL*1.3,1);ctx.stroke(g.W);ctx.stroke(g.X);ctx.restore(); // ombre portée des profilés (lumière du nord-ouest)
   ctx.strokeStyle='#565b62';lw(IPN_FL*.8,.8);ctx.stroke(g.X); // entretoises : un cran plus claires que l'âme
   ctx.strokeStyle='#44484e';lw(IPN_FL*1.25,1);ctx.stroke(g.W); // âme et ombre propre de la poutre
   ctx.save();ctx.translate(-.05,-.04);ctx.strokeStyle='#8b9097';lw(IPN_FL,.9);ctx.stroke(g.W);ctx.restore(); // semelle haute, face à la lumière
