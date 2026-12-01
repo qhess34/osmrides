@@ -17,7 +17,9 @@
      tunnelVoie   [[s0, s1]] : OSM.tunnels (tunnel de voie sans galerie) recoupé par les polygones de tunnelPoly
      tunnelPoly   liste de tags (objets) : un polygone man_made=tunnel de 4 m sur le lift par élément, tags fusionnés (layer, material, tunnel:material), sans tunnel de voie (ids w20…)
      structure    structure man_made=structure (acier, niveaux -1 et 1) sous le rail mobile
-     structureNiveaux  trois structures acier level=1 : s1 sous le lift dont le tronçon est de niveau 2 (ids w31), s2 sans voie dessous (w32), s3 sous le retour de niveau 1 (w33) ; OSM.levels les deux tronçons
+     structureGarage  n  une structure acier de niveau n (id w34, x 3-8, z 10-16) sur la voie de garage (x 5, z 8-24)
+  yardLv       n  OSM.yardLv = n : niveau OSM des voies hors circuit (garage, rails mobiles)
+  structureNiveaux  trois structures acier level=1 : s1 sous le lift dont le tronçon est de niveau 2 (ids w31), s2 sans voie dessous (w32), s3 sous le retour de niveau 1 (w33) ; OSM.levels les deux tronçons
      remise       trois bâtiments OSM building=yes : w40 sur la voie de garage (x 2-9, z 12-22), w41 sans aucune voie (loin au nord-ouest, x -38 à -30), w42 sur une voie décorative OSM.deco immobile (x -30 à -18) ; w43 : voie décorative hors de tout bâtiment
      (garage)     toujours déclaré (le moteur exige SITE.yard) : aiguillage coulissant et une voie
      railsS       aiguillage à deux groupes de rails (yard.rails, osmrides#72) : tronçon droit du circuit seul (en ligne / retiré) et tronçon en S seul (retiré, attente, voie 1)
@@ -76,6 +78,8 @@ function construire(opt) {
   if (o.allees) { const A = [[-40, 40], [-20, 40]], B = [[-40, 46], [-20, 46]]; // deux allées OSM : A avec width 1 (OSM.widths), B sans
     for (const [i, P] of [A, B].entries()) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w' + (60 + i), v: 1, t: { highway: 'footway' } });
     OSM.widths = [[1, A]]; }
+  if (o.structureGarage != null) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(3, 10, 8, 16), id: 'w34', v: 1, t: { man_made: 'structure', material: 'steel', level: String(o.structureGarage) } });
+  if (o.yardLv != null) OSM.yardLv = o.yardLv;
   if (o.structureBois) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(30, 8, 38, 14), id: 'w40', v: 1, t: { man_made: 'structure', material: 'wood', level: '0' } });
   if (o.tunnelPoly) o.tunnelPoly.forEach((tg, i) => OSM.feats.push({ k: 'man_made=tunnel', n: null, c: 1, p: rect(7 + i * 5.5, 28, 11 + i * 5.5, 36), id: 'w' + (20 + i), v: 1, t: Object.assign({ man_made: 'tunnel' }, tg) }));
   if (o.remise) {

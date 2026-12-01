@@ -14,6 +14,11 @@ require('./lib.js').essai('structures', async ({ ouvrir, ok }) => {
   ok('level 1 sans voie dessous : au-dessus comme avant', pos(1) === 'dessus', r.seq);
   ok('level 1 sous une voie de niveau 1 : au-dessus', pos(2) === 'dessus', r.seq);
   ok('acier en poutrelles : géométrie de poutres et d\'entretoises, plusieurs profilés (traits, teintes), pas un aplat', r.geom.every(Boolean) && r.strokes >= 15 && r.styles >= 3, { g: r.geom, strokes: r.strokes, styles: r.styles });
+  // voies hors circuit : structure sous une voie de garage (OSM.yardLv, 1/12)
+  for (const [nom, o, bas] of [['structure level 1 sous une voie de garage de niveau 2', { structureGarage: 1, yardLv: 2 }, true], ['même structure sans yardLv : comme avant (dessus)', { structureGarage: 1 }, false], ['structure level 2 sous la même voie (yardLv 2) : dessus', { structureGarage: 2, yardLv: 2 }, false]]) {
+    const pg = await ouvrir(o), g = await pg.evaluate(() => { const seq = [], f0 = drawStruct, a0 = appel; let objets = false; appel = (n, ...a) => { if (n === 'objets') objets = true; return a0(n, ...a); };
+      drawStruct = q => { seq.push(objets ? 'dessus' : 'dessous'); return f0(q); }; render(1 / 30); drawStruct = f0; appel = a0; return { seq, lv: LY.str.map(q => fournit('niveauVoieSous', null, q.pts)) }; });
+    ok(nom, bas ? g.seq[0] === 'dessous' : g.seq[0] === 'dessus', g); await pg.close(); }
   await page.setViewportSize({ width: 360, height: 260 });
   await page.evaluate(() => { cam.x = 14; cam.z = 3; cam.s = 30; render(1 / 30); });
   if (process.env.CAPTURE) await page.locator('canvas').first().screenshot({ path: process.env.CAPTURE });

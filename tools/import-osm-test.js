@@ -41,6 +41,13 @@ const bat = O.feats.find(f => f.id === 'w20'), st = O.feats.find(f => f.k === 'm
 ok(bat && bat.t && bat.t['roof:shape'] === 'gabled' && st.t && st.t.material === 'steel' && O.feats.find(f => f.k === 'natural=water').t.layer === '-1', 'tags transportés f.t (toit, structure, niveau)');
 ok(Array.isArray(O.levels) && O.levels.length === 1 && O.levels[0][2] === 1n && O.levels[0][0] > 0, 'OSM.levels : tronçon du circuit à layer=1 (s du moteur)');
 ok(O.paths.queue.length === 2 && O.doors.length === 1 && O.trees.length === 1 && O.attrs.some(a => a.role === 'queue') && O.attrs.some(a => a.role === 'roof'), 'chemins, entrées, arbres, attributs');
+// OSM.yardLv : niveau OSM des voies hors circuit (clés garA / gar1 de la fiche ; layer sinon level, max) ; absent sans niveau
+{ const E = extrait(), N = (id, x, z) => E.elements.push(Object.assign({ type: 'node', id }, ll(x, z))); N(4001, 0, 50); N(4002, 20, 50); N(4003, 0, 56); N(4004, 20, 56);
+  E.elements.push({ type: 'way', id: 400, version: 1, nodes: [4001, 4002], tags: { railway: 'rail', layer: '2' } }, { type: 'way', id: 401, version: 1, nodes: [4003, 4004], tags: { railway: 'rail', level: '1' } });
+  const F = Object.assign(JSON.parse(FICHE), {}); F.paths = Object.assign({}, F.paths, { garA: 400, gar1: 401 });
+  const R = I.build(E, JSON.stringify(F)).res, R0 = I.build(E, FICHE).res, RS = I.build(E, JSON.stringify(F), { sansNouveaux: true }).res;
+  ok(R.yardLv === 2n && /"yardLv":2[,}]/.test(I.text(R)) && R0.yardLv === undefined && RS.yardLv === undefined, 'OSM.yardLv : max des layer / level des voies de garage de la fiche (2) ; absent sans voie ni niveau');
+  const d = I.summary(I.text(R0), R); ok(JSON.stringify(d).includes('Niveau des voies de garage : — → 2'), 'diff lisible : Niveau des voies de garage : — → 2'); }
 // area:highway : seules les valeurs piétonnes donnent une zone piétonne ; service (aire de service) n'est importé en rien (1/12)
 { const E = extrait(), N = (id, x, z) => E.elements.push(Object.assign({ type: 'node', id }, ll(x, z)));
   for (const [i, v] of ['service', 'footway'].entries()) { const b = 3000 + i * 10; N(b + 1, 60, 30 + i * 12); N(b + 2, 70, 30 + i * 12); N(b + 3, 70, 38 + i * 12); N(b + 4, 60, 38 + i * 12);
