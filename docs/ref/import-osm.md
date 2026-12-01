@@ -26,10 +26,10 @@ Quand la lire : (ré)import des données OSM d'une attraction (`lieux/<type>/<li
 
 ## Réimport sélectif
 
-Catégories (cases à cocher, toutes cochées par défaut) : circuit et tronçons (`cps`, `tunnels`, `inversions`, `elements`, `stations`, `ele`, `levels`, `others`, `deco`) ; bâtiments et toits (`building*`, `polys`, `ctl`) ; chemins (`highway*`, `paths`, `stairs`, `widths`, `doors`, `barriers`) ; eau (`natural=water`, `waterway`, `water`) ; structures (`man_made*`, `railway*`) ; sol, végétation et autres (reste des `feats`, `trees`, `pois`) ; attributs (`f.t`, `attrs`). `src` suit la catégorie de chaque partie.
+Catégories (cases à cocher, toutes cochées par défaut) : circuit et tronçons (`cps`, `tunnels`, `inversions`, `elements`, `stations`, `ele`, `levels`, `others`, `deco`) ; bâtiments et toits (`building*`, `polys`, `ctl`) ; chemins (`highway*`, `paths`, `stairs`, `widths`, `doors`, `barriers`) ; eau (`natural=water`, `waterway`, `water`) ; structures (`man_made*`, `railway*`) ; sol, végétation et autres (reste des `feats`, `trees`, `pois`) ; attributs de traçabilité (`attrs` seuls). Les étiquettes `f.t` d'un objet suivent **la catégorie de l'objet** (structure → « Structures », bâtiment → « Bâtiments et toits »…) : cocher une catégorie applique tous les changements de ses objets, étiquettes comprises. `src` suit la catégorie de chaque partie.
 
 - Une catégorie non cochée reste **au caractère près** celle du fichier actuel (objets gardés, ordre gardé) ; cochée, ses objets sont remplacés, ajoutés ou retirés (identité : `id` + `k` + rang). Tout coché (et circuit relu) : exactement la sortie de l'import.
-- Aperçu avant écriture : écarts par catégorie (`+` ajouté, `-` retiré, `~` modifié : géométrie, version, tags), nombre d'objets, avertissements.
+- Aperçu avant écriture : écarts par catégorie, **une ligne par objet** : `~ Structure en acier w1585408094 : layer : — → 1, level : 1 → —, version 1 → 2` (nature d'après `k` et `material`, id OSM, puis étiquettes `clé : ancienne → nouvelle`, « tracé modifié : 5 → 8 points » ou « déplacé de 0,3 m au plus », version en complément ; `+` ajouté, `-` retiré, `~` modifié ; aucun JSON brut), nombre d'objets, avertissements. Même texte avec `--log` de `tools/import-osm.js`.
 - Écriture : seulement `lieux/<type>/<lieu>/<el>.data.js`, sur le bouton « Écrire », après l'aperçu ; puis l'éditeur recharge le jeu (le moteur charge-t-il ?) et affiche les nombres d'objets.
 
 ## Régénérer une attraction complètement (sans fichier OSM à fournir)

@@ -131,7 +131,7 @@
     ['eau', 'Eau (plans d\'eau, cours d\'eau)'],
     ['structures', 'Structures (tunnels, tranchées, ouvrages, quais railway=*)'],
     ['decor', 'Sol, végétation, rochers, arbres et points nommés'],
-    ['tags', 'Attributs OSM transportés (f.t, apparence OSM.attrs)']];
+    ['tags', 'Attributs de traçabilité OSM (OSM.attrs : rôle, version) hors objets des autres catégories']];
   const catOfFeat = k => /^building/.test(k) ? 'batiments' : /^highway=/.test(k) ? 'chemins' : /^(natural=water|waterway=|water=)/.test(k) ? 'eau' : /^(man_made=|railway=)/.test(k) ? 'structures' : 'decor';
   const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', levels: 'circuit', others: 'circuit', deco: 'circuit',
     polys: 'batiments', ctl: 'batiments', paths: 'chemins', stairs: 'chemins', widths: 'chemins', doors: 'chemins', barriers: 'chemins', trees: 'decor', pois: 'decor', attrs: 'tags' };
@@ -576,23 +576,39 @@
     return res;
   }
   function mergeDict(o, n, use, skip) { if (!use) return o; if (n === undefined && !(skip && Object.keys(skip).length)) return undefined; const r = {}; for (const k of Object.keys(n || {}).concat(Object.keys(o || {}).filter(k => !(k in (n || {}))))) { if (skip && skip[k] && o && k in o) r[k] = o[k]; else if (n && k in n) r[k] = n[k]; } return r; }
-  function mergeFeats(OF, NF, use) { // objets gardés tels quels (catégorie non choisie), remplacés (choisie), ajoutés ; tags f.t selon la catégorie « tags »
-    const ok = fkeys(OF), nk = fkeys(NF), nby = new Map(nk.map((k, i) => [k, NF[i]])), oby = new Map(ok.map((k, i) => [k, OF[i]])), seen = new Set(), out = [];
-    const mk = (base, o, n) => { const ts = use('tags') ? (n || o) : (o || n); if (ts === base || dumps(ts && ts.t) === dumps(base.t)) return base; const g = Object.assign({}, base); delete g.t; if (ts && ts.t) g.t = ts.t; return g; };
-    OF.forEach((f, i) => { const n = nby.get(ok[i]); if (!use(catOfFeat(f.k))) { out.push(mk(f, f, n)); if (n) seen.add(ok[i]); } else if (n) { out.push(mk(n, f, n)); seen.add(ok[i]); } });
-    NF.forEach((f, i) => { if (use(catOfFeat(f.k)) && !seen.has(nk[i])) out.push(mk(f, oby.get(nk[i]) || null, f)); });
+  function mergeFeats(OF, NF, use) { // objets gardés tels quels (catégorie non choisie), remplacés (choisie, étiquettes f.t comprises), ajoutés
+    const ok = fkeys(OF), nk = fkeys(NF), nby = new Map(nk.map((k, i) => [k, NF[i]])), seen = new Set(), out = [];
+    OF.forEach((f, i) => { const n = nby.get(ok[i]); if (!use(catOfFeat(f.k))) out.push(f); else if (n) { out.push(n); seen.add(ok[i]); } });
+    NF.forEach((f, i) => { if (use(catOfFeat(f.k)) && !seen.has(nk[i])) out.push(f); });
     return out;
   }
+
+  // ── Libellés lisibles de l'aperçu : nature de l'objet, étiquettes, géométrie ──
+  const MAT = { steel: 'acier', metal: 'métal', concrete: 'béton', wood: 'bois', brick: 'brique', stone: 'pierre' };
+  const NAT = { 'man_made=structure': 'Structure', 'man_made=tunnel': 'Tunnel', 'man_made=pier': 'Ponton', 'man_made=excavation': 'Tranchée', 'railway=platform': 'Quai', 'highway=footway': 'Chemin', 'highway=path': 'Chemin', 'highway=steps': 'Escalier',
+    'highway=pedestrian': 'Zone piétonne', 'highway=service': 'Voie de service', 'natural=water': 'Eau', 'waterway=canal': 'Canal', 'waterway=stream': 'Cours d\'eau', 'waterway=river': 'Cours d\'eau', 'building=roof': 'Toit', 'landuse=grass': 'Pelouse', 'landuse=forest': 'Forêt',
+    'natural=wood': 'Bois', 'natural=scrub': 'Broussailles', 'natural=rock': 'Rocher', 'barrier=wall': 'Mur', 'barrier=hedge': 'Haie', 'barrier=fence': 'Clôture', 'amenity=parking': 'Parking' };
+  function nature(f) { const k = f.k || '', m = f.t && MAT[f.t.material], b = NAT[k] || (/^building/.test(k) ? 'Bâtiment' : /^highway=/.test(k) ? 'Chemin' : /^waterway=/.test(k) ? 'Cours d\'eau' : /^landuse=/.test(k) ? 'Zone' : /^railway=/.test(k) ? 'Voie ferrée' : k || 'Objet');
+    return b + (m && /^man_made=(structure|pier)$/.test(k) ? ' en ' + m : ''); }
+  const FLAG = { n: 'nom', c: 'zone fermée', cv: 'couvert', lv: 'niveau', bh: 'hauteur du bâtiment', br: 'passerelle', w: 'largeur', in: 'fondu dans une zone piétonne' };
+  const val = v => v === undefined || v === null ? '—' : typeof v === 'object' ? dumps(v) : String(v).replace(/\.0$/, '');
+  const flat = p => Array.isArray(p) && Array.isArray(p[0]) && Array.isArray(p[0][0]) ? p.flat() : (p || []);
+  function geomDiff(o, f) { const a = flat(o.p), b = flat(f.p); if (dumps(o.p) === dumps(f.p) && dumps(o.h) === dumps(f.h)) return null;
+    if (a.length !== b.length) return 'tracé modifié : ' + a.length + ' → ' + b.length + ' points';
+    let m = 0; a.forEach((q, i) => { m = Math.max(m, Math.hypot(q[0] - b[i][0], q[1] - b[i][1])); });
+    return m > 0 ? 'déplacé de ' + (m < .05 ? 'moins de 0,1' : (Math.round(m * 10) / 10).toString().replace('.', ',')) + ' m au plus' : 'hauteurs modifiées'; }
+  function featDiff(o, f) { const d = [], g = geomDiff(o, f); if (g) d.push(g);
+    for (const q of ['n', 'c', 'cv', 'lv', 'bh', 'br', 'w', 'in']) if (dumps(o[q]) !== dumps(f[q])) d.push(q === 'n' ? 'nom ' + val(o.n) + ' → ' + val(f.n) : FLAG[q] + ' : ' + val(o[q]) + ' → ' + val(f[q]));
+    const ot = o.t || {}, ft = f.t || {}; for (const q of [...new Set(Object.keys(ot).concat(Object.keys(ft)))].sort()) if (dumps(ot[q]) !== dumps(ft[q])) d.push(q + ' : ' + val(ot[q]) + ' → ' + val(ft[q]));
+    if (dumps(o.v) !== dumps(f.v)) d.push('version ' + val(o.v) + ' → ' + val(f.v)); return d; }
 
   // ── Aperçu lisible avant / après, par catégorie ──
   function summary(oldText, newRes) {
     const O = oldText ? parseData(oldText) : {}, N = newRes, out = {}; for (const [c, l] of CATS) out[c] = { label: l, changes: [] };
-    const S = v => dumps(v), nm = f => (f.id || '?') + ' ' + f.k + (f.n ? ' « ' + f.n + ' »' : '');
+    const S = v => dumps(v), nm = f => nature(f) + ' ' + (f.id || '?') + (f.n ? ' « ' + f.n + ' »' : '');
     const of = O.feats || [], nf = N.feats || [], ok = fkeys(of), nk = fkeys(nf), ob = new Map(ok.map((k, i) => [k, of[i]])), nb = new Map(nk.map((k, i) => [k, nf[i]]));
     for (const [k, f] of nb) { const c = catOfFeat(f.k), o = ob.get(k); if (!o) { out[c].changes.push('+ ' + nm(f)); continue; }
-      const d = []; if (S(o.p) !== S(f.p) || S(o.h) !== S(f.h)) d.push('géométrie'); for (const q of ['n', 'c', 'v', 'cv', 'lv', 'bh', 'br', 'w', 'in']) if (S(o[q]) !== S(f[q])) d.push(q === 'v' ? 'version ' + S(o.v) + ' → ' + S(f.v) : q === 'n' ? 'nom' : q + ' ' + S(o[q]) + ' → ' + S(f[q]));
-      if (d.length) out[c].changes.push('~ ' + nm(f) + ' : ' + d.join(', '));
-      if (S(o.t) !== S(f.t)) out.tags.changes.push('~ ' + nm(f) + ' : tags ' + (o.t ? S(o.t) : '(aucun)') + ' → ' + (f.t ? S(f.t) : '(aucun)')); }
+      const d = featDiff(o, f); if (d.length) out[c].changes.push('~ ' + nm(f) + ' : ' + d.join(', ')); }
     for (const [k, f] of ob) if (!nb.has(k)) out[catOfFeat(f.k)].changes.push('- ' + nm(f));
     const byId = (key, idOf, cat, label) => { const a = new Map((O[key] || []).map(x => [idOf(x), x])), b = new Map((N[key] || []).map(x => [idOf(x), x]));
       for (const [i, x] of b) { const y = a.get(i); if (!y) out[cat].changes.push('+ ' + label + ' ' + i); else if (S(x) !== S(y)) out[cat].changes.push('~ ' + label + ' ' + i); }
@@ -606,7 +622,8 @@
     if (S(O.cps) !== S(N.cps)) { const rp = c => { const m = {}; (c || []).forEach((r, i) => r.slice(4).forEach(n => { m[n] = i; })); return m; }, a = rp(O.cps), b = rp(N.cps);
       const mv = [...new Set(Object.keys(a).concat(Object.keys(b)))].filter(n => a[n] !== b[n]).map(n => n + (n in a ? '' : ' (nouveau)') + (n in b ? '' : ' (retiré)'));
       out.circuit.changes.push('~ tracé : ' + (O.cps || []).length + ' → ' + (N.cps || []).length + ' points de contrôle' + (mv.length ? ' ; repères déplacés : ' + mv.join(', ') : '')); }
-    for (const k of ['tunnels', 'inversions', 'elements', 'stations', 'ele', 'levels']) if (S(O[k]) !== S(N[k])) out.circuit.changes.push('~ ' + k + ' : ' + (O[k] ? S(O[k]).slice(0, 120) : '(absent)') + ' → ' + (N[k] ? S(N[k]).slice(0, 120) : '(absent)'));
+    const LBL = { tunnels: 'tunnels de la voie', inversions: 'inversions', elements: 'éléments de la voie', stations: 'gares', ele: 'profil de hauteur', levels: 'niveaux de la voie' };
+    for (const k of ['tunnels', 'inversions', 'elements', 'stations', 'ele', 'levels']) if (S(O[k]) !== S(N[k])) out.circuit.changes.push('~ ' + LBL[k] + ' modifiés : ' + (O[k] ? (Array.isArray(O[k]) ? O[k].length + ' entrée(s)' : 'présents') : 'absents') + ' → ' + (N[k] ? (Array.isArray(N[k]) ? N[k].length + ' entrée(s)' : 'présents') : 'absents'));
     return out;
   }
   function counts(res) { const c = {}; for (const k of ['cps', 'feats', 'others', 'stairs', 'doors', 'barriers', 'widths', 'trees', 'pois', 'tunnels', 'attrs', 'deco', 'levels']) if (Array.isArray(res[k])) c[k] = res[k].length; c.paths = Object.keys(res.paths || {}).length; c.tags = (res.feats || []).filter(f => f.t).length; return c; }
