@@ -10,6 +10,7 @@
      toit         toit de gare : bâtiment OSM building=roof de l'emprise de la gare, forme et couleur dans ses tags (f.t)
      quai         zone railway=platform le long de la voie (quai lu dans OSM, de 3 m et 4 m de part et d'autre de l'axe)
      quaiCourt    gare taguée station de 4 m, plus courte que le train de 6 m, quai commençant à 1 m de st0 (arrêt au-delà de st1)
+     allees       deux allées highway=footway, l'une avec width 1 (OSM.widths), l'autre sans
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
      toits        un bâtiment OSM par valeur de roof:shape (id w10…, rangée au sud du circuit : 13 formes, quadruple_saltbox et valeur inconnue = plat) et quelques combinaisons de tags (orientation, direction, matériau, couleur)
      structureBois  une structure man_made=structure en bois, level 0 (id w40)
@@ -72,6 +73,9 @@ function construire(opt) {
   if (o.tranchee) { OSM.feats.push({ k: 'man_made=excavation', n: null, c: 1, p: rect(18, 24, 30, 32), id: 'w3', v: 1, t: { man_made: 'excavation', level: '-2', material: 'concrete' } }); OSM.levels = [[120, 150, -1]]; }
   if (o.structure) for (const [i, lv] of [-1, 1].entries()) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(-3 + i * 6, 12 + i * 6, 3 + i * 6, 18 + i * 6), id: 'w' + (4 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: String(lv) } });
   if (o.structureNiveaux) { [[12, 30, 20, 34], [10, 0, 18, 6], [12, -39, 20, -33]].forEach((r, i) => OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(...r), id: 'w' + (31 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: '1' } })); OSM.levels = [[66, 92, 2], [178, 195, 1]]; } // lift s ~66-93 (x 6-34), retour sur D s ~175-196
+  if (o.allees) { const A = [[-40, 40], [-20, 40]], B = [[-40, 46], [-20, 46]]; // deux allées OSM : A avec width 1 (OSM.widths), B sans
+    for (const [i, P] of [A, B].entries()) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w' + (60 + i), v: 1, t: { highway: 'footway' } });
+    OSM.widths = [[1, A]]; }
   if (o.structureBois) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(30, 8, 38, 14), id: 'w40', v: 1, t: { man_made: 'structure', material: 'wood', level: '0' } });
   if (o.tunnelPoly) o.tunnelPoly.forEach((tg, i) => OSM.feats.push({ k: 'man_made=tunnel', n: null, c: 1, p: rect(7 + i * 5.5, 28, 11 + i * 5.5, 36), id: 'w' + (20 + i), v: 1, t: Object.assign({ man_made: 'tunnel' }, tg) }));
   if (o.remise) {
