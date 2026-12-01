@@ -27,7 +27,8 @@ const TPOLY_DH=3,TPOLY=OSM.feats.filter(f=>f.k==='man_made=tunnel'&&f.c&&f.p.len
 // layer / level OSM non nul (s du moteur). Voie de niveau < 0 : dessinée à la profondeur d'affichage commune PROF_AFF (triée sous tout ce qui est au sol : passerelles,
 // couvertures, rochers), quelle que soit la hauteur de son profil ; sans niveau : hauteur du profil (comportement d'avant).
 const PROF_AFF=-3, // ESTIMÉ : convention de dessin, pas une donnée (même valeur pour tous les tunnels et tranchées)
-  LVS=Array.isArray(OSM.levels)?OSM.levels:[],lvAt=s=>{for(const l of LVS)if(s>=l[0]&&s<=l[1])return l[2];return null;},hAff=(a,b,h)=>{const v=lvAt((a+b)/2);return v!=null&&v<0?PROF_AFF:h;};
+  LVS=Array.isArray(OSM.levels)?OSM.levels:[],lvAt=s=>{for(const l of LVS)if(s>=l[0]&&s<=l[1])return l[2];return null;},hAff=(a,b,h)=>{const v=lvAt((a+b)/2);return v!=null&&v<0?PROF_AFF:h;},
+  rkAt=s=>rangOf(lvAt(s)),RK_YD=rangOf(+OSM.yardLv); // rang de tri (ordre vertical commun, rangOf : engine/noyau/carte.js) d'un point du circuit, des voies hors circuit
 // liste commune des tunnels : {r:[s0, s1, 'roof'?], cf (réglage SITE.tunnels), poly (emprise OSM), nm:[sans portail au début, à la fin]}. Tunnels de voie (OSM.tunnels, SITE.tunnels {s})
 // gardés seulement HORS des polygones : la partie recouverte est retirée (morceaux restants de moins de 2 m oubliés), sans portail du côté du polygone.
 const TLIST=(function(){const CF=SITE.tunnels||[],cfO=CF.filter(c=>!c.s&&!c.poly),L=[];
@@ -40,7 +41,7 @@ const TLIST=(function(){const CF=SITE.tunnels||[],cfO=CF.filter(c=>!c.s&&!c.poly
   for(const p of P)L.push({r:rockExt(p.r),cf:Object.assign({dflt:p.dflt||(p.lay>0?'roof':'ground')},p.cf,CF.find(c=>c.poly===p.id)),poly:p.poly,mat:p.mat,nm:[0,0]});
   return L;})();
 const TUNS=TLIST.map(t=>t.r),inTunS=s=>TUNS.some(t=>s>=t[0]-1&&s<=t[1]+1);
-const chunkH=new Float32Array(N+1),chunks=[],dirtP=new Path2D,wid=h=>BOB?1.5:INV?SUPW:h>ST_Y+.6?1.6+h*.2:1.85,DECKW=BOB?2.3:INV?1.05:STL?1.5:WOOD_DECK;
+const chunkH=new Float32Array(N+1),chunkR=new Float32Array(N+1),chunks=[],dirtP=new Path2D,wid=h=>BOB?1.5:INV?SUPW:h>ST_Y+.6?1.6+h*.2:1.85,DECKW=BOB?2.3:INV?1.05:STL?1.5:WOOD_DECK;
 // Bâtiment survolé par la voie (propriétaire, issue #14 : Au Dolmen Gourmand sous le lift de la Trace du Hourra) : quand la voie passe au-dessus de son emprise
 // plus haut que lui partout (hauteur OSM `height`, sinon `building:levels` × 3 m, f.bh de tools/make_site.py ; sinon 7 m ESTIMÉ, 4 m un auvent, 12 m un hôtel),
 // il est dessiné SOUS la voie, ses supports, les passerelles de service et les trains (drawWorld), l'ombre de la voie et des trains tombe sur son toit et les
@@ -48,11 +49,11 @@ const chunkH=new Float32Array(N+1),chunks=[],dirtP=new Path2D,wid=h=>BOB?1.5:INV
 // La gare, les toits effaçables (SITE.fade) et les bâtiments qui couvrent un chemin couvert gardent leur comportement.
 const ROOFB=(()=>{ // BLD_H : engine/noyau/carte.js
   const near=(m,q)=>q&&Math.hypot(m[0]-q[0],m[1]-q[1])<q[2],cv=(OSM.feats||[]).filter(f=>f.cv).map(f=>f.p),clr=INV?3.2:.4,hw=DECKW/2;
-  const cand=(OSM.feats||[]).filter(f=>f.k.startsWith('building')&&f.c&&f.p.length>3).map(f=>({p:f.p,h:BLD_H(f.k,f)})).concat((SITE.buildings||[]).map(b=>({p:b.p,h:b.h||7})));
+  const cand=(OSM.feats||[]).filter(f=>f.k.startsWith('building')&&f.c&&f.p.length>3).map(f=>({p:f.p,h:BLD_H(f.k,f),r:rangOf(lvOf(f))})).concat((SITE.buildings||[]).map(b=>({p:b.p,h:b.h||7,r:0})));
   return cand.filter(b=>{const m=[0,0];for(const q of b.p){m[0]+=q[0]/b.p.length;m[1]+=q[1]/b.p.length;}if(near(m,SITE.stationAt)||(SITE.fade||[]).some(q=>near(m,q))||cv.some(P=>P.some(q=>pipXZ(b.p,q[0],q[1]))))return false;
     let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of b.p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}b.bb=[x0,x1,z0,z1];
     let hit=0;for(let i=0;i<N;i++){const f=TR[i],q=f.p;if(q.x<x0-hw||q.x>x1+hw||q.z<z0-hw||q.z>z1+hw)continue;
-      for(const e of [-hw,0,hw])if(pipXZ(b.p,q.x+f.R.x*e,q.z+f.R.z*e)){if(q.y<b.h+clr)return false;hit=1;}}
+      for(const e of [-hw,0,hw])if(pipXZ(b.p,q.x+f.R.x*e,q.z+f.R.z*e)){const rt=rkAt(i*DS);if(rt<b.r||rt===b.r&&q.y<b.h+clr)return false;hit=1;}} // ordre vertical commun : rang de la voie (OSM.levels) contre rang du bâtiment (layer / level), la hauteur ne départage qu'à rang égal
     return hit;});})(),roofH=(x,z)=>{for(const b of ROOFB)if(x>b.bb[0]&&x<b.bb[1]&&z>b.bb[2]&&z<b.bb[3]&&pipXZ(b.p,x,z))return b.h;return 0;};
 // Gouttière étroite d'un bob (propriétaire, issue #6, générique kind:'bob') : là où la voie n'est pas inclinée — gare (st0 → st1 et toute la longueur des quais), lift (lift0 → lift1),
 // zones de freinage (freins de bloc : patins BZ0 → point d'arrêt et train arrêté derrière ; ZF S_BRK → S_HOLD ; ZP ; rail du pont droit R0 → R1)
@@ -134,20 +135,20 @@ const BZ=[],LCH=[]; // zones de freinage dessinées : {id, r0, r1, drive} ; LCH[
   const cl=[...cuts].sort((a,b)=>a-b);
   for(let c=0;c<cl.length-1;c++){const sm=[];
     for(let i=cl[c];i<=cl[c+1];i++){const f=TR[i%N];sm.push({x:f.p.x,y:f.p.y,z:f.p.z,nx:f.R.x,nz:f.R.z,ux:f.U.x,uz:f.U.z,uy:f.U.y,i});} // R projeté (non normalisé) : vue du dessus, la voie qui pivote (dévers, vrilles, loopings) se resserre, largeur ∝ |cos θ|
-    sm.trk=1;sm.dev=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB;const o=strip(sm);o.h=hAff(cl[c]*DS,cl[c+1]*DS,o.h);o.sw=cl[c]>=iA&&cl[c+1]<=iB?1:0;chunks.push(o);
+    sm.trk=1;sm.dev=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB;const o=strip(sm);o.h=hAff(cl[c]*DS,cl[c+1]*DS,o.h);o.r=rkAt((cl[c]+cl[c+1])/2*DS);o.sw=cl[c]>=iA&&cl[c+1]<=iB?1:0;chunks.push(o);
     if(!o.sw&&cl[c+1]!==iA){const a=TR[cl[c+1]%N].p,f=TR[(cl[c+1]+1)%N].p;o.deck.lineTo((a.x+f.x)/2,(a.z+f.z)/2);}
-    for(let i=cl[c];i<cl[c+1];i++)chunkH[i]=o.h;}
+    for(let i=cl[c];i<cl[c+1];i++){chunkH[i]=o.h;chunkR[i]=o.r;}}
   // tronçon en S (mobile) et voie de garage
   const grow=o=>{const e=CMAX+GAP+3;o.x0-=e;o.x1+=e;o.z0-=e;o.z1+=e;return o;}; // tronçons portés : visibles sur toute la course
   if(TRAV){ // pont droit : rail B porté par le chariot (décalé de devC()-GAP), voies droites fixes ; le rail A est le tronçon du circuit (sw)
     chunks.forEach(o=>{if(o.sw)grow(o);});
     const line=(u0,u1,v)=>{const q=[],n=Math.max(1,Math.ceil((u1-u0)/.5-.02));for(let k=0;k<=n;k++){const u=u0+(u1-u0)*k/n;q.push({x:SW0.x+SW0.tx*u-SW0.vx*v,y:ST_Y,z:SW0.z+SW0.tz*u-SW0.vz*v,nx:-SW0.tz,nz:SW0.tx,i:q.length});}return q;};
-    if(!SG){const L0=line(0,R1-R0,0);L0.dev=1;const rb=strip(L0);rb.rb=1;chunks.push(grow(rb));} // rail unique (SG) : le tronçon du circuit est le seul rail porté
+    if(!SG){const L0=line(0,R1-R0,0);L0.dev=1;const rb=strip(L0);rb.rb=1;rb.r=RK_YD;chunks.push(grow(rb));} // rail unique (SG) : le tronçon du circuit est le seul rail porté
     // Voies fixes dessinées jusqu'au bout du rail porté (issue #16, propriétaire : « pas continus ») : comme le circuit, la voie fixe s'arrête à 4 cm du rail du chariot
     // (u = R1-R0 ou 0) et le tablier passe dessous ; le jeu de la simulation (yard.laneGap, U_LANE) est inchangé, seul le dessin comble l'écart.
-    LANES.forEach((ln,j)=>{const o=strip(LREV?line(laneU(ln.end),-.04,ln.d):line(R1-R0+.04,ln.end,ln.d));LCH[j]=o;chunks.push(o);}); // yard.rev : voies en amont du chariot
+    LANES.forEach((ln,j)=>{const o=strip(LREV?line(laneU(ln.end),-.04,ln.d):line(R1-R0+.04,ln.end,ln.d));o.r=RK_YD;LCH[j]=o;chunks.push(o);}); // yard.rev : voies en amont du chariot
   }else LANES.forEach((ln,j)=>{const GP=ln.path,gs=GP.map((q,i)=>{const a=GP[Math.max(0,i-1)],b=GP[Math.min(GP.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1;return {x:q.x,y:ST_Y,z:q.z,nx:-(b.z-a.z)/l,nz:(b.x-a.x)/l,i};});
-    const nl=LBK?Math.round(ln.link/.5):36,gl=gs.slice(0,nl+1);gl.dev=1;const sP=strip(gl);sP.lk=j+1;LCH[j]=strip(gs.slice(nl));LCH[j].nl=nl;chunks.push(sP,LCH[j]);});
+    const nl=LBK?Math.round(ln.link/.5):36,gl=gs.slice(0,nl+1);gl.dev=1;const sP=strip(gl);sP.lk=j+1;sP.r=RK_YD;LCH[j]=strip(gs.slice(nl));LCH[j].nl=nl;LCH[j].r=RK_YD;chunks.push(sP,LCH[j]);});
   // Voies décoratives (OSM.deco, tools/make_site.py, issue #33, propriétaire 20/11) : tronçons roller_coaster=track non reliés au circuit, dessinés comme la voie
   // du site (même kind), immobiles : aucun train, aucune zone, aucun frein ; posés à la hauteur de la gare (ESTIMÉ, OSM ne donne pas leur hauteur).
   for(const d of OSM.deco||[]){const P=d.p||d;if(!P||P.length<2)continue;const cum=[0];for(let k=1;k<P.length;k++)cum.push(cum[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));
@@ -208,6 +209,11 @@ extension({nom:'montagnes-russes',
     // voies hors circuit (garage, rails mobiles : OSM.yardLv, absent = 0) : le niveau retenu est le plus élevé des voies sous l'emprise
     if(yardSous(pts)){const y=+OSM.yardLv||0;if(b==null||y>b)b=y;}
     return b;},
+  // rang le plus bas des voies (circuit, voies de garage) qui recouvrent un objet du décor (polygone fermé : points dans l'emprise ; ligne : à moins de d m), null si aucune (ordre vertical commun, decor.js)
+  rangMinSous(pts,ferme,d){let m=null;const on=(x,z)=>ferme?pipXZ(pts,x,z):dPl(x,z,pts)<d;
+    for(let i=0;i<N;i+=2){const q=TR[i].p;if(on(q.x,q.z)){const r=rkAt(i*DS);if(m==null||r<m)m=r;}}
+    for(const l of LANES)for(const q of l.path||[])if(on(q.x,q.z)){if(m==null||RK_YD<m)m=RK_YD;break;}
+    return m;},
   voiesHorsCircuit:()=>LANES.map(l=>(l.path||[]).map(q=>[q.x,q.z])).concat((OSM.deco||[]).map(d=>d.p||d)), // voies de garage et décoratives immobiles (sol de remise, decor.js)
   sousVoie:p=>ROOFB.some(r=>r.p===p), // bâtiment survolé par la voie (ROOFB)
   pointsAbri(){const PQ=Object.assign({load:7.9,exit:0},SITE.plat),out=[];for(const B of BAYS)for(const l of [PQ.load/2,PQ.load-.3,-PQ.exit/2])if(l)out.push([B.x+B.rx*l,B.z+B.rz*l]);return out;}, // quais : un toit au-dessus est un abri

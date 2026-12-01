@@ -15,8 +15,8 @@ const cen=pts=>{let x=0,z=0;for(const p of pts){x+=p[0];z+=p[1];}return [x/pts.l
 // Voies des attractions voisines (OSM.others) : un tronçon qui suit une voie de garage du site (au moins la moitié de ses points à moins de 1,5 m, ESTIMÉ) EST cette voie
 // (Zeus : voie de maintenance OSM 938337765 / 938337766) : il n'est pas redessiné en gris par-dessus le garage et ses trains (issue #43, propriétaire 20/11).
 const onYard=P=>vrai('surVoieDeGarage',P.p||P); // couche du type
-const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],pier:[],exc:[],str:[]},trees=[],FOOT=[],PLACES=[],otherP=(OSM.others||[]).filter(p=>!onYard(p)).map(p=>mkPath(p));
-const addFoot=(paths,pts)=>{LY.foot.push(...paths);LY.footP.push(...pts);}; // LY.foot[i] et ses points LY.footP[i] (largeur OSM, footGroups)
+const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],pier:[],exc:[],str:[]},trees=[],FOOT=[],PLACES=[];
+const addFoot=(paths,pts,rk)=>{paths.forEach((q,i)=>{q.rk=rk||0;q.pts=pts[i];});LY.foot.push(...paths);LY.footP.push(...pts);}; // LY.foot[i] et ses points LY.footP[i] (largeur OSM, footGroups) ; rk : rang (ordre vertical commun)
 let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2D; // COV/COVP : chemins couverts OSM (passages sous la gare…), redessinés quand le toit s'efface
 (function scenery(){
   const ROOFS=['#a9553f','#b0694a','#9d6350','#8a8f96','#b9ab93','#7f8a8f','#a35f47'],seen=new Set();
@@ -51,19 +51,20 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     for(const g of SEGS)add(g.P);add((QS.link||[]).concat([ENTRY0]));
     for(const q of [].concat(...appel('pointsAbri')))SHP.push(q);} // quais (couche du type)
   OSM.feats.forEach((f,i)=>{
-    const k=f.k,c=f.c&&f.p.length>3,p=mkPath(f.p,c);if(c&&f.h)for(const h of f.h)p.addPath(mkPath(h,true)); // anneaux intérieurs (lac dans une place…) : orientation opposée, trou
+    const k=f.k,c=f.c&&f.p.length>3,p=mkPath(f.p,c);if(c&&f.h)for(const h of f.h)p.addPath(mkPath(h,true));
+    p.rk=rangOf(lvOf(f));p.pts=f.p;p.cl=c; // rang (layer / level > 0, ordre vertical commun : rangOf, carte.js), tracé et fermeture : surfaces de rang > 0 (UPS, plus bas) // anneaux intérieurs (lac dans une place…) : orientation opposée, trou
     if(f.n&&!seen.has(f.n)&&!(SITE.hideNames||[]).includes(f.n)&&!k.startsWith('highway')){seen.add(f.n);const m=cen(f.p);PLACES.push([f.n.replace(/ \(\d+\)/,''),m[0],m[1]]);}
     if(k==='natural=water'||k==='landuse=reservoir'){if(c){LY.water.push(p);WATERPTS.push(f.p);}}
     else if(k.startsWith('waterway'))(c?LY.water:LY.canal).push(p);
     else if(k==='landuse=grass'||k==='landuse=meadow'){if(c)LY.lawn.push(p);}
-    else if(k==='landuse=forest'||k==='natural=wood'||k==='natural=scrub'){if(c)LY.forest.push({p,pts:f.p});}
+    else if(k==='landuse=forest'||k==='natural=wood'||k==='natural=scrub'){if(c)LY.forest.push({p,pts:f.p,rk:p.rk,cl:1});}
     else if(k==='landuse=construction'||k==='natural=bare_rock'){if(c)LY.dirt.push(p);}
     else if(k==='amenity=parking'){if(c)LY.asph.push(p);}
     else if(k==='man_made=pier')LY.pier.push(p);
     else if(k==='man_made=structure'){if(c)LY.str.push({p,pts:f.p,lv:lvOf(f),m:tagOf(f,'material')});} // structure sous / sur un rail mobile (issue #68) : drawStruct
     else if(k==='man_made=excavation'){if(c)LY.exc.push({p,lv:lvOf(f),m:tagOf(f,'material')});} // tranchée (issue #68) : drawExc
     else if(k==='highway=footway'||k==='highway=pedestrian'||k==='highway=steps'){
-      if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br)addFoot(c?[p]:cutStairs(f.p).map(q=>mkPath(q)),c?[f.p]:cutStairs(f.p)); // escaliers (drawSteps) et passerelles (drawBridge) dessinés à part // f.in : chemin fondu dans une zone piétonne (non dessiné, les promeneurs le suivent encore)
+      if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br)addFoot(c?[p]:cutStairs(f.p).map(q=>mkPath(q)),c?[f.p]:cutStairs(f.p),p.rk); // escaliers (drawSteps) et passerelles (drawBridge) dessinés à part // f.in : chemin fondu dans une zone piétonne (non dessiné, les promeneurs le suivent encore)
       if(k==='highway=footway'&&!c&&!(SITE.noStroll||[]).some(q=>Math.hypot(f.p[0][0]-q[0],f.p[0][1]-q[1])<1.5))stroll(f.p);}
     else if(k==='highway=service'||k==='highway=unclassified'||k==='highway=track')LY.road.push(p);
     else if(k==='barrier=hedge'||k==='natural=tree_row')LY.hedge.push(p);
@@ -113,7 +114,8 @@ const OSMW=(OSM.widths||[]).map(([w,P])=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(
 const FOOT_MARGE=.4; // ESTIMÉ : le sable déborde de 0,4 m la width OSM (ne pas dépasser l'ouvrage) ; sans width OSM, FOOT_W
 // Allées groupées par largeur de sable (calcul paresseux au premier dessin, osmWAt étant défini après le remplissage de LY.foot ; mis en cache) : [[largeur, Path2D réunie]].
 let FOOT_G=null;
-const footGroups=()=>{if(FOOT_G)return FOOT_G;const g=new Map;LY.foot.forEach((p,i)=>{let w=0;const P=LY.footP[i]||[];if(OSMW.length)for(const r of P){const v=osmWAt(r[0],r[1]);if(v)w=w?Math.min(w,v):v;}const k=w?+(w+FOOT_MARGE).toFixed(2):FOOT_W;if(!g.has(k))g.set(k,new Path2D);g.get(k).addPath(p);});return FOOT_G=[...g];};
+const footW=P=>{let w=0;if(OSMW.length)for(const r of P||[]){const v=osmWAt(r[0],r[1]);if(v)w=w?Math.min(w,v):v;}return w?+(w+FOOT_MARGE).toFixed(2):FOOT_W;}; // largeur dessinée d'une allée
+const footGroups=()=>{if(FOOT_G)return FOOT_G;const g=new Map;LY.foot.forEach((p,i)=>{if(p.up)return;const k=footW(LY.footP[i]);if(!g.has(k))g.set(k,new Path2D);g.get(k).addPath(p);});return FOOT_G=[...g];}; // allées restées dans la passe au sol (p.up : UPS)
 const osmWAt=(x,z)=>{let w=0;for(const o of OSMW)if(x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<.35)w=w?Math.min(w,o.w):o.w;return w;};
 function stairWidths(S){
   for(const o of STAIRS){const on=S.filter(q=>q.x>o.x0&&q.x<o.x1&&q.z>o.z0&&q.z<o.z1&&dPl(q.x,q.z,o.p)<.3),qw=on.length?Math.min(...on.map(q=>q.w)):0;
@@ -195,7 +197,8 @@ const offL=(P,d)=>P.map((q,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(P.length
 const dPoly=dPl; // engine/queue.js
 // passerelle empruntée par la file : tablier à la largeur dessinée de la file (propriétaire, lot 4 : ouvrages = largeur du chemin qu'ils prolongent), garde-corps compris
 const BRIDGES=BRIDGE_DEF.map(b=>{const on=QWS.filter(q=>dPl(q.x,q.z,b.P)<.3);if(on.length)b.w=Math.max(1,Math.min(...on.map(q=>q.w)));const {P,w,h,ty}=b;
-  return {P,w,h,deck:mkPath(P),rl:mkPath(offL(P,w/2)),rr:mkPath(offL(P,-w/2)),over:ty>=0&&h>ty};}); // hauteur : BRIDGE_DEF (engine/queue.js)
+  const rk=rangOf(lvOf(b.f)),rt=fournit('rangMinSous',null,P,false,w/2+2); // rang de la passerelle et de la voie franchie (ordre vertical commun) : le rang décide, la hauteur départage à rang égal
+  return {P,w,h,rk,deck:mkPath(P),rl:mkPath(offL(P,w/2)),rr:mkPath(offL(P,-w/2)),over:ty>=0&&h>ty||rt!=null&&rk>rt};}); // hauteur : BRIDGE_DEF (engine/queue.js)
 const COVF=OSM.feats.filter(f=>f.cv).map(f=>f.p);
 // Couloirs couverts (propriétaire, 2026-11-16, lot 4 : jonctions continues) : sol de la même teinte que le chemin extérieur (la file : pierre, à sa largeur dessinée),
 // murs seulement sur les côtés (bouts coupés droit, pas de trait en travers de la jonction), assombrissement progressif sur 1,2 m depuis chaque bout.
@@ -537,29 +540,56 @@ function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
   else{ctx.lineWidth=3.4;ctx.strokeStyle='rgba(255,255,255,.2)';ctx.stroke(b.lit);ctx.strokeStyle='rgba(0,0,0,.24)';ctx.stroke(b.dark);}
   ctx.restore();ctx.strokeStyle='rgba(40,25,20,.6)';lw(.25,.8);ctx.stroke(b.p);
 }
+/* ══ Ordre vertical commun (propriétaire 27/11 « seul compte qui est au-dessus de qui », 1/12 « layer sert juste à savoir les positions verticales » ; docs/ref/decor.md) ══
+   Rang = rangOf(lvOf(f)) (carte.js). Lignes au sol de rang > 0 (allées, canaux, routes, haies) : retirées des passes au sol et redessinées après elles, rang par rang, dans le
+   même ordre de passes (UPS, e.up). Toute surface de rang > 0 (ligne ou zone) qui recouvre une voie (circuit, garage : rangMinSous du type) ou une voie voisine de rang inférieur
+   entre dans la liste triée de la voie (u.it : rang, h = -1e9, au-dessus de tout ce qui est de rang inférieur, sous la voie de même rang), ses visiteurs redessinés dessus.
+   Zone fermée de rang > 0 sans voie dessous (zone piétonne, pelouse, eau…) : passe d'avant, rang ignoré entre zones au sol (choix laissé au propriétaire, 1/12).
+   Voies voisines (OSM.others, niveau OSM.othersLv, absent = 0) : groupées par rang ; un groupe dont le rang est inférieur à celui d'un objet trié entre dans la liste triée, sinon
+   il reste dessiné après la voie et les personnes du quai (place d'avant). Calculé une fois ; sans tag, rien ne change. */
+const UPC=['footA','lawn','forest','dirt','asph','water','canal','pier','road','foot','hedge'], // ordre des passes au sol (inchangé)
+  UPD={canal:2.5,road:2.6,foot:FOOT_W/2,hedge:.65,pier:.5}; // demi-largeur d'une ligne pour le recouvrement (dessin : 5 m, 5,2 m, FOOT_W, 1,3 m)
+const OTH=(OSM.others||[]).map((P,i)=>({P:P.p||P,r:rangOf(Array.isArray(OSM.othersLv)?OSM.othersLv[i]:null)})).filter(o=>!onYard(o.P));
+const OTHG=[...new Set(OTH.map(o=>o.r))].sort((a,b)=>a-b).map(r=>({r,ps:OTH.filter(o=>o.r===r).map(o=>mkPath(o.P))}));
+const drawOthers=ps=>{ctx.strokeStyle='#3d4148';ctx.lineWidth=1.5;for(const p of ps)ctx.stroke(p);ctx.strokeStyle='#9299a3';ctx.lineWidth=.8;for(const p of ps)ctx.stroke(p);};
+const SURF={footA:p=>{ctx.fillStyle=TEX.sand;ctx.fill(p);},lawn:p=>{ctx.fillStyle=TEX.lawn;ctx.fill(p);},forest:f=>{ctx.fillStyle=TEX.wood;ctx.fill(f.p);},dirt:p=>{ctx.fillStyle=TEX.dirt;ctx.fill(p);},
+  asph:p=>{ctx.fillStyle=TEX.asph;ctx.fill(p);},water:p=>{ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;ctx.stroke(p);ctx.fill(p);},canal:p=>{ctx.strokeStyle=TEX.water;ctx.lineWidth=5;ctx.stroke(p);},
+  pier:p=>{ctx.fillStyle='#9a7b55';ctx.fill(p);},road:p=>{ctx.strokeStyle='#6f7176';ctx.lineWidth=5.2;ctx.stroke(p);ctx.strokeStyle=TEX.asph;ctx.lineWidth=4.4;ctx.stroke(p);},
+  foot:p=>{const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap='round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');ctx.stroke(p);ctx.restore();}else ctx.stroke(p);ctx.strokeStyle=TEX.sand;ctx.lineWidth=w;ctx.stroke(p);},
+  hedge:p=>{ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;ctx.stroke(p);}};
+const UPS=(()=>{const U=[],dn=P=>{const o=[];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};
+  for(const c of UPC)for(const e of LY[c]){if(!(e.rk>0))continue;const P=e.pts||[],cl=e.cl&&P.length>3,d=UPD[c]||0,lo=fournit('rangMinSous',null,P,cl,d);
+    const on=Q=>dn(Q).some(q=>cl?pipXZ(P,q[0],q[1]):dPl(q[0],q[1],P)<d+.8);
+    const it=lo!=null&&lo<e.rk||OTH.some(o=>o.r<e.rk&&on(o.P));
+    if(!it&&e.cl)continue; // zone fermée (zone piétonne, pelouse, bois, eau…) sans voie dessous : passe d'avant, rang ignoré entre surfaces au sol (choix réservé au propriétaire, journal 1/12)
+    e.up=1;U.push({c,e,r:e.rk,it});}
+  return U;})(),UPR=[...new Set(UPS.filter(u=>!u.it).map(u=>u.r))].sort((a,b)=>a-b);
+const pplOn=(P,hw)=>{for(const v of G.queue)if(dPoly(v.x,v.z,P)<hw)person(v.x,v.z,v.ci,v.ph,v.mv,0,v.hd);for(const k of G.walkers)if(dPoly(k.x,k.z,P)<hw)person(k.x,k.z,k.ci,k.ph,true);
+  for(const p of strollers)if(dPoly(p.x,p.z,P)<hw)person(p.x,p.z,p.ci,p.ph,G.speed>0);}; // visiteurs d'une allée de rang > 0 dessinée dans la liste triée
 function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : application à chaud, issue #45)
   hideA=lerp(hideA,G.hideSt?0:1,Math.min(1,dt*5));if(hideA<.004)hideA=0;
   const s=cam.s,x0=cam.x-VW/2/s,x1=cam.x+VW/2/s,z0=cam.z-VH/2/s,z1=cam.z+VH/2/s,vis=(a,b,c,d)=>a<x1&&b>x0&&c<z1&&d>z0,dry=1-wet*.8,D={s,dt,dry,vis}; // D : passé aux dessins du type (appel('dessin', étape, D))
   ctx.setTransform(DPR*s,0,0,DPR*s,DPR*(VW/2-cam.x*s),DPR*(VH/2-cam.z*s));
   ctx.lineCap='round';ctx.lineJoin='round';
   ctx.fillStyle=TEX.grass;ctx.fillRect(x0,z0,x1-x0,z1-z0);
-  ctx.fillStyle=TEX.sand;for(const p of LY.footA)ctx.fill(p); // zones piétonnes (sous les pelouses, eaux et bois cartographiés)
-  ctx.fillStyle=TEX.lawn;for(const p of LY.lawn)ctx.fill(p);
-  ctx.fillStyle=TEX.wood;for(const f of LY.forest)ctx.fill(f.p);
-  ctx.fillStyle=TEX.dirt;for(const p of LY.dirt)ctx.fill(p);
-  ctx.fillStyle=TEX.asph;for(const p of LY.asph)ctx.fill(p);
-  ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;for(const p of LY.water){ctx.stroke(p);ctx.fill(p);}
-  ctx.strokeStyle=TEX.water;ctx.lineWidth=5;for(const p of LY.canal)ctx.stroke(p);
-  ctx.fillStyle='#9a7b55';for(const p of LY.pier)ctx.fill(p);
+  ctx.fillStyle=TEX.sand;for(const p of LY.footA)if(!p.up)ctx.fill(p); // zones piétonnes (sous les pelouses, eaux et bois cartographiés)
+  ctx.fillStyle=TEX.lawn;for(const p of LY.lawn)if(!p.up)ctx.fill(p);
+  ctx.fillStyle=TEX.wood;for(const f of LY.forest)if(!f.up)ctx.fill(f.p);
+  ctx.fillStyle=TEX.dirt;for(const p of LY.dirt)if(!p.up)ctx.fill(p);
+  ctx.fillStyle=TEX.asph;for(const p of LY.asph)if(!p.up)ctx.fill(p);
+  ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;for(const p of LY.water)if(!p.up){ctx.stroke(p);ctx.fill(p);}
+  ctx.strokeStyle=TEX.water;ctx.lineWidth=5;for(const p of LY.canal)if(!p.up)ctx.stroke(p);
+  ctx.fillStyle='#9a7b55';for(const p of LY.pier)if(!p.up)ctx.fill(p);
   drawExc(); // tranchées OSM : ouvertes dans le sol (eau, pelouses), sous la voie et les chemins
   drawFloors(); // sol des remises OSM qui abritent une voie hors circuit (b.fl) : sous les rails, visible toit effacé
   appel('dessin','sol',D); // sol propre au type (terre battue sous une charpente en bois…)
   for(const o of LY.str)if(!strAbove(o))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail, au-dessus du sol propre au type (une structure remplace le sol)
-  ctx.strokeStyle='#6f7176';ctx.lineWidth=5.2;for(const p of LY.road)ctx.stroke(p);ctx.strokeStyle=TEX.asph;ctx.lineWidth=4.4;for(const p of LY.road)ctx.stroke(p);
+  ctx.strokeStyle='#6f7176';ctx.lineWidth=5.2;for(const p of LY.road)if(!p.up)ctx.stroke(p);ctx.strokeStyle=TEX.asph;ctx.lineWidth=4.4;for(const p of LY.road)if(!p.up)ctx.stroke(p);
   // bordures des allées et de la file : seulement hors des zones piétonnes (propriétaire, lot 4 : pas de trait noir à la jonction allée / zone piétonne)
   const pedClip=()=>{if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');return true;}return false;};
   {const k=pedClip();ctx.strokeStyle='#a89a78';for(const[w,p]of footGroups()){ctx.lineWidth=w+.6;ctx.stroke(p);}if(k)ctx.restore();}ctx.strokeStyle=TEX.sand;for(const[w,p]of footGroups()){ctx.lineWidth=w;ctx.stroke(p);}
-  ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;for(const p of LY.hedge)ctx.stroke(p);
+  ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;for(const p of LY.hedge)if(!p.up)ctx.stroke(p);
+  for(const r of UPR)for(const u of UPS)if(u.r===r&&!u.it)SURF[u.c](u.e); // surfaces au sol de rang > 0 : au-dessus de celles de rang inférieur (ordre vertical commun)
   // file d'attente (allée réelle, barrières des deux côtés)
   ctx.lineCap='round';{const k=pedClip();ctx.strokeStyle=LK.rail.edge;for(const [w,P] of QWP){ctx.lineWidth=w+LK.rail.ew;ctx.stroke(P);}if(k)ctx.restore();}for(const [w,P,id] of QWP){ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;ctx.stroke(P);} // largeur adaptée (QWP), sol du chemin OSM (GAME.look.ways) sinon sol des allées
   if(QRAILP.length)railDraw(QRAIL,QRAILP,1.2,1); // barrières entre allées collées : ombre, main courante, poteaux (matériau GAME.look.rail, issue #45)
@@ -603,10 +633,14 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   // voie + trains, triés par hauteur
   const items=[];
   appel('objets',items,dt,vis); // voie, trains, tunnels, passerelles… (couche du type : {h, …}, dessinés par dessinObjet)
-  for(const o of LY.str)if(strAbove(o))items.push({h:STRUCT_H+o.lv,stc:o}); // structures OSM au-dessus (strAbove) du rail et des trains
-  for(const r of ROCKS)items.push({h:r.h,rock:r});for(const b of BRIDGES)items.push({h:b.h,br:b});
-  items.sort((a,b)=>a.h-b.h);
+  for(const o of LY.str)if(strAbove(o))items.push({h:STRUCT_H+o.lv,r:rangOf(o.lv),stc:o}); // structures OSM au-dessus (strAbove) du rail et des trains
+  for(const r of ROCKS)items.push({h:r.h,rock:r});for(const b of BRIDGES)items.push({h:b.h,r:b.rk,br:b});
+  for(const u of UPS)if(u.it)items.push({h:-1e9,r:u.r,up:u}); // surface de rang > 0 sur une voie de rang inférieur
+  const mxR=items.reduce((m,o)=>Math.max(m,o.r||0),0);for(const g of OTHG)if(g.r<mxR)items.push({h:1e9,r:g.r,oth:g}); // voies voisines sous un objet de rang supérieur
+  items.sort(parRang); // ordre vertical commun : rang, puis hauteur à rang égal (tri stable : sans rang, ordre d'avant)
   for(const o of items){
+    if(o.up){ctx.save();SURF[o.up.c](o.up.e);ctx.restore();if(o.up.c==='foot')pplOn(o.up.e.pts,(o.up.e.fw||FOOT_W)/2+.2);continue;}
+    if(o.oth){drawOthers(o.oth.ps);continue;}
     if(o.rock){drawRock(o.rock);continue;}
     if(o.stc){drawStruct(o.stc);continue;}
     if(o.br){drawBridge(o.br);continue;}
@@ -614,7 +648,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   }
   const pplLate=roofA<.5;if(!pplLate)appel('dessin','quai',D); // personnes du quai : au-dessus de la voie et des trains, sous le toit affiché
   // voies des attractions voisines
-  if(otherP.length){ctx.strokeStyle='#3d4148';ctx.lineWidth=1.5;for(const p of otherP)ctx.stroke(p);ctx.strokeStyle='#9299a3';ctx.lineWidth=.8;for(const p of otherP)ctx.stroke(p);}
+  for(const g of OTHG)if(g.r>=mxR)drawOthers(g.ps); // place d'avant (au-dessus de tout objet trié de rang inférieur ou égal)
   // arbres
   {const vt=trees.filter(t=>vis(t.x-t.r*1.3,t.x+t.r*1.3,t.z-t.r*1.3,t.z+t.r*1.3)),lobes=(k,off)=>{ctx.beginPath();for(const t of vt)for(const l of t.l){const r=l[2]*t.r*k,x=t.x+l[0]*t.r+off*l[2]*t.r,z=t.z+l[1]*t.r+off*l[2]*t.r;ctx.moveTo(x+r,z);ctx.arc(x,z,r,0,7);}ctx.fill();};
     ctx.fillStyle=TEX.canopy;lobes(1,0);ctx.fillStyle='rgba(8,22,10,.3)';lobes(.62,.3);ctx.fillStyle='rgba(120,140,84,.3)';lobes(.6,-.32);

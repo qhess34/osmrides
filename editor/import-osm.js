@@ -133,7 +133,7 @@
     ['decor', 'Sol, végétation, rochers, arbres et points nommés'],
     ['tags', 'Attributs de traçabilité OSM (OSM.attrs : rôle, version) hors objets des autres catégories']];
   const catOfFeat = k => /^building/.test(k) ? 'batiments' : /^highway=/.test(k) ? 'chemins' : /^(natural=water|waterway=|water=)/.test(k) ? 'eau' : /^(man_made=|railway=)/.test(k) ? 'structures' : 'decor';
-  const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', levels: 'circuit', yardLv: 'circuit', others: 'circuit', deco: 'circuit',
+  const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', levels: 'circuit', yardLv: 'circuit', others: 'circuit', othersLv: 'circuit', deco: 'circuit',
     polys: 'batiments', ctl: 'batiments', paths: 'chemins', stairs: 'chemins', widths: 'chemins', doors: 'chemins', barriers: 'chemins', trees: 'decor', pois: 'decor', attrs: 'tags' };
   const SRCCAT = { track: 'circuit', others: 'circuit', paths: 'chemins', polys: 'batiments', trees: 'decor' };
   const TKEYS = ['height', 'min_height', 'building:levels', 'roof:shape', 'roof:orientation', 'roof:height', 'roof:angle', 'roof:colour', 'roof:direction', 'roof:levels', 'roof:material', 'layer', 'level', 'material', 'tunnel:material', 'floor:material', 'surface'];
@@ -394,7 +394,7 @@
     }
     for (const m of DECO) drop.add(m);
     const KEYS = ['building', 'highway', 'natural', 'landuse', 'leisure', 'water', 'waterway', 'barrier', 'amenity', 'tourism', 'man_made', 'railway'];
-    const feats = [], others = [], others_src = [];
+    const feats = [], others = [], others_src = [], others_lv = [];
     const area = P => fsum(P.map((q, i) => q[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * q[1])) / 2;
     const inside = (pt, P) => { let c = false, j = P.length - 1; for (let i = 0; i < P.length; i++) { if ((P[i][1] > pt[1]) !== (P[j][1] > pt[1]) && pt[0] < (P[j][0] - P[i][0]) * (pt[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; j = i; } return c; };
     const PED_AREA = ['footway', 'pedestrian', 'path', 'steps', 'living_street', 'cycleway']; // area:highway piéton ; service et autres : pas de zone piétonne
@@ -424,7 +424,7 @@
     for (const [wid, w] of WAY) {
       const t = tags(w), n_ = nds(w); if (!Object.keys(t).length || !n_.length) continue;
       const pp = n_.map(i => xy(i, 1));
-      if (t.roller_coaster) { if (!spec.base && !track.includes(wid) && !drop.has(wid) && pp.some(inb)) { others.push(pp); others_src.push(['w' + wid, BigInt(w.v)]); } continue; }
+      if (t.roller_coaster) { if (!spec.base && !track.includes(wid) && !drop.has(wid) && pp.some(inb)) { others.push(pp); others_src.push(['w' + wid, BigInt(w.v)]); others_lv.push(lvOfWay(t)); } continue; }
       if (drop.has(wid) && !(SPATHS.has(wid) && t.highway && (iscov(t) || (t.bridge != null && t.bridge !== 'no')))) continue;
       add(t, pp, n_[0] === n_[n_.length - 1], null, ['w' + wid, BigInt(w.v)]);
     }
@@ -492,6 +492,8 @@
     if (widths.length) res.widths = widths; if (steps.length) res.stairs = steps; if (doors.length) res.doors = doors; if (barriers.length) res.barriers = barriers;
     if (C && C.tunnels.length) res.tunnels = C.tunnels; if (C && C.inversions.length) res.inversions = C.inversions;
     res.feats = feats; res.others = others;
+    // niveau OSM des voies voisines (layer sinon level, non nul ; null sans niveau) -> OSM.othersLv, parallèle à OSM.others (ordre vertical commun, docs/ref/decor.md) ; absent si aucune n'en a. Nouveauté du portage JS, non comparée à make_site.py
+    if (!opt.sansNouveaux && others_lv.some(v => v !== null)) res.othersLv = others_lv.map(v => v === null ? null : Number.isInteger(v) ? BigInt(v) : v);
     res.paths = {}; for (const k of Object.keys(paths)) { try { res.paths[k] = chain_pts(paths[k]); } catch (e) { if (!(e instanceof Missing || e instanceof Stop)) throw e; skipped.paths[k] = true; warn('chemin « ' + k + ' » de la fiche non importé : ' + e.message); } }
     // niveau OSM des voies hors circuit (garage, aiguillage, rails mobiles, maintenance : clés garage, switch, moving, garA/garB, gar1…n de la fiche) -> OSM.yardLv (layer sinon level, max, entier ; absent sans niveau). Nouveauté du portage JS, non comparée à make_site.py
     if (!opt.sansNouveaux) { let yl = null; for (const k of Object.keys(paths)) if (/^(garage|switch|moving|gar[AB]|gar\d+)$/.test(k)) for (const m of pathIds(paths[k])) { const w = WAY.get(m); if (!w) continue; const v = lvOfWay(tags(w)); if (v !== null && (yl === null || v > yl)) yl = v; } if (yl !== null) res.yardLv = BigInt(Math.trunc(yl)); }
@@ -626,6 +628,7 @@
       out.circuit.changes.push('~ tracé : ' + (O.cps || []).length + ' → ' + (N.cps || []).length + ' points de contrôle' + (mv.length ? ' ; repères déplacés : ' + mv.join(', ') : '')); }
     const LBL = { tunnels: 'tunnels de la voie', inversions: 'inversions', elements: 'éléments de la voie', stations: 'gares', ele: 'profil de hauteur', levels: 'niveaux de la voie' };
     for (const k of ['tunnels', 'inversions', 'elements', 'stations', 'ele', 'levels']) if (S(O[k]) !== S(N[k])) out.circuit.changes.push('~ ' + LBL[k] + ' modifiés : ' + (O[k] ? (Array.isArray(O[k]) ? O[k].length + ' entrée(s)' : 'présents') : 'absents') + ' → ' + (N[k] ? (Array.isArray(N[k]) ? N[k].length + ' entrée(s)' : 'présents') : 'absents'));
+    if (S(O.othersLv) !== S(N.othersLv)) { const f = L => L ? L.map(v => v == null ? '—' : String(v)).join(', ') : '—'; out.circuit.changes.push('~ Niveaux des voies voisines : ' + f(O.othersLv) + ' → ' + f(N.othersLv)); }
     if (S(O.yardLv) !== S(N.yardLv)) out.circuit.changes.push('~ Niveau des voies de garage : ' + (O.yardLv == null ? '—' : O.yardLv) + ' → ' + (N.yardLv == null ? '—' : N.yardLv));
     return out;
   }
