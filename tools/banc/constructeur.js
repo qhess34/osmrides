@@ -12,6 +12,7 @@
      quaiCourt    gare taguée station de 4 m, plus courte que le train de 6 m, quai commençant à 1 m de st0 (arrêt au-delà de st1)
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
      toits        un bâtiment OSM par valeur de roof:shape (id w10…, rangée au sud du circuit : 13 formes, quadruple_saltbox et valeur inconnue = plat) et quelques combinaisons de tags (orientation, direction, matériau, couleur)
+     structureBois  une structure man_made=structure en bois, level 0 (id w40)
      tunnelVoie   [[s0, s1]] : OSM.tunnels (tunnel de voie sans galerie) recoupé par les polygones de tunnelPoly
      tunnelPoly   liste de tags (objets) : un polygone man_made=tunnel de 4 m sur le lift par élément, tags fusionnés (layer, material, tunnel:material), sans tunnel de voie (ids w20…)
      structure    structure man_made=structure (acier, niveaux -1 et 1) sous le rail mobile
@@ -71,6 +72,7 @@ function construire(opt) {
   if (o.tranchee) { OSM.feats.push({ k: 'man_made=excavation', n: null, c: 1, p: rect(18, 24, 30, 32), id: 'w3', v: 1, t: { man_made: 'excavation', level: '-2', material: 'concrete' } }); OSM.levels = [[120, 150, -1]]; }
   if (o.structure) for (const [i, lv] of [-1, 1].entries()) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(-3 + i * 6, 12 + i * 6, 3 + i * 6, 18 + i * 6), id: 'w' + (4 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: String(lv) } });
   if (o.structureNiveaux) { [[12, 30, 20, 34], [10, 0, 18, 6], [12, -39, 20, -33]].forEach((r, i) => OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(...r), id: 'w' + (31 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: '1' } })); OSM.levels = [[66, 92, 2], [178, 195, 1]]; } // lift s ~66-93 (x 6-34), retour sur D s ~175-196
+  if (o.structureBois) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(30, 8, 38, 14), id: 'w40', v: 1, t: { man_made: 'structure', material: 'wood', level: '0' } });
   if (o.tunnelPoly) o.tunnelPoly.forEach((tg, i) => OSM.feats.push({ k: 'man_made=tunnel', n: null, c: 1, p: rect(7 + i * 5.5, 28, 11 + i * 5.5, 36), id: 'w' + (20 + i), v: 1, t: Object.assign({ man_made: 'tunnel' }, tg) }));
   if (o.remise) {
     [[2, 12, 9, 22], [-38, 36, -30, 44], [-30, -34, -18, -26]].forEach((r, i) => OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(...r), id: 'w' + (40 + i), v: 1, t: { building: 'yes', height: '5' } }));
