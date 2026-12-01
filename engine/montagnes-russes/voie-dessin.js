@@ -196,6 +196,7 @@ extension({nom:'montagnes-russes',
   // niveau dominant de la voie sous un polygone (structure man_made=structure, decor.js) : voie échantillonnée tous les ~1 m, niveau OSM du tronçon (lvAt, sans niveau = 0), majorité des points dans l'emprise ; null si aucune voie
   niveauVoieSous(pts){const k=Math.max(1,Math.round(1/DS)),c=new Map();let n=0;for(let i=0;i<N;i+=k){const q=TR[i].p;if(!pipXZ(pts,q.x,q.z))continue;const v=lvAt(i*DS)||0;c.set(v,(c.get(v)||0)+1);n++;}
     if(!n)return null;let b=0,bn=-1;for(const [v,m] of c)if(m>bn){bn=m;b=v;}return b;},
+  voiesHorsCircuit:()=>LANES.map(l=>(l.path||[]).map(q=>[q.x,q.z])).concat((OSM.deco||[]).map(d=>d.p||d)), // voies de garage et décoratives immobiles (sol de remise, decor.js)
   sousVoie:p=>ROOFB.some(r=>r.p===p), // bâtiment survolé par la voie (ROOFB)
   pointsAbri(){const PQ=Object.assign({load:7.9,exit:0},SITE.plat),out=[];for(const B of BAYS)for(const l of [PQ.load/2,PQ.load-.3,-PQ.exit/2])if(l)out.push([B.x+B.rx*l,B.z+B.rz*l]);return out;}, // quais : un toit au-dessus est un abri
   presDeLaVoie(x,z,r){for(let i=0;i<N;i+=6){const p=TR[i].p;if((p.x-x)**2+(p.z-z)**2<r*r)return true;}for(const ln of LANES)for(let i=0;i<ln.path.length;i+=4){const p=ln.path[i];if((p.x-x)**2+(p.z-z)**2<(r+1.5)**2)return true;}return Math.hypot(x-SW0.x-SW0.tx*4.5,z-SW0.z-SW0.tz*4.5)<10+r;}, // pas d'arbre

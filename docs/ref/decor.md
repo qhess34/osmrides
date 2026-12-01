@@ -40,6 +40,10 @@ Format d'import (à produire par `tools/make_site.py` des jeux) : chaque objet d
 - zones `railway=platform` (quai de la gare, `quai.md`) : dans `OSM.feats` (`k`, `c`, `p`), `t` facultatif.
 - les anciennes clés restent lues : `f.bh` (hauteur), `f.lv` (niveau < 0 d'un chemin).
 
+## Sol des remises (voies hors circuit dans un bâtiment, propriétaire 1/12)
+
+Un bâtiment OSM (hors gare, hors `building=roof`) dont l'emprise contient des points d'une voie hors circuit a une dalle sous les rails : c'est le fait que la voie soit DANS le bâtiment qui matérialise le sol (rails mobiles sur `man_made=structure` : inchangés ; voie hors bâtiment : pas de sol). Voies prises en compte : garage (`LANES`), voies décoratives `OSM.deco`, voisines `OSM.others` non confondues avec le garage ; le noyau les demande au type par le crochet `voiesHorsCircuit()` (listes de `[x, z]`, `voie-dessin.js`) et teste chaque bâtiment une fois à la construction (`hasOffLine`, `b.fl`). Dessin : `drawFloors`, passe « sol » après les structures, avant la voie ; visible quand le toit s'efface (le bâtiment devient effaçable, `b.yd`). Couleur : `floor:material` puis `surface` du bâtiment (table des matières des toits, `f.t`, clés transportées par l'import de l'éditeur ; jeu à réimporter), sinon béton gris `#8b8c88` ESTIMÉ.
+
 ## Toits lus dans OSM
 
 Toit d'un bâtiment OSM : `roofGeom` (`engine/noyau/carte.js`, calculé une fois à la construction du calque : pans, arêtes) et `drawPans` (`decor.js`, pans éclairés selon leur normale et leur pente, lumière du nord-ouest ; faîtage, arêtiers et ruptures de pente en trait clair). Géométrie sur le rectangle d'emprise minimal du polygone, dessin découpé par le polygone. Clé absente : repli ci-dessous ; ce qui est ESTIMÉ ne sert qu'à l'ombrage.
