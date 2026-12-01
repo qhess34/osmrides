@@ -7,6 +7,9 @@ const TRO=Object.assign({lo:[150,156,164],hi:[198,204,210],edge:'#4a4f57',deck:'
 // Coaster acier assis à rails tubulaires (SITE.kind 'steel') : deux rails tubulaires de roulement reliés par des entretoises, supports tubulaires en
 // A au-dessus de 1,5 m (jambes écartées avec la hauteur), train posé sur la voie. Couleurs par SITE.track = {spine, rail, support}.
 const TKC=Object.assign(STL?{spine:'#a88a2e',rail:'#c9a83c',support:'#8c3a2b'}:{spine:'#4a5d72',rail:'#2e3640',support:'#8c8577'},SITE.track),SUPW=2.3,WOODY=!BOB&&!INV&&!STL;
+// Gabarit réel d'une montagne russe en bois (propriétaire 1/12, valeurs réelles, pas ESTIMÉES) : travée 3 m, lit des rails (traverses) 1,4 m, écartement des rails 1 m.
+// Tout ce qui en dépend (traverses, rails, garde-corps, ombre, voies de garage et pont transbordeur, qui passent par strip) le dérive ; steel, inverted et bob ont leurs constantes propres.
+const WOOD_GAUGE=1.0,WOOD_BED=1.4,WOOD_DECK=3.0;
 // tronçons du circuit en tunnel (OSM.tunnels, tunnels ESTIMÉS de SITE.tunnels). Tunnel sous un rocher (propriétaire, Trace du Hourra, 2026-11-16, lot 4 : les deux niveaux
 // de voie passent DANS le rocher) : prolongé jusqu'aux bords du rocher (le tronçon OSM tagué tunnel peut être plus court que la traversée), portails au bord de la roche.
 // Une voie sans aucun tunnel dans un rocher passe PAR-DESSUS (supports posés sur le rocher) : cas gardé pour un rocher OSM traversé sans tag tunnel.
@@ -37,7 +40,7 @@ const TLIST=(function(){const CF=SITE.tunnels||[],cfO=CF.filter(c=>!c.s&&!c.poly
   for(const p of P)L.push({r:rockExt(p.r),cf:Object.assign({dflt:p.dflt||(p.lay>0?'roof':'ground')},p.cf,CF.find(c=>c.poly===p.id)),poly:p.poly,mat:p.mat,nm:[0,0]});
   return L;})();
 const TUNS=TLIST.map(t=>t.r),inTunS=s=>TUNS.some(t=>s>=t[0]-1&&s<=t[1]+1);
-const chunkH=new Float32Array(N+1),chunks=[],dirtP=new Path2D,wid=h=>BOB?1.5:INV?SUPW:h>ST_Y+.6?1.6+h*.2:1.85,DECKW=BOB?2.3:INV?1.05:STL?1.5:3.1;
+const chunkH=new Float32Array(N+1),chunks=[],dirtP=new Path2D,wid=h=>BOB?1.5:INV?SUPW:h>ST_Y+.6?1.6+h*.2:1.85,DECKW=BOB?2.3:INV?1.05:STL?1.5:WOOD_DECK;
 // Bâtiment survolé par la voie (propriétaire, issue #14 : Au Dolmen Gourmand sous le lift de la Trace du Hourra) : quand la voie passe au-dessus de son emprise
 // plus haut que lui partout (hauteur OSM `height`, sinon `building:levels` × 3 m, f.bh de tools/make_site.py ; sinon 7 m ESTIMÉ, 4 m un auvent, 12 m un hôtel),
 // il est dessiné SOUS la voie, ses supports, les passerelles de service et les trains (drawWorld), l'ombre de la voie et des trains tombe sur son toit et les
@@ -101,7 +104,7 @@ function strip(sm){
     if(ROCKP.length&&q.i%4===0&&i<n-1&&sm.trk&&!inTunS(q.i*DS)&&ROCKP.some(P=>pipXZ(P,q.x,q.z))){ // voie qui passe AU-DESSUS d'un rocher : traverse et deux poteaux posés sur le rocher, dessinés avec le tronçon
       const w=(INV?SUPW:BOB?1.25:wid(q.y)*.7)+.15;o.rp=o.rp||new Path2D;o.str.moveTo(q.x-q.nx*w,q.z-q.nz*w);o.str.lineTo(q.x+q.nx*w,q.z+q.nz*w);
       for(const e of [-1,1])o.rp.rect(q.x+q.nx*w*e-.22,q.z+q.nz*w*e-.22,.44,.44);}
-    if(WOODY&&q.i%2===1){o.ties.moveTo(q.x-q.nx*.9,q.z-q.nz*.9);o.ties.lineTo(q.x+q.nx*.9,q.z+q.nz*.9);}
+    if(WOODY&&q.i%2===1){o.ties.moveTo(q.x-q.nx*WOOD_BED/2,q.z-q.nz*WOOD_BED/2);o.ties.lineTo(q.x+q.nx*WOOD_BED/2,q.z+q.nz*WOOD_BED/2);}
     if(STL){if(q.i%3===0){o.ties.moveTo(q.x-q.nx*.62,q.z-q.nz*.62);o.ties.lineTo(q.x+q.nx*.62,q.z+q.nz*.62);} // entretoises entre les deux rails tubulaires
       if(i<n-1&&q.i%10===0&&!sm.dev&&yg(q)>1.5&&poleFree(q.x,q.z,q.y,q.i*DS)){const sp=.55+Math.min(yg(q),40)*.07,gb=SB(q); // support en A : deux jambes qui s'écartent vers le sol, traverse à mi-hauteur
         for(const e of [-1,1]){const bx=q.x+q.nx*sp*e,bz=q.z+q.nz*sp*e;o.str.moveTo(q.x+q.nx*.45*e,q.z+q.nz*.45*e);o.str.lineTo(bx,bz);o.shb.moveTo(bx+gb*SHX,bz+gb*SHZ);o.shb.lineTo(bx+q.y*SHX,bz+q.y*SHZ);}
@@ -120,7 +123,7 @@ function strip(sm){
     else{side(o.rail,-1.02);side(o.rail,1.02);}} // bords de la gouttière
   else if(INV){side(o.rail,-.5);side(o.rail,.5);} // rails de roulement de part et d'autre de la poutre caisson
   else if(STL){side(o.rail,-.62);side(o.rail,.62);} // deux rails tubulaires
-  else{side(o.rail,-.6);side(o.rail,.6);side(o.hand,-1.5,0,1);side(o.hand,1.5,0,1);side(o.str,-1,wid,1);side(o.str,1,wid,1);} // bois : garde-corps et longerons interrompus dans la gare et sur les quais (NORAIL, issue #23)
+  else{side(o.rail,-WOOD_GAUGE/2);side(o.rail,WOOD_GAUGE/2);side(o.hand,-DECKW/2,0,1);side(o.hand,DECKW/2,0,1);side(o.str,-1,wid,1);side(o.str,1,wid,1);} // bois : garde-corps et longerons interrompus dans la gare et sur les quais (NORAIL, issue #23)
   o.h=hs/n;o.inv=uy/n<0;const k=clamp(o.h/30,0,1); // o.inv : tronçon tête en bas (la poutre passe au-dessus des rails)o.col=BOB?`rgb(${lerp(TRO.lo[0],TRO.hi[0],k)|0},${lerp(TRO.lo[1],TRO.hi[1],k)|0},${lerp(TRO.lo[2],TRO.hi[2],k)|0})`:`rgb(${lerp(172,198,k)|0},${lerp(146,170,k)|0},${lerp(104,124,k)|0})`;
   return o;
 }

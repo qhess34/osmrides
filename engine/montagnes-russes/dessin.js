@@ -473,6 +473,7 @@ extension({nom:'montagnes-russes',
     }else{
       ctx.strokeStyle='#6e6a63';lw(.16,.7);ctx.stroke(o.str);
       ctx.strokeStyle=o.col;ctx.lineWidth=DECKW;ctx.stroke(o.deck);
+      ctx.strokeStyle='rgba(70,50,30,.32)';ctx.lineWidth=WOOD_BED;ctx.stroke(o.deck); // lit des rails (1,4 m)
       if(s>2){ctx.strokeStyle='#5a4028';lw(.24,.5);ctx.stroke(o.ties);}
       ctx.strokeStyle='#e6cfa0';lw(.12,.5);ctx.stroke(o.hand);
       ctx.strokeStyle='#2b2b30';lw(.17,.9);ctx.stroke(o.rail);

@@ -5,6 +5,7 @@
    (page : banc.html?site=<dossier>/site.js). Repères : x est, z sud, mètres ; le train circule dans le sens des z croissants le long de la gare (x = 0).
    Options (toutes facultatives, fausses par défaut) :
      inverse      coaster inversé (SITE.kind 'inverted' : train suspendu sous la voie)
+     bois         montagne russe en bois (SITE.kind 'wood', train de 1,4 m) : gabarit réel, travée 3 m, lit 1,4 m, rails à 1 m
      passerelle   passerelles de service du lift (SITE.catwalks, plancher galvanisé sous la voie d'un coaster inversé)
      toit         toit de gare : bâtiment OSM building=roof de l'emprise de la gare, forme et couleur dans ses tags (f.t)
      quai         zone railway=platform le long de la voie (quai lu dans OSM, de 3 m et 4 m de part et d'autre de l'axe)
@@ -85,8 +86,8 @@ function construire(opt) {
       OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(x, z, x + 16, z + 10), id: 'w' + (10 + i), v: 1, t: Object.assign({ building: 'yes', height: '6' }, t) }); });
   }
   const site = {
-    id: 'banc', title: 'Banc d\'essai', kind: o.inverse ? 'inverted' : 'steel', trackName: 'Voie', goal: 100,
-    car: { len: 1.5, n: o.wagons, seats: 2 },
+    id: 'banc', title: 'Banc d\'essai', kind: o.inverse ? 'inverted' : o.bois ? 'wood' : 'steel', trackName: 'Voie', goal: 100,
+    car: Object.assign({ len: 1.5, n: o.wagons, seats: 2 }, o.bois ? { w: 1.4 } : {}),
     trains: Array.from({ length: o.trains }, (_, i) => ({ name: 'Train ' + (i + 1), col: '#3a5a8a', col2: '#d0d4da', wear: 20 })),
     stopBack: .5, dropAfter: 20, phys: { roll: .08, drag: .001, vmin: 3 },
     stationPoly: 'POLY', stationAt: [0, -7, 8], stationRoofCol: '#a89a7c', fade: [[0, -7, 8]],
