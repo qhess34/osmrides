@@ -20,11 +20,11 @@ const TUN=(function(){
       const hw=w+.45,c=[f.x-ox*.4,f.z-oz*.4]; // tête : dalle de béton de 0,8 m, moitié dedans
       heads.moveTo(c[0]+f.nx*hw+f.tx*.4,c[1]+f.nz*hw+f.tz*.4);heads.lineTo(c[0]-f.nx*hw+f.tx*.4,c[1]-f.nz*hw+f.tz*.4);heads.lineTo(c[0]-f.nx*hw-f.tx*.4,c[1]-f.nz*hw-f.tz*.4);heads.lineTo(c[0]+f.nx*hw-f.tx*.4,c[1]+f.nz*hw-f.tz*.4);heads.closePath();
       mouth.push({x:f.x,z:f.z,ox,oz,nx:f.nx,nz:f.nz});}
-    const hs=[];for(let i=i0-2;i<=i1+2;i++)hs.push(chunkH[((i%N)+N)%N]);
+    const hs=[],rs=[];for(let i=i0-2;i<=i1+2;i++){hs.push(chunkH[((i%N)+N)%N]);if(i>=i0&&i<=i1)rs.push(chunkR[((i%N)+N)%N]);}
     const ridge=new Path2D;for(let i=i0;i<=i1;i++){const f=fr(i);i>i0?ridge.lineTo(f.x,f.z):ridge.moveTo(f.x,f.z);}
     const P=poly&&mkPath(poly,true); // polygone man_made=tunnel : emprise et couverture du tunnel
     const mc=matOf(mat); // matière OSM de la galerie (table commune ROOF_MAT) ; absente ou inconnue : gris neutre ESTIMÉ (#77746c, celui de la galerie d'avant), sans texture béton
-    return {a:r[0],b:r[1],under,w,poly:!!P,mat:mat||null,col:mc||'#77746c',conc:/^(concrete|cement|reinforced_concrete)$/.test(String(mat||'').split(';')[0].trim().toLowerCase()),cover:P||band(i0,i1,w+.3),core:P||band(i0,i1,w-.2),walls,heads,mouth,ridge,h:Math.max(...hs)+.01};
+    return {a:r[0],b:r[1],under,w,poly:!!P,mat:mat||null,col:mc||'#77746c',conc:/^(concrete|cement|reinforced_concrete)$/.test(String(mat||'').split(';')[0].trim().toLowerCase()),cover:P||band(i0,i1,w+.3),core:P||band(i0,i1,w-.2),walls,heads,mouth,ridge,h:Math.max(...hs)+.01,r:Math.max(0,...rs)}; // r : rang de tri, le plus haut des tronçons qu'il couvre (ordre vertical commun)
   });
 })();
 const inTun=s=>{for(const t of TUN)if(s>=t.a-CAR/2&&s<=t.b+CAR/2)return true;return false;};
@@ -102,7 +102,7 @@ const CATW=(function(){
     if(!zn.lift||zn.foot){ // tour d'escalier : extrémité la plus dégagée (frein), ou pied du lift resté en hauteur
       const ends=zn.lift?[[i0,1]]:[[i0,1],[i1,-1]];let tb=null;
       for(const [ie,dir] of ends){const f=fr(ie),h=el(f);if(h<EL)continue;const nf=Math.max(1,Math.ceil(h/2)),run=nf>1?3.2:Math.max(1.2,h*1.6),TL=run+(nf>1?1.8:.9),TWd=nf>1?2*W+.1:W;
-        const d0=ed(f.s)+.1,o={x:f.x,z:f.z,y:f.y,h,ux:f.tx*dir,uz:f.tz*dir,nx:f.nx*sd,nz:f.nz*sd,d0,TL,TW:TWd,nf,run};
+        const d0=ed(f.s)+.1,o={x:f.x,z:f.z,y:f.y,h,r:chunkR[((ie%N)+N)%N],ux:f.tx*dir,uz:f.tz*dir,nx:f.nx*sd,nz:f.nz*sd,d0,TL,TW:TWd,nf,run};
         let p=0;for(let u=0;u<=TL;u+=1)for(const v of [d0,d0+TWd])p+=pen(o.x+o.ux*u+o.nx*v,o.z+o.uz*u+o.nz*v,f.y,f.s,.3);if(!tb||p<tb.p)tb=Object.assign(o,{p});}
       if(tb)towers.push(tb);}}
   // géométrie dessinée : morceaux de 8 points (alignés sur les tronçons de voie, même hauteur de tri)
@@ -114,7 +114,7 @@ const CATW=(function(){
             if(!FL&&Math.floor(m/6)>Math.floor((m-.2)/6)&&m>1)ld.push(c);tr.push([c[0]-f.nx*WW/2,c[1]-f.nz*WW/2,c[0]+f.nx*WW/2,c[1]+f.nz*WW/2,m]);}}}}
       if(P.length<2)continue;let ys=0;for(let i=a;i<=b;i++)ys+=fr(i).y;
       const yw=Math.max(0,ys/(b-a+1)-(FL?HANG:0)); // plancher sous la voie : trié à sa hauteur réelle (sous la poutre et le train suspendu, dessinés après), sinon à la hauteur de la voie
-      w.segs.push({h:FL?yw-.01:chunkH[((Math.floor((a+b)/2)%N)+N)%N]-.01,y:yw,w:WW,fl:FL,c:mkPath(P),o:mkPath(Q),n:mkPath(R),Q,Rn:R,tr,ld,nx:fr(a).nx*w.sd,nz:fr(a).nz*w.sd});}
+      w.segs.push({h:FL?yw-.01:chunkH[((Math.floor((a+b)/2)%N)+N)%N]-.01,r:chunkR[((Math.floor((a+b)/2)%N)+N)%N],y:yw,w:WW,fl:FL,c:mkPath(P),o:mkPath(Q),n:mkPath(R),Q,Rn:R,tr,ld,nx:fr(a).nx*w.sd,nz:fr(a).nz*w.sd});}
     const s=w.segs[w.segs.length-1];if(w.lift&&s){const f=fr(w.i1),c=at(f,w.sd,md(f.s));s.top=[c[0],c[1],f.tx,f.tz,f.nx*w.sd,f.nz*w.sd];}} // palier au sommet
   for(const t of towers){const c=(u,v)=>[t.x+t.ux*u+t.nx*v,t.z+t.uz*u+t.nz*v],v0=t.d0-W/2-.1,v1=t.d0+t.TW;
     t.poly=[c(-.2,v0),c(t.TL,v0),c(t.TL,v1),c(-.2,v1)];t.fl=[];const L0=t.nf>1?.9:0; // palier haut (jonction avec la passerelle), volées, palier bas
@@ -432,17 +432,18 @@ extension({nom:'montagnes-russes',
   objets(items,dt,vis){ // voie + trains, triés par hauteur avec les rochers et passerelles du noyau
   for(const o of chunks)if(vis(o.x0,o.x1,o.z0,o.z1)&&!devHide(o))items.push(o);
   brakeState(dt);
-  const hI=s=>chunkH[Math.floor((((s%L)+L)%L)/DS)%N];
+  const hI=s=>chunkH[Math.floor((((s%L)+L)%L)/DS)%N],rI=s=>chunkR[Math.floor((((s%L)+L)%L)/DS)%N];
   for(const t of trains){const ex=t.st==='run'&&zoneOf(t.s)==='course'&&t.v>9;t.arms=lerp(t.arms,ex?1:0,Math.min(1,dt*4));
     const cs=t.st==='run'?t.s:t.st==='station'?S_ST:null;
-    for(let k=0;k<NCARS;k++){let h=INV?ST_Y-1.5:ST_Y+.05; // garage : au niveau des voies ; coaster inversé (issue #16, OzIris) : wagon suspendu SOUS la poutre des voies et du rail du pont, comme sur le circuit
+    for(let k=0;k<NCARS;k++){let h=INV?ST_Y-1.5:ST_Y+.05,r=RK_YD; // r : rang de tri du wagon = celui des tronçons qu'il recouvre (le plus haut ; suspendu : le plus bas), voies hors circuit : RK_YD // garage : au niveau des voies ; coaster inversé (issue #16, OzIris) : wagon suspendu SOUS la poutre des voies et du rail du pont, comme sur le circuit
       if(cs!==null){const sc=cs-(k+.5)*CAR,hs=[hI(sc-CAR/2),hI(sc),hI(sc+CAR/2)],up=t.st==='run'&&frameAt(sc,_cf).U.y<0;
         // le wagon est dessiné APRÈS tous les tronçons qu'il recouvre (le plus haut des trois + 5 cm) : jamais recouvert par sa propre voie, ses freins, sa chaîne ;
         // suspendu (coaster inversé) : AVANT sa voie ; tête en bas (looping, vrille) : après, avec ses rails redessinés par-dessus (drawCar)
-        h=inTun(((sc%L)+L)%L)?-99:INV&&!up?Math.min(...hs)-1.5:Math.max(...hs)+.05;}
-      items.push({h,t,k});}}
-  for(const u of TUN)items.push({h:u.h,tun:u});
-  for(const w of CATW.walks)for(const g of w.segs)items.push({h:g.h,cw:g});for(const t of CATW.towers)items.push({h:t.y-.02,tw:t});if(LIP)items.push({h:ST_Y+.02,lip:1});
+        h=inTun(((sc%L)+L)%L)?-99:INV&&!up?Math.min(...hs)-1.5:Math.max(...hs)+.05;
+        const rs=[rI(sc-CAR/2),rI(sc),rI(sc+CAR/2)];r=INV&&!up?Math.min(...rs):Math.max(...rs);}
+      items.push({h,r,t,k});}}
+  for(const u of TUN)items.push({h:u.h,r:u.r,tun:u});
+  for(const w of CATW.walks)for(const g of w.segs)items.push({h:g.h,r:g.r,cw:g});for(const t of CATW.towers)items.push({h:t.y-.02,r:t.r,tw:t});if(LIP)items.push({h:ST_Y+.02,r:rkAt(S_ST),lip:1});
   },
   dessinObjet(o,s){
     if(o.tun){drawTunnel(o.tun);return true;}

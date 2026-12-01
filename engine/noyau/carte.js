@@ -84,6 +84,10 @@ const tagOf=(f,k)=>f&&f.t&&f.t[k]!=null&&f.t[k]!==''?String(f.t[k]):null;
 const numOf=(f,k)=>{const v=parseFloat(tagOf(f,k));return isFinite(v)?v:null;}; // « 8 », « 8 m », « 8.5 » -> nombre
 // niveau OSM relatif d'un objet (ordre vertical, issue #68) : layer, sinon level (« -1;0 » : le plus bas), sinon f.lv (ancien format), sinon null (inconnu)
 const lvOf=f=>{for(const k of ['layer','level']){const v=tagOf(f,k);if(v!=null){const n=Math.min(...v.split(';').map(parseFloat).filter(isFinite));if(isFinite(n))return n;}}return f&&typeof f.lv==='number'?f.lv:null;};
+// Ordre vertical commun (propriétaire 27/11 et 1/12 : « layer sert juste à savoir les positions verticales », docs/ref/decor.md) : rang = niveau OSM > 0, sinon 0
+// (sans tag, ou niveau négatif : les niveaux négatifs gardent leur dessin propre, PROF_AFF, couloirs couverts). Les objets triés (voie, trains, structures, passerelles, voies voisines…)
+// portent {r, h} : tri par rang, puis par h à rang égal (ordre d'avant) ; aucune hauteur n'est déduite du rang.
+const rangOf=v=>typeof v==='number'&&v>0?v:0,parRang=(a,b)=>(a.r||0)-(b.r||0)||a.h-b.h;
 // hauteur d'un bâtiment (m) : OSM (height, building:levels × 3 m ; f.t, sinon f.bh de tools/make_site.py), sinon par type ESTIMÉE
 const BLD_H=(k,f)=>numOf(f,'height')||(numOf(f,'building:levels')||0)*3||f&&f.bh||(k==='building=roof'?4:k==='building=hotel'?12:7);
 // couleur OSM (roof:colour, colour) : #rgb / #rrggbb tels quels, sinon nom courant ramené à une teinte sourde ; valeur multiple (« white;red ») : la première ; inconnue : null

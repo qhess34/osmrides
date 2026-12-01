@@ -20,6 +20,9 @@
      structureGarage  n  une structure acier de niveau n (id w34, x 3-8, z 10-16) sur la voie de garage (x 5, z 8-24)
   yardLv       n  OSM.yardLv = n : niveau OSM des voies hors circuit (garage, rails mobiles)
   structureNiveaux  trois structures acier level=1 : s1 sous le lift dont le tronçon est de niveau 2 (ids w31), s2 sans voie dessous (w32), s3 sous le retour de niveau 1 (w33) ; OSM.levels les deux tronçons
+     rangs        ordre vertical commun (layer / level) : lift B de niveau 1 (haut), retour D de niveau 2 (bas) ; allée w70 layer 2 en travers du lift ; canal w71 layer 1 croisé par
+                  une allée w72 layer 2 et une allée w73 sans niveau (loin de la voie) ; voies voisines OSM.others : une layer 1 en travers du lift, une sans niveau en travers du retour (OSM.othersLv [1, null])
+     rangsSansTags  même géométrie que rangs, sans aucun niveau (ni OSM.levels, ni layer, ni OSM.othersLv) : rendu d'avant
      remise       trois bâtiments OSM building=yes : w40 sur la voie de garage (x 2-9, z 12-22), w41 sans aucune voie (loin au nord-ouest, x -38 à -30), w42 sur une voie décorative OSM.deco immobile (x -30 à -18) ; w43 : voie décorative hors de tout bâtiment
      (garage)     toujours déclaré (le moteur exige SITE.yard) : aiguillage coulissant et une voie
      railsS       aiguillage à deux groupes de rails (yard.rails, osmrides#72) : tronçon droit du circuit seul (en ligne / retiré) et tronçon en S seul (retiré, attente, voie 1)
@@ -86,6 +89,13 @@ function construire(opt) {
     [[2, 12, 9, 22], [-38, 36, -30, 44], [-30, -34, -18, -26]].forEach((r, i) => OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(...r), id: 'w' + (40 + i), v: 1, t: { building: 'yes', height: '5' } }));
     OSM.deco.push({ p: [[-28, -30], [-20, -30]] }, { p: [[-28, -20], [-18, -20]] });
   }
+  if (o.rangs || o.rangsSansTags) { const t = v => o.rangs ? { layer: String(v) } : {};
+    OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[20, 24], [20, 40]], id: 'w70', v: 1, t: Object.assign({ highway: 'footway' }, t(2)) },
+      { k: 'waterway=canal', n: null, c: 0, p: [[-44, 50], [-16, 50]], id: 'w71', v: 1, t: Object.assign({ waterway: 'canal' }, t(1)) },
+      { k: 'highway=footway', n: null, c: 0, p: [[-36, 44], [-36, 56]], id: 'w72', v: 1, t: Object.assign({ highway: 'footway' }, t(2)) },
+      { k: 'highway=footway', n: null, c: 0, p: [[-24, 44], [-24, 56]], id: 'w73', v: 1, t: { highway: 'footway' } });
+    OSM.others.push([[12, 24], [12, 40]], [[30, -42], [30, -30]]);
+    if (o.rangs) { OSM.levels = [[66, 92, 1], [178, 195, 2]]; OSM.othersLv = [1, null]; } } // lift s ~66-93 (4 -> 12 m), retour sur D s ~175-196 (4 m)
   if (o.tunnelVoie) OSM.tunnels = o.tunnelVoie;
   if (o.toits) { // rangée de bâtiments 16 x 10 m au sud du circuit, un par roof:shape ; ids w10, w11… dans l'ordre de TOITS
     const TOITS = ['flat', 'skillion', 'gabled', 'half-hipped', 'hipped', 'pyramidal', 'gambrel', 'mansard', 'saltbox', 'dome', 'round', 'onion', 'cone', 'quadruple_saltbox', 'bogus']

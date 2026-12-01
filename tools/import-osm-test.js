@@ -48,6 +48,12 @@ ok(O.paths.queue.length === 2 && O.doors.length === 1 && O.trees.length === 1 &&
   const R = I.build(E, JSON.stringify(F)).res, R0 = I.build(E, FICHE).res, RS = I.build(E, JSON.stringify(F), { sansNouveaux: true }).res;
   ok(R.yardLv === 2n && /"yardLv":2[,}]/.test(I.text(R)) && R0.yardLv === undefined && RS.yardLv === undefined, 'OSM.yardLv : max des layer / level des voies de garage de la fiche (2) ; absent sans voie ni niveau');
   const d = I.summary(I.text(R0), R); ok(JSON.stringify(d).includes('Niveau des voies de garage : — → 2'), 'diff lisible : Niveau des voies de garage : — → 2'); }
+// OSM.othersLv : niveau des voies voisines (roller_coaster hors circuit), parallèle à OSM.others ; absent si aucune n'a de niveau ; diff en une ligne
+{ const E = extrait(), N = (id, x, z) => E.elements.push(Object.assign({ type: 'node', id }, ll(x, z))); N(4101, 10, 20); N(4102, 30, 20); N(4103, 20, 25); N(4104, 40, 20); N(4105, 60, 20); N(4106, 50, 25); // deux petites boucles (voies voisines fermées)
+  E.elements.push({ type: 'way', id: 410, version: 1, nodes: [4101, 4102, 4103, 4101], tags: { roller_coaster: 'track', layer: '1' } }, { type: 'way', id: 411, version: 1, nodes: [4104, 4105, 4106, 4104], tags: { roller_coaster: 'track' } });
+  const R = I.build(E, FICHE).res, RS = I.build(E, FICHE, { sansNouveaux: true }).res, R0 = I.build(extrait(), FICHE).res;
+  ok(R.others.length === 2 && JSON.stringify(R.othersLv.map(v => v === null ? null : Number(v))) === '[1,null]' && /"othersLv":\[1,null\]/.test(I.text(R)) && RS.othersLv === undefined && R0.othersLv === undefined, 'OSM.othersLv : niveau des voies voisines ([1, null]) ; absent sans niveau ou --sans-nouveaux');
+  const old = I.text(Object.assign({}, R, { othersLv: undefined })), d = I.summary(old, R); ok(JSON.stringify(d).includes('Niveaux des voies voisines : — → 1, —'), 'diff lisible : Niveaux des voies voisines : — → 1, —'); }
 // area:highway : seules les valeurs piétonnes donnent une zone piétonne ; service (aire de service) n'est importé en rien (1/12)
 { const E = extrait(), N = (id, x, z) => E.elements.push(Object.assign({ type: 'node', id }, ll(x, z)));
   for (const [i, v] of ['service', 'footway'].entries()) { const b = 3000 + i * 10; N(b + 1, 60, 30 + i * 12); N(b + 2, 70, 30 + i * 12); N(b + 3, 70, 38 + i * 12); N(b + 4, 60, 38 + i * 12);

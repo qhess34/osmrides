@@ -65,6 +65,18 @@ Non pris en charge : `roof:ridge`, `roof:edge`, `quadruple_saltbox`, `roof:slope
 - gare : couleur `GAME.look.roof` > `roof:colour` OSM (`OSM.attrs` ou `f.t`) > `SITE.stationRoofCol` ; forme OSM > `SITE.draw.stationRoof` (ancien dessin d'un jeu, gardé seulement si OSM ne donne aucune `roof:shape`). Le toit est le polygone OSM tel quel (`quai.md`).
 - jamais de toit hors d'un bâtiment ou abri OSM (`AGENTS.md`).
 
+## Ordre vertical commun (propriétaire 27/11 et 1/12 : « layer sert juste à savoir les positions verticales »)
+
+Règle unique, pour tout objet OSM qui porte un niveau : rang = `layer`, sinon `level` (plus basse des valeurs multiples), sinon 0 (`lvOf`, `rangOf` : `engine/noyau/carte.js`) ; **un objet de rang plus élevé est dessiné au-dessus d'un objet de rang plus bas ; à rang égal, l'ordre d'avant** ; aucune hauteur n'est déduite du rang. Les niveaux négatifs gardent leur dessin propre (rang 0 : `PROF_AFF`, couloirs couverts, tranchées). Sans aucun niveau, le rendu est identique à avant (séquence de dessin comparée, micro-test `rangs`).
+
+- liste triée de la voie (`items`, `parRang` : rang puis `h`) : tronçons du circuit (`OSM.levels`) et leurs trains (rang des tronçons recouverts), tunnels, passerelles de service, voies hors circuit (`OSM.yardLv`), structures au-dessus (`level`), passerelles `f.br` (`layer` de la passerelle ; visiteurs redessinés dessus si elle passe au-dessus de la voie par le rang ou par la hauteur), rochers (rang 0) ;
+- voies voisines `OSM.others` (niveau `OSM.othersLv`, `import-osm.md`) : groupées par rang ; groupe de rang inférieur à un objet trié : dans la liste triée, sinon place d'avant (après la voie et les personnes du quai) ;
+- lignes au sol de rang > 0 (allées, canaux, routes, haies) : retirées des passes au sol et redessinées après elles, rang par rang, sous la file et les personnes ; toute surface de rang > 0 (ligne ou zone) qui recouvre une voie ou une voie voisine de rang inférieur entre dans la liste triée (au-dessus de tout le rang inférieur, sous la voie de même rang), visiteurs redessinés sur une allée ;
+- bâtiments : un bâtiment de rang inférieur à la voie qui le survole est dessiné sous elle (« Bâtiment survolé »), de rang supérieur au-dessus ; à rang égal, comparaison des hauteurs d'avant (`ROOFB`) ;
+- calcul une fois à la construction (`UPS`, `OTHG`, `rangMinSous` du type), aucun coût de dessin notable.
+
+Non couvert (choix laissé au propriétaire ou hors périmètre) : zones fermées de rang > 0 sans voie dessous (zone piétonne, pelouse, eau…) entre elles : passe d'avant, rang ignoré (OzIris r6263886 `layer=1` recouvrirait ses pelouses et bois) ; bâtiments contre allées et canaux (toits toujours dessinés après) ; escaliers (`OSM.stairs` sans niveau) ; voies `railway=narrow_gauge|miniature` des `feats` : non dessinées par le moteur.
+
 ## Tranchées et niveaux (`man_made=excavation`, issue #68)
 
 Polygone fermé `man_made=excavation` (`LY.exc`, `drawExc`) : tranchée ouverte dans les surfaces au sol qu'elle perce (eau, pelouses, sable), dessinée après elles et sous la voie, les chemins, les passerelles et les couvertures (niveaux supérieurs) ; fond en béton (`material=concrete|cement`) sinon en terre, murs ombrés, chaperon clair. Niveau lu (`lvOf`) ; ordre de la voie : `voie.md` (« Ordre vertical »).
