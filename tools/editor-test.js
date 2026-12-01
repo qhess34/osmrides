@@ -429,7 +429,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           ok(await pj(`ED.prof.set(${iTop},${sTop},${hTop - 4})`), 'hauteurs : point déplacé (saisie)'); await rdy();
           ok(Math.abs((await pj(`ED.draft().profile[${iTop}][1]`)) - (hTop - 4)) < .01 && Math.abs((await pj(`ED.E('PROF.h(${sTop})')`)) - (hTop - 4)) < .05, `hauteurs : point le plus haut abaissé de 4 m, appliqué au jeu (max ${hb.toFixed(1)} -> ${(await pj(`ED.E('Math.max(...Array.from({length:Math.floor(L)},(_,i)=>hAt(i)))')`)).toFixed(1)} m)`);
           ok(Math.abs((await pj(`ED.E('hAt((TAG.st0+TAG.st1)/2)')`)) - hSt0) < .01, 'hauteurs : gare toujours à sa hauteur');
-          const lift1 = await pj(`ED.E('TAG.lift1')`), dd = await pj(`ED.E('(()=>{const a=TAG.lift1;let top=-1e9,sTop=a;for(let s=a;s<=a+60&&s<L-5;s+=.5){const h=hAt(s);if(h>top){top=h;sTop=s;}}for(let s=sTop;s<=a+150&&s<L-5;s+=.5)if(hAt(s)<top-1)return +(s-a).toFixed(1);return null;})()')`);
+          const lift1 = await pj(`ED.E('TAG.lift1')`), dd = await pj(`ED.E('(()=>{const a=TAG.lift1;for(let s=a;s<=a+150&&s<L-6;s+=.5)if(hAt(s)-hAt(s+5)>=1)return +(s-a).toFixed(1);return null;})()')`);
           ok(lift1 == null || dd === await pj(`ED.E('DEDUIT.dropAfter')`), `hauteurs : dropAfter déduit du profil effectif (${dd} m)`);
           // point ajouté (clic) sur la courbe, hors zones figées et des autres points
           const fixes = await pj(`ED.prof.info().fix`), Pcur = await pj(`ED.draft().profile`);
