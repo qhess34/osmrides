@@ -494,12 +494,12 @@ function strAbove(o){if(o.up===undefined){const v=fournit('niveauVoieSous',null,
 // ESTIMÉ (aucune donnée OSM) : écartement des poutres ~2,4 m, des entretoises ~4,8 m, semelle ~0,28 m ; ajouré : aucun fond, on voit le sol, la voie et les trains entre les profilés (propriétaire 1/12). Géométrie en Path2D calculée à la première image, jamais ensuite ; 3 traits par poutre,
 // lumière du nord-ouest comme les ombres du décor (SHX, SHZ) : semelle claire, âme sombre.
 const IPN_SP=2.4,IPN_CR=4.8,IPN_FL=.28,IPN_MAX=60;
-function ipnGeom(o){const P=o.pts,n=P.length;let best=null;
+function ipnGeom(o,sp=IPN_SP,cr=IPN_CR,mx=IPN_MAX){const P=o.pts,n=P.length;let best=null;
   for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<.01)continue;const ux=(b[0]-a[0])/d,uz=(b[1]-a[1])/d;let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
     for(const q of P){const u=q[0]*ux+q[1]*uz,v=-q[0]*uz+q[1]*ux;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}
     if(!best||(u1-u0)*(v1-v0)<best.A-1e-6)best={A:(u1-u0)*(v1-v0),ux,uz,u0,u1,v0,v1};}
   if(!best)return null;let {ux,uz,u0,u1,v0,v1}=best;if(v1-v0>u1-u0){[ux,uz,u0,u1,v0,v1]=[-uz,ux,v0,v1,-u1,-u0];} // grand axe en u
-  const W=v1-v0,Ln=u1-u0,nb=Math.max(1,Math.min(IPN_MAX,Math.round(W/IPN_SP))),nc=Math.max(1,Math.min(IPN_MAX,Math.round(Ln/IPN_CR))),W_=new Path2D,X_=new Path2D,at=(u,v)=>[u*ux-v*uz,u*uz+v*ux];
+  const W=v1-v0,Ln=u1-u0,nb=Math.max(1,Math.min(mx,Math.round(W/sp))),nc=Math.max(1,Math.min(mx,Math.round(Ln/cr))),W_=new Path2D,X_=new Path2D,at=(u,v)=>[u*ux-v*uz,u*uz+v*ux];
   for(let k=0;k<=nb;k++){const v=v0+W*k/nb,a=at(u0,v),b=at(u1,v);W_.moveTo(a[0],a[1]);W_.lineTo(b[0],b[1]);}
   for(let k=0;k<=nc;k++){const u=u0+Ln*k/nc,a=at(u,v0),b=at(u,v1);X_.moveTo(a[0],a[1]);X_.lineTo(b[0],b[1]);}
   return {W:W_,X:X_};}
@@ -511,8 +511,14 @@ function drawIPN(o){if(o.g===undefined)o.g=ipnGeom(o);const g=o.g;if(!g)return f
   ctx.save();ctx.translate(-.03,-.025);ctx.strokeStyle='#767b82';lw(IPN_FL*.6,.7);ctx.stroke(g.X);ctx.restore();
   ctx.restore();ctx.strokeStyle='#3b3f44';lw(IPN_FL*1.8,1.2);ctx.stroke(o.p); // cadre de contour : profilé
   ctx.save();ctx.translate(-.05,-.04);ctx.strokeStyle='#8b9097';lw(IPN_FL,.9);ctx.stroke(o.p);ctx.restore();return true;}
+// Structure en bois (material=wood) : platelage vu d'en haut, lames dans le grand axe et solives transversales, teinte sourde ; lames ~0,25 m, solives ~1,2 m : ESTIMÉS (aucune donnée OSM).
+function drawWood(o){if(o.gw===undefined)o.gw=ipnGeom(o,.25,1.2,300);const g=o.gw;if(!g)return false;
+  ctx.fillStyle='#6b5a46';ctx.fill(o.p);ctx.save();ctx.clip(o.p);
+  ctx.strokeStyle='#4f4132';lw(.04,.6);ctx.stroke(g.W);ctx.strokeStyle='#7e6a52';lw(.14,.9);ctx.stroke(g.X);
+  ctx.restore();ctx.strokeStyle='#3d3226';lw(.16,1);ctx.stroke(o.p);return true;}
 function drawStruct(o){const st=/^(steel|metal|iron)$/.test(o.m||''),be=/^(concrete|cement|reinforced_concrete)$/.test(o.m||'');
   if(st&&drawIPN(o))return;
+  if(/^wood$/.test(o.m||'')&&drawWood(o))return;
   ctx.fillStyle=st?'#666b71':be?'#9d9a92':'#7d7b75';ctx.fill(o.p);ctx.save();ctx.clip(o.p);ctx.fillStyle=TEX.rows;ctx.globalAlpha=.22;ctx.fill(o.p);ctx.globalAlpha=1;
   ctx.strokeStyle='rgba(255,255,255,.12)';lw(.5,1);ctx.translate(-.2,-.15);ctx.stroke(o.p);ctx.restore();ctx.strokeStyle=st?'#3c4045':'#5e5b55';lw(.12,.6);ctx.stroke(o.p);}
 function drawFloors(){for(const b of LY.bld)if(b.fl){ctx.fillStyle=b.fl;ctx.fill(b.p);ctx.save();ctx.clip(b.p);ctx.globalAlpha=.2;ctx.fillStyle=TEX.rows;ctx.fill(b.p);ctx.restore();ctx.strokeStyle='rgba(45,46,44,.55)';lw(.3,.8);ctx.stroke(b.p);}} // dalle : aplat sourd, texture légère, pied de mur
@@ -541,9 +547,9 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   ctx.strokeStyle=TEX.water;ctx.lineWidth=5;for(const p of LY.canal)ctx.stroke(p);
   ctx.fillStyle='#9a7b55';for(const p of LY.pier)ctx.fill(p);
   drawExc(); // tranchées OSM : ouvertes dans le sol (eau, pelouses), sous la voie et les chemins
-  for(const o of LY.str)if(!strAbove(o))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail
   drawFloors(); // sol des remises OSM qui abritent une voie hors circuit (b.fl) : sous les rails, visible toit effacé
   appel('dessin','sol',D); // sol propre au type (terre battue sous une charpente en bois…)
+  for(const o of LY.str)if(!strAbove(o))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail, au-dessus du sol propre au type (une structure remplace le sol)
   ctx.strokeStyle='#6f7176';ctx.lineWidth=5.2;for(const p of LY.road)ctx.stroke(p);ctx.strokeStyle=TEX.asph;ctx.lineWidth=4.4;for(const p of LY.road)ctx.stroke(p);
   // bordures des allées et de la file : seulement hors des zones piétonnes (propriétaire, lot 4 : pas de trait noir à la jonction allée / zone piétonne)
   const pedClip=()=>{if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');return true;}return false;};

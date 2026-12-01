@@ -25,6 +25,7 @@ Options du constructeur (toutes fausses par défaut) : `remise` (bâtiments w40-
 | `lift` | chaîne du lift : AUTO (démarre à l'approche, rampe de 3 s, s'arrête 4 s après), MANU (marche, arrêt, refus en AUTO), blocage net par panne ou arrêt d'urgence ; taquets dessinés gris / clairs / brique (appels `stroke`), phase `CHAINE.pv` | 3287a2f |
 | `gare` | gare lue dans OSM : quai = zone `railway=platform` (profondeurs lues), toit = bâtiment OSM, arrêt le long du quai plus court que le train, places d'attente jamais superposées, zone d'attente éditée trop courte | f1ed74a |
 | `descente` | `dropAfter` déduit = début de la première descente (première pente soutenue après le lift : 1 m perdu sur 5 m), pas d'un plateau doux (option `plateau`) | |
+| `structure-bois` | structure `man_made=structure` en bois (option `structureBois`) : platelage calculé, dessinée après le sol propre au type, sous le rail | |
 | `toits` | toits OSM (`roofGeom`) : un bâtiment par `roof:shape` (nombre de pans, faîtage, hauteur `roof:height` / `roof:angle` / `roof:levels`, orientation, `roof:direction` du skillion, matériau et couleur), formes inconnues = plat, rendu sans erreur de page ; `CAPTURE=<fichier.jpg>` : une vue des toits | |
 | `tunnel-poly` | polygone `man_made=tunnel` sans tunnel de voie : `ground` par défaut, `roof` si layer > 0, matière (`material`, `tunnel:material`) -> teinte ; option `tunnelPoly` | #68, #63 |
 | `niveaux` | tranchées, voie de niveau -1 (`PROF_AFF`), structures `man_made=structure` lues et dessinées ; rien sans objet OSM | #68 |
