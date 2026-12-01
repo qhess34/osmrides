@@ -56,15 +56,22 @@ const B2 = I.build(extrait({ bouge: true, haut: true }), FICHE), oldO = I.parseD
 const m1 = I.merge(t1, B2, ['batiments']), T1 = I.text(m1), M1 = I.parseData(T1), D = v => I.dumps(v);
 ok(D(M1.cps) === D(oldO.cps) && D(M1.levels) === D(oldO.levels) && D(M1.paths) === D(oldO.paths), 'bâtiments seuls : circuit, niveaux et chemins gardés au caractère près');
 const b2 = M1.feats.find(f => f.id === 'w20');
-ok(D(b2.v) === '2' && D(b2.bh) === '9.0' && !(b2.t && b2.t.height), 'bâtiments seuls : gare mise à jour (version, hauteur), tags f.t non cochés gardés');
+ok(D(b2.v) === '2' && D(b2.bh) === '9.0' && b2.t && b2.t.height === '9', 'bâtiments seuls : gare mise à jour (version, hauteur), ses étiquettes f.t suivent la catégorie');
 ok(D(M1.feats.filter(f => f.id !== 'w20')) === D(oldO.feats.filter(f => f.id !== 'w20')), 'bâtiments seuls : autres objets du décor inchangés');
-const m2 = I.merge(t1, B2, ['batiments', 'tags']), b3 = m2.feats.find(f => f.id === 'w20');
-ok(b3.t && b3.t.height === '9', 'bâtiments + attributs : tags f.t mis à jour');
+const m2 = I.merge(t1, B2, ['structures']), b3 = m2.feats.find(f => f.id === 'w20');
+ok(!(b3.t && b3.t.height) && D(m2.feats.find(f => f.id === 'w20')) === D(oldO.feats.find(f => f.id === 'w20')), 'structures seules : bâtiment gardé au caractère près');
 ok(I.text(I.merge(t1, B2, null)) === I.text(B2.res), 'tout coché : exactement le résultat de l\'import');
 const sm = I.summary(t1, m1);
 ok(sm.batiments.changes.some(c => /w20 .*version 1 → 2/.test(c)) && !sm.circuit.changes.length, 'aperçu : écart de la gare listé, aucun écart de circuit');
 const sm2 = I.summary(t1, B2.res);
 ok(sm2.circuit.changes.some(c => /tracé/.test(c)), 'aperçu tout coché : tracé modifié signalé');
+// changement d'étiquette seul sur une structure (level -> layer) : une ligne lisible, appliquée avec « Structures » seule
+{ const E2 = extrait(); E2.elements.find(e => e.id === 23).tags = { man_made: 'structure', material: 'steel', layer: '1' }; E2.elements.find(e => e.id === 23).version = 2;
+  const E1 = extrait(); E1.elements.find(e => e.id === 23).tags = { man_made: 'structure', material: 'steel', level: '1' };
+  const T0 = I.text(I.build(E1, FICHE).res), B4 = I.build(E2, FICHE), m4 = I.merge(T0, B4, ['structures']), l4 = I.summary(T0, m4), s4 = l4.structures.changes;
+  ok(s4.length === 1 && /Structure en acier w23 : layer : — → 1, level : 1 → —, version 1 → 2/.test(s4[0]) && !s4[0].includes('{') && !l4.tags.changes.length, 'aperçu : une ligne lisible par objet (nature, id, étiquettes, version), sans JSON');
+  const f4 = m4.feats.find(f => f.id === 'w23'); ok(f4.t.layer === '1' && !('level' in f4.t) && f4.v === 2n, 'structures seules : étiquette appliquée');
+  ok(I.text(I.merge(T0, B4, ['batiments'])) === T0, 'structures non cochées : fichier actuel au caractère près'); }
 // circuit ouvert (tronçon supprimé dans OSM)
 const B3 = I.build(extrait({ ouvert: true, haut: true }), FICHE);
 ok(!B3.ok.circuit && B3.warnings.some(w => /absent/.test(w)), 'tronçon de voie supprimé : avertissement, pas d\'arrêt');
