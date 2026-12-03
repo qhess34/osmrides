@@ -53,7 +53,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
   OSM.feats.forEach((f,i)=>{
     const k=f.k,c=f.c&&f.p.length>3,p=mkPath(f.p,c);if(c&&f.h)for(const h of f.h)p.addPath(mkPath(h,true));
     p.rk=rangOf(lvOf(f));p.pts=f.p;p.cl=c; // rang (layer / level > 0, ordre vertical commun : rangOf, carte.js), tracé et fermeture : surfaces de rang > 0 (UPS, plus bas) // anneaux intérieurs (lac dans une place…) : orientation opposée, trou
-    if(f.n&&!seen.has(f.n)&&!(SITE.hideNames||[]).includes(f.n)&&!k.startsWith('highway')){seen.add(f.n);const m=cen(f.p);PLACES.push([f.n.replace(/ \(\d+\)/,''),m[0],m[1]]);}
+    if(f.n&&!seen.has(f.n)&&!k.startsWith('highway')){seen.add(f.n);const m=cen(f.p);PLACES.push([f.n.replace(/ \(\d+\)/,''),m[0],m[1],f.id?'osm:'+f.id:'p'+(PLACES.length+1)]);} // noms OSM : étiquettes par défaut (centroïde), MASQUÉES sur la carte (etiquettes.js)
     if(k==='natural=water'||k==='landuse=reservoir'){if(c){LY.water.push(p);WATERPTS.push(f.p);}}
     else if(k.startsWith('waterway'))(c?LY.water:LY.canal).push(p);
     else if(k==='landuse=grass'||k==='landuse=meadow'){if(c)LY.lawn.push(p);}
@@ -682,7 +682,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   if(bolt&&G.flash>.3){const g=ctx.createRadialGradient(bolt.x,bolt.z,0,bolt.x,bolt.z,30);g.addColorStop(0,`rgba(255,255,220,${G.flash})`);g.addColorStop(1,'rgba(255,255,220,0)');ctx.fillStyle=g;ctx.fillRect(bolt.x-30,bolt.z-30,60,60);
     ctx.strokeStyle=`rgba(255,250,200,${G.flash})`;lw(.5,1.5);ctx.beginPath();for(const b of bolt.br)b.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();}
 }
-const LABELS=typeof SITE.labels==='function'?SITE.labels({tunnel:tunnelC}):SITE.labels;
+const LABELS=typeof SITE.labels==='function'?SITE.labels({tunnel:tunnelC}):SITE.labels; // « Origine » des étiquettes (SITE.labels, facultatif) ; GAME.labels les modifie : etiquettes.js
 function drawOverlay(dt){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   const s=cam.s,X=x=>(x-cam.x)*s+VW/2,Z=z=>(z-cam.z)*s+VH/2,w=G.wx.type;
@@ -691,10 +691,10 @@ function drawOverlay(dt){
   ctx.fillStyle='rgba(255,236,190,.045)';ctx.fillRect(0,0,VW,VH);
   ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(10,16,28,.75)';
   ctx.font='italic 11px system-ui,sans-serif';ctx.fillStyle='#dfe8d2';
-  if(s<9)for(const [t,x,z] of PLACES){ctx.strokeText(t,X(x),Z(z));ctx.fillText(t,X(x),Z(z));}
+  if(s<9)for(const e of etiquettes())if(!e.hide&&e.src==='osm'){ctx.strokeText(e.t,X(e.x),Z(e.z));ctx.fillText(e.t,X(e.x),Z(e.z));}
   ctx.font='600 12px system-ui,sans-serif';ctx.fillStyle='#fff';
   const bq=boothLabelAt();if(bq&&s>9&&s<26){ctx.strokeText('Poste de conduite',X(bq[0]),Z(bq[1]));ctx.fillText('Poste de conduite',X(bq[0]),Z(bq[1]));}
-  if(s<16)for(const [t,x,z] of LABELS){ctx.strokeText(t,X(x),Z(z));ctx.fillText(t,X(x),Z(z));}
+  if(s<16)for(const e of etiquettes())if(!e.hide&&e.src!=='osm'){ctx.strokeText(e.t,X(e.x),Z(e.z));ctx.fillText(e.t,X(e.x),Z(e.z));}
   ctx.font=Math.round(clamp(s*1.3,14,24))+'px serif';
   for(let i=emos.length-1;i>=0;i--){const e=emos[i];e.life-=dt*Math.max(1,G.speed);if(e.life<=0){emos.splice(i,1);continue;}ctx.globalAlpha=Math.min(1,e.life);ctx.fillText(e.ch,X(e.x),Z(e.z)-10-(2.2-e.life)*10);}
   ctx.globalAlpha=1;
