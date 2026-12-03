@@ -29,6 +29,7 @@ const TUN=(function(){
 })();
 const inTun=s=>{for(const t of TUN)if(s>=t.a-CAR/2&&s<=t.b+CAR/2)return true;return false;};
 function drawTunnel(t){
+  if(t.under==='rock'||t.under==='bld')return; // sous un rocher ou un bâtiment OSM : la couverture est le rocher (drawRock) ou le bâtiment ; ni galerie, ni portails, ni ombres d'ouverture (propriétaire 03/12 : la galerie ne s'affiche que hors bâtiment et hors relation)
   const ra=G.roofOff||G.hideSt?roofA:1,wa=t.under==='water';
   ctx.save();
   if(wa){ctx.globalAlpha=.42+.5*ra;ctx.fillStyle=TEX.water;ctx.fill(t.cover);ctx.globalAlpha=ra*.5;ctx.strokeStyle='rgba(190,215,225,.55)';lw(.12,.5);ctx.stroke(t.cover);} // dalle de couverture sous l'eau

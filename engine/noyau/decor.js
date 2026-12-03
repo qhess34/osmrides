@@ -229,12 +229,12 @@ const inCovQ=v=>{const e=v.e;if(!e||!e.C||e.P.length<2)return inCov(v.x,v.z);con
 const COVL=[];for(const P of COV){let acc=1.2;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);for(;acc<=l;acc+=3.5)COVL.push([a[0]+(b[0]-a[0])*acc/l,a[1]+(b[1]-a[1])*acc/l]);acc-=l;}} // plafonniers des couloirs couverts
 // Hauteur ESTIMÉE du rocher : voie en tunnel dessous (OSM.tunnels / SITE.tunnels, prolongés jusqu'aux bords du rocher) la plus haute + 2,2 m ; si une voie SANS tunnel
 // le traverse, elle passe PAR-DESSUS : rocher = voie du dessus la plus basse − 0,9 m (au moins voie du dessous + 1,6 m) ; sans voie : 3 m ; SITE.rocks[k]={h} force.
-const ROCKS=ROCKP.map((P,k)=>{const m=cen(P);let {ty,tu,to}=fournit('hauteurRocher',{ty:-1,tu:-1,to:1e9},P); // voie dans le rocher : plus haute, plus haute en tunnel, plus basse hors tunnel (couche du type)
+const ROCKS=ROCKP.map((P,k)=>{const m=cen(P);let {ty,tu,to,rk}=fournit('hauteurRocher',{ty:-1,tu:-1,to:1e9,rk:0},P); // voie dans le rocher : plus haute, plus haute en tunnel, plus basse hors tunnel (couche du type)
   const cf=(SITE.rocks||[])[k]||{},h=cf.h!=null?cf.h:to<1e9?Math.max(to-.9,tu>=0?tu+1.6:0,1):ty>=0?ty+2.2:3,pa=mkPath(P,true),inset=mkPath(P.map(q=>[m[0]+(q[0]-m[0])*.55,m[1]+(q[1]-m[1])*.55]),true);
   const cov=ty>=0||COVF.some(C=>C.some(q=>pipXZ(P,q[0],q[1])||dPoly(q[0],q[1],P)<1.2)),ports=[];
   for(const C of COVF)for(const [e,f] of [[C[0],C[1]],[C[C.length-1],C[C.length-2]]])if(pipXZ(P,e[0],e[1])||dPoly(e[0],e[1],P.concat([P[0]]))<1.2){const dx=e[0]-f[0],dz=e[1]-f[1],l=Math.hypot(dx,dz)||1;ports.push({x:e[0],z:e[1],ox:dx/l,oz:dz/l});}
   const ridges=new Path2D;P.forEach((q,i)=>{if(i%2)return;ridges.moveTo(q[0],q[1]);ridges.lineTo(m[0]+(q[0]-m[0])*.55,m[1]+(q[1]-m[1])*.55);});
-  return {P,m,h,pa,inset,ridges,cov,ports};});
+  return {P,m,h,pa,inset,ridges,cov,ports,rk:rk||0};});
 function drawRock(r){
   const a=r.cov?.05+.95*hideA:1; // « Masquer la gare » : rocher presque invisible, seul son contour restectx.save();ctx.globalAlpha=a;
   ctx.fillStyle=TEX.rock;ctx.fill(r.pa);ctx.save();ctx.clip(r.pa);
@@ -644,7 +644,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   const items=[];
   appel('objets',items,dt,vis); // voie, trains, tunnels, passerelles… (couche du type : {h, …}, dessinés par dessinObjet)
   for(const o of LY.str)if(strAbove(o))items.push({h:STRUCT_H+o.lv,r:rangOf(o.lv),stc:o}); // structures OSM au-dessus (strAbove) du rail et des trains
-  for(const r of ROCKS)items.push({h:r.h,rock:r});for(const b of BRIDGES)items.push({h:b.h,r:b.rk,br:b});
+  for(const r of ROCKS)items.push({h:r.h,r:r.rk||0,rock:r}); // rang du rocher = rang le plus élevé des voies en tunnel qu'il couvre : il passe au-dessus d'ellesfor(const b of BRIDGES)items.push({h:b.h,r:b.rk,br:b});
   for(const u of UPS)if(u.it)items.push({h:-1e9,r:u.r,up:u}); // surface de rang > 0 sur une voie de rang inférieur
   const mxR=items.reduce((m,o)=>Math.max(m,o.r||0),0);for(const g of OTHG)if(g.r<mxR)items.push({h:1e9,r:g.r,oth:g}); // voies voisines sous un objet de rang supérieur
   items.sort(parRang); // ordre vertical commun : rang, puis hauteur à rang égal (tri stable : sans rang, ordre d'avant)
