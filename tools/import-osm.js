@@ -2,16 +2,27 @@
 'use strict';
 // Import OSM en ligne de commande (docs/ref/import-osm.md) : même calcul que l'éditeur (editor/import-osm.js), sans réseau.
 //   node tools/import-osm.js <extrait.osm|.json>[,<autre>…] <fiche.json> <sortie.data.js> [--actuel=<fichier.data.js>] [--cats=circuit,batiments,…] [--sans-nouveaux] [--log]
+//   node tools/import-osm.js <extrait.osm|.json>[,<autre>…] <sortie.data.js> --site[=<id relation>] [--reponses=<fiche partielle.json>] [--ecrire-fiche=<fiche.json>] [...mêmes options]
+// --site : fiche déduite de la relation type=site de l'extrait (extrait de /relation/<id>/full.json + zone) ; --reponses : clés confirmées par l'utilisateur (profile, tags, keep…), prioritaires ;
+// --ecrire-fiche : écrit la fiche finale (déduite + réponses), à garder dans tools/specs/.
 // --actuel : fichier actuel (réimport sélectif : ce qui n'est pas choisi en est repris tel quel ; aperçu des écarts) ; --cats : catégories (défaut : toutes) ;
 // --sans-nouveaux : sans f.t ni OSM.levels (comparaison avec un fichier de tools/make_site.py) ; --log : journal du calcul.
 const fs = require('fs'), I = require('../editor/import-osm.js');
 const a = process.argv.slice(2), pos = a.filter(x => !x.startsWith('--')), opt = k => (a.find(x => x.startsWith('--' + k + '=')) || '').slice(k.length + 3);
-if (pos.length < 3) { console.error('usage : node tools/import-osm.js <extrait.osm|.json>[,…] <fiche.json> <sortie.data.js> [--actuel=f] [--cats=…] [--sans-nouveaux] [--log]'); process.exit(2); }
+const site = a.find(x => x === '--site' || x.startsWith('--site=')), need = site ? 2 : 3;
+if (pos.length < need) { console.error('usage : node tools/import-osm.js <extrait.osm|.json>[,…] <fiche.json> <sortie.data.js> [--actuel=f] [--cats=…] [--sans-nouveaux] [--log]\n        ou : node tools/import-osm.js <extrait.osm|.json>[,…] <sortie.data.js> --site[=<relation>] [--reponses=f] [--ecrire-fiche=f]'); process.exit(2); }
 const els = I.mergeElements(pos[0].split(',').map(f => fs.readFileSync(f, 'utf8')));
-const B = I.build(els, fs.readFileSync(pos[1], 'utf8'), { sansNouveaux: a.includes('--sans-nouveaux') });
+let fiche = site ? null : fs.readFileSync(pos[1], 'utf8');
+if (site) {
+  let D; try { D = I.deduceSpec(els, { rel: site.includes('=') ? site.split('=')[1] : undefined }); } catch (e) { console.error('fiche non déduite :', e.message); process.exit(1); }
+  for (const n of D.notes) console.log('déduit :', n); for (const t of D.todo) console.log('à confirmer :', t);
+  const sp = I.withAnswers(D.spec, opt('reponses') ? JSON.parse(fs.readFileSync(opt('reponses'), 'utf8')) : null); fiche = JSON.stringify(sp);
+  if (opt('ecrire-fiche')) { fs.writeFileSync(opt('ecrire-fiche'), JSON.stringify(sp, null, 1) + '\n'); console.log('fiche écrite', opt('ecrire-fiche')); }
+}
+const out = site ? pos[1] : pos[2], B = I.build(els, fiche, { sansNouveaux: a.includes('--sans-nouveaux') });
 const cur = opt('actuel') ? fs.readFileSync(opt('actuel'), 'utf8') : null, cats = opt('cats') ? opt('cats').split(',') : null;
 const res = I.merge(cur, B, cats), t = I.text(res);
 if (a.includes('--log')) console.log(B.log.join('\n'));
 for (const w of B.warnings) console.log('ATTENTION', w);
 if (cur) for (const [c, s] of Object.entries(I.summary(cur, res))) if (s.changes.length) console.log(s.label + ' : ' + s.changes.length + ' écart(s)\n  ' + s.changes.slice(0, 30).join('\n  ') + (s.changes.length > 30 ? '\n  …' : ''));
-fs.writeFileSync(pos[2], t); console.log('écrit', pos[2], JSON.stringify(I.counts(res)));
+fs.writeFileSync(out, t); console.log('écrit', out, JSON.stringify(I.counts(res)));
