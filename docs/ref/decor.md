@@ -100,3 +100,11 @@ Constantes en tête de `engine/montagnes-russes/voie-dessin.js` : `WOOD_GAUGE`=1
 **Largeur du sable des allées** (propriétaire, 1/12) : une allée `LY.foot` dont un point suit un chemin à `width` OSM (`OSM.widths`, la plus petite si plusieurs) est dessinée à `width` + 0,4 m (`FOOT_MARGE`, ESTIMÉ) et son liseré à +0,6 m ; sans `width` OSM, `FOOT_W` = 3,2 m inchangé. Calcul paresseux au premier dessin (`footGroups()`, mis en cache), allées groupées par largeur (un seul `stroke` par largeur). Micro-test `allees`.
 
 **Galerie d'un tunnel de voie** (`layer>0`, `OSM.tunnels` « roof », ou polygone `man_made=tunnel` en galerie) : dessinée seulement hors bâtiment et hors rocher (propriétaire 03/12) ; sous un rocher OSM (`ROCKP`) la couverture est le rocher (`under:'rock'`), sous un bâtiment OSM (`BLDP`, emprise `building=*`) c'est le bâtiment (`under:'bld'`) : rien n'est dessiné en plus, ni toit, ni murs de rampe, ni portails ni ombres d'ouverture (`drawTunnel` ne dessine rien). Le **rocher est dessiné au-dessus des voies en tunnel qu'il couvre** : son rang de tri (`r.rk`, crochet `hauteurRocher`) vaut le rang le plus élevé de ces tronçons, ce qui le place après eux malgré leur niveau OSM positif ; une voie qui passe AU-DESSUS du rocher (hors tunnel) reste au-dessus.
+
+## Étiquettes de la carte (propriétaire 3/12)
+
+Règle générique : **les noms ne sont pas affichés sur la carte**, sauf au synoptique du pupitre (freins, lift, gare, voies : `dessin.js` `drawSyn`). `engine/noyau/etiquettes.js` tient la liste unique `etiquettes()` (`reEtiq()` la recalcule) :
+- **noms OSM** : un par nom, objet non `highway` de `OSM.feats` (`PLACES`, `decor.js`), position = centroïde de l'objet, clé `osm:<id OSM>` (`p<n>` sans id), **masqués par défaut** (italique, échelle < 9 s'ils sont affichés) ;
+- **`SITE.labels`** (liste `[texte, x, z]` ou fonction, facultatif) = « Origine » : clés `s1`, `s2`…, affichées (échelle < 16) ; `SITE.hideNames` et `SITE.helpGarage` ne sont plus lus (supprimés) ;
+- **`GAME.labels`** = `{<clé>: {t?, x?, z?, hide?}}` : chaque champ absent = origine ; clé `c<n>` sans origine = étiquette propre au jeu (`t`, `x`, `z` obligatoires). Priorité GAME > SITE > OSM ; absent = comportement d'avant. Réglage dans l'éditeur : `ref/editeur.md`. Micro-test : `etiquettes`.
+

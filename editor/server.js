@@ -25,7 +25,7 @@ const NOM = /^[a-z0-9-]{1,40}$/, dirs = d => { try { return fs.readdirSync(d, { 
 const siteIds = () => dirs(LIEUX).flatMap(t => dirs(path.join(LIEUX, t)).flatMap(l => fs.readdirSync(path.join(LIEUX, t, l))
   .filter(f => /^[a-z0-9-]{1,40}\.js$/.test(f) && f !== 'lieu.js' && !/\.(data|game)\.js$/.test(f)).map(f => t + '/' + l + '/' + f.slice(0, -3)))).sort();
 // Couches du moteur de cette version qui ont une partie d'éditeur (docs/ARCHITECTURE.md D14) : engine/<couche>/schema.js (sections de GAME), editeur.js (panneaux)
-const couches = () => dirs(path.join(LIB, 'engine')).map(nom => ({ nom, fichiers: ['schema.js', 'editeur.js'].filter(f => fs.existsSync(path.join(LIB, 'engine', nom, f))) })).filter(c => c.fichiers.length);
+const couches = () => dirs(path.join(LIB, 'engine')).map(nom => ({ nom, fichiers: ['schema.js', 'editeur.js', 'etiquettes-editeur.js'].filter(f => fs.existsSync(path.join(LIB, 'engine', nom, f))) })).filter(c => c.fichiers.length);
 const gamePath = id => path.join(LIEUX, id + '.game.js');
 const checkSite = id => typeof id === 'string' && /^[a-z0-9-]{1,40}\/[a-z0-9-]{1,40}\/[a-z0-9-]{1,40}$/.test(id) && siteIds().includes(id);
 
