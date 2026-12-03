@@ -11,7 +11,11 @@ document.addEventListener('fullscreenchange',()=>{if(fsOn&&!document.fullscreenE
 document.addEventListener('webkitfullscreenchange',()=>{if(fsOn&&!document.webkitFullscreenElement)setFs(false);onSize();});
 if(window.ResizeObserver)new ResizeObserver(resize).observe(wrap);
 resize();
-const VIEW=SITE.view,fitS=()=>Math.min(VW/VIEW.w,VH/VIEW.h);
+// Emprise de l'attraction (voie, gare, file, sortie) : cadrage {x, z, w, h} et limites `bounds` [x0, x1, z0, z1] par défaut, marges ESTIMÉES (20 m de cadrage, 60 m de limites) ; sert aussi au bouton « Emprise de l'attraction » de l'éditeur
+function vueEmprise(){const A=v=>Array.isArray(v)?v:[],P=OSM.cps.map(p=>[p[0],p[2]]).concat(A(SITE.stationPoly),...A(SITE.queue&&SITE.queue.ways),A(SITE.exit&&SITE.exit.path));
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}
+  const r=v=>Math.round(v*10)/10,M=20,B=60;return {x:r((x0+x1)/2),z:r((z0+z1)/2),w:r(x1-x0+2*M),h:r(z1-z0+2*M),bounds:[r(x0-B),r(x1+B),r(z0-B),r(z1+B)]};}
+const VIEW=SITE.view||(SITE.view=vueEmprise()),fitS=()=>Math.min(VW/VIEW.w,VH/VIEW.h);
 const CAMS=Object.assign({vue:{label:'Vue d\'ensemble',x:VIEW.x,z:VIEW.z,s:0}},SITE.cams);
 const cam={key:'vue',x:VIEW.x,z:VIEW.z,s:fitS(),g:null,follow:-1};
 refit=()=>{if(cam.follow>=0)return;if(cam.key==='vue'&&!cam.g){cam.x=VIEW.x;cam.z=VIEW.z;cam.s=fitS();}else if(CAMS[cam.key]&&cam.g)setCam(cam.key);};

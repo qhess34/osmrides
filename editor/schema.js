@@ -273,6 +273,6 @@
     module.exports = api;
     // Node (serveur, tests) : sections de chaque couche du moteur de cette version (engine/<couche>/schema.js) ; navigateur : chargées par editor/editor.js
     const fs = require('fs'), path = require('path'), ENG = path.join(__dirname, '..', 'engine');
-    for (const d of fs.readdirSync(ENG).sort()) { const f = path.join(ENG, d, 'schema.js'); if (fs.existsSync(f)) require(f)(api); }
+    for (const d of fs.readdirSync(ENG).sort()) { const D = path.join(ENG, d); if (!fs.statSync(D).isDirectory()) continue; for (const n of fs.readdirSync(D).filter(n => /^schema(-[a-z0-9-]+)?\.js$/.test(n)).sort()) require(path.join(D, n))(api); } // schema.js puis schema-<nom>.js
   } else root.T2ZSchema = api;
 })(this);
