@@ -6,7 +6,7 @@
    Options (toutes facultatives, fausses par défaut) :
      inverse      coaster inversé (SITE.kind 'inverted' : train suspendu sous la voie)
      bois         montagne russe en bois (SITE.kind 'wood', train de 1,4 m) : gabarit réel, travée 3 m, lit 1,4 m, rails à 1 m
-     passerelle   passerelles de service du lift (SITE.catwalks, plancher galvanisé sous la voie d'un coaster inversé)
+     passerelle   passerelles de service du lift (SITE.catwalks, plancher galvanisé sous la voie d'un coaster inversé) ; un objet {Lift:'both', B1:'left'…} remplace SITE.catwalks.side (côté choisi par zone)
      toit         toit de gare : bâtiment OSM building=roof de l'emprise de la gare, forme et couleur dans ses tags (f.t)
      quai         zone railway=platform le long de la voie (quai lu dans OSM, de 3 m et 4 m de part et d'autre de l'axe)
      quaiCourt    gare taguée station de 4 m, plus courte que le train de 6 m, quai commençant à 1 m de st0 (arrêt au-delà de st1)
@@ -125,7 +125,7 @@ function construire(opt) {
     cams: { gare: { label: 'Gare', x: 0, z: -7, s: 14 }, lift: { label: 'Lift', x: 20, z: 32, s: 12 } },
     labels: 'LABELS'
   };
-  if (o.passerelle) site.catwalks = { side: { Lift: 1 } }; else site.catwalks = false;
+  if (o.passerelle) site.catwalks = { side: o.passerelle && typeof o.passerelle === 'object' ? o.passerelle : { Lift: 1 } }; else site.catwalks = false;
   // garage : toujours déclaré (le moteur exige SITE.yard) ; aiguillage coulissant en aval de la gare, une voie à l'est
   site.yard = { at: 'station', device: 'switch', a: .8, b: 6.4, slide: 3.4, side: -1, len: 8.6, lanes: [{ name: 'Garage', pts: [[5, 8], [5, 24]] }], move: { v: 2.4, t: 3 } };
   if (o.railsS) site.yard.rails = { groups: [{ rails: ['circuit'], pos: [{ name: 'En ligne', d: { circuit: 0 } }, { name: 'Retiré', d: { circuit: -3.4 } }] },

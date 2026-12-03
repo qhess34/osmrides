@@ -43,6 +43,7 @@ Rendu : chaîne du lift (issues #60, #71 ; même langage que les roues de fricti
 
 - un wagon est dessiné après le plus haut tronçon qu'il couvre (`osmrides_parks/docs/NOUVELLE-ATTRACTION.md` §3).
 - ordre de dessin d'une passerelle de service (`CATW`) et du train : tri par hauteur réelle. Passerelle latérale : hauteur de la voie − 1 cm, le wagon (après son plus haut tronçon) est dessiné au-dessus. Coaster inversé : le plancher galvanisé est à voie − 3 m (`HANG`) et trié à cette hauteur, donc dessiné AVANT le train suspendu (voie − 1,5 m) et la poutre, qui le recouvrent ; une voie de niveau OSM < 0 garde la profondeur `PROF_AFF` (sous les passerelles). Test : `tools/toits-niveaux-test.js` (E).
+- côté des passerelles de service (`CATW`, `dessin.js`) : `SITE.catwalks.side[<zone>]` absent / `'none'` / `'left'` (-1) / `'right'` (1) / `'both'` ; deux passerelles = deux entrées de `CATW.walks` (`sd` = ±1), même hauteur et même rang de tri chacune ; détail et éditeur : `docs/ref/editeur.md`.
 
 ## Gare droite
 

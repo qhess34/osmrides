@@ -85,6 +85,18 @@
       }
       h.push('<p class="note">Vitesse limite : le train est ramené à cette vitesse au frein puis continue (zone en AUTO, canton suivant libre). Lancement : vitesse à laquelle le frein relance un train arrêté (sinon : sa vitesse d\'entrée ; plafonnée par la vitesse limite). Arrêt obligatoire : en AUTO le train s\'arrête au frein même si le canton suivant est libre ; le temps d\'arrêt (avec l\'arrêt obligatoire seulement) est la durée minimale avant la relance. 0 = pas de réglage. Bornes 1 à 30 m/s, 0 à 300 s (ESTIMÉES).</p>');
     }
+    // passerelles de service (dessin.js, CATW) : par zone (lift, zones de freinage), GAME.site.catwalks.side[<zone>] ; absent = automatique
+    { const ids = []; let lift = false; try { lift = E('S_LIFT1>S_LIFT0'); } catch (e) { } if (lift) ids.push('Lift'); for (let k = 1; k <= nb; k++) ids.push('B' + k);
+      if (ids.length) {
+        const CWO = [['auto', 'Automatique'], ['none', 'Aucune'], ['left', 'Gauche'], ['right', 'Droite'], ['both', 'Les deux']], nrm = v => v === 1 ? 'right' : v === -1 ? 'left' : v == null ? 'auto' : v;
+        h.push('<h3>Passerelles de service</h3>');
+        for (const id of ids) {
+          const key = 'catwalks.side.' + id, ov = pth(GM().site || {}, ['catwalks', 'side', id]), bs = pth(SB(), ['catwalks', 'side', id]), mod = ov !== undefined, eff = nrm(mod ? ov : bs);
+          const Z = id === 'Lift' ? { name: 'Lift' } : E(`ZONES.find(o=>o.id==='${id}')`) || {};
+          h.push(`<div class="fld${mod ? ' mod' : ''}"><span>${esc(Z.name || id)} : passerelle de service</span><select data-cw="${id}">${CWO.map(([v, n]) => `<option value="${v}"${v === eff ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="orig">origine : ${CWO.find(o => o[0] === nrm(bs))[1].toLowerCase()}</span><button data-rev="${key}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div>`);
+        }
+        h.push('<p class="note">Côtés vus dans le sens de marche. Automatique : le côté le plus dégagé, et rien sur une zone au sol ou sur un rail mobile. Un choix explicite vaut aussi pour une zone au sol. Largeur, paliers et escaliers : ESTIMÉS.</p>');
+      } }
     if (ev('yard')) h.push('<h3>Appareil de voie et garage</h3>', ...[
       { p: ['yard', 'move', 'v'], l: 'Vitesse de l\'appareil (m/s)', t: 'num', st: .1, d: 2.4, lim: SL.move.v }, { p: ['yard', 'move', 'vc'], l: 'Vitesse du train sur l\'appareil (m/s)', t: 'num', st: .1, d: .6, lim: SL.move.vc }, { p: ['yard', 'move', 't'], l: 'Durée de la manœuvre (s)', t: 'num', st: .5, d: 3, lim: SL.move.t },
       { p: ['yard', 'devName'], l: 'Nom de l\'appareil (pupitre)', t: 'text', d: ev('yard').device === 'switch' ? 'Aiguillage' : 'Pont transbordeur' }, { p: ['yard', 'devLabel'], l: 'Nom dans une phrase', t: 'text', d: ev('yard').device === 'switch' ? 'l\'aiguillage' : 'le pont transbordeur' }].map(f => fieldHTML(f, kind)));
@@ -103,6 +115,9 @@
       else if (t === 'num' || t === 'int') { if (v === '' || !isFinite(+v)) return; v = +v; if (el.dataset.zero && v <= 0) v = ''; } else if (t === 'rgb') v = hexRgb(v);
       setSite(p, v);
     });
+    for (const el of B.querySelectorAll('[data-cw]')) el.addEventListener('change', () => { // passerelle de service d'une zone : valeur d'origine ou automatique sans surcharge = surcharge retirée
+      const id = el.dataset.cw, p = ['catwalks', 'side', id], v = el.value, bs = pth(SB(), p), same0 = bs == null ? v === 'auto' : (bs === 1 ? 'right' : bs === -1 ? 'left' : bs) === v;
+      siteChange(s => { if (same0) delSite(s, p); else { s.catwalks = s.catwalks || {}; s.catwalks.side = s.catwalks.side || {}; s.catwalks.side[id] = v; } }); });
     for (const el of B.querySelectorAll('[data-rev]')) el.onclick = () => { const p = el.dataset.rev.split('.'); siteChange(s => delSite(s, p)); };
     const trains = () => JSON.parse(JSON.stringify(E('SITE.trains')));
     const putTrains = A => { // couleurs, noms, usure : appliqués à chaud au jeu en cadre ; nombre de trains ou voie de garage : jeu en cadre rechargé (vue gardée)

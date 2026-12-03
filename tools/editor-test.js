@@ -518,6 +518,14 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           await pn.click('#siteBox [data-rev="zones.B1.hold"]'); await rdn();
           ok(await ed(pn, `ED.E('BHOLD[0]')`) === 0, 'lot 1 : Origine du temps d\'arrêt');
         }
+        // passerelle de service par zone (lift et freins) : choix écrit dans GAME.site.catwalks.side, appliqué, Origine
+        if (await pn.locator('#siteBox select[data-cw="Lift"]').count()) {
+          await pn.selectOption('#siteBox select[data-cw="Lift"]', 'both'); await rdn();
+          const nw = await ed(pn, `ED.E("CATW.walks.filter(w=>w.id==='Lift').length")`);
+          ok(await ed(pn, `ED.draft().site.catwalks.side.Lift`) === 'both' && await ed(pn, `ED.E('SITE.catwalks.side.Lift')`) === 'both' && (nw === 2 || nw === 0), `lot 1 : passerelle du lift « les deux » écrite et appliquée (${nw} passerelle(s) dessinée(s))`);
+          await pn.click('#siteBox [data-rev="catwalks.side.Lift"]'); await rdn();
+          ok(await ed(pn, `ED.draft().site === undefined || ED.draft().site.catwalks === undefined`) && await pn.locator('#siteBox select[data-cw="Lift"]').inputValue() !== 'both', 'lot 1 : Origine de la passerelle du lift');
+        }
         // valeurs déduites : affichées, corrigeables
         const dv = JSON.parse(ded); ok(dv.loadSide === 1 || dv.loadSide === -1 || dv.loadSide === null, `lot 1 : valeurs déduites exposées (${ded}, côté ${ls0})`);
         await pn.selectOption('#siteBox select[data-p="loadSide"]', String(-ls0)); await rdn();
