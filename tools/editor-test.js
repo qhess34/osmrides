@@ -47,6 +47,17 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
   const m = R.rails.find(r => r.id === R.master), d0 = m.d;
   await pn.click(`#railsBox [data-rsel="${R.master}"]`); await sleep(300); // bouton du rail : carte centrée dessus, fenêtre ouverte
   ok(await ed(pn, `ED.modal()`) && await pn.isVisible('#mSel #bRAdd'), `rails ${id} : rail choisi dans le panneau, fenêtre modale (actions)`); await esc();
+  { // passerelle de service d'un rail mobile (GAME.site.yard.catwalks) : écrite, relue par le moteur (CATW.yard), retour à aucune
+    await ed(pn, `ED.rails.sel('${R.master}')`); await ed(pn, `ED.openSel()`);
+    ok(await pn.isVisible('#mSel [data-rcw="both"]') && (await pn.$$('#mSel [data-rcw]')).length === 4 && await pn.getAttribute('#mSel [data-rcw="none"]', 'aria-pressed') === 'true', `rails ${id} : choix de passerelle du rail (Aucune / Gauche / Droite / Les deux), aucune au départ`);
+    await pn.click('#mSel [data-rcw="both"]'); await rdn();
+    const cw1 = await ed(pn, `ED.draft().site.yard.catwalks`), n1 = await ed(pn, `ED.E('CATW.yard.length')`);
+    ok(cw1 && cw1[R.master] === 'both' && n1 > 0 && await ed(pn, `ED.modal()`) && await pn.getAttribute('#mSel [data-rcw="both"]', 'aria-pressed') === 'true', `rails ${id} : passerelle « Les deux » écrite dans yard.catwalks, relue par le moteur, dessinée`, [cw1, n1]);
+    await pn.click('#mSel [data-rcw="left"]'); await rdn();
+    ok((await ed(pn, `ED.draft().site.yard.catwalks`))[R.master] === 'left' && await ed(pn, `ED.E('CATW.yard.length')`) > 0, `rails ${id} : passerelle à gauche`);
+    await pn.click('#mSel [data-rcw="none"]'); await rdn();
+    ok(!(await ed(pn, `(ED.draft().site||{}).yard&&ED.draft().site.yard.catwalks`)) && await ed(pn, `ED.E('CATW.yard.length')`) === 0, `rails ${id} : retour à aucune (clé retirée, plus rien de dessiné)`); await esc();
+  }
   const c0 = R.rails[0], ac = await scr(c0, c0.d);
   await pn.mouse.click(ac[0], ac[1]); await sleep(250);
   const G0 = await ed(pn, `ED.rails.groups()`), g0 = G0.find(g => g.rails.includes(c0.id));

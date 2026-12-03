@@ -15,6 +15,9 @@ const devMoving=()=>G.dev.pos!==G.dev.to, devOff=()=>SWI?!raIn():devMoving()||G.
 const devC=()=>lerp(OFF[G.dev.pos],OFF[G.dev.to],G.dev.k), devShown=()=>G.dev.to||G.dev.pos||1;
 const raMoving=()=>RM&&G.ra.pos!==G.ra.to, raIn=()=>!RM||(!raMoving()&&G.ra.pos===0), raOut=()=>RM&&!raMoving()&&G.ra.pos===1;
 const raC=()=>RM?lerp(G.ra.pos*RET,G.ra.to*RET,G.ra.k):devC(); // décalage du rail A le long de (SW0.vx, SW0.vz)
+// Décalage d'un rail mobile (id de railsEd) le long de (SW0.vx, SW0.vz) : rail porté par le chariot = devC() + vo, rail du circuit escamotable (ou tronçon droit de l'aiguillage) = raC().
+// Sert au dessin du rail et de sa passerelle de service (SITE.yard.catwalks, solidaire : même décalage).
+const railCar=id=>id==='garage'||(TRAV?!RA:!SWI),railVo=id=>id==='garage'?(TRAV?-GAP:-LANES[0].off):0,railShift=id=>railCar(id)?devC()+railVo(id):raC();
 const inLine=()=>RA?raIn()||(raOut()&&!devMoving()&&G.dev.pos===PG):!devMoving()&&(G.dev.pos===0||G.dev.pos===PG); // pont droit : un rail (A ou B) raccorde le circuit
 const posName=p=>p===PG?'G (rail de garage sur le circuit)':p>=PX0?'la position « '+(POSN[p]||posId(p))+' » (aucune voie en face)':p?'voie '+p+' ('+LANES[p-1].name+')':SWI?'P (tronçon en S hors ligne)':'P (circuit)';
 const bIn=()=>TRAV&&!SG&&!devMoving()&&G.dev.pos===PG&&(!RA||raOut()); // pont droit : rail B (garage) en ligne avec le circuit
@@ -75,7 +78,7 @@ function railsEd(){
     rails.push({id:'circuit',name:SWI?RAN:'Rail du circuit',pts:a,car:!SWI,vo:0,axes:[{d:0,label:'circuit'}]});
     const P=LANES[0].path.filter(q=>q.d<=LANES[0].link+.01).map(q=>loc(q.x,q.z));
     rails.push({id:'garage',name:'Tronçon en S',pts:P,car:true,vo:-LANES[0].off,axes:[{d:0,label:'voie 1'}]});}
-  for(const r of rails)r.d=r2(r.car?-(devC()+r.vo):-raC());
+  for(const r of rails)r.d=r2(-railShift(r.id));
   return {device:TRAV?(SG?'single':'traverser'):'switch',rec:!!RLS,rails,master:CM||(SG||!TRAV?'circuit':'garage'),locked:TRAV?!SG&&!RA:!SWI,lockable:!SG,lockWhy:SG?'un seul rail mobile sur cet appareil':'',tol:RTOL,
     frame:{x:SW0.x,z:SW0.z,tx:SW0.tx,tz:SW0.tz,vx:SW0.vx,vz:SW0.vz},c:devC(),
     car:POS_ORDER.map(p=>({p,id:posId(p),name:String(POSN[p]||posId(p)),c:r2(OFF[p]),conn:conn(p)})),

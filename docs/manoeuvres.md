@@ -98,6 +98,10 @@ Réglées sur la carte de l'éditeur (format et édition : `docs/ref/editeur.md`
 - Structures sous le rail mobile (propriétaire 27/11, osmrides#68) : chariot, fosse du pont transbordeur et tronçon coulissant ne sont plus calculés ni dessinés ; seuls les objets OSM `man_made=structure` (`material`, `level` : <= 0 sous le rail, > 0 au-dessus) sont dessinés, fixes (`drawStruct`, `docs/ref/decor.md`) ; sans objet OSM, rien sous le rail mobile. `PIT_VA`, `PIT_VB` (`engine/voies/appareil.js`) ne servent plus qu'à l'espace balayé (passerelles, poteaux) ; plus de réglage de longueur, `post`, `laneGap` ni course dans l'éditeur.
 - Verrouillages, retenue, cantonnement : inchangés.
 
+
+### Passerelle solidaire d'un rail mobile (`yard.catwalks`)
+
+`SITE.yard.catwalks` / `GAME.site.yard.catwalks` = `{<id de rail>: 'left' | 'right' | 'both'}` (format et éditeur : `docs/ref/editeur.md`). La passerelle de service est dessinée AVEC le rail, sur toute sa longueur : géométrie construite au repos (`CATW.yard`, `dessin.js`) puis décalée à chaque image du MÊME décalage que le rail, `railShift(id)` (`engine/voies/appareil.js`, utilisé aussi par `railsEd()`) : rail porté par le chariot (rail du chariot du pont, tronçon en S de l'aiguillage) = `devC()` + écart du rail ; rail du circuit escamotable ou tronçon droit de l'aiguillage = `raC()`. Un rail « retiré » emporte sa passerelle. Même hauteur, même style (caillebotis galvanisé, garde-corps, largeur `W` ; coaster inversé : plancher pleine largeur) et même rang de tri, même ombre que le tronçon du rail. Décor seulement (ni techniciens ni visiteurs). Absent / `'none'` : rien. Les passerelles de zone (`catwalks.side`) restent exclues des tronçons portés par un appareil. Appareils gérés : pont transbordeur (deux rails, rail unique) et aiguillage coulissant ; pas l'aiguillage rotatif ni `yard.back` (aucun rail réglable, `railsEd()` nul). Test : `passerelle-rail`.
 ## Principe de commande (décision du propriétaire, 2026-11-14)
 
 **Le joueur ne commande pas les trains, il commande les zones.** Chaque zone de voie a ses actionneurs ; les trains réagissent à ce qui se trouve sous eux.

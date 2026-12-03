@@ -5,7 +5,7 @@
    de l'éditeur (editor/editor.js) ; autres rails choisis sur la carte (ou Maj + clic) = « Verrouiller ces rails ensemble », « Défaire le groupe » ; glisser un rail = le déplacer (aimant sur
    le circuit et les voies) ; clic sur une position dessinée = la renommer (nom proposé), la redéplacer (glisser aimanté) ou la supprimer.
    Écrit GAME.site.yard.rails = {groups: [{rails, pos: [{name, d: {<rail>: m}}]}]} ; l'ancien format par rail (0.8.0) est lu. Le moteur en déduit les positions et le chariot
-   (engine/voies/garage.js, railsEd()). Chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
+   (engine/voies/garage.js, railsEd()). Passerelle de service par rail (fenêtre du rail) : GAME.site.yard.catwalks = {<id de rail>: left | right | both} (absent = aucune), solidaire du rail. Chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
 (function () {
   let X = null, keep = null, cache = null, cacheT = 0, ghost = null, drag0 = null, lastHit = null, snapL = null, pick = false, moveI = -1;
   const $ = id => document.getElementById(id), esc = s => X.esc(s), R2 = v => Math.round(v * 100) / 100;
@@ -105,6 +105,11 @@
     return false;
   }
   const selIds = R => { const s = S0(); if (!s || !railOf(R, s.id)) return []; if (s.ids) return s.ids; const k = mover(R, railOf(R, s.id)); return R.rails.filter(r => mover(R, r) === k).map(r => r.id); };
+  // ── passerelle de service d'un rail mobile : GAME.site.yard.catwalks[<id de rail>] = 'left' | 'right' | 'both' (absent = aucune ; engine/montagnes-russes/dessin.js, CATW.yard) ──
+  const CWY = [['none', 'Aucune'], ['left', 'Gauche'], ['right', 'Droite'], ['both', 'Les deux']];
+  const cwOf = id => { const c = X.GM().site && X.GM().site.yard && X.GM().site.yard.catwalks, b = X.pth(X.E('SITE_BASE'), ['yard', 'catwalks', id]), v = c && c[id] !== undefined ? c[id] : b; return CWY.some(o => o[0] === v) ? v : 'none'; };
+  function setCw(id, v) { keep = { sel: Object.assign({}, S0()), open: X.modalOn() }; const b = X.pth(X.E('SITE_BASE'), ['yard', 'catwalks', id]) || 'none';
+    X.siteChange(o => { const same = v === b; if (same) { if (o.yard && o.yard.catwalks) delete o.yard.catwalks[id]; } else { o.yard = o.yard || {}; o.yard.catwalks = o.yard.catwalks || {}; o.yard.catwalks[id] = v; } }); reset(); }
   // ── fenêtre modale (actions seulement) ──
   function modalHTML(R) {
     const s = S0(), r = s && railOf(R, s.id); if (!r) return '';
@@ -124,10 +129,13 @@
       <p class="note">${lk ? 'Verrouillés ensemble : ils se déplacent d\'un bloc ; chaque position vaut pour ' + (G.rails.length === 2 ? 'les deux rails' : 'les ' + G.rails.length + ' rails') + '.' : 'Bouge seul.'} Glisser le rail sur la carte (aimant sur le circuit et les voies). Placement actuel : ${c ? 'en face de ' + esc(c) : 'non connecté'}.</p>
       <div class="row"><button id="bRAdd" class="go">Ajouter une position ici</button></div>
       <div class="note"><b>Positions</b> (cliquer pour modifier, ou cliquer la position sur la carte)</div><div class="row">${P.map((q, j) => `<button data-rpos="${j}">${esc(q.name)} <span class="note">${q.conn ? esc(q.conn) : 'non connectée'}</span></button>`).join('')}</div>
+      <div class="note"><b>Passerelle de service</b> sur ${esc(r.name)} : solidaire du rail, elle bouge avec lui${lk ? ' (propre à chaque rail ; le groupe les déplace d\'un bloc)' : ''}. Côtés vus dans le sens de marche du rail.</div>
+      <div class="row" role="group" aria-label="Passerelle de service du rail">${CWY.map(([v, n]) => `<button data-rcw="${v}" aria-pressed="${v === cwOf(r.id)}">${n}</button>`).join('')}</div>
       <div class="row">${lk ? '<button id="bRLockOff"' + (R.lockable ? '' : ' disabled title="' + esc(R.lockWhy || 'impossible sur cet appareil') + '"') + '>Défaire le groupe (rails indépendants)</button>' : ''}${R.lockable && out(G.rails) ? '<button id="bRPick">Ajouter un rail au groupe (sur la carte)</button>' : ''}<button id="bRRev" ${R.rec ? '' : 'disabled'} title="Revenir aux positions d'origine">Origine</button></div>`;
   }
   function modalBind(R) {
     const s = S0(), r = s && railOf(R, s.id); if (!r) return; const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
+    for (const el of $('selBox').querySelectorAll('[data-rcw]')) el.onclick = () => setCw(r.id, el.dataset.rcw);
     on('bRLockOn', () => lockIds(R, s.ids));
     on('bRLockOff', () => unlock(R, r.id));
     on('bRBack', () => { X.setSel({ t: 'rails', id: r.id }); ghost = null; X.openSel(); });
