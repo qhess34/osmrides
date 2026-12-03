@@ -220,5 +220,5 @@ extension({nom:'montagnes-russes',
   presDeLaVoie(x,z,r){for(let i=0;i<N;i+=6){const p=TR[i].p;if((p.x-x)**2+(p.z-z)**2<r*r)return true;}for(const ln of LANES)for(let i=0;i<ln.path.length;i+=4){const p=ln.path[i];if((p.x-x)**2+(p.z-z)**2<(r+1.5)**2)return true;}return Math.hypot(x-SW0.x-SW0.tx*4.5,z-SW0.z-SW0.tz*4.5)<10+r;}, // pas d'arbre
   degagement(S){gateClear(S);},
   horsGardeCorps:(x,z)=>BAYS.some(b=>{const dx=x-b.x,dz=z-b.z,u=dx*b.tx+dz*b.tz,lat=dx*b.rx+dz*b.rz;return Math.abs(u)<CAR/2&&lat>PGATE-.05&&lat<PGATE+GDEPTH+.05;}), // travées d'attente
-  hauteurRocher(P){let ty=-1,tu=-1,to=1e9;for(let i=0;i<N;i+=2){const q=TR[i].p;if(pipXZ(P,q.x,q.z)){ty=Math.max(ty,q.y);if(inTunS(i*DS))tu=Math.max(tu,q.y);else to=Math.min(to,q.y);}}return {ty,tu,to};},
+  hauteurRocher(P){let ty=-1,tu=-1,to=1e9,rk=0;for(let i=0;i<N;i+=2){const q=TR[i].p;if(pipXZ(P,q.x,q.z)){ty=Math.max(ty,q.y);if(inTunS(i*DS)){tu=Math.max(tu,q.y);rk=Math.max(rk,rkAt(i*DS));}else to=Math.min(to,q.y);}}return {ty,tu,to,rk};}, // rk : rang de tri le plus élevé d'un tronçon en tunnel sous ce rocher (le rocher est dessiné au-dessus des voies qu'il couvre, propriétaire 03/12)
   angleQuai:()=>BAYS.length?Math.round(Math.atan2(BAYS[0].tz,BAYS[0].tx)*180/Math.PI)+90:0}); // lames et joints du quai en travers de la voie
