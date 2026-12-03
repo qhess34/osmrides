@@ -16,7 +16,10 @@ let fiche = site ? null : fs.readFileSync(pos[1], 'utf8');
 if (site) {
   let D; try { D = I.deduceSpec(els, { rel: site.includes('=') ? site.split('=')[1] : undefined }); } catch (e) { console.error('fiche non déduite :', e.message); process.exit(1); }
   for (const n of D.notes) console.log('déduit :', n); for (const t of D.todo) console.log('à confirmer :', t);
-  const sp = I.withAnswers(D.spec, opt('reponses') ? JSON.parse(fs.readFileSync(opt('reponses'), 'utf8')) : null); fiche = JSON.stringify(sp);
+  for (const w of D.warnings || []) console.log('ATTENTION fiche :', w);
+  const pick = Object.fromEntries((opt('choix') ? opt('choix').split(',') : []).map(x => [x.slice(0, x.lastIndexOf(':')), +x.slice(x.lastIndexOf(':') + 1)])); // --choix=<id question>:<n° du choix, 1 = défaut>
+  let base = D.spec; for (const q of D.questions || []) { const n = (pick[q.id] || 1) - 1; console.log('question [' + q.id + '] ' + q.text + ' ' + q.choices.map((c, i) => (i + 1) + ') ' + c.label).join(' ; ') + ' -> choix ' + (n + 1)); if (n > 0) base = I.withAnswers(base, q.choices[n].answers); }
+  const sp = I.withAnswers(base, opt('reponses') ? JSON.parse(fs.readFileSync(opt('reponses'), 'utf8')) : null); fiche = JSON.stringify(sp);
   if (opt('ecrire-fiche')) { fs.writeFileSync(opt('ecrire-fiche'), JSON.stringify(sp, null, 1) + '\n'); console.log('fiche écrite', opt('ecrire-fiche')); }
 }
 const out = site ? pos[1] : pos[2], B = I.build(els, fiche, { sansNouveaux: a.includes('--sans-nouveaux') });
