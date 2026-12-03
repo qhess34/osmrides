@@ -95,7 +95,7 @@
           const Z = id === 'Lift' ? { name: 'Lift' } : E(`ZONES.find(o=>o.id==='${id}')`) || {};
           h.push(`<div class="fld${mod ? ' mod' : ''}"><span>${esc(Z.name || id)} : passerelle de service</span><select data-cw="${id}">${CWO.map(([v, n]) => `<option value="${v}"${v === eff ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="orig">origine : ${CWO.find(o => o[0] === nrm(bs))[1].toLowerCase()}</span><button data-rev="${key}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div>`);
         }
-        h.push('<p class="note">Côtés vus dans le sens de marche. Automatique : le côté le plus dégagé, et rien sur une zone au sol ou sur un rail mobile. Un choix explicite vaut aussi pour une zone au sol. Largeur, paliers et escaliers : ESTIMÉS.</p>');
+        h.push('<p class="note">Côtés vus dans le sens de marche. Automatique : le côté le plus dégagé, et rien sur une zone au sol ni sur un rail mobile (sa passerelle se règle dans « Rails mobiles »). Un choix explicite vaut aussi pour une zone au sol. Largeur, paliers et escaliers : ESTIMÉS.</p>');
       } }
     if (ev('yard')) h.push('<h3>Appareil de voie et garage</h3>', ...[
       { p: ['yard', 'move', 'v'], l: 'Vitesse de l\'appareil (m/s)', t: 'num', st: .1, d: 2.4, lim: SL.move.v }, { p: ['yard', 'move', 'vc'], l: 'Vitesse du train sur l\'appareil (m/s)', t: 'num', st: .1, d: .6, lim: SL.move.vc }, { p: ['yard', 'move', 't'], l: 'Durée de la manœuvre (s)', t: 'num', st: .5, d: 3, lim: SL.move.t },
