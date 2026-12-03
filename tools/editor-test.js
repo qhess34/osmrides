@@ -417,16 +417,24 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const dmax = await ed(ps, `ED.depth().max`), d0 = await ed(ps, `ED.depth().depth`), dnew = Math.round((d0 > 1 ? d0 - 0.2 : d0 + 0.2) * 100) / 100;
         await ps.fill('#depth', String(dnew)); await ps.dispatchEvent('#depth', 'change'); await sleep(100);
         // couleur du premier train
-        await ps.fill('.trow[data-i="0"] [data-tf="col"]', '#123456'); await rdy();
-        ok(await ed(ps, `ED.E('SITE.trains[0].col')`) === '#123456' && await ed(ps, `ED.E('trains[0].col')`) === '#123456', 'attraction : couleur du train 1 appliquée au jeu en cadre (SITE et train)');
+        await ps.selectOption('.trow[data-i="0"] [data-tf="col"]', '#5a3f6b'); await rdy();
+        ok(await ed(ps, `ED.E('SITE.trains[0].col')`) === '#5a3f6b' && await ed(ps, `ED.E('trains[0].col')`) === '#5a3f6b', 'attraction : couleur du train 1 appliquée au jeu en cadre (SITE et train)');
         ok(await ed(ps, `ED.draft().site.trains.length`) === n0 && await ed(ps, `ED.draft().board.depth`) === dnew, 'attraction : brouillon (travées) conservé au rechargement du jeu');
         ok(await ed(ps, `document.querySelectorAll('#siteBox .fld.mod').length`) === 1, 'attraction : champ modifié mis en évidence (liste des trains)');
         // nombre de trains : un de moins, puis un de plus (copie du dernier)
         await ps.click(`[data-tdel="${n0 - 1}"]`); await rdy();
-        ok(await ed(ps, `ED.E('trains.length')`) === n0 - 1 && await ed(ps, `ED.draft().site.trains[0].col`) === '#123456', `attraction : ${n0 - 1} train(s) dans le jeu`);
+        ok(await ed(ps, `ED.E('trains.length')`) === n0 - 1 && await ed(ps, `ED.draft().site.trains[0].col`) === '#5a3f6b', `attraction : ${n0 - 1} train(s) dans le jeu`);
         await ps.click('#bTAdd'); await rdy();
         const nAddT = await ed(ps, `ED.E('trains.length')`);
         ok(nAddT === n0 || (nAddT === n0 - 1 && (await ed(ps, `document.getElementById('bUndoSite')`)) === null), `attraction : train ajouté (${nAddT} trains)`);
+        // trains : palette sobre (listes, pas de sélecteur libre), trains de SITE repris à l'identique à la première modification, bouton « Écrire dans le fichier », Origine
+        ok(await ed(ps, `document.querySelectorAll('.trow input[type=color]').length`) === 0 && await ed(ps, `document.querySelector('.trow [data-tf=col]').tagName`) === 'SELECT', 'trains : couleurs choisies dans une liste (palette), pas de sélecteur libre');
+        ok(await ed(ps, `JSON.stringify(ED.draft().site.trains.slice(1,${n0 - 1}).map(t=>[t.name,t.col,t.col2,t.wear]))`) === JSON.stringify(base.trains.slice(1, n0 - 1).map(t => [t.name, t.col, t.col2, t.wear])), 'trains : trains non modifiés repris de SITE à l\'identique dans le brouillon');
+        await ps.click('[data-rev="trains"]'); await rdy();
+        ok(await ed(ps, `ED.draft().site === undefined || ED.draft().site.trains === undefined`) && await ed(ps, `document.getElementById('bTWrite').disabled`) === false, 'trains : Origine retire la surcharge, bouton « Écrire dans le fichier » disponible');
+        await ps.click('#bTWrite'); await rdy();
+        ok(await ed(ps, `JSON.stringify(ED.draft().site.trains)`) === JSON.stringify(base.trains.map(t => Object.assign({ name: t.name, col: t.col, col2: t.col2, wear: t.wear }, t.lane != null ? { lane: t.lane } : {}))), 'trains : « Écrire dans le fichier » reprend SITE à l\'identique');
+        await ps.selectOption('.trow[data-i="0"] [data-tf="col"]', '#5a3f6b'); await rdy();
         // hauteurs du circuit (GAME.profile, osmrides#53 lot 2) : origine affichée, profil de départ, point déplacé, ajouté, supprimé, segment droit, bornes, gare gardée, dropAfter, Origine
         { const PF = 'ED.prof', pj = s => ed(ps, s), L0 = await pj(`ED.E('PROF.L0')`), stMid = await pj(`ED.E('(TAG.st0+TAG.st1)/2')`), hSt0 = await pj(`ED.E('hAt((TAG.st0+TAG.st1)/2)')`);
           ok(!(await pj(`ED.prof.on()`)) && !(await pj(`ED.E('PROF.on')`)) && await pj(`!!document.getElementById('profCv')`) && await pj(`!!document.getElementById('bProfInit')`), 'hauteurs : origine affichée (graphique), aucun profil : jeu inchangé');
@@ -488,7 +496,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         ok(/"site"/.test(await ed(ps, `document.getElementById('diff').textContent`)), 'attraction : diff lisible (clé site)');
         await ps.click('#bSave'); await ps.waitForFunction(() => window.ED.saved >= 1, null, { timeout: 30000 });
         const expS = await ed(ps, `ED.draft()`), txt = fs.readFileSync(gp(id), 'utf8');
-        ok(txt === S.text(expS) && S.parse(txt).site.trains[0].col === '#123456' && S.parse(txt).site.kind === k1, 'attraction : lieux/parc/asterix/' + id + '.game.js écrit avec "site"');
+        ok(txt === S.text(expS) && S.parse(txt).site.trains[0].col === '#5a3f6b' && S.parse(txt).site.kind === k1, 'attraction : lieux/parc/asterix/' + id + '.game.js écrit avec "site"');
         await ps.close(); await stopServer(); await startServer();
         const p3 = await browser.newPage({ viewport: { width: 1200, height: 760 } });
         p3.on('pageerror', e => errors.push('site: ' + String(e.message || e)));
@@ -501,7 +509,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await jq.goto('file://' + ROOT + '/jeu.html?type=parc&lieu=asterix&el=' + id + '&mode=sandbox' + MOT);
         await jq.waitForFunction(() => typeof reBoard === 'function' && typeof render === 'function', null, { timeout: 30000 });
         const jg = await jq.evaluate(`(()=>{localStorage.clear();act('speed',0);G.wx.next=1e6;for(let i=0;i<400;i++)step(.05);render(.05);return {kind:SITE.kind,c:SITE.trains[0].col,n:SITE.trains.length,nt:trains.length,tc:trains[0].col,drag:PH.drag,car:SITE.car.len};})()`);
-        ok(jg.kind === k1 && jg.c === '#123456' && jg.tc === '#123456' && jg.n === jg.nt && jg.drag === dr1 && jg.car === base.car.len, `attraction : SITE fusionné dans le jeu (kind ${jg.kind}, ${jg.n} trains, train 1 ${jg.c}, traînée ${jg.drag})`);
+        ok(jg.kind === k1 && jg.c === '#5a3f6b' && jg.tc === '#5a3f6b' && jg.n === jg.nt && jg.drag === dr1 && jg.car === base.car.len, `attraction : SITE fusionné dans le jeu (kind ${jg.kind}, ${jg.n} trains, train 1 ${jg.c}, traînée ${jg.drag})`);
         await jq.close();
       }
       // ── réglages de SITE de 0.3.0 (osmrides#53, lot 1) : objectif, caméra, freins de bloc par zone, valeurs déduites, gyrophare, horaires du lieu ──

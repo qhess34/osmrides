@@ -34,7 +34,8 @@
      yard         objet fusionné dans SITE.yard (retract, rails…) ; passerellesRails : SITE.yard.catwalks = {circuit|garage: 'left'|'right'|'both'} (passerelle de service solidaire d'un rail mobile)
      freins       une zone de freinage de bloc en parcours (B1, repères bz1/blk1 sur le retour) en plus de la zone finale brk/fin
      montee       la zone de bloc B1 est en montée (bosse de 3 m : ralentissement libre du train sous les mâchoires) ; implique freins
-     wagons       nombre de wagons par train (défaut 4), trains : nombre de trains (défaut 2) */
+     wagons       nombre de wagons par train (défaut 4), trains : nombre de trains (défaut 2)
+     jeu          objet écrit en `const GAME` dans site.js (données de l'éditeur : GAME.site.trains…), absent = aucun GAME */
 const R = 6, PAS = 2;
 const arrondi = v => Math.round(v * 100) / 100;
 
@@ -148,7 +149,7 @@ function construire(opt) {
 function source(opt) {
   const { OSM, site } = construire(opt);
   const j = JSON.stringify(site).replace('"POLY"', 'OSM.polys.station').replace('"LABELS"', '()=>[]');
-  return `'use strict';\nconst OSM=${JSON.stringify(OSM)};\nconst SITE=${j};\n`;
+  return `'use strict';\nconst OSM=${JSON.stringify(OSM)};\nconst SITE=${j};\n` + (opt && opt.jeu ? `const GAME=${JSON.stringify(opt.jeu)};\n` : '');
 }
 function ecrire(dossier, opt) {
   const fs = require('fs'), path = require('path');
