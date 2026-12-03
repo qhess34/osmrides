@@ -74,4 +74,86 @@
     } catch (e) { msg = 'Écriture impossible : ' + e.message; render(); }
   }
   T2ZEditeur.section({ id: 'secLieu', titre: 'Lieu', avant: 'secLook', box: 'lieuBox', panel(x) { X = x; if (lieuSite !== lieuId()) loadLieu(); else render(); } });
+
+  // ── Décors images (propriétaire 03/12) : GAME.decors=[{id, src, x, z, w, h, angle, haut, rang?}] (editor/schema.js, dessin et ombre : engine/noyau/decor.js). WYSIWYG seul :
+  // ajouter (fichier SVG / PNG choisi, copié dans img/decors/ du dépôt de jeu par le serveur, POST /api/decors), poser par un clic sur la carte, glisser (déplacer), coins
+  // (redimensionner, proportions gardées, coin opposé fixe), rond (tourner) ; fenêtre au clic : hauteur et niveau par un choix, supprimer. Le moteur relit GAME.decors à chaque image.
+  const DW0 = 6, CRN = [[1, 1], [-1, 1], [-1, -1], [1, -1]]; // DW0 : largeur d'une image posée, en m (ESTIMÉ ; on la redimensionne ensuite sur la carte)
+  let dMsg = '', dHit = null, dDrag = null, dPend = null;
+  const decs = () => Array.isArray(X.GM().decors) ? X.GM().decors : [], dOf = id => decs().find(d => d.id === id);
+  const dH = d => d.h > 0 ? d.h : (() => { try { return E('(d=>decorH(d,decorImg(d.src)))(GM.decors.find(q=>q.id===' + JSON.stringify(d.id) + '))'); } catch (e) { return d.w; } })();
+  const dPt = (d, l) => { const t = (+d.angle || 0) * Math.PI / 180; return [d.x + l[0] * Math.cos(t) - l[1] * Math.sin(t), d.z + l[0] * Math.sin(t) + l[1] * Math.cos(t)]; };
+  const dLoc = (d, p) => { const t = (+d.angle || 0) * Math.PI / 180, dx = p[0] - d.x, dz = p[1] - d.z; return [dx * Math.cos(t) + dz * Math.sin(t), -dx * Math.sin(t) + dz * Math.cos(t)]; };
+  const dRot = (d, s) => dPt(d, [0, -dH(d) / 2 - Math.max(1.4, 26 / s)]); // poignée de rotation : au-dessus du haut de l'image
+  const dSel = () => { const s = X.getSel(); return s && s.t === 'secDecor' ? dOf(s.id) : null; };
+  const dSeg = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l)); return Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]); };
+  const HAUTS = () => S.DEC.haut0, hautTxt = v => v ? fr(v) + ' m' : 'au sol (pas d\'ombre)';
+  function dRatio(file, url) { // proportions de l'image : taille propre, sinon viewBox ou width / height du SVG ; 1 à défaut
+    return new Promise(ok => { const im = new Image(); im.onload = () => { if (im.naturalWidth && im.naturalHeight) return ok(im.naturalHeight / im.naturalWidth); fromSvg(); }; im.onerror = fromSvg; im.src = url;
+      function fromSvg() { if (!/\.svg$/i.test(file.name)) return ok(1); file.text().then(t => { const v = /viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(t); ok(v && +v[1] > 0 ? +v[2] / +v[1] : 1); }, () => ok(1)); } }); }
+  async function dUpload(file) {
+    dMsg = 'Copie de « ' + file.name + ' »…'; X.panel();
+    try {
+      const b64 = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => ko(r.error); r.readAsDataURL(file); });
+      const r = await fetch('/api/decors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: file.name, data: b64 }) }).then(x => x.json());
+      if (!r.src) { dMsg = 'Refusé : ' + (r.errors || [r.error]).join(' ; '); X.panel(); return; }
+      const ratio = await dRatio(file, '/' + r.src);
+      dPend = { src: r.src, ratio }; dMsg = 'Image copiée dans ' + r.src + '. Cliquer sur la carte pour la poser.'; X.panel();
+      X.pick(q => { const p = dPend; dPend = null; if (!p) return; const M = X.GM(); if (!Array.isArray(M.decors)) M.decors = []; let n = 1; while (dOf('d' + n)) n++;
+        const h = X.R2(Math.max(S.DEC.size[0], Math.min(S.DEC.size[1], DW0 * p.ratio)));
+        M.decors.push({ id: 'd' + n, src: p.src, x: q[0], z: q[1], w: DW0, h, angle: 0, haut: 0 }); dMsg = ''; X.setSel({ t: 'secDecor', id: 'd' + n }); X.panel(); X.openSel(); });
+    } catch (e) { dMsg = 'Copie impossible : ' + e.message; X.panel(); }
+  }
+  function dDel(id) { const M = X.GM(), i = decs().findIndex(d => d.id === id); if (i < 0) return; M.decors.splice(i, 1); if (!M.decors.length) delete M.decors; X.setSel(null); X.closeSel(); X.panel(); }
+  function decorsHTML() {
+    const L = decs();
+    return `<p class="note">Images de décor (statue, enseigne, objet du parc) : fichier <b>SVG</b> ou <b>PNG transparent</b>, copié dans <code>img/decors/</code> du dépôt de jeu, posé par un clic sur la carte. Glisser l'image pour la déplacer, un coin pour la redimensionner (proportions gardées), le rond pour la tourner ; clic : hauteur (ombre portée calculée par le jeu selon le soleil et la météo) et suppression.</p>
+      <div class="row"><button id="bDecAdd" class="go">${dPend ? 'Cliquer la carte… (annuler)' : 'Ajouter une image (SVG ou PNG)'}</button><input type="file" id="decFile" accept=".svg,.png,image/svg+xml,image/png" hidden></div>
+      ${dMsg ? `<p class="note" id="decMsg">${esc(dMsg)}</p>` : ''}
+      <div id="decList">${L.length ? L.map(d => `<div class="it" data-dec="${esc(d.id)}"><span class="k">${esc(d.id)} : ${esc(d.src.replace(/^img\/decors\//, ''))}</span><span class="tag">${hautTxt(d.haut)}</span></div>`).join('') : '<p class="note">Aucune image.</p>'}</div>`;
+  }
+  function bindDecors() {
+    const B = $('decorBox'); if (!B) return;
+    $('bDecAdd').onclick = () => { if (dPend) { dPend = null; dMsg = ''; X.pick(null); X.panel(); return; } $('decFile').click(); };
+    $('decFile').onchange = () => { const f = $('decFile').files[0]; if (f) dUpload(f); };
+    for (const el of B.querySelectorAll('[data-dec]')) el.onclick = () => { const d = dOf(el.dataset.dec); if (!d) return; X.setSel({ t: 'secDecor', id: d.id }); X.focus(d.x, d.z); X.panel(); X.openSel(); };
+  }
+  T2ZEditeur.section({ id: 'secDecor', titre: 'Décors images', avant: 'secLook', box: 'decorBox',
+    panel(x) { X = x; $('decorBox').innerHTML = decorsHTML(); bindDecors(); },
+    hit(p, tol, x) { X = x; const L = decs(); if (!L.length) return; const s = E('cam').s, d0 = dSel();
+      if (d0) { const r = dRot(d0, s); if (Math.hypot(p[0] - r[0], p[1] - r[1]) < tol) return (dHit = { p, id: d0.id, m: 'rot' }, { t: 'secDecor', id: d0.id, m: 'rot' });
+        const h = dH(d0); for (let i = 0; i < 4; i++) { const q = dPt(d0, [CRN[i][0] * d0.w / 2, CRN[i][1] * h / 2]); if (Math.hypot(p[0] - q[0], p[1] - q[1]) < tol) return (dHit = { p, id: d0.id, m: 'c' + i }, { t: 'secDecor', id: d0.id, m: 'c' + i }); } }
+      try { if (E('gateList()').some(g => dSeg(p, g.g.h, g.g.a) < tol)) return; } catch (e) { } // une barrière de file sur l'image : elle garde le clic
+      const inD = d => { const l = dLoc(d, p); return Math.abs(l[0]) <= d.w / 2 && Math.abs(l[1]) <= dH(d) / 2; };
+      const top = d0 && inD(d0) ? d0 : L.slice().sort((a, b) => (a.rang || 0) - (b.rang || 0) || (a.haut || 0) - (b.haut || 0)).reverse().find(inD); // image du dessus (même ordre que le moteur)
+      if (top) { dHit = { p, id: top.id, m: 'move' }; return { t: 'secDecor', id: top.id, m: 'move' }; } },
+    drag(p, x) { X = x; const s = X.getSel(), d = s && dOf(s.id); if (!d || !dHit || dHit.id !== d.id) return;
+      if (!dDrag) dDrag = { p0: dHit.p, m: dHit.m, o: { x: d.x, z: d.z, w: d.w, h: dH(d), angle: +d.angle || 0 } };
+      const o = dDrag.o, m = dDrag.m, R2 = X.R2;
+      if (m === 'move') { d.x = R2(o.x + p[0] - dDrag.p0[0]); d.z = R2(o.z + p[1] - dDrag.p0[1]); }
+      else if (m === 'rot') { d.angle = Math.round((((Math.atan2(p[1] - o.z, p[0] - o.x) * 180 / Math.PI + 90) % 360 + 540) % 360 - 180) * 10) / 10; }
+      else { const [sx, sz] = CRN[+m[1]], Q = dPt(o, [-sx * o.w / 2, -sz * o.h / 2]), C = dPt(o, [sx * o.w / 2, sz * o.h / 2]), L0 = Math.hypot(C[0] - Q[0], C[1] - Q[1]) || 1, u = [(C[0] - Q[0]) / L0, (C[1] - Q[1]) / L0];
+        const k = Math.max(S.DEC.size[0] / Math.min(o.w, o.h), Math.min(S.DEC.size[1] / Math.max(o.w, o.h), ((p[0] - Q[0]) * u[0] + (p[1] - Q[1]) * u[1]) / L0)); // coin opposé fixe, proportions gardées
+        Object.assign(d, { w: R2(o.w * k), h: R2(o.h * k), x: R2(Q[0] + u[0] * L0 * k / 2), z: R2(Q[1] + u[1] * L0 * k / 2) }); } },
+    end() { dDrag = null; },
+    tap() { dDrag = null; },
+    draw(P, oc, x) { X = x; const L = decs(); if (!L.length) return; const s = E('cam').s, d0 = dSel();
+      for (const d of L) { const on = d === d0, h = dH(d), C = CRN.map(c => P(...dPt(d, [c[0] * d.w / 2, c[1] * h / 2])));
+        oc.strokeStyle = '#b6e36b'; oc.lineWidth = on ? 2.5 : 1.2; oc.setLineDash(on ? [] : [5, 4]); oc.beginPath(); C.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.closePath(); oc.stroke(); oc.setLineDash([]);
+        if (!on) continue;
+        const t = P(...dPt(d, [0, -h / 2])), r = P(...dRot(d, s)); oc.beginPath(); oc.moveTo(t[0], t[1]); oc.lineTo(r[0], r[1]); oc.stroke();
+        oc.fillStyle = '#b6e36b'; oc.strokeStyle = '#0b1120'; oc.lineWidth = 1.5; oc.beginPath(); oc.arc(r[0], r[1], 6, 0, 7); oc.fill(); oc.stroke();
+        oc.fillStyle = '#fff'; for (const q of C) { oc.fillRect(q[0] - 5, q[1] - 5, 10, 10); oc.strokeRect(q[0] - 5, q[1] - 5, 10, 10); } } },
+    selHTML(x) { X = x; const d = dSel(); if (!d) return '<span class="err">Image introuvable.</span>';
+      const H = HAUTS().includes(d.haut) ? HAUTS() : HAUTS().concat([d.haut]).sort((a, b) => a - b);
+      return `<div><b>Décor image ${esc(d.id)}</b> <span class="tag">${esc(d.src.replace(/^img\/decors\//, ''))}</span></div>
+        <p class="note">Glisser l'image pour la déplacer, un coin (carré blanc) pour la redimensionner, le rond pour la tourner. Taille actuelle : ${fr(d.w)} x ${fr(dH(d))} m.</p>
+        <div class="fld"><span>Hauteur de l'objet (ombre)</span><select id="decHaut">${H.map(v => `<option value="${v}" ${v === d.haut ? 'selected' : ''}>${hautTxt(v)}</option>`).join('')}</select></div>
+        <div class="fld"><span>Niveau (dessiné au-dessus des niveaux inférieurs)</span><select id="decRang">${[0, 1, 2, 3, 4, 5].map(v => `<option value="${v}" ${v === (d.rang || 0) ? 'selected' : ''}>${v ? 'niveau ' + v : 'sol (niveau 0, comme la voie sans niveau)'}</option>`).join('')}</select></div>
+        <div class="row"><button id="bDecDel" class="bad">Supprimer l'image</button></div>`; },
+    selBind(x) { X = x; const d = dSel(); if (!d) return;
+      $('decHaut').onchange = () => { d.haut = +$('decHaut').value; X.panel(); };
+      $('decRang').onchange = () => { const v = +$('decRang').value; if (v) d.rang = v; else delete d.rang; X.panel(); };
+      $('bDecDel').onclick = () => dDel(d.id); },
+    ed(x) { X = x; return { decors: { list: () => JSON.parse(JSON.stringify(decs())), sel: id => { X.setSel({ t: 'secDecor', id }); X.panel(); }, rot: id => dRot(dOf(id), E('cam').s), corner: (id, i) => { const d = dOf(id); return dPt(d, [CRN[i][0] * d.w / 2, CRN[i][1] * dH(d) / 2]); } } }; } });
 })();

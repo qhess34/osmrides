@@ -19,6 +19,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12); // --seulement=decors : le seul bloc des décors images
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -128,7 +129,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
   const LIEU_F = path.join(ROOT, 'lieux', 'parc', 'asterix', 'lieu.js'), lieuBak = fs.existsSync(LIEU_F) ? fs.readFileSync(LIEU_F, 'utf8') : null; // lieu.js du dépôt de jeu, rendu tel quel à la fin
   const browser = await chromium.launch(); let fail = 0;
   try {
-    for (const id of SITES) {
+    for (const id of ONLY ? [] : SITES) {
       if (fs.existsSync(gp(id))) fs.unlinkSync(gp(id)); // part d'une attraction sans game.js
       const out = [], errors = [];
       const ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
@@ -636,7 +637,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       console.log(id + ':\n  ' + out.join('\n  '));
     }
     // ── rails mobiles (osmrides#64) : GAME.site.yard.rails, positions réglées sur la carte ; champs chiffrés du pont (0.6.0) retirés, tolérés à la lecture ──
-    for (const id of ['oziris', 'hourra', 'zeus']) {
+    for (const id of ONLY ? [] : ['oziris', 'hourra', 'zeus']) {
       const out = [], errors = [];
       const ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
       if (!fs.existsSync(path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.js'))) continue;
@@ -669,7 +670,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     }
     // ── réimport depuis OSM (osmrides#54, #57 point 7 ; docs/ref/import-osm.md) : FAUX serveur OSM local (CORS), aucun réseau ; le navigateur télécharge, aperçu par catégorie,
     //    « Bâtiments » seuls cochés : la gare rehaussée dans le faux OSM est réécrite, le circuit et le reste du décor restent au caractère près ; le jeu se recharge ; fichier rendu à la fin
-    for (const id of ['zeus'].filter(e => SITES.includes(e) && fs.existsSync(path.join(ROOT, 'tools', 'specs', e + '.json')))) {
+    for (const id of ['zeus'].filter(e => !ONLY && SITES.includes(e) && fs.existsSync(path.join(ROOT, 'tools', 'specs', e + '.json')))) {
       const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
       const I = require('../editor/import-osm.js'), dp = path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.data.js'), had = fs.readFileSync(dp, 'utf8'), O = I.parseData(had), spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'specs', id + '.json'), 'utf8'));
       const [lat0, lon0] = spec.origin, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ll = q => ({ lat: +(lat0 - (+q[1]) / 111320).toFixed(7), lon: +(lon0 + (+q[0]) / kx).toFixed(7) });
@@ -711,6 +712,70 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       ok(fs.readFileSync(dp, 'utf8') === had, 'import : ' + id + '.data.js rendu à l\'identique');
       ok(!errors.length, 'import : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
       console.log(id + ' (import OSM) :\n  ' + out.join('\n  '));
+    }
+    // ── décors images (GAME.decors, propriétaire 03/12) : fichier SVG simulé choisi, copié dans img/decors/ du dépôt de jeu, posé au clic, glissé, redimensionné (proportions),
+    //    tourné, hauteur choisie (ombre), fichiers refusés, validation du serveur, sauvegarde ; jeu.html (file://) : image chargée par Image(), dessinée, ombre calculée. Tout est rendu à la fin.
+    for (const id of (!ONLY || ONLY === 'decors' ? ['zeus'] : []).filter(e => fs.existsSync(path.join(ROOT, 'lieux', 'parc', 'asterix', e + '.js')))) {
+      const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; if (process.env.DBG) console.log((c ? '' : 'FAIL ') + m); };
+      const had = fs.existsSync(gp(id)) ? fs.readFileSync(gp(id), 'utf8') : null, DIR = path.join(ROOT, 'img', 'decors'), dirHad = fs.existsSync(DIR), nom = 'essai-decor-' + process.pid + '.svg';
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><ellipse cx="100" cy="50" rx="96" ry="46" fill="#8f897d"/></svg>';
+      const tmp = path.join(require('os').tmpdir(), nom); fs.writeFileSync(tmp, svg); if (had != null) fs.unlinkSync(gp(id));
+      try {
+        await startServer();
+        const pd = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+        pd.on('pageerror', e => errors.push('decors: ' + String(e.message || e)));
+        await pd.goto(BASE + '/editor/?site=parc/asterix/' + id); await pd.waitForFunction(() => window.ED && window.ED.ready, null, { timeout: 40000 });
+        ok(await pd.isVisible('#secDecor #bDecAdd') && /Aucune image/.test(await pd.textContent('#decorBox')), 'decors : section « Décors images », aucune image au départ');
+        await pd.setInputFiles('#decFile', tmp); await pd.waitForFunction(() => /Cliquer sur la carte/.test((document.getElementById('decMsg') || {}).textContent || ''), null, { timeout: 10000 });
+        const src = 'img/decors/' + nom, fdst = path.join(DIR, nom);
+        ok(fs.existsSync(fdst) && fs.readFileSync(fdst, 'utf8') === svg, 'decors : fichier copié tel quel dans ' + src + ' du dépôt de jeu');
+        await ed(pd, `(()=>{ED.E('cam.g=null;cam.follow=-1;cam.key="";0');const c=ED.E('cam');c.x=-29;c.z=-.7;c.s=16;})()`); await sleep(200);
+        const q0 = await ed(pd, `ED.toScr(-29,-.7)`); await pd.mouse.click(q0[0], q0[1]); await sleep(200);
+        let L = await ed(pd, `ED.decors.list()`), d = L[0];
+        ok(L.length === 1 && d.id === 'd1' && d.src === src && Math.abs(d.x + 29) < .1 && Math.abs(d.z + .7) < .1 && d.w === 6 && d.h === 3 && d.haut === 0 && await ed(pd, `ED.modal()`), 'decors : posée au clic (d1, 6 x 3 m : proportions de l\'image), fenêtre ouverte ' + JSON.stringify(d));
+        await pd.waitForFunction(() => window.ED.E('!!decorImg(GM.decors[0].src)'), null, { timeout: 10000 });
+        await pd.selectOption('#mSel #decHaut', '8'); await sleep(300);
+        ok((await ed(pd, `ED.draft().decors[0].haut`)) === 8 && await ed(pd, `ED.E('!!DECOR_SH.get(GM.decors[0])')`), 'decors : hauteur choisie (8 m), ombre calculée par le jeu à chaud');
+        await pd.keyboard.press('Escape'); await sleep(80);
+        const sc = (x, z) => ed(pd, `ED.toScr(${x},${z})`);
+        await drag(pd, await sc(-29, -.7), await sc(-24, -.7)); d = (await ed(pd, `ED.decors.list()`))[0];
+        ok(Math.abs(d.x + 24) < .15 && Math.abs(d.z + .7) < .15 && !(await ed(pd, `ED.modal()`)), 'decors : glissée de 5 m (sans fenêtre) ' + d.x + ', ' + d.z);
+        const c0 = await ed(pd, `ED.decors.corner('d1',0)`), c2 = await ed(pd, `ED.decors.corner('d1',2)`);
+        await drag(pd, await sc(c0[0], c0[1]), await sc(c0[0] + (c0[0] - c2[0]), c0[1] + (c0[1] - c2[1]))); d = (await ed(pd, `ED.decors.list()`))[0];
+        const c2b = await ed(pd, `ED.decors.corner('d1',2)`);
+        ok(Math.abs(d.w - 12) < .3 && Math.abs(d.h / d.w - .5) < .01 && Math.hypot(c2b[0] - c2[0], c2b[1] - c2[1]) < .15, 'decors : coin glissé : 12 x 6 m, proportions gardées, coin opposé fixe ' + d.w + ' x ' + d.h);
+        const rh = await ed(pd, `ED.decors.rot('d1')`); await drag(pd, await sc(rh[0], rh[1]), await sc(d.x + 8, d.z)); d = (await ed(pd, `ED.decors.list()`))[0];
+        ok(Math.abs(d.angle - 90) < 2 && d.w > 11, 'decors : rond glissé à l\'est : tournée de ' + d.angle + '°');
+        await pd.setInputFiles('#decFile', tmp); await pd.waitForFunction(() => /Cliquer sur la carte/.test((document.getElementById('decMsg') || {}).textContent || ''), null, { timeout: 10000 });
+        ok(fs.readdirSync(DIR).filter(f => f.startsWith('essai-decor-' + process.pid)).length === 1, 'decors : même fichier choisi deux fois : un seul fichier dans img/decors/');
+        await pd.click('#bDecAdd'); await sleep(100);
+        ok(!/Cliquer/.test(await pd.textContent('#bDecAdd')) && (await ed(pd, `ED.decors.list()`)).length === 1, 'decors : pose annulée par le bouton');
+        const post = (name, data) => ed(pd, `fetch('/api/decors',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:${JSON.stringify(name)},data:${JSON.stringify(data)}})}).then(r=>r.status)`);
+        const b64 = s => Buffer.from(s).toString('base64');
+        ok(await post('x.svg', b64('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')) === 422 && await post('x.png', b64('pas un png')) === 422 && await post('x.gif', b64('GIF89a')) === 422
+          && await post('x.svg', b64('<svg xmlns="http://www.w3.org/2000/svg"><image href="https://exemple.org/a.png"/></svg>')) === 422 && !fs.readdirSync(DIR).some(f => /^x\./.test(f)), 'decors : SVG avec script ou ressource externe, PNG illisible, GIF refusés (rien d\'écrit)');
+        const diffOk = g => ed(pd, `fetch('/api/diff/parc/asterix/${id}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:${JSON.stringify(g)}})}).then(r=>r.json()).then(r=>r.ok)`);
+        const D0 = { id: 'a', src: 'img/decors/a.svg', x: 0, z: 0, w: 4, angle: 0, haut: 2 };
+        ok(await diffOk({ decors: [D0] }) === true && await diffOk({ decors: [Object.assign({}, D0, { src: '../lieux/x.svg' })] }) === false && await diffOk({ decors: [Object.assign({}, D0, { w: 0 })] }) === false
+          && await diffOk({ decors: [D0, D0] }) === false && await diffOk({ decors: [Object.assign({}, D0, { rang: 9 })] }) === false && await diffOk({ decors: [Object.assign({}, D0, { z9: 1 })] }) === false, 'decors : serveur : format accepté ; chemin hors img/decors, taille nulle, id en double, rang hors bornes, clé inconnue refusés');
+        await pd.click('#bDiff'); await pd.waitForSelector('#diff .a', { timeout: 10000 }); await pd.click('#bSave'); await pd.waitForFunction(() => window.ED.saved >= 1, null, { timeout: 10000 });
+        const G = S.parse(fs.readFileSync(gp(id), 'utf8')).decors;
+        ok(G && G.length === 1 && G[0].src === src && G[0].haut === 8 && Math.abs(G[0].angle - 90) < 2, 'decors : enregistrés dans ' + id + '.game.js ' + JSON.stringify(G));
+        await pd.click('#bCancel'); await sleep(80);
+        await pd.click('#decList [data-dec="d1"]'); await sleep(150); await pd.click('#mSel #bDecDel'); await sleep(100);
+        ok(!(await ed(pd, `'decors' in ED.draft()`)) && !(await ed(pd, `ED.modal()`)), 'decors : image supprimée (liste vide retirée de GAME)');
+        await pd.close();
+        const jd = await browser.newPage({ viewport: { width: 900, height: 600 } }); jd.on('pageerror', e => errors.push('decors jeu: ' + String(e.message || e)));
+        await jd.goto('file://' + ROOT + '/jeu.html?type=parc&lieu=asterix&el=' + id + '&mode=sandbox' + MOT); await jd.waitForFunction(() => window.G && typeof act === 'function', null, { timeout: 30000 });
+        await jd.waitForFunction(() => GM.decors && decorImg(GM.decors[0].src), null, { timeout: 10000 });
+        const J = await jd.evaluate(`(()=>{act('speed',0);cam.g=null;cam.follow=-1;cam.x=GM.decors[0].x;cam.z=GM.decors[0].z;cam.s=14;G.wx.type='sun';wet=0;let n=0;const di=ctx.drawImage,im=decorImg(GM.decors[0].src);ctx.drawImage=function(a,...r){if(a===im)n++;return di.call(this,a,...r);};render(.05);ctx.drawImage=di;return {n,sh:!!DECOR_SH.get(GM.decors[0])};})()`);
+        ok(J.n === 1 && J.sh, 'decors : jeu.html (file://) : image chargée par Image(), dessinée, ombre calculée ' + JSON.stringify(J));
+        await jd.close();
+      } finally { await stopServer(); if (had != null) fs.writeFileSync(gp(id), had); else if (fs.existsSync(gp(id))) fs.unlinkSync(gp(id));
+        for (const f of fs.existsSync(DIR) ? fs.readdirSync(DIR) : []) if (f.startsWith('essai-decor-' + process.pid) || /^x\./.test(f)) fs.unlinkSync(path.join(DIR, f));
+        if (!dirHad && fs.existsSync(DIR) && !fs.readdirSync(DIR).length) { fs.rmdirSync(DIR); try { fs.rmdirSync(path.dirname(DIR)); } catch (e) { } } try { fs.unlinkSync(tmp); } catch (e) { } }
+      ok(!errors.length, 'decors : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
+      console.log(id + ' (décors images) :\n  ' + out.join('\n  '));
     }
   } finally {
     await browser.close(); await stopServer();
