@@ -13,6 +13,7 @@
      allees       deux allées highway=footway, l'une avec width 1 (OSM.widths), l'autre sans
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
      toits        un bâtiment OSM par valeur de roof:shape (id w10…, rangée au sud du circuit : 13 formes, quadruple_saltbox et valeur inconnue = plat) et quelques combinaisons de tags (orientation, direction, matériau, couleur)
+     plateforme   deux man_made=platform metal : w50 level 0 sans voie dessous (x 30-36, z 20-26), w51 level 1 sous le lift de niveau 2 (x 12-20, z 30-34) ; OSM.levels comme structureNiveaux
      structureBois  une structure man_made=structure en bois, level 0 (id w40)
      tunnelVoie   [[s0, s1]] : OSM.tunnels (tunnel de voie sans galerie) recoupé par les polygones de tunnelPoly
      tunnelPoly   liste de tags (objets) : un polygone man_made=tunnel de 4 m sur le lift par élément, tags fusionnés (layer, material, tunnel:material), sans tunnel de voie (ids w20…)
@@ -83,6 +84,8 @@ function construire(opt) {
     OSM.widths = [[1, A]]; }
   if (o.structureGarage != null) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(3, 10, 8, 16), id: 'w34', v: 1, t: { man_made: 'structure', material: 'steel', level: String(o.structureGarage) } });
   if (o.yardLv != null) OSM.yardLv = o.yardLv;
+  if (o.plateforme) for (const [id, r, lv, mat] of [['w50', [30, 20, 36, 26], '0', 'metal'], ['w51', [12, 30, 20, 34], '1', 'metal']]) OSM.feats.push({ k: 'man_made=platform', n: null, c: 1, p: rect(...r), id, v: 1, t: { man_made: 'platform', material: mat, level: lv, wall: 'no' } });
+  if (o.plateforme) OSM.levels = [[66, 92, 2], [178, 195, 1]];
   if (o.structureBois) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(30, 8, 38, 14), id: 'w40', v: 1, t: { man_made: 'structure', material: 'wood', level: '0' } });
   if (o.tunnelPoly) o.tunnelPoly.forEach((tg, i) => OSM.feats.push({ k: 'man_made=tunnel', n: null, c: 1, p: rect(7 + i * 5.5, 28, 11 + i * 5.5, 36), id: 'w' + (20 + i), v: 1, t: Object.assign({ man_made: 'tunnel' }, tg) }));
   if (o.remise) {

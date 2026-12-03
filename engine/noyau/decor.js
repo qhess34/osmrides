@@ -62,6 +62,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     else if(k==='amenity=parking'){if(c)LY.asph.push(p);}
     else if(k==='man_made=pier')LY.pier.push(p);
     else if(k==='man_made=structure'){if(c)LY.str.push({p,pts:f.p,lv:lvOf(f),m:tagOf(f,'material')});} // structure sous / sur un rail mobile (issue #68) : drawStruct
+    else if(k==='man_made=platform'){if(c)LY.str.push({p,pts:f.p,lv:lvOf(f),m:tagOf(f,'material'),pf:1});} // plateforme OSM (plancher plein, pas une charpente ajourée) : même ordre vertical que les structures (strAbove), dessinée par drawPlancher ; railway=platform (quais) traité à part
     else if(k==='man_made=excavation'){if(c)LY.exc.push({p,lv:lvOf(f),m:tagOf(f,'material')});} // tranchée (issue #68) : drawExc
     else if(k==='highway=footway'||k==='highway=pedestrian'||k==='highway=steps'){
       if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br)addFoot(c?[p]:cutStairs(f.p).map(q=>mkPath(q)),c?[f.p]:cutStairs(f.p),p.rk); // escaliers (drawSteps) et passerelles (drawBridge) dessinés à part // f.in : chemin fondu dans une zone piétonne (non dessiné, les promeneurs le suivent encore)
@@ -524,7 +525,16 @@ function drawWood(o){if(o.gw===undefined)o.gw=ipnGeom(o,.25,1.2,300);const g=o.g
   ctx.fillStyle='#6b5a46';ctx.fill(o.p);ctx.save();ctx.clip(o.p);
   ctx.strokeStyle='#4f4132';lw(.04,.6);ctx.stroke(g.W);ctx.strokeStyle='#7e6a52';lw(.14,.9);ctx.stroke(g.X);
   ctx.restore();ctx.strokeStyle='#3d3226';lw(.16,1);ctx.stroke(o.p);return true;}
-function drawStruct(o){const st=/^(steel|metal|iron)$/.test(o.m||''),be=/^(concrete|cement|reinforced_concrete)$/.test(o.m||'');
+// Plateforme OSM (man_made=platform fermé, wall=no : aucun mur à dessiner) : plancher plein praticable vu d'en haut. material steel|metal|iron : tôle / caillebotis galvanisé gris clair sourd,
+// maille ~0,5 m et cadre ; concrete : dalle de béton sourde ; wood : platelage (drawWood) ; sans material ou autre : gris neutre plat. Teintes, maille 0,5 m : ESTIMÉS (OSM ne donne que la matière). Géométrie calculée une fois (o.gp).
+function drawPlancher(o){const m=o.m||'';
+  if(/^wood$/.test(m)&&drawWood(o))return;
+  if(/^(steel|metal|iron)$/.test(m)){if(o.gp===undefined)o.gp=ipnGeom(o,.5,.5,400);const g=o.gp;
+    ctx.fillStyle='#a3a7a6';ctx.fill(o.p);if(g){ctx.save();ctx.clip(o.p);ctx.strokeStyle='rgba(70,76,78,.34)';lw(.05,.6);ctx.stroke(g.W);ctx.stroke(g.X);ctx.restore();}
+    ctx.strokeStyle='#6c7274';lw(.2,1);ctx.stroke(o.p);ctx.save();ctx.translate(-.05,-.04);ctx.strokeStyle='#c3c6c4';lw(.07,.7);ctx.stroke(o.p);ctx.restore();return;}
+  const be=/^(concrete|cement|reinforced_concrete)$/.test(m);
+  ctx.fillStyle=be?'#9d9a92':'#8c8c88';ctx.fill(o.p);ctx.save();ctx.clip(o.p);ctx.fillStyle=TEX.rows;ctx.globalAlpha=.18;ctx.fill(o.p);ctx.restore();ctx.strokeStyle=be?'#6f6c66':'#666663';lw(.14,.7);ctx.stroke(o.p);}
+function drawStruct(o){if(o.pf)return drawPlancher(o);const st=/^(steel|metal|iron)$/.test(o.m||''),be=/^(concrete|cement|reinforced_concrete)$/.test(o.m||'');
   if(st&&drawIPN(o))return;
   if(/^wood$/.test(o.m||'')&&drawWood(o))return;
   ctx.fillStyle=st?'#666b71':be?'#9d9a92':'#7d7b75';ctx.fill(o.p);ctx.save();ctx.clip(o.p);ctx.fillStyle=TEX.rows;ctx.globalAlpha=.22;ctx.fill(o.p);ctx.globalAlpha=1;
