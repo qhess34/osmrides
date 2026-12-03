@@ -78,6 +78,7 @@ TEX.rows=(()=>{const c=document.createElement('canvas');c.width=c.height=2;const
 const SHX=.55,SHZ=.42;
 // Rochers OSM (natural=rock|stone fermé) : massif dessiné en relief au-dessus de la voie et des chemins qui le traversent en tunnel (voir ROCKS plus bas)
 const ROCKP=OSM.feats.filter(f=>f.c&&f.p.length>3&&/^natural=(rock|stone)$/.test(f.k)).map(f=>f.p);
+const BLDP=OSM.feats.filter(f=>f.c&&f.p.length>3&&/^building(=|$)/.test(f.k)).map(f=>f.p); // emprises des bâtiments OSM : un tunnel dessous est couvert par le bâtiment (pas de galerie dessinée en plus)
 const pipXZ=(poly,x,z)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++)if((poly[i][1]>z)!==(poly[j][1]>z)&&x<(poly[j][0]-poly[i][0])*(z-poly[i][1])/(poly[j][1]-poly[i][1])+poly[i][0])c=!c;return c;};
 // Tags OSM transportés par un objet importé (f.t = {clé: valeur brute}, format : docs/ref/decor.md « Tags OSM transportés ») ; absent : null
 const tagOf=(f,k)=>f&&f.t&&f.t[k]!=null&&f.t[k]!==''?String(f.t[k]):null;
