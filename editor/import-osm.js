@@ -8,7 +8,7 @@
 (function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(); else root.ImportOSM = f(); })(typeof self !== 'undefined' ? self : this, function () {
 
   // ── Nombres comme Python (même texte que json.dumps de make_site.py) : entiers Python = BigInt dans la sortie, flottants = Number ──
-  class Raw { constructor(s) { this.s = s; } valueOf() { return Number(this.s); } } // nombre lu tel quel dans un fichier existant (gardé au caractère près)
+  class Raw { constructor(s) { this.s = s; } valueOf() { return Number(this.s); } toString() { return this.s; } } // nombre lu tel quel dans un fichier existant (gardé au caractère près)
   const DV = new DataView(new ArrayBuffer(8));
   function pyRound(x, n) { // round(x, n) de Python : arrondi exact de la valeur binaire, égalité vers le pair
     if (!isFinite(x) || x === 0) return x;
@@ -643,6 +643,74 @@
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) tiles.push([bb[0] + (bb[2] - bb[0]) * i / nx, bb[1] + (bb[3] - bb[1]) * j / ny, bb[0] + (bb[2] - bb[0]) * (i + 1) / nx, bb[1] + (bb[3] - bb[1]) * (j + 1) / ny].map(r7));
     return { bbox: bb.map(r7), urls: tiles.map(t => '/api/0.6/map.json?bbox=' + t.join(',')) };
   }
+  // ── Fiche d'import déduite de la relation type=site (osmrides#54, docs/ref/import-osm.md) ──
+  // Entrée : extrait qui contient la relation et ses membres (relation/<id>/full.json). Sortie : { spec, site, notes, todo }.
+  // spec = fiche complète (même forme que tools/specs/<el>.json) ; notes = ce qui a été déduit ; todo = ce que l'utilisateur confirme (profil, repères forcés, zones keep, figures, physique, skip).
+  function deduceSpec(input, opt) {
+    opt = opt || {};
+    const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]);
+    const { NODE, NTAG, WAY, RELS } = index(els), notes = [], todo = [];
+    const sites = RELS.filter(r => r.t.type === 'site' && r.mem.some(m => m.type === 'way' && WAY.has(m.ref) && WAY.get(m.ref).t.roller_coaster === 'track'));
+    const named = opt.rel != null ? sites.filter(r => r.id === String(opt.rel)) : sites;
+    if (!named.length) throw new Error(opt.rel != null ? 'relation type=site ' + opt.rel + ' absente de l\'extrait, ou sans tronçon roller_coaster=track' : 'aucune relation type=site avec des tronçons roller_coaster=track dans l\'extrait');
+    if (named.length > 1) throw new Error('plusieurs relations type=site : ' + named.map(r => 'r' + r.id + ' « ' + (r.t.name || '?') + ' »').join(', ') + ' (en choisir une)');
+    const site = named[0], MW = site.mem.filter(m => m.type === 'way' && WAY.has(m.ref)).map(m => m.ref), nd = id => WAY.get(id).nd.filter(r => NODE.has(r));
+    const rc = MW.filter(m => WAY.get(m).t.roller_coaster === 'track' && nd(m).length > 1);
+    // gare = tronçon roller_coaster:track=station (le premier de la relation) ; circuit = plus long cycle de tronçons membres qui la traverse
+    const stations = rc.filter(m => WAY.get(m).t['roller_coaster:track'] === 'station');
+    if (!stations.length) throw new Error('relation r' + site.id + ' : aucun tronçon roller_coaster:track=station parmi les membres');
+    if (stations.length > 1) todo.push('plusieurs tronçons de gare (' + stations.map(m => 'w' + m).join(', ') + ') : w' + stations[0] + ' pris comme départ');
+    const start = stations[0], ends = new Map(), push = (k, v) => { if (!ends.has(k)) ends.set(k, []); ends.get(k).push(v); };
+    for (const m of rc) { const n = nd(m); push(n[0], m); push(n[n.length - 1], m); }
+    let best = null, steps = 0; // le sens du circuit est celui du tronçon de gare dans OSM
+    const n0 = nd(start), first = n0[0], dfs = (last, used, order) => {
+      if (++steps > 50000) return;
+      if (last === first && order.length > 1) { if (!best || order.length > best.length) best = order.slice(); return; }
+      for (const m of ends.get(last) || []) {
+        if (used.has(m)) continue; const n = nd(m), nx = n[0] === last ? n[n.length - 1] : n[0];
+        used.add(m); order.push(m); dfs(nx, used, order); order.pop(); used.delete(m);
+      }
+    };
+    dfs(n0[n0.length - 1], new Set([start]), [start]);
+    if (!best) throw new Error('relation r' + site.id + ' : les tronçons roller_coaster=track membres ne forment pas un circuit fermé autour de la gare w' + start);
+    const track = best, off = rc.filter(m => !track.includes(m));
+    if (off.length) notes.push('tronçons de voie membres hors circuit (voies décoratives ou de garage, lues par les règles génériques) : ' + off.map(m => 'w' + m).join(', '));
+    // origine et zone : emprise du circuit, des chemins et de la gare ; marge de 80 m (ESTIMÉ)
+    let cb = [Infinity, Infinity, -Infinity, -Infinity]; for (const m of track) for (const i of nd(m)) { const q = NODE.get(i); cb = [Math.min(cb[0], q.la), Math.min(cb[1], q.lo), Math.max(cb[2], q.la), Math.max(cb[3], q.lo)]; }
+    const r6 = x => Math.round(x * 1e6) / 1e6, lat0 = r6((cb[0] + cb[2]) / 2), lon0 = r6((cb[1] + cb[3]) / 2), kx = 111320 * Math.cos(lat0 * RAD);
+    const pxz = i => { const q = NODE.get(i); return [(q.lo - lon0) * kx, -(q.la - lat0) * 111320]; };
+    const spec = { origin: [lat0, lon0], track_ways: track.map(Number), start_way: Number(start) };
+    // gare : plus petit bâtiment fermé qui contient le milieu du tronçon de gare
+    const sn = nd(start), mid = pxz(sn[sn.length >> 1]), inside = (pt, P) => { let c = false, j = P.length - 1; for (let i = 0; i < P.length; i++) { if ((P[i][1] > pt[1]) !== (P[j][1] > pt[1]) && pt[0] < (P[j][0] - P[i][0]) * (pt[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; j = i; } return c; };
+    const area = P => Math.abs(P.reduce((a, q, i) => a + q[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * q[1], 0) / 2);
+    let st = null; for (const [id, w] of WAY) { if (!('building' in w.t) || w.nd.length < 4 || w.nd[0] !== w.nd[w.nd.length - 1] || w.nd.some(r => !NODE.has(r))) continue; const P = w.nd.map(pxz); if (inside(mid, P)) { const a = area(P); if (!st || a < st[1]) st = [id, a]; } }
+    if (st) { spec.polys = { station: Number(st[0]) }; notes.push('bâtiment de la gare : w' + st[0]); } else todo.push('aucun bâtiment ne contient la gare : fiche sans polys.station');
+    // chemins : membres highway à sens unique ; file = chaîne qui touche entrance=main, sortie = chaîne qui touche entrance=exit ; escaliers à part
+    const hw = MW.filter(m => WAY.get(m).t.highway && WAY.get(m).t.oneway === 'yes' && nd(m).length > 1), paths = {}, chains = [];
+    for (const m of hw.filter(m => WAY.get(m).t.highway !== 'steps')) { const n = nd(m), c = chains.find(ch => nd(ch[ch.length - 1]).slice(-1)[0] === n[0]); if (c) c.push(m); else chains.push([m]); } // bout à bout, dans le sens de la voie
+    for (let k = 0; k < chains.length; k++) for (let j = chains.length - 1; j > k; j--) { const a = chains[k], b = chains[j]; if (nd(b[b.length - 1]).slice(-1)[0] === nd(a[0])[0]) { chains[k] = b.concat(a); chains.splice(j, 1); } }
+    const touches = (ch, v) => ch.some(m => nd(m).some(i => (NTAG.get(i) || {}).entrance === v));
+    const key = base => { let k = base, n = 1; while (paths[k] != null) k = base + (++n); return k; };
+    for (const ch of chains) { const k = touches(ch, 'main') && paths.queue == null ? 'queue' : touches(ch, 'exit') && paths.exit == null ? 'exit' : key('path'); paths[k] = ch.length === 1 ? Number(ch[0]) : ch.map(Number); }
+    for (const m of hw.filter(m => WAY.get(m).t.highway === 'steps')) paths[key('stair')] = Number(m);
+    if (Object.keys(paths).length) { spec.paths = paths; notes.push('chemins : ' + Object.entries(paths).map(([k, v]) => k + ' ' + [].concat(v).map(m => 'w' + m).join('+')).join(', ')); }
+    if (paths.queue != null) spec.queue_paths = ['queue']; else todo.push('aucune file : pas de chaîne de chemins à sens unique qui touche un nœud entrance=main');
+    if (paths.exit == null) todo.push('aucune sortie : pas de chaîne qui touche un nœud entrance=exit');
+    const all = []; for (const m of track.concat(...Object.values(paths).map(v => [].concat(v).map(String))).concat(spec.polys ? [String(spec.polys.station)] : [])) for (const i of nd(m)) all.push(pxz(i));
+    const M = 80, xs = all.map(q => q[0]), zs = all.map(q => q[1]);
+    spec.bbox = [Math.floor(Math.min(...xs) - M), Math.ceil(Math.max(...xs) + M), Math.floor(Math.min(...zs) - M), Math.ceil(Math.max(...zs) + M)];
+    // le profil reste à confirmer : plat tant que les nœuds de voie n'ont pas « ele »
+    spec.level = 0; spec.flat = [0, 0]; spec.profile = [[0, 0]];
+    todo.push('profil en hauteur : plat (niveau 0) tant que les nœuds de voie n\'ont pas « ele » ; à régler (profile, level, flat)');
+    todo.push('à confirmer dans l\'éditeur si besoin : repères forcés (tags, roles), zones keep, figures (inversions), physique (phys), clés écartées (skip)');
+    notes.unshift('relation r' + site.id + ' « ' + (site.t.name || '?') + ' » : circuit de ' + track.length + ' tronçon(s) depuis la gare w' + start);
+    return { spec, site: { id: site.id, name: site.t.name || null }, notes, todo };
+  }
+  function withAnswers(spec, ans) { // réponses confirmées par l'utilisateur (fiche partielle) : ses clés l'emportent, polys, paths, tags et phys se complètent clé par clé
+    const o = Object.assign({}, spec, ans || {});
+    for (const k of ['polys', 'paths', 'tags', 'phys']) if (spec[k] && ans && ans[k]) o[k] = Object.assign({}, spec[k], ans[k]);
+    return o;
+  }
   function needed(els, spec, max) { // compléments : tronçons de la fiche absents (way/<id>/full), multipolygones coupés par la zone (relation/<id>/full)
     const W = new Set(), urls = []; for (const e of els) if (e.type === 'way') W.add(String(e.id));
     const ids = (spec.track_ways || []).concat(Object.values(spec.paths || {}).flat(), Object.values(spec.polys || {}), spec.drop_ways || []).map(String);
@@ -651,5 +719,5 @@
     return urls.slice(0, max || 40);
   }
 
-  return { build, merge, summary, counts, text, parseData, parseRaw, dumps, plan, needed, mergeElements, xmlElements, CATS, catOfFeat, pyRound, pyRepr, pysum, Raw };
+  return { build, deduceSpec, withAnswers, merge, summary, counts, text, parseData, parseRaw, dumps, plan, needed, mergeElements, xmlElements, CATS, catOfFeat, pyRound, pyRepr, pysum, Raw };
 });
