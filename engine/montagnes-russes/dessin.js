@@ -53,7 +53,10 @@ const CW=SITE.car.w||1.24,INL=!!SITE.car.inline;
    Lift : la passerelle est elle-même l'escalier (marches tous les 20 cm de montée), prolongée en descendant depuis lift0 jusqu'au sol (pied, 20 m au plus ; sinon tour
    d'escalier au pied), paliers de repos tous les 6 m de montée (intermédiaires), palier au sommet. Frein surélevé : tour d'escalier (volées alternées de 2 m de montée,
    vue du dessus : les deux dernières) à une extrémité ; frein collé au sommet du lift : même passerelle que le lift, pas de tour.
-   Côté : SITE.catwalks.side[<zone>] (1 = droite du sens de marche, −1 = gauche), sinon le plus dégagé (ni quai / gare, ni autre voie, ni file).
+   Côté : SITE.catwalks.side[<zone>] : absent = automatique (le plus dégagé : ni quai / gare, ni autre voie, ni file) ; 1 ou 'right' = droite du sens de marche ;
+   −1 ou 'left' = gauche ; 'both' = les deux côtés (deux passerelles, tour d'escalier une seule fois, du côté le plus dégagé) ; 'none' = aucune ; 'auto' = automatique (annule un côté donné par SITE). Un choix explicite
+   vaut aussi pour une zone au sol (il remplace l'automatique et ground:false). Coaster inversé : plancher unique, 'both' = comme l'automatique. Les tronçons portés par
+   un rail mobile (rail A / rail B, aiguillage) n'ont jamais de passerelle, quel que soit le choix.
    Zone de freinage AU SOL (hors gare) : passerelle au niveau de la voie, sans tour, sur le plus long tronçon libre (ni quai, ni gare,
    ni file, ni autre voie), 3 m au moins (issue #7, complément) ; SITE.catwalks.ground:false pour s'en passer.
    SITE.catwalks=false : aucune passerelle (Zeus). Largeur W = 0,8 m, écart à la voie, paliers, tours : ESTIMÉS (aucun relevé). Ouvrages OSM (passerelle, escalier)
@@ -82,29 +85,33 @@ const CATW=(function(){
   const zones=[{id:'Lift',a:S_LIFT0,b:S_LIFT1,lift:1}].concat(BLK.map((b,i)=>({id:'B'+(i+1),a:Math.min(BZ0[i],b-TLEN),b:b+.5})),
     TAG.brk!=null?[{id:ZF,a:S_BRK,b:S_HOLD+.5}]:[],PSB?[{id:ZP,a:Math.min(PSB_A,S_PSB-TLEN),b:S_PSB+.5}]:[]);
   const lift=zones[0];
+  const norm=v=>v===1||v==='right'?1:v===-1||v==='left'?-1:v==='both'||v==='none'?v:null; // choix explicite (éditeur) : droite / gauche / les deux / aucune ; sinon automatique
   for(const zn of zones){if(cf.skip&&(cf.skip.includes(zn.id)||cf.skip.includes(Z_ANC[zn.id])))continue;
+    const ch=norm(FS[zn.id]!=null?FS[zn.id]:FS[Z_ANC[zn.id]]);if(ch==='none'||ch==null&&typeof SITE_BASE!=='undefined'&&SITE_BASE.catwalks===false)continue; // SITE.catwalks:false d'origine : seuls les choix explicites de GAME.site dessinent une passerelle
     let i0=ii(zn.a),i1=ii(zn.b);
     if(zn.lift){let k=0;while(k<40&&el(fr(i0))>.2&&!inTunS((i0-1)*DS)){i0--;k++;}zn.foot=el(fr(i0))>.2;} // pied du lift : la passerelle-escalier descend jusqu'au sol
-    else if(zn.a<=lift.b+4&&zn.a>=lift.b-2&&lift.w){lift.w.i1=Math.max(lift.w.i1,i1);continue;} // frein collé au sommet du lift : même passerelle
+    else if(zn.a<=lift.b+4&&zn.a>=lift.b-2&&lift.ws){for(const w of lift.ws)w.i1=Math.max(w.i1,i1);continue;} // frein collé au sommet du lift : même passerelle
     if(!zn.lift){let run=null,cur=null;for(let i=i0;i<=i1;i++){if(onDev(fr(i).s)){cur=null;continue;}if(cur)cur.i1=i;else cur={i0:i,i1:i};if(!run||cur.i1-cur.i0>run.i1-run.i0)run=cur;} // tronçon porté par l'appareil exclu
       if(!run)continue;i0=run.i0;i1=run.i1;}
     const F=[];for(let i=i0;i<=i1;i++){const f=fr(i);f.ri=i;if(!inTunS(f.s))F.push(f);}
     if(!F.length)continue;const low=!zn.lift&&Math.max(...F.map(el))<EL; // zone de freinage au niveau du sol (hors gare) : passerelle au sol, sans tour (issue #7, complément)
-    if(low&&cf.ground===false||zn.lift&&Math.max(...F.map(el))<EL)continue;
+    if(low&&cf.ground===false&&!ch||zn.lift&&Math.max(...F.map(el))<EL)continue;
     if(OSMW.some(P=>F.filter((f,k)=>k%4===0).filter(f=>dPl(f.x,f.z,P)<ed(f.s)+1).length>=F.length/8))continue; // ouvrage OSM le long de la zone : utilisé tel quel
-    let sd=FS[zn.id]!=null?FS[zn.id]:FS[Z_ANC[zn.id]];
-    if(sd!==1&&sd!==-1){let best=1e9;for(const e of [1,-1]){let p=0;for(let k=0;k<F.length;k+=2){const f=F[k],c=at(f,e,FL?FW/2+W/2:half(f.s)+W/2);p+=pen(c[0],c[1],f.y,f.s,W/2+.2);}if(p<best-1e-6){best=p;sd=e;}}}
+    const best=()=>{let best=1e9,sd=1;for(const e of [1,-1]){let p=0;for(let k=0;k<F.length;k+=2){const f=F[k],c=at(f,e,FL?FW/2+W/2:half(f.s)+W/2);p+=pen(c[0],c[1],f.y,f.s,W/2+.2);}if(p<best-1e-6){best=p;sd=e;}}return sd;};
+    const sds=ch===1||ch===-1?[ch]:ch==='both'&&!FL?(b=>[b,-b])(best()):[best()]; // 'both' : deux passerelles (plancher du coaster inversé : un seul, déjà pleine largeur), la tour une seule fois
+    let first=true;
+    for(const sd of sds){let j0=i0,j1=i1;
     if(low){ // au sol : seulement le plus long tronçon libre (ni quai ni gare, ni file, ni autre voie), 3 m au moins
       let run=null,cur=null;for(const f of F){const c=at(f,sd,half(f.s)+W/2),ok=FL?!pen(f.x,f.z,f.y,f.s,FW/2,1):!pen(c[0],c[1],f.y,f.s,W/2+.2)&&!pen(...at(f,sd,half(f.s)+W+.1),f.y,f.s,.1);
         if(ok){if(cur&&f.ri===cur.i1+1)cur.i1=f.ri;else cur={i0:f.ri,i1:f.ri};if(!run||cur.i1-cur.i0>run.i1-run.i0)run=cur;}else cur=null;}
-      if(!run||(run.i1-run.i0)*DS<3)continue;i0=run.i0;i1=run.i1;}
-    const w={id:zn.id,sd,i0,i1,lift:!!zn.lift,low};walks.push(w);if(zn.lift)lift.w=w;
-    if(!zn.lift||zn.foot){ // tour d'escalier : extrémité la plus dégagée (frein), ou pied du lift resté en hauteur
-      const ends=zn.lift?[[i0,1]]:[[i0,1],[i1,-1]];let tb=null;
+      if(!run||(run.i1-run.i0)*DS<3)continue;j0=run.i0;j1=run.i1;}
+    const w={id:zn.id,sd,i0:j0,i1:j1,lift:!!zn.lift,low};walks.push(w);if(zn.lift)(lift.ws=lift.ws||[]).push(w);
+    if((!zn.lift||zn.foot)&&first){first=false; // tour d'escalier : extrémité la plus dégagée (frein), ou pied du lift resté en hauteur
+      const ends=zn.lift?[[j0,1]]:[[j0,1],[j1,-1]];let tb=null;
       for(const [ie,dir] of ends){const f=fr(ie),h=el(f);if(h<EL)continue;const nf=Math.max(1,Math.ceil(h/2)),run=nf>1?3.2:Math.max(1.2,h*1.6),TL=run+(nf>1?1.8:.9),TWd=nf>1?2*W+.1:W;
         const d0=ed(f.s)+.1,o={x:f.x,z:f.z,y:f.y,h,r:chunkR[((ie%N)+N)%N],ux:f.tx*dir,uz:f.tz*dir,nx:f.nx*sd,nz:f.nz*sd,d0,TL,TW:TWd,nf,run};
         let p=0;for(let u=0;u<=TL;u+=1)for(const v of [d0,d0+TWd])p+=pen(o.x+o.ux*u+o.nx*v,o.z+o.uz*u+o.nz*v,f.y,f.s,.3);if(!tb||p<tb.p)tb=Object.assign(o,{p});}
-      if(tb)towers.push(tb);}}
+      if(tb)towers.push(tb);}}}
   // géométrie dessinée : morceaux de 8 points (alignés sur les tronçons de voie, même hauteur de tri)
   for(const w of walks){w.segs=[];let rise=null;
     for(let a=w.i0;a<w.i1;a=(Math.floor(a/8)+1)*8){const b=Math.min(w.i1,(Math.floor(a/8)+1)*8),P=[],Q=[],R=[],tr=[],ld=[];

@@ -14,9 +14,10 @@
     plat: { load: [1.5, 30], exit: [0, 30], back: [0, 10], front: [0, 10] }, // profondeurs des quais (m) : embarquement, sortie, au-delà de l'arrière du dernier wagon, devant le premier
     txt: 40 }; // les bornes ci-dessus sont ESTIMÉES (sûres pour le moteur, pas des mesures)
   const SITE_KEYS = { kind: 'enum', car: ['len', 'n', 'seats', 'abreast', 'restraint', 'w', 'inline', 'pitch'], trains: 'list', track: ['spine', 'rail', 'support'], trough: ['lo', 'hi', 'edge', 'deck', 'rim', 'shine'], phys: ['roll', 'drag', 'vmin'],
-    lap: 'num', stopBack: 'num', maxRun: 'int', holdBack: 'num', dropAfter: 'num', loadSide: 'enum2', preBrake: 'old', zones: 'zones', yard: ['move', 'devName', 'devLabel', 'rails'], plat: ['load', 'exit', 'back', 'front'] };
+    lap: 'num', stopBack: 'num', maxRun: 'int', holdBack: 'num', dropAfter: 'num', loadSide: 'enum2', preBrake: 'old', zones: 'zones', yard: ['move', 'devName', 'devLabel', 'rails'], catwalks: 'catwalks', plat: ['load', 'exit', 'back', 'front'] };
   const YARD_OLD = ['post', 'laneGap', 'retract', 'laneD']; // réglages chiffrés du pont de 0.6.0 : tolérés en lecture (ignorés par le moteur), plus écrits (osmrides#64)
   const RAIL_IDS = ['circuit', 'garage']; // rails mobiles : rail du circuit, rail du chariot ou tronçon en S (engine/voies/garage.js)
+  const CATW_SIDE = ['auto', 'none', 'left', 'right', 'both', 1, -1]; // passerelle de service par zone : côté (absent = automatique)
   const ZKEYS = ['trim', 'launch', 'hold', 'stop']; // par zone de freinage B<k> suivie d'un canton : vitesse limite (trim.v), vitesse de lancement, temps d'arrêt, arrêt obligatoire (engine/montagnes-russes/zones.js)
   const DEPTH = [0.5, 6]; // profondeur des travées d'attente (m, issue #27), bornes ESTIMÉES (le moteur garde au moins un rang)
   // GAME.site : liste blanche stricte, clé par clé (toute clé hors liste est refusée). Une clé absente = valeur d'origine de SITE.
@@ -118,6 +119,23 @@
       } else if (f === 'rails') validateRails(v, p, E);
       else if (!txt(v)) E.push(p + ' : texte de 1 à ' + SL.txt + ' caractères (sans < > " \\)');
     });
+    if ('catwalks' in T) { // passerelles de service (engine/montagnes-russes/dessin.js, CATW) : seulement le côté par zone (Lift, B1…Bn)
+      const C = T.catwalks;
+      if (!C || typeof C !== 'object' || Array.isArray(C)) E.push('site.catwalks : objet {side:{…}} attendu');
+      else {
+        for (const k of Object.keys(C)) if (k !== 'side') E.push('site.catwalks.' + k + ' : clé refusée (seul side est réglable ici)');
+        if ('side' in C) {
+          const D = C.side;
+          if (!D || typeof D !== 'object' || Array.isArray(D)) E.push('site.catwalks.side : objet {Lift, B1…} attendu');
+          else for (const id of Object.keys(D)) {
+            const p = 'site.catwalks.side.' + id, m = /^B([1-9]\d?)$/.exec(id);
+            if (id !== 'Lift' && !m) { E.push(p + ' : seuls Lift et les zones de freinage B1, B2… sont réglables ici'); continue; }
+            if (m && Number.isInteger(ctx.blocs) && +m[1] > ctx.blocs) E.push(p + ' : seules les zones de freinage B1 à B' + ctx.blocs + ' sont réglables ici');
+            if (!CATW_SIDE.includes(D[id])) E.push(p + ' : auto, none, left, right, both attendu (1 = droite, -1 = gauche)');
+          }
+        }
+      }
+    }
     if ('zones' in T) { // zones de freinage suivies d'un canton B1…Bn : vitesse limite, vitesse de lancement, temps d'arrêt, arrêt obligatoire
       const Z = T.zones;
       if (!Z || typeof Z !== 'object' || Array.isArray(Z)) E.push('site.zones : objet {B<k>:{…}} attendu');
@@ -153,6 +171,7 @@
           else if (key === 'maxRun' || key === 'loadSide') o[key] = v;
           else if (key === 'trains') o.trains = v.map(c => { const q = { name: c.name, col: String(c.col).toLowerCase(), col2: String(c.col2).toLowerCase(), wear: S.r2(c.wear) }; if (c.lane != null) q.lane = c.lane; return q; });
           else if (key === 'trough') { const q = {}; for (const f of SITE_KEYS.trough) if (f in v) q[f] = Array.isArray(v[f]) ? v[f].map(Math.round) : /^#/.test(v[f]) ? v[f].toLowerCase() : v[f]; o.trough = q; }
+          else if (key === 'catwalks') { if (v.side && Object.keys(v.side).length) o.catwalks = { side: Object.fromEntries(Object.keys(v.side).sort((a, b) => (a === 'Lift' ? -1 : b === 'Lift' ? 1 : +a.slice(1) - +b.slice(1))).map(id => [id, v.side[id]])) }; }
           else if (key === 'zones') { const q = {}; for (const id of Object.keys(v).sort((a, b) => +a.slice(1) - +b.slice(1))) { const z = {}; for (const f of ZKEYS) if (f in v[id]) z[f] = f === 'trim' ? { v: S.r2(v[id].trim.v) } : typeof v[id][f] === 'number' ? S.r2(v[id][f]) : v[id][f]; q[id] = z; } o.zones = q; }
           else if (key === 'yard') { const q = {}; for (const f of SITE_KEYS.yard) if (f in v) q[f] = f === 'move' ? Object.fromEntries(['v', 'vc', 't'].filter(m => m in v.move).map(m => [m, S.r2(v.move[m])]))
               : f === 'rails' && v.rails.groups ? { groups: v.rails.groups.map(g => ({ rails: g.rails.slice(), pos: g.pos.map(o => ({ name: o.name, d: Object.fromEntries(g.rails.map(id => [id, S.r2(o.d[id])])) })) })) }
