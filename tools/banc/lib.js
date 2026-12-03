@@ -12,12 +12,13 @@ const MOTEUR = process.env.MOTEUR ? '&moteur=' + encodeURIComponent(process.env.
 async function essai(nom, corps) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'banc-')), errors = [], out = []; let fails = 0, browser;
   const ok = (name, c, info) => { if (!c) fails++; out.push((c ? 'ok   ' : 'FAIL ') + name + (!c && info !== undefined ? ' ' + JSON.stringify(info) : '')); };
-  const ouvrir = async (opt, ex) => { // nouvelle page sur un mini-site fabriqué ; ex facultatif : { width, height, mode: 'sandbox' (défaut) | 'career' }
+  const ouvrir = async (opt, ex) => { // nouvelle page sur un mini-site fabriqué ; ex facultatif : { width, height, mode: 'sandbox' (défaut) | 'career', draft: objet GAME }
     const f = ecrire(fs.mkdtempSync(path.join(tmp, 's')), opt);
     const page = await browser.newPage({ viewport: { width: (ex && ex.width) || 800, height: (ex && ex.height) || 600 } });
     page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
     await page.addInitScript(() => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('t2z.save.')) localStorage.removeItem(k); } catch (e) {} });
-    await page.goto('file://' + PAGE + '?site=' + encodeURIComponent(f) + MOTEUR + '&mode=' + ((ex && ex.mode) || 'sandbox'));
+    if (ex && ex.draft) await page.addInitScript(d => { window.name = 't2z-draft:' + d; }, JSON.stringify(ex.draft)); // brouillon GAME (comme l'aperçu de l'éditeur) : { site: { view: … } }
+    await page.goto('file://' + PAGE + '?site=' + encodeURIComponent(f) + MOTEUR + '&mode=' + ((ex && ex.mode) || 'sandbox') + (ex && ex.draft ? '&editeur=1' : ''));
     await page.waitForFunction(() => window.G && typeof act === 'function', null, { timeout: 15000 });
     await page.evaluate(() => { try { act('closeHelp'); } catch (e) {} act('speed', 0); G.wx.next = 1e6; });
     return page;

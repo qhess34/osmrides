@@ -221,6 +221,8 @@ Chaque refus s'affiche dans le journal avec la raison (« Voie 3 occupée », «
 
 ## Hypothèses à signaler
 
+Visiteurs après la porte de sortie (propriétaire 03/12) : ils suivent les chemins OSM (`docs/ref/decor.md`, « Promenade et sortie des visiteurs ») ; raccord de 12 m au plus entre la fin du trajet de sortie et le réseau piéton, longueur suivie de 80 m, `access=permissive` traité comme `private` (pas de promenade) : ESTIMÉS, à dire au propriétaire.
+
 La position de l'appareil, l'orientation des voies, la longueur des wagons et les vitesses de manœuvre ne figurent pas dans OpenStreetMap.
 Elles sont estimées ; le dire en commentaire dans `lieux/parc/asterix/<el>.js` et au propriétaire.
 

@@ -11,6 +11,9 @@
      quai         zone railway=platform le long de la voie (quai lu dans OSM, de 3 m et 4 m de part et d'autre de l'axe)
      quaiCourt    gare taguée station de 4 m, plus courte que le train de 6 m, quai commençant à 1 m de st0 (arrêt au-delà de st1)
      allees       deux allées highway=footway, l'une avec width 1 (OSM.widths), l'autre sans
+     acces        trois allées highway=footway de 60 m (x -90 à -30, z 60, 70, 80) : w90 sans tag, w91 access=private, w92 sans tag mais dans une zone landuse=grass access=permissive (z 76 à 84) ; la promenade (FOOT) ne prend que w90
+     sortieFourche  chemins OSM prolongeant la sortie (fin du trajet en (16 ; -14)) : w93 vers (34 ; -22), w94 vers (30 ; -2), w95 access=private vers (30 ; -30) (jamais suivi) ; sans cette option rien ne prolonge la sortie
+     sansVue      SITE.view absent : cadrage et limites calculés par le moteur (emprise de l'attraction)
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
      toits        un bâtiment OSM par valeur de roof:shape (id w10…, rangée au sud du circuit : 13 formes, quadruple_saltbox et valeur inconnue = plat) et quelques combinaisons de tags (orientation, direction, matériau, couleur)
      plateforme   deux man_made=platform metal : w50 level 0 sans voie dessous (x 30-36, z 20-26), w51 level 1 sous le lift de niveau 2 (x 12-20, z 30-34) ; OSM.levels comme structureNiveaux
@@ -86,6 +89,13 @@ function construire(opt) {
   if (o.allees) { const A = [[-40, 40], [-20, 40]], B = [[-40, 46], [-20, 46]]; // deux allées OSM : A avec width 1 (OSM.widths), B sans
     for (const [i, P] of [A, B].entries()) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w' + (60 + i), v: 1, t: { highway: 'footway' } });
     OSM.widths = [[1, A]]; }
+  if (o.acces) { // trois allées de 60 m : sans tag, access=private, et sans tag dans une zone access=permissive (propriétaire 03/12 : pas de promenade)
+    const al = (z, id, t) => OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[-90, z], [-30, z]], id, v: 1, t: Object.assign({ highway: 'footway' }, t) });
+    al(60, 'w90', {}); al(70, 'w91', { access: 'private' }); al(80, 'w92', {});
+    OSM.feats.push({ k: 'landuse=grass', n: null, c: 1, p: rect(-100, 76, -20, 84), id: 'w96', v: 1, t: { landuse: 'grass', access: 'permissive' } }); }
+  if (o.sortieFourche) { // la sortie se termine en (16 ; -14) : deux chemins OSM la prolongent, un troisième est privé
+    const br = (id, P, t) => OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id, v: 1, t: Object.assign({ highway: 'footway' }, t) });
+    br('w93', [[16, -14], [24, -20], [34, -22]], {}); br('w94', [[16, -14], [20, -6], [30, -2]], {}); br('w95', [[16, -14], [22, -24], [30, -30]], { access: 'private' }); }
   if (o.structureGarage != null) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(3, 10, 8, 16), id: 'w34', v: 1, t: { man_made: 'structure', material: 'steel', level: String(o.structureGarage) } });
   if (o.yardLv != null) OSM.yardLv = o.yardLv;
   if (o.plateforme) for (const [id, r, lv, mat] of [['w50', [30, 20, 36, 26], '0', 'metal'], ['w51', [12, 30, 20, 34], '1', 'metal']]) OSM.feats.push({ k: 'man_made=platform', n: null, c: 1, p: rect(...r), id, v: 1, t: { man_made: 'platform', material: mat, level: lv, wall: 'no' } });
@@ -126,12 +136,13 @@ function construire(opt) {
     queue: { entry0: queue[0], link: [[-28, 24]], ways: [queue], parts: [{ pts: queue }] },
     paths: [], approach: [{ w: 1, pts: prom }],
     board: { via: [queue[queue.length - 1]], walk: 3.5 },
-    exit: { door: sortie[0], path: sortie, tails: [sortie.slice(), sortie.slice()] },
+    exit: { door: sortie[0], path: sortie },
     jobsites: { liftFix: [20, 38], chainRev: [20, 38], trackRev: [44, -8], brakeFix: [20, -42], brakeRev: [20, -42], trainRev: [-12, -10], rearm: [8, -6] },
     view: { x: 14, z: -2, w: 110, h: 100, bounds: [-40, 70, -60, 56] },
     cams: { gare: { label: 'Gare', x: 0, z: -7, s: 14 }, lift: { label: 'Lift', x: 20, z: 32, s: 12 } },
     labels: 'LABELS'
   };
+  if (o.sansVue) delete site.view;
   if (o.passerelle) site.catwalks = { side: o.passerelle && typeof o.passerelle === 'object' ? o.passerelle : { Lift: 1 } }; else site.catwalks = false;
   // garage : toujours déclaré (le moteur exige SITE.yard) ; aiguillage coulissant en aval de la gare, une voie à l'est
   site.yard = { at: 'station', device: 'switch', a: .8, b: 6.4, slide: 3.4, side: -1, len: 8.6, lanes: [{ name: 'Garage', pts: [[5, 8], [5, 24]] }], move: { v: 2.4, t: 3 } };
