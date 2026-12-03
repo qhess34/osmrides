@@ -16,6 +16,7 @@ let fiche = site ? null : fs.readFileSync(pos[1], 'utf8');
 if (site) {
   let D; try { D = I.deduceSpec(els, { rel: site.includes('=') ? site.split('=')[1] : undefined }); } catch (e) { console.error('fiche non déduite :', e.message); process.exit(1); }
   for (const n of D.notes) console.log('déduit :', n); for (const t of D.todo) console.log('à confirmer :', t);
+  if (D.yard) console.log('appareil du garage (indication pour SITE.yard) :', JSON.stringify(Object.assign({}, D.yard, { ways: undefined }))); // questions : déjà dans « à confirmer », réponse = « reponse » du choix, à mettre dans --reponses
   const sp = I.withAnswers(D.spec, opt('reponses') ? JSON.parse(fs.readFileSync(opt('reponses'), 'utf8')) : null); fiche = JSON.stringify(sp);
   if (opt('ecrire-fiche')) { fs.writeFileSync(opt('ecrire-fiche'), JSON.stringify(sp, null, 1) + '\n'); console.log('fiche écrite', opt('ecrire-fiche')); }
 }

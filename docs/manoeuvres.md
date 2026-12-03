@@ -46,6 +46,7 @@ Le tronçon de transfert de chaque voie est calculé par le moteur : courbe en S
 L'appareil est un chariot qui coulisse à l'opposé du garage et porte le tronçon du circuit et le tronçon de transfert : en position `k`, le transfert de la voie `k` est en place.
 Le train ne reste jamais sur le chariot pendant qu'il bouge : il franchit l'appareil une fois celui-ci en place (`table` : un seul tronçon de transfert dessiné, celui de la voie visée).
 Zeus = `device: 'switch'`, 1 voie (trains en file, capacité calculée : 1). Trace du Hourra = `device: 'traverser'` (ci-dessous), 6 voies (un train par voie).
+Lecture dans OSM : la fiche d'import déduite reconnaît voies de garage, rails mobiles et nœud à trois branches, et propose l'appareil, la zone de raccordement et le sens d'entrée (`docs/ref/import-osm.md`, « Garage et aiguillage ») ; le reste de `SITE.yard` reste écrit dans le jeu.
 
 ### Pont transbordeur droit qui emporte le train (`device: 'traverser'`)
 
