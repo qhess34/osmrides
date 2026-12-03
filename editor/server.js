@@ -75,7 +75,32 @@ function importView(id, imp, cats) {
   let before = null; try { before = cur ? IMP.counts(IMP.parseData(cur)) : null; } catch (e) { }
   return { cur, after, view: { token: imp.token, file: 'lieux/' + id + '.data.js', exists: !!cur, same: cur === after, circuit: imp.B.ok.circuit, warnings: imp.B.warnings, summary: IMP.summary(cur, res), counts: IMP.counts(res), before } };
 }
+// Fiche d'import déduite de la relation type=site (osmrides#54, docs/ref/import-osm.md) : le navigateur télécharge la relation et la zone, déduit la fiche (ImportOSM.deduceSpec) ;
+// ici : contexte (origine et profil de la fiche actuelle), aperçu avant / après avec la fiche proposée, enregistrement de tools/specs/<el>.json (seul fichier écrit, sur demande).
+const FICHES = new Map(); // site -> { token, spec, B }
+const ficheOk = f => f && typeof f === 'object' && !Array.isArray(f) && Array.isArray(f.track_ways) && f.track_ways.length > 0 && f.track_ways.every(w => Number.isInteger(w) && w > 0) && Number.isInteger(f.start_way)
+  && Array.isArray(f.origin) && f.origin.length === 2 && f.origin.every(v => typeof v === 'number' && isFinite(v)) && Array.isArray(f.bbox) && f.bbox.length === 4 && f.bbox.every(v => typeof v === 'number' && isFinite(v));
+async function ficheRoute(id, act, req, res) {
+  const has = fs.existsSync(specPath(id)); let cur = null; try { cur = has ? JSON.parse(fs.readFileSync(specPath(id), 'utf8')) : null; } catch (e) { }
+  const file = 'tools/specs/' + id.split('/')[2] + '.json';
+  if (act === 'fiche-contexte' && req.method === 'GET') return send(res, 200, { api: importApi(), file, exists: has, current: cur && { origin: cur.origin, level: cur.level, flat: cur.flat, profile: cur.profile } });
+  if (req.method !== 'POST') return send(res, 405, { error: 'méthode refusée' });
+  const b = await body(req, 80e6);
+  if (act === 'fiche-apercu') {
+    if (!ficheOk(b.spec) || !Array.isArray(b.elements)) return send(res, 422, { error: 'fiche proposée incomplète (circuit, gare, origine, zone)' });
+    let B; try { B = IMP.build(IMP.mergeElements([b.elements]), JSON.stringify(b.spec)); } catch (e) { return send(res, 422, { error: e.message }); }
+    const imp = { token: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), spec: b.spec, B }; FICHES.set(id, imp);
+    let v; try { v = importView(id, imp, null); } catch (e) { return send(res, 422, { error: e.message, warnings: B.warnings }); }
+    return send(res, 200, Object.assign(v.view, { fiche: file, ficheExists: has }));
+  }
+  const imp = FICHES.get(id);
+  if (!imp || b.token !== imp.token) return send(res, 409, { error: 'aperçu à refaire' });
+  const tmp = specPath(id) + '.tmp-' + process.pid; fs.mkdirSync(path.dirname(specPath(id)), { recursive: true }); fs.writeFileSync(tmp, JSON.stringify(imp.spec, null, 1) + '\n', { mode: 0o644 }); fs.renameSync(tmp, specPath(id)); // seul fichier écrit
+  console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, specPath(id)));
+  return send(res, 200, { written: file });
+}
 async function importRoute(id, act, req, res) {
+  if (act.startsWith('fiche-')) return ficheRoute(id, act, req, res);
   if (!fs.existsSync(specPath(id))) return send(res, 404, { error: 'fiche d\'import absente : tools/specs/' + id.split('/')[2] + '.json (dépôt de jeu)' });
   const specText = fs.readFileSync(specPath(id), 'utf8'), spec = JSON.parse(specText);
   if (act === 'plan' && req.method === 'GET') return send(res, 200, { api: importApi(), plan: IMP.plan(spec), spec: { track_ways: spec.track_ways, paths: spec.paths, polys: spec.polys, drop_ways: spec.drop_ways }, cats: IMP.CATS, file: 'lieux/' + id + '.data.js' });
@@ -112,7 +137,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/couches') return send(res, 200, couches());
       const mo = /^\/api\/osm\/send\/([^/]+\/[^/]+\/[^/]+)$/.exec(p);
       if (mo && req.method === 'POST') { if (!checkSite(mo[1])) return send(res, 404, { error: 'attraction inconnue' }); const r = await OSM.send(mo[1].split('/')[2], await body(req)); /* tools/specs/<el>.json */ return send(res, r.code, r.body); }
-      const mi = /^\/api\/import\/([^/]+\/[^/]+\/[^/]+)\/(plan|preview|write)$/.exec(p);
+      const mi = /^\/api\/import\/([^/]+\/[^/]+\/[^/]+)\/(plan|preview|write|fiche-contexte|fiche-apercu|fiche-ecrire)$/.exec(p);
       if (mi) { if (!checkSite(mi[1])) return send(res, 404, { error: 'attraction inconnue' }); return importRoute(mi[1], mi[2], req, res); }
       const ml = /^\/api\/lieu\/([^/]+\/[^/]+)$/.exec(p);
       if (ml) {

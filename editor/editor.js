@@ -444,6 +444,7 @@
     $('iGet').disabled = false;
   }
   const impCounts = (a, b) => Object.keys(b).filter(k => b[k] || (a && a[k])).map(k => k + ' ' + (a && a[k] != null ? (a[k] === b[k] ? b[k] : a[k] + ' → ' + b[k]) : b[k])).join(', ');
+  const impList = sm => Object.values(sm).filter(s => s.changes.length).map(s => `<details><summary>${esc(s.label)} : ${s.changes.length} écart(s)</summary><div>${s.changes.map(c => `<div class="${c[0] === '+' ? 'a' : c[0] === '-' ? 'r' : 'c'}">${esc(c)}</div>`).join('')}</div></details>`).join('');
   async function preview(els) {
     $('iWrite').disabled = true;
     const r = await post('/api/import/' + site + '/preview', els ? { elements: els, cats: impCats() } : { token: imp.token, cats: impCats() });
@@ -452,7 +453,7 @@
     imp.token = r.token;
     $('iMsg').innerHTML = (r.same ? 'Aucun écart avec <code>' + esc(r.file) + '</code> pour les catégories cochées.' : 'Écarts avec <code>' + esc(r.file) + '</code> pour les catégories cochées (+ ajouté, - retiré, ~ modifié). Rien n\'est écrit avant « Écrire ».')
       + (r.warnings.length ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : '') + '<br>Objets : ' + esc(impCounts(r.before, r.counts));
-    $('iList').innerHTML = Object.values(r.summary).filter(s => s.changes.length).map(s => `<details><summary>${esc(s.label)} : ${s.changes.length} écart(s)</summary><div>${s.changes.map(c => `<div class="${c[0] === '+' ? 'a' : c[0] === '-' ? 'r' : 'c'}">${esc(c)}</div>`).join('')}</div></details>`).join('');
+    $('iList').innerHTML = impList(r.summary);
     $('iWrite').disabled = r.same;
   }
   async function writeImp() {
@@ -468,6 +469,63 @@
     setTimeout(chk, 300);
   }
   $('bImp').onclick = showImp; $('iClose').onclick = () => $('modalImp').classList.remove('on'); $('iGet').onclick = download; $('iWrite').onclick = writeImp;
+
+  // ── fiche d'import déduite de la relation type=site (osmrides#54, docs/ref/import-osm.md) : le navigateur télécharge la relation puis la zone (mêmes aperçu et liste que le réimport), l'éditeur pose les questions restantes sous forme de choix, enregistre tools/specs/<el>.json sur demande ──
+  let fi = null; // { api, file, cur (fiche actuelle), rel, els, pickLL, token }
+  const fOpt = (v, l) => `<option value="${v}">${esc(l)}</option>`, fGet = async u => { const x = await fetch(fi.api + u, { cache: 'no-store' }); if (!x.ok) throw new Error(u + ' : ' + x.status); return x.json(); };
+  async function showFiche() {
+    if (!site) return; $('fSite').textContent = site; $('modalFiche').classList.add('on'); for (const k of ['fWrite', 'fGet']) $(k).disabled = true; $('fList').innerHTML = ''; $('fRels').innerHTML = ''; $('fQ').hidden = true; $('fConf').checked = false; $('fId').value = ''; fi = null;
+    const r = await api('/api/import/' + site + '/fiche-contexte'); if (r.error) { $('fMsg').innerHTML = '<span class="err">' + esc(r.error) + '</span>'; return; }
+    fi = { api: r.api, file: r.file, cur: r.current, rel: null, els: null, pickLL: null, token: null };
+    $('fFind').disabled = !(fi.cur && fi.cur.origin);
+    $('fMsg').innerHTML = `Serveur OSM : <code>${esc(r.api)}</code>. Choisir la relation <code>type=site</code> de l'attraction${fi.cur && fi.cur.origin ? ' (liste des relations de la zone visible, ou son identifiant OSM)' : ' (son identifiant OSM : pas de fiche actuelle, donc pas de zone visible à explorer)'}, puis « Télécharger et déduire » ; rien n'est écrit avant « Enregistrer la fiche » (<code>${esc(r.file)}</code>).`;
+  }
+  async function findRels() { // relations type=site de la zone visible de la carte (origine = celle de la fiche actuelle) ; zone limitée à 0,01 degré (limite de l'API /map)
+    try {
+      const c = E('cam'), v = E("document.getElementById('view').getBoundingClientRect()"), [lat0, lon0] = fi.cur.origin, kx = 111320 * Math.cos(lat0 * Math.PI / 180), hx = Math.min(v.width / 2 / c.s, .005 * kx), hz = Math.min(v.height / 2 / c.s, .005 * 111320);
+      const bb = [lon0 + (c.x - hx) / kx, lat0 - (c.z + hz) / 111320, lon0 + (c.x + hx) / kx, lat0 - (c.z - hz) / 111320].map(q => Math.round(q * 1e7) / 1e7); $('fMsg').textContent = 'Recherche dans la zone visible…';
+      const L = ImportOSM.siteRelations(await fGet('/api/0.6/map.json?bbox=' + bb.join(','))).sort((a, b) => b.coaster - a.coaster);
+      $('fRels').innerHTML = L.length ? L.map(r => `<label><input type="radio" name="fRel" value="${esc(r.id)}"> r${esc(r.id)} « ${esc(r.name || '?')} »${r.coaster ? '' : ' (aucun tronçon de montagnes russes dans la zone)'}</label>`).join('') : '<span class="warn">Aucune relation type=site dans la zone visible : déplacer la carte, ou donner l\'identifiant.</span>';
+      for (const i of $('fRels').querySelectorAll('input')) i.onchange = () => { $('fId').value = i.value; $('fGet').disabled = false; };
+      $('fMsg').textContent = L.length + ' relation(s) type=site dans la zone visible.';
+    } catch (e) { $('fMsg').innerHTML = '<span class="err">Recherche impossible : ' + esc(e.message) + '</span>'; }
+  }
+  async function getFiche() { // relation complète, puis zone autour du circuit déduit ; ensuite les questions
+    const rel = $('fId').value.replace(/\D/g, ''); if (!rel) return; $('fGet').disabled = true; $('fWrite').disabled = true; $('fList').innerHTML = '';
+    try {
+      $('fMsg').textContent = 'Téléchargement de la relation r' + rel + '…'; const parts = [await fGet('/api/0.6/relation/' + rel + '/full.json')];
+      const D0 = ImportOSM.deduceSpec(ImportOSM.mergeElements(parts), { rel }), pl = ImportOSM.plan(D0.spec); let k = 0;
+      for (const u of pl.urls) { $('fMsg').textContent = 'Téléchargement de la zone ' + (++k) + '/' + pl.urls.length + '…'; parts.push(await fGet(u)); }
+      fi.rel = rel; fi.els = ImportOSM.mergeElements(parts); fi.pickLL = null; fi.token = null;
+      $('fOrig').innerHTML = fOpt('auto', 'Centre du circuit (proposé)') + (fi.cur && fi.cur.origin ? fOpt('fiche', 'Origine de la fiche actuelle') : ''); $('fPick').hidden = !(fi.cur && fi.cur.origin);
+      $('fProf').innerHTML = fOpt('plat0', 'Plat, niveau 0 (proposé)') + (fi.cur && fi.cur.profile ? fOpt('fiche', 'Profil de la fiche actuelle') : ''); $('fConf').checked = false; $('fQ').hidden = false;
+      await ficheView();
+    } catch (e) { $('fMsg').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; }
+    $('fGet').disabled = false;
+  }
+  async function ficheView() { // fiche déduite avec les réponses, aperçu avant / après avec lieux/<…>.data.js (même rendu que le réimport)
+    $('fWrite').disabled = true; const o = $('fOrig').value, p = $('fProf').value;
+    let D; try { D = ImportOSM.deduceSpec(fi.els, { rel: fi.rel, origin: o === 'fiche' ? fi.cur.origin : o === 'carte' ? fi.pickLL : undefined }); } catch (e) { $('fMsg').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
+    const spec = ImportOSM.withAnswers(D.spec, p === 'fiche' ? { level: fi.cur.level, flat: fi.cur.flat, profile: fi.cur.profile } : null); fi.spec = spec;
+    const r = await post('/api/import/' + site + '/fiche-apercu', { elements: fi.els, spec }); window.ED.ficheView = { spec, notes: D.notes, todo: D.todo, view: r };
+    if (r.error) { $('fMsg').innerHTML = '<span class="err">' + esc(r.error) + '</span>' + (r.warnings ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : ''); return; }
+    fi.token = r.token;
+    $('fMsg').innerHTML = D.notes.map(esc).join('<br>') + '<br><span class="warn">' + D.todo.map(esc).join('<br>') + '</span><br>Aperçu des écarts avec <code>' + esc(r.file) + '</code> (+ ajouté, - retiré, ~ modifié) : ' + (r.same ? 'aucun écart.' : 'voir ci-dessous.') + (r.warnings.length ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : '') + '<br>Objets : ' + esc(impCounts(r.before, r.counts));
+    $('fList').innerHTML = impList(r.summary); ficheCanWrite();
+  }
+  const ficheCanWrite = () => { $('fWrite').disabled = !(fi && fi.token && $('fConf').checked); };
+  async function writeFiche() {
+    $('fWrite').disabled = true; const r = await post('/api/import/' + site + '/fiche-ecrire', { token: fi.token }); window.ED.ficheWritten = r;
+    $('fMsg').innerHTML = r.written ? 'Écrit : <code>' + esc(r.written) + '</code>. Rien n\'est envoyé à Git : relire, puis committer soi-même. « Réimporter depuis OSM » écrit ensuite les données de l\'attraction.' : '<span class="err">' + esc(r.error || 'rien à écrire') + '</span>';
+  }
+  function pickOrigin() { // origine pointée sur la carte (repère de la fiche actuelle)
+    $('modalFiche').classList.remove('on');
+    X.pick(([x, z]) => { const [lat0, lon0] = fi.cur.origin; fi.pickLL = [Math.round((lat0 - z / 111320) * 1e6) / 1e6, Math.round((lon0 + x / (111320 * Math.cos(lat0 * Math.PI / 180))) * 1e6) / 1e6];
+      if (!$('fOrig').querySelector('[value=carte]')) $('fOrig').insertAdjacentHTML('beforeend', fOpt('carte', 'Point pointé sur la carte')); $('fOrig').value = 'carte'; $('modalFiche').classList.add('on'); ficheView(); });
+  }
+  $('bFiche').onclick = showFiche; $('fClose').onclick = () => $('modalFiche').classList.remove('on'); $('fFind').onclick = findRels; $('fGet').onclick = getFiche; $('fWrite').onclick = writeFiche; $('fPick').onclick = pickOrigin;
+  $('fId').oninput = () => { $('fGet').disabled = !$('fId').value.replace(/\D/g, ''); };
+  $('fOrig').onchange = $('fProf').onchange = () => { $('fConf').checked = false; ficheView(); }; $('fConf').onchange = ficheCanWrite;
 
   // ── diff et sauvegarde ──
   const summary = g => `${Object.keys((g && g.barriers) || {}).length} barrière(s) · salle : ${g && Array.isArray(g.controlRooms) ? (g.controlRooms.length ? g.controlRooms.map(r => `${r.id} (${r.x}, ${r.z}), ${r.angle}°, ${r.w} x ${r.d} m`).join('') : 'aucune') : 'OSM ou SITE.booth (repli)'} · zone d'attente : ${g && g.boardAreas && g.boardAreas.length ? g.boardAreas.map(a => a.id + ', ' + a.pts.length + ' sommets').join('') : 'calcul auto'} · travées : ${g && g.board ? g.board.depth + ' m' : 'calcul auto'} · entrée de la file : ${g && g.queueEntry ? g.queueEntry.len + ' m à ' + g.queueEntry.ang + '°' : 'calcul auto'} · attraction (SITE) : ${g && g.site ? Object.keys(g.site).join(', ') : 'valeurs d\'origine'}`;

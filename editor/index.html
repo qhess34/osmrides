@@ -36,10 +36,10 @@ input{width:76px;background:#141d33}
 .warn{color:var(--warn)}.err{color:#ff8a8d}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
-#modal.on,#modalOsm.on,#modalImp.on{display:flex}
-#modalOsm,#modalImp{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
-#modalOsm .box,#modalImp .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;padding:12px}
-#iCats label{display:block;font-size:12px;padding:2px 0}#iList details{font-size:12px;border-bottom:1px solid var(--line);padding:2px 0}#iList details>div{max-height:180px;overflow:auto;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace}#iList .a{color:#9ff0bf}#iList .r{color:#ffb3b5}#iList .c{color:var(--dim)}
+#modal.on,#modalOsm.on,#modalImp.on,#modalFiche.on{display:flex}
+#modalOsm,#modalImp,#modalFiche{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
+#modalOsm .box,#modalImp .box,#modalFiche .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;padding:12px}
+#iCats label,#fRels label{display:block;font-size:12px;padding:2px 0}#fQ .fld{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:12px}#iList details,#fList details{font-size:12px;border-bottom:1px solid var(--line);padding:2px 0}#iList details>div,#fList details>div{max-height:180px;overflow:auto;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace}#iList .a,#fList .a{color:#9ff0bf}#iList .r,#fList .r{color:#ffb3b5}#iList .c,#fList .c{color:var(--dim)}
 #oList label{display:block;font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)}#oList code{color:var(--dim)}
 #modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;display:flex;flex-direction:column;padding:12px}
 #diff{flex:1;overflow:auto;background:#0b1120;border-radius:6px;padding:6px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
@@ -73,7 +73,8 @@ input{width:76px;background:#141d33}
   <span id="dirty">aucune modification</span>
   <button id="bReload" title="Abandonner les modifications et relire lieux/relire lieux/parc/asterix/&lt;el&gt;.game.jslt;typerelire lieux/parc/asterix/&lt;el&gt;.game.jsgt;/relire lieux/parc/asterix/&lt;el&gt;.game.jslt;lieurelire lieux/parc/asterix/&lt;el&gt;.game.jsgt;/relire lieux/parc/asterix/&lt;el&gt;.game.jslt;elrelire lieux/parc/asterix/&lt;el&gt;.game.jsgt;.game.js">Recharger</button>
   <button id="bImp" title="Relire les données OSM de l'attraction (choix des catégories, aperçu des écarts, puis écriture sur demande)">Réimporter depuis OSM</button>
-  <button id="bOsm" title="Renvoyer vers OpenStreetMap les réglages qui s'écartent d'OSM (jamais automatique)">Envoyer vers OSM</button>
+  <button id="bFiche" title="Déduire la fiche d'import de cette attraction d'après sa relation type=site dans OSM (aperçu avant enregistrement)">Fiche d'import depuis OSM</button>
+  <button id="bOsm"title="Renvoyer vers OpenStreetMap les réglages qui s'écartent d'OSM (jamais automatique)">Envoyer vers OSM</button>
   <button id="bDiff" class="go" title="Voir les différences avant d'enregistrer">Différences et enregistrement</button>
 </header>
 <main>
@@ -110,6 +111,20 @@ input{width:76px;background:#141d33}
   <div id="iCats"></div>
   <div id="iList"></div>
   <div class="row" style="justify-content:flex-end"><button id="iClose">Fermer</button><button id="iGet">Télécharger depuis OSM</button><button id="iWrite" class="go" disabled>Écrire</button></div>
+</div></div>
+<div id="modalFiche"><div class="box">
+  <h2 style="margin:0 0 6px;color:var(--gold);font-size:14px">Fiche d'import depuis la relation OSM type=site — <span id="fSite"></span></h2>
+  <div id="fMsg" class="note"></div>
+  <div class="row"><button id="fFind">Chercher les relations dans la zone visible</button><label class="note">ou identifiant de la relation <input id="fId" type="text" size="12" inputmode="numeric" autocomplete="off"></label></div>
+  <div id="fRels"></div>
+  <div id="fQ" hidden>
+    <b>Questions</b>
+    <div class="fld"><span>Origine du plan</span><select id="fOrig"></select><button id="fPick" hidden>Pointer sur la carte</button></div>
+    <div class="fld"><span>Profil en hauteur</span><select id="fProf"></select></div>
+    <label class="note"><input type="checkbox" id="fConf"> Je confirme le profil choisi (la fiche ne le déduit pas d'OSM tant que les nœuds de voie n'ont pas « ele »)</label>
+  </div>
+  <div id="fList"></div>
+  <div class="row" style="justify-content:flex-end"><button id="fClose">Fermer</button><button id="fGet" disabled>Télécharger et déduire</button><button id="fWrite" class="go" disabled>Enregistrer la fiche</button></div>
 </div></div>
 <div id="mSel" role="dialog" aria-modal="true" aria-labelledby="mSelT" hidden><div class="box">
   <div class="hd"><h2 id="mSelT">Sélection</h2><button id="mSelX">Fermer</button></div>
