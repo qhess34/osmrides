@@ -393,7 +393,7 @@
       if (deco.length) p('voies décoratives (hors circuit, immobiles) :', [...DECO].sort().join(', '));
     }
     for (const m of DECO) drop.add(m);
-    const KEYS = ['building', 'highway', 'natural', 'landuse', 'leisure', 'water', 'waterway', 'barrier', 'amenity', 'tourism', 'man_made', 'railway'];
+    const KEYS = ['building', 'building:part', 'playground', 'highway', 'natural', 'landuse', 'leisure', 'water', 'waterway', 'barrier', 'amenity', 'tourism', 'man_made', 'railway'];
     const feats = [], others = [], others_src = [], others_lv = [];
     const area = P => fsum(P.map((q, i) => q[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * q[1])) / 2;
     const inside = (pt, P) => { let c = false, j = P.length - 1; for (let i = 0; i < P.length; i++) { if ((P[i][1] > pt[1]) !== (P[j][1] > pt[1]) && pt[0] < (P[j][0] - P[i][0]) * (pt[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; j = i; } return c; };
@@ -406,8 +406,7 @@
     const wnum = t => { const v = numTag(t.width); return v != null && 0.3 < v && v < 20 ? v : null; };
     const iscov = t => TUNV.includes(t.tunnel) || t.covered === 'yes' || ['yes', 'corridor'].includes(t.indoor) || lay(t) < 0;
     function add(t, pp, closed, holes, src) {
-      if ('area:highway' in t && !isped(t)) return; // aire de service, parking… : ni zone piétonne ni autre objet
-      let kind = isped(t) ? 'highway=pedestrian' : (k => k ? k + '=' + t[k] : null)(KEYS.find(k => k in t));
+      let kind = isped(t) ? 'highway=pedestrian' : 'area:highway' in t ? (closed ? 'area:highway=' + t['area:highway'] : null) : (k => k ? k + '=' + t[k] : null)(KEYS.find(k => k in t)); // area:highway non piéton (service…) : aire au sol, non praticable (1/12 : importée, plus écartée)
       if (kind === 'natural=bare_rock') kind = 'natural=rock';
       if (!(kind && kind !== 'landuse=commercial' && pp.some(inb))) return;
       const f = { k: kind, n: t.name ?? null, c: closed ? 1n : 0n, p: pp };
@@ -418,7 +417,7 @@
       if (kind.startsWith('building') && bheight(t)) f.bh = bheight(t);
       if (hw && !closed && t.bridge != null && t.bridge !== 'no' && !iscov(t)) { f.br = BigInt(Math.max(1, Math.trunc(lay(t)))); if (wnum(t)) f.w = wnum(t); }
       if (closed && holes) { const h = holes.filter(q => q.length > 3 && inside(q[0], pp)).map(q => area(q) * area(pp) < 0 ? q : q.slice().reverse()); if (h.length) f.h = h; }
-      if (kind.startsWith('building') || /^man_made=(tunnel|excavation|structure)$/.test(kind) || 'layer' in t || 'level' in t) { const g = {}; for (const k of TKEYS) if (k in t) g[k] = t[k]; if (Object.keys(g).length) f.t = g; }
+      if (kind.startsWith('building') || kind.startsWith('area:highway=') || /^man_made=(tunnel|excavation|structure)$/.test(kind) || 'layer' in t || 'level' in t) { const g = {}; for (const k of TKEYS) if (k in t) g[k] = t[k]; if (Object.keys(g).length) f.t = g; }
       feats.push(f);
     }
     for (const [wid, w] of WAY) {
