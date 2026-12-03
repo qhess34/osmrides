@@ -78,7 +78,7 @@ Les valeurs envoyées sont contrôlées (liste blanche : `surface`, `colour`, `m
 
 - Port publié sur `127.0.0.1` seulement ; le serveur refuse tout autre en-tête `Host` (rebinding DNS) et les écritures d'une autre origine ou non JSON.
 - Conteneur : utilisateur non root (`T2Z_UID:T2Z_GID`), système de fichiers en lecture seule (`/tmp` en tmpfs), `cap_drop: ALL`, `no-new-privileges`, pas de socket Docker. Dépôt monté **en lecture seule**, sauf `lieux/`.
-- Le serveur sert le dépôt en lecture (GET), sans fichiers cachés (`.git`…) ni traversée de chemin, et n'écrit que `lieux/<type>/<lieu>/<el>.game.js` pour un `<el>` dont `lieux/parc/asterix/<el>.js` existe, après validation (types, bornes, clés connues, 1 salle au plus ; `editor/schema.js`), par écriture atomique ; au réimport OSM, sur le bouton « Écrire » seulement, `lieux/<type>/<lieu>/<el>.data.js` (téléchargement fait par le navigateur). Aucune opération Git, aucun accès réseau sortant du serveur (hors envoi vers OSM).
+- Le serveur sert le dépôt en lecture (GET), sans fichiers cachés (`.git`…) ni traversée de chemin, et n'écrit que `lieux/<type>/<lieu>/<el>.game.js` pour un `<el>` dont `lieux/parc/asterix/<el>.js` existe, après validation (types, bornes, clés connues, 1 salle au plus ; `editor/schema.js`), par écriture atomique ; au réimport OSM, sur le bouton « Écrire » seulement, `lieux/<type>/<lieu>/<el>.data.js` (téléchargement fait par le navigateur) ; décors images, sur « Ajouter une image » : le fichier SVG / PNG vérifié dans `img/decors/` (`docs/ref/editeur.md` « Décors images »). Aucune opération Git, aucun accès réseau sortant du serveur (hors envoi vers OSM).
 
 ## Flux Git → Pages
 

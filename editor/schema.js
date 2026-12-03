@@ -268,7 +268,44 @@
     });
     return out;
   }
-  const api = { sitePart, validateLieu, textLieu, parseLieu, LIEU_MIN, osmDiff, OSM_TAGS, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
+  // ── GAME.decors (propriétaire 03/12) : décors en fichiers image posés dans l'éditeur, [{id, src, x, z, w, h?, angle, haut, rang?}] ; dessin et ombre : engine/noyau/decor.js.
+  // src = img/decors/<fichier>.svg|.png du dépôt de jeu (copié par editor/server.js, POST /api/decors) ; w, h en m (h absent : proportions de l'image) ; angle en degrés (sens
+  // horaire vu du ciel) ; haut = hauteur de l'objet en m (ombre) ; rang = ordre vertical commun (entier, absent = 0). Bornes ESTIMÉES (sûres pour le moteur, pas des mesures).
+  // Aucun équivalent OSM (D12) : jamais envoyé.
+  const DEC = { n: 200, size: [0.2, 300], haut: [0, 150], rang: [0, 5], src: /^img\/decors\/[a-z0-9][a-z0-9_-]{0,59}\.(svg|png)$/, haut0: [0, 0.5, 1, 2, 3, 5, 8, 10, 15, 20, 30, 50] };
+  section({ cle: 'decors',
+    validate(D, E) {
+      if (!Array.isArray(D)) { E.push('decors : liste attendue'); return; }
+      if (D.length > DEC.n) E.push('decors : ' + DEC.n + ' images au plus');
+      const ids = new Set();
+      D.forEach((d, i) => {
+        const p = 'decors[' + i + ']';
+        if (!d || typeof d !== 'object' || Array.isArray(d)) { E.push(p + ' : objet attendu'); return; }
+        for (const k of Object.keys(d)) if (!['id', 'src', 'x', 'z', 'w', 'h', 'angle', 'haut', 'rang'].includes(k)) E.push(p + ' : clé inconnue ' + k);
+        if (typeof d.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(d.id)) E.push(p + '.id : lettres, chiffres, - ou _'); else if (ids.has(d.id)) E.push(p + '.id : en double'); else ids.add(d.id);
+        if (typeof d.src !== 'string' || !DEC.src.test(d.src)) E.push(p + '.src : img/decors/<nom>.svg ou .png attendu (a-z, 0-9, - ou _)');
+        if (!num(d.x, -LIM.xz, LIM.xz) || !num(d.z, -LIM.xz, LIM.xz)) E.push(p + ' : x, z (m) hors bornes');
+        if (!num(d.w, DEC.size[0], DEC.size[1])) E.push(p + '.w : de ' + DEC.size[0] + ' à ' + DEC.size[1] + ' m');
+        if ('h' in d && !num(d.h, DEC.size[0], DEC.size[1])) E.push(p + '.h : de ' + DEC.size[0] + ' à ' + DEC.size[1] + ' m');
+        if (!num(d.angle, -LIM.ang, LIM.ang)) E.push(p + '.angle : degrés, de -720 à 720');
+        if (!num(d.haut, DEC.haut[0], DEC.haut[1])) E.push(p + '.haut : hauteur de ' + DEC.haut[0] + ' à ' + DEC.haut[1] + ' m');
+        if ('rang' in d && !(Number.isInteger(d.rang) && d.rang >= DEC.rang[0] && d.rang <= DEC.rang[1])) E.push(p + '.rang : entier de ' + DEC.rang[0] + ' à ' + DEC.rang[1]);
+      });
+    },
+    normalize(D) { return D.map(d => { const o = { id: d.id, src: d.src, x: r2(d.x), z: r2(d.z), w: r2(d.w) }; if (d.h != null) o.h = r2(d.h); o.angle = r1(((d.angle % 360) + 540) % 360 - 180); o.haut = r2(d.haut); if (d.rang) o.rang = d.rang; return o; }); } });
+  // Fichier image envoyé par l'éditeur (POST /api/decors) : nom proposé ramené à a-z 0-9 - _, contenu PNG (signature) ou SVG sans script ni ressource externe.
+  function decorFile(name, buf) {
+    const m = /^(.*?)\.(svg|png)$/i.exec(String(name || '')), E = [];
+    if (!m) return { errors: ['fichier .svg ou .png attendu'] };
+    const ext = m[2].toLowerCase(), base = m[1].normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|-+$/g, '').slice(0, 50) || 'decor';
+    if (!buf || !buf.length) E.push('fichier vide'); else if (buf.length > 4e6) E.push('fichier de 4 Mo au plus');
+    if (ext === 'png' && buf && !(buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47)) E.push('PNG illisible (signature absente)');
+    if (ext === 'svg' && buf) { const t = buf.toString('utf8');
+      if (!/<svg[\s>]/i.test(t)) E.push('SVG illisible (balise <svg> absente)');
+      if (/<script|<foreignObject|\son[a-z]+\s*=|javascript:|<!ENTITY|(href|src)\s*=\s*["']\s*(https?:|\/\/|file:|data:text)/i.test(t)) E.push('SVG refusé : script, objet étranger, entité ou ressource externe'); }
+    return { errors: E, nom: base + '.' + ext };
+  }
+  const api = { DEC, decorFile, sitePart, validateLieu, textLieu, parseLieu, LIEU_MIN, osmDiff, OSM_TAGS, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     // Node (serveur, tests) : sections de chaque couche du moteur de cette version (engine/<couche>/schema.js) ; navigateur : chargées par editor/editor.js
