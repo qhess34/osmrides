@@ -643,6 +643,83 @@
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) tiles.push([bb[0] + (bb[2] - bb[0]) * i / nx, bb[1] + (bb[3] - bb[1]) * j / ny, bb[0] + (bb[2] - bb[0]) * (i + 1) / nx, bb[1] + (bb[3] - bb[1]) * (j + 1) / ny].map(r7));
     return { bbox: bb.map(r7), urls: tiles.map(t => '/api/0.6/map.json?bbox=' + t.join(',')) };
   }
+  // ── Files, sorties et autres chemins de la relation type=site (osmrides#54, tranche « files secondaires », docs/ref/import-osm.md) ──
+  // Entrée C : { MW (tronçons membres), WAY, NTAG, nd, pxz }. Sortie : { paths, queue_paths, notes, warnings, questions, todo }.
+  // Réseau = tronçons membres `highway=*` reliés par des nœuds communs (composantes). Composante qui touche entrance=main = file (la plus longue = principale `queue`, les autres = files
+  // secondaires ou accès alternatifs `queue2`…, ESTIMÉ), entrance=exit = sortie(s) `exit`, `exit2`…, ni l'un ni l'autre = chemin `path…` ou escalier isolé `stair…`.
+  // Dans une file, les tronçons bout à bout forment une chaîne ; les chaînes qui partent de la principale ou la rejoignent sont rangées par distance de leur raccord au départ de la principale.
+  // Le moteur déduit lui-même boucles et raccourcis des nœuds communs (engine/noyau/personnes.js, deduceParts) : la fiche n'a qu'à lister tous les tronçons de la file (`queue_paths`).
+  // Ambigu = question (liste de choix, la première est appliquée par défaut) ou avertissement : jamais silencieux. o : { skipBridge, keepSteps } (ensembles d'id) = choix des questions (réponses alternatives).
+  const GAP = 10; // m : écart maxi entre deux composantes pour signaler un raccord manquant (ESTIMÉ)
+  function deduceQueues(C, o) {
+    o = o || {}; const { MW, WAY, NTAG, nd, pxz } = C, skipB = o.skipBridge || new Set(), keepS = o.keepSteps || new Set();
+    const R = { paths: {}, queue_paths: [], notes: [], warnings: [], questions: [], todo: [] }, ow = m => WAY.get(m).t.oneway, hw = m => WAY.get(m).t.highway, last = a => a[a.length - 1];
+    const dist = (a, b) => Math.hypot(pxz(a)[0] - pxz(b)[0], pxz(a)[1] - pxz(b)[1]), plen = m => { const n = nd(m); let l = 0; for (let k = 1; k < n.length; k++) l += dist(n[k - 1], n[k]); return l; };
+    let ids = [...new Set(MW)].filter(m => hw(m) && !WAY.get(m).t.roller_coaster && nd(m).length > 1);
+    const group = list => { const p = new Map(), f = x => { while (p.get(x) !== x) { p.set(x, p.get(p.get(x))); x = p.get(x); } return x; };
+      for (const m of list) { const n = nd(m); for (const q of n) if (!p.has(q)) p.set(q, q); for (let k = 1; k < n.length; k++) p.set(f(n[k]), f(n[0])); }
+      const g = new Map(); for (const m of list) { const r = f(nd(m)[0]); if (!g.has(r)) g.set(r, []); g.get(r).push(m); } return [...g.values()]; };
+    const describe = ws => { const ns = new Set(ws.flatMap(nd)), tg = v => [...ns].filter(i => (NTAG.get(i) || {}).entrance === v); return { ws, ns, main: tg('main'), exit: tg('exit'), len: ws.reduce((a, m) => a + plen(m), 0) }; };
+    // chemins à sens unique hors relation qui relient deux composantes dont l'une touche entrance=main (et aucune entrance=exit) : tronçon manquant de la relation (file coupée dans OSM)
+    let comps = group(ids).map(describe); const bridges = [];
+    for (let again = true; again;) { again = false;
+      for (const [m, w] of WAY) { if (ids.includes(m) || !w.t.highway || w.t.roller_coaster || w.t.oneway !== 'yes' || !['footway', 'steps', 'path'].includes(w.t.highway) || w.nd.length < 2) continue;
+        const a = comps.find(c => c.ns.has(w.nd[0])), b = comps.find(c => c.ns.has(last(w.nd)));
+        if (a && b && a !== b && !a.exit.length && !b.exit.length && (a.main.length || b.main.length)) { if (!bridges.includes(m)) bridges.push(m); if (!skipB.has(m)) { ids = ids.concat(m); comps = group(ids).map(describe); again = true; break; } } } }
+    const rank = m => MW.indexOf(m), bymem = (a, b) => rank(a.ws[0]) - rank(b.ws[0]);
+    const fileC = comps.filter(c => c.main.length).sort((a, b) => b.len - a.len), exitC = comps.filter(c => c.exit.length && !c.main.length).sort(bymem), otherC = comps.filter(c => !c.main.length && !c.exit.length).sort(bymem);
+    const keys = new Set(), key = base => { let k = base, n = 1; while (keys.has(k)) k = base + (++n); keys.add(k); return k; }, put = (k, ch) => { R.paths[k] = ch.length === 1 ? Number(ch[0]) : ch.map(Number); };
+    const chainsOf = ws => { const starts = new Map(), cnt = new Map(), bump = (q, v) => cnt.set(q, (cnt.get(q) || 0) + v);
+      for (const m of ws) { const n = nd(m); if (!starts.has(n[0])) starts.set(n[0], []); starts.get(n[0]).push(m); bump(n[0], 1); bump(last(n), 1); for (let k = 1; k < n.length - 1; k++) bump(n[k], 2); }
+      const nextOf = new Map(), hasPrev = new Set(); for (const m of ws) { const x = last(nd(m)), s = starts.get(x); if (s && s.length === 1 && cnt.get(x) === 2 && s[0] !== m) { nextOf.set(m, s[0]); hasPrev.add(s[0]); } }
+      const seen = new Set(), out = [], run = h => { const ch = []; for (let m = h; m && !seen.has(m); m = nextOf.get(m)) { seen.add(m); ch.push(m); } return ch; };
+      for (const m of ws) if (!hasPrev.has(m)) out.push(run(m)); for (const m of ws) if (!seen.has(m)) out.push(run(m)); return out; };
+    // files
+    fileC.forEach((c, ci) => {
+      const sink = x => !c.ws.some(m => nd(m)[0] === x), stairs = [];
+      const hasMain = ch => ch.some(m => nd(m).some(i => c.main.includes(i))), endsMain = ch => c.main.includes(last(nd(last(ch)))), mainish = new Map(); // porteuse de la porte : jugée avant retrait de l'escalier terminal
+      const chains = chainsOf(c.ws).map(ch => { const l = last(ch), keep = r => { mainish.set(r, [hasMain(ch), endsMain(ch)]); return r; }; if (ch.length > 1 && hw(l) === 'steps' && sink(last(nd(l))) && nd(l).some(i => c.main.includes(i))) {
+          R.questions.push({ id: 'stair:' + l, way: l, text: 'L\'escalier w' + l + ' termine la file et porte entrance=main : l\'écarter de la file (escalier de la gare, comme Zeus) ou le compter dans la file ?', choices: [{ label: 'escalier à part (`stair`), hors de la file' }, { label: 'escalier compris dans la file' }] });
+          if (!keepS.has(l)) { stairs.push(l); return keep(ch.slice(0, -1)); } } return keep(ch); });
+      const cand = chains.filter(ch => mainish.get(ch)[0]);
+      const pri = cand.filter(ch => mainish.get(ch)[1]).concat(cand, chains)[0], prN = new Map(); let acc = 0;
+      for (const m of pri) { const n = nd(m); n.forEach((q, k) => { if (!prN.has(q)) prN.set(q, acc + n.slice(1, k + 1).reduce((a, x, j) => a + dist(n[j], x), 0)); }); acc += plen(m); }
+      const at = ch => Math.min(Infinity, ...ch.flatMap(nd).filter(q => prN.has(q)).map(q => prN.get(q)));
+      const sec = chains.filter(ch => ch !== pri).map(ch => ({ ch, at: at(ch) })).sort((a, b) => a.at - b.at || rank(a.ch[0]) - rank(b.ch[0]));
+      const k0 = key('queue'); put(k0, pri); R.queue_paths.push(k0);
+      R.notes.push((ci ? 'file secondaire (accès alternatif) ' : 'file principale ') + k0 + ' : ' + pri.map(m => 'w' + m).join('+') + ' (composante de ' + Math.round(c.len) + ' m)');
+      for (const s of sec) { const k = key('queue'); put(k, s.ch); R.queue_paths.push(k); R.notes.push('branche de file (boucle, raccourci ou amont) ' + k + ' : ' + s.ch.map(m => 'w' + m).join('+') + (isFinite(s.at) ? ', raccordée à ' + Math.round(s.at) + ' m du départ de ' + k0 : ', sans nœud commun avec ' + k0 + ' (même composante)')); }
+      for (const m of stairs) put(key('stair'), [m]);
+      if (c.main.length > 1) R.warnings.push('composante de file avec ' + c.main.length + ' nœuds entrance=main (n' + c.main.join(', n') + ') : la porte de la gare n\'est pas déduite (le moteur prend le nœud de file le plus proche d\'une entrée)');
+      const nofl = c.ws.filter(m => ow(m) !== 'yes'); if (nofl.length) R.warnings.push('tronçons de file sans oneway=yes (sens du dessin pris) : ' + nofl.map(m => 'w' + m).join(', '));
+      for (const m of c.ws) if (ow(m) === '-1') R.warnings.push('w' + m + ' : oneway=-1, à retourner dans OSM (la fiche suppose le sens du dessin)');
+      const entry = new Set(chains.map(ch => nd(ch[0])[0]).filter(q => !c.main.includes(q))), free = [];
+      for (const [m, w] of WAY) if (w.t.highway && !w.t.roller_coaster && !ids.includes(m) && !bridges.includes(m) && w.nd.some(q => entry.has(q))) free.push(m);
+      if (free.length) R.warnings.push('chemins hors relation qui touchent un début de file de ' + k0 + ' (raccord d\'entrée possible, non pris) : ' + free.map(m => 'w' + m).join(', '));
+    });
+    if (fileC.length > 1) R.warnings.push(fileC.length + ' files séparées (chacune avec son nœud entrance=main) : la plus longue est la principale (ESTIMÉ), les autres sont secondaires ou des accès alternatifs');
+    for (const m of bridges) { if (!skipB.has(m)) R.notes.push('w' + m + ' : tronçon à sens unique hors relation qui relie deux morceaux de file, compris dans la file');
+      R.questions.push({ id: 'bridge:' + m, way: m, text: 'Le tronçon w' + m + ' (hors relation) relie deux morceaux de file : le compter dans la file ?', choices: [{ label: 'oui, relier les morceaux' }, { label: 'non, laisser les morceaux séparés' }] }); }
+    if (!R.queue_paths.length) R.todo.push('aucune file : pas de composante de chemins qui touche un nœud entrance=main');
+    // sorties
+    exitC.forEach(c => { for (const ch of chainsOf(c.ws)) { const k = key('exit'); put(k, ch); R.notes.push('sortie ' + k + ' : ' + ch.map(m => 'w' + m).join('+') + ' depuis n' + c.exit.join(', n')); }
+      if (c.ws.some(m => ow(m) !== 'yes')) R.notes.push('sortie sans oneway=yes sur certains tronçons (sens du dessin pris)'); });
+    if (exitC.length > 1) R.warnings.push(exitC.length + ' sorties séparées (entrance=exit) rangées dans l\'ordre de la relation (`exit`, `exit2`…) ; les queues de sortie (SITE.exit.tails, vers la zone piétonne) restent au jeu');
+    if (!exitC.length) R.todo.push('aucune sortie : pas de composante de chemins qui touche un nœud entrance=exit');
+    for (const c of otherC) for (const ch of chainsOf(c.ws)) put(key(ch.every(m => hw(m) === 'steps') ? 'stair' : 'path'), ch);
+    // raccords manquants : extrémités de deux composantes (dont une file) à moins de GAP m sans nœud commun
+    const all = fileC.concat(exitC, otherC), ends = c => c.ws.flatMap(m => [nd(m)[0], last(nd(m))]);
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { if ((!fileC.includes(all[i]) && !fileC.includes(all[j])) || exitC.includes(all[i]) || exitC.includes(all[j])) continue; let best = null; /* sortie écartée : proche de la file par construction (porte de la gare) */
+      for (const a of ends(all[i])) for (const b of ends(all[j])) { const d = dist(a, b); if (d < GAP && (!best || d < best[0])) best = [d, a, b]; }
+      const nm = c => [...new Set(c.ws.map(m => Object.keys(R.paths).find(k => [].concat(R.paths[k]).map(String).includes(m))).filter(Boolean))].join('+');
+      if (best) R.warnings.push('écart de ' + best[0].toFixed(1).replace('.', ',') + ' m entre ' + nm(all[i]) + ' et ' + nm(all[j]) + ' sans nœud commun (n' + best[1] + ', n' + best[2] + ') : raccord absent d\'OSM (file coupée ?), morceaux gardés séparés ; à relier dans OSM'); }
+    if (!o.noAlt) for (const q of R.questions) { // réponses du 2e choix = écart avec la fiche par défaut (clé nulle = retirée par withAnswers)
+      const o2 = { noAlt: true, skipBridge: new Set(skipB), keepSteps: new Set(keepS) }; (q.id.startsWith('bridge:') ? o2.skipBridge : o2.keepSteps).add(q.way);
+      const A = deduceQueues(C, o2), ans = { paths: {}, queue_paths: A.queue_paths };
+      for (const k of new Set(Object.keys(R.paths).concat(Object.keys(A.paths)))) if (JSON.stringify(R.paths[k]) !== JSON.stringify(A.paths[k])) ans.paths[k] = A.paths[k] == null ? null : A.paths[k];
+      q.choices[0].answers = {}; q.choices[1].answers = ans; q.default = 0; }
+    return R;
+  }
   // ── Fiche d'import déduite de la relation type=site (osmrides#54, docs/ref/import-osm.md) ──
   // Entrée : extrait qui contient la relation et ses membres (relation/<id>/full.json). Sortie : { spec, site, notes, todo }.
   // spec = fiche complète (même forme que tools/specs/<el>.json) ; notes = ce qui a été déduit ; todo = ce que l'utilisateur confirme (profil, repères forcés, zones keep, figures, physique, skip).
@@ -685,17 +762,11 @@
     const area = P => Math.abs(P.reduce((a, q, i) => a + q[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * q[1], 0) / 2);
     let st = null; for (const [id, w] of WAY) { if (!('building' in w.t) || w.nd.length < 4 || w.nd[0] !== w.nd[w.nd.length - 1] || w.nd.some(r => !NODE.has(r))) continue; const P = w.nd.map(pxz); if (inside(mid, P)) { const a = area(P); if (!st || a < st[1]) st = [id, a]; } }
     if (st) { spec.polys = { station: Number(st[0]) }; notes.push('bâtiment de la gare : w' + st[0]); } else todo.push('aucun bâtiment ne contient la gare : fiche sans polys.station');
-    // chemins : membres highway à sens unique ; file = chaîne qui touche entrance=main, sortie = chaîne qui touche entrance=exit ; escaliers à part
-    const hw = MW.filter(m => WAY.get(m).t.highway && WAY.get(m).t.oneway === 'yes' && nd(m).length > 1), paths = {}, chains = [];
-    for (const m of hw.filter(m => WAY.get(m).t.highway !== 'steps')) { const n = nd(m), c = chains.find(ch => nd(ch[ch.length - 1]).slice(-1)[0] === n[0]); if (c) c.push(m); else chains.push([m]); } // bout à bout, dans le sens de la voie
-    for (let k = 0; k < chains.length; k++) for (let j = chains.length - 1; j > k; j--) { const a = chains[k], b = chains[j]; if (nd(b[b.length - 1]).slice(-1)[0] === nd(a[0])[0]) { chains[k] = b.concat(a); chains.splice(j, 1); } }
-    const touches = (ch, v) => ch.some(m => nd(m).some(i => (NTAG.get(i) || {}).entrance === v));
-    const key = base => { let k = base, n = 1; while (paths[k] != null) k = base + (++n); return k; };
-    for (const ch of chains) { const k = touches(ch, 'main') && paths.queue == null ? 'queue' : touches(ch, 'exit') && paths.exit == null ? 'exit' : key('path'); paths[k] = ch.length === 1 ? Number(ch[0]) : ch.map(Number); }
-    for (const m of hw.filter(m => WAY.get(m).t.highway === 'steps')) paths[key('stair')] = Number(m);
-    if (Object.keys(paths).length) { spec.paths = paths; notes.push('chemins : ' + Object.entries(paths).map(([k, v]) => k + ' ' + [].concat(v).map(m => 'w' + m).join('+')).join(', ')); }
-    if (paths.queue != null) spec.queue_paths = ['queue']; else todo.push('aucune file : pas de chaîne de chemins à sens unique qui touche un nœud entrance=main');
-    if (paths.exit == null) todo.push('aucune sortie : pas de chaîne qui touche un nœud entrance=exit');
+    // chemins : composantes de tronçons highway membres (files, sorties, autres) — deduceQueues
+    const Q = deduceQueues({ MW, WAY, NTAG, nd, pxz }), paths = Q.paths, warnings = Q.warnings, questions = Q.questions;
+    notes.push(...Q.notes); todo.push(...Q.todo);
+    if (Object.keys(paths).length) spec.paths = paths;
+    if (Q.queue_paths.length) spec.queue_paths = Q.queue_paths;
     const all = []; for (const m of track.concat(...Object.values(paths).map(v => [].concat(v).map(String))).concat(spec.polys ? [String(spec.polys.station)] : [])) for (const i of nd(m)) all.push(pxz(i));
     const M = 80, xs = all.map(q => q[0]), zs = all.map(q => q[1]);
     spec.bbox = [Math.floor(Math.min(...xs) - M), Math.ceil(Math.max(...xs) + M), Math.floor(Math.min(...zs) - M), Math.ceil(Math.max(...zs) + M)];
@@ -704,11 +775,12 @@
     todo.push('profil en hauteur : plat (niveau 0) tant que les nœuds de voie n\'ont pas « ele » ; à régler (profile, level, flat)');
     todo.push('à confirmer dans l\'éditeur si besoin : repères forcés (tags, roles), zones keep, figures (inversions), physique (phys), clés écartées (skip)');
     notes.unshift('relation r' + site.id + ' « ' + (site.t.name || '?') + ' » : circuit de ' + track.length + ' tronçon(s) depuis la gare w' + start);
-    return { spec, site: { id: site.id, name: site.t.name || null }, notes, todo };
+    return { spec, site: { id: site.id, name: site.t.name || null }, notes, todo, warnings, questions };
   }
   function withAnswers(spec, ans) { // réponses confirmées par l'utilisateur (fiche partielle) : ses clés l'emportent, polys, paths, tags et phys se complètent clé par clé
     const o = Object.assign({}, spec, ans || {});
     for (const k of ['polys', 'paths', 'tags', 'phys']) if (spec[k] && ans && ans[k]) o[k] = Object.assign({}, spec[k], ans[k]);
+    if (o.paths) for (const k of Object.keys(o.paths)) if (o.paths[k] === null) delete o.paths[k]; // réponse nulle = chemin retiré (choix d'une question de deduceQueues)
     return o;
   }
   function needed(els, spec, max) { // compléments : tronçons de la fiche absents (way/<id>/full), multipolygones coupés par la zone (relation/<id>/full)
@@ -719,5 +791,5 @@
     return urls.slice(0, max || 40);
   }
 
-  return { build, deduceSpec, withAnswers, merge, summary, counts, text, parseData, parseRaw, dumps, plan, needed, mergeElements, xmlElements, CATS, catOfFeat, pyRound, pyRepr, pysum, Raw };
+  return { build, deduceSpec, deduceQueues, withAnswers, merge, summary, counts, text, parseData, parseRaw, dumps, plan, needed, mergeElements, xmlElements, CATS, catOfFeat, pyRound, pyRepr, pysum, Raw };
 });
