@@ -393,7 +393,7 @@
       if (deco.length) p('voies décoratives (hors circuit, immobiles) :', [...DECO].sort().join(', '));
     }
     for (const m of DECO) drop.add(m);
-    const KEYS = ['building', 'building:part', 'playground', 'highway', 'natural', 'landuse', 'leisure', 'water', 'waterway', 'barrier', 'amenity', 'tourism', 'man_made', 'railway'];
+    const KEYS = ['building', 'building:part', 'playground', 'highway', 'natural', 'landuse', 'leisure', 'water', 'waterway', 'barrier', 'amenity', 'tourism', 'man_made', 'railway', 'attraction', 'power', 'bridge:support', 'place', 'boundary', 'wall', 'level'];
     const feats = [], others = [], others_src = [], others_lv = [];
     const area = P => fsum(P.map((q, i) => q[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * q[1])) / 2;
     const inside = (pt, P) => { let c = false, j = P.length - 1; for (let i = 0; i < P.length; i++) { if ((P[i][1] > pt[1]) !== (P[j][1] > pt[1]) && pt[0] < (P[j][0] - P[i][0]) * (pt[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; j = i; } return c; };
@@ -406,9 +406,10 @@
     const wnum = t => { const v = numTag(t.width); return v != null && 0.3 < v && v < 20 ? v : null; };
     const iscov = t => TUNV.includes(t.tunnel) || t.covered === 'yes' || ['yes', 'corridor'].includes(t.indoor) || lay(t) < 0;
     function add(t, pp, closed, holes, src) {
+      if ('demolished:building' in t) return; // bâtiment démoli (cadastre) : seul objet écarté exprès (propriétaire 3/12)
       let kind = isped(t) ? 'highway=pedestrian' : 'area:highway' in t ? (closed ? 'area:highway=' + t['area:highway'] : null) : (k => k ? k + '=' + t[k] : null)(KEYS.find(k => k in t)); // area:highway non piéton (service…) : aire au sol, non praticable (1/12 : importée, plus écartée)
       if (kind === 'natural=bare_rock') kind = 'natural=rock';
-      if (!(kind && kind !== 'landuse=commercial' && pp.some(inb))) return;
+      if (!(kind && pp.some(inb))) return;
       const f = { k: kind, n: t.name ?? null, c: closed ? 1n : 0n, p: pp };
       if (src) { f.id = src[0]; f.v = src[1]; }
       const hw = kind.startsWith('highway=');
