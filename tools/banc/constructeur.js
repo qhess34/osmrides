@@ -12,6 +12,7 @@
      quaiCourt    gare taguée station de 4 m, plus courte que le train de 6 m, quai commençant à 1 m de st0 (arrêt au-delà de st1)
      allees       deux allées highway=footway, l'une avec width 1 (OSM.widths), l'autre sans
      aires        quatre aires area:highway=* (w80 service asphalt, w81 service gravel, w82 parking sans surface, w83 service sand layer 1 hors de toute voie) une partie de bâtiment building:part (w84, non dessinée) et un tube de jeu playground=tunnel_tube bambou level 3 (w85, x -20 à -14, z 74 à 80), x -40 à -10, z 60 à 70
+     autres       objets OSM sans dessin propre (rien d'écarté) : landuse=commercial w86 et leisure=pitch w94 (sols), amenity=cafe w95 (contour), power=minor_line w87 et boundary w88 (lignes), bridge:support=pier w89, place=islet w90, attraction=carousel w91, wall=no w93 (aires), level seul w92 (ligne), x -40 à 0, z 90 à 110
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
      toits        un bâtiment OSM par valeur de roof:shape (id w10…, rangée au sud du circuit : 13 formes, quadruple_saltbox et valeur inconnue = plat) et quelques combinaisons de tags (orientation, direction, matériau, couleur)
      plateforme   deux man_made=platform metal : w50 level 0 sans voie dessous (x 30-36, z 20-26), w51 level 1 sous le lift de niveau 2 (x 12-20, z 30-34) ; OSM.levels comme structureNiveaux
@@ -87,6 +88,10 @@ function construire(opt) {
   if (o.aires) { [['w80', 'service', 'asphalt', 0], ['w81', 'service', 'gravel', 8], ['w82', 'parking', null, 16], ['w83', 'service', 'sand', 24, '1']].forEach(([id, v, sf, dx, ly]) => OSM.feats.push({ k: 'area:highway=' + v, n: null, c: 1, p: rect(-40 + dx, 60, -34 + dx, 70), id, v: 1, t: Object.assign({ 'area:highway': v }, sf ? { surface: sf } : {}, ly ? { layer: ly } : {}) }));
     OSM.feats.push({ k: 'playground=tunnel_tube', n: null, c: 1, p: rect(-20, 74, -14, 80), id: 'w85', v: 1, t: { playground: 'tunnel_tube', area: 'yes', material: 'bamboo', level: '3' } });
     OSM.feats.push({ k: 'building:part=yes', n: null, c: 1, p: rect(-40, 74, -34, 80), id: 'w84', v: 1, t: { 'building:part': 'yes', height: '6' } }); }
+  if (o.autres) { const Z = 90, poly = (id, k, t, x) => OSM.feats.push({ k, n: null, c: 1, p: rect(x, Z, x + 5, Z + 6), id, v: 1, t }), ligne = (id, k, t, x) => OSM.feats.push({ k, n: null, c: 0, p: [[x, Z], [x + 5, Z + 6], [x + 9, Z + 6]], id, v: 1, t });
+    poly('w86', 'landuse=commercial', { landuse: 'commercial' }, -40); poly('w94', 'leisure=pitch', { leisure: 'pitch' }, -34); poly('w95', 'amenity=cafe', { amenity: 'cafe' }, -28);
+    ligne('w87', 'power=minor_line', { power: 'minor_line' }, -22); ligne('w88', 'boundary=administrative', { boundary: 'administrative' }, -16); poly('w89', 'bridge:support=pier', { 'bridge:support': 'pier' }, -10);
+    poly('w90', 'place=islet', { place: 'islet' }, -4); poly('w91', 'attraction=carousel', { attraction: 'carousel' }, 2); ligne('w92', 'level=2', { level: '2' }, 8); poly('w93', 'wall=no', { wall: 'no' }, 14); }
   if (o.allees) { const A = [[-40, 40], [-20, 40]], B = [[-40, 46], [-20, 46]]; // deux allées OSM : A avec width 1 (OSM.widths), B sans
     for (const [i, P] of [A, B].entries()) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w' + (60 + i), v: 1, t: { highway: 'footway' } });
     OSM.widths = [[1, A]]; }
