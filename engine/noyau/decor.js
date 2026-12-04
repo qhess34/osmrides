@@ -64,7 +64,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     for(let j=0;j<pts.length-1;j++)ar+=pts[j][0]*pts[j+1][1]-pts[j+1][0]*pts[j][1];
     for(let j=0;j<pts.length-1;j++){const a=pts[j],b=pts[j+1],sg=ar>0?1:-1,nx=(b[1]-a[1])*sg,nz=-(b[0]-a[0])*sg,pp=nx*-.8+nz*-.6>0?lit:dark;pp.moveTo(a[0],a[1]);pp.lineTo(b[0],b[1]);}
     const near=q=>q&&Math.hypot(m[0]-q[0],m[1]-q[1])<q[2];
-    const b=Object.assign({p:mkPath(pts,true),m,lit,dark,st:near(SITE.stationAt),h:7,canopy:false,fade:(SITE.fade||[]).some(near),cvb:COV.some(P=>P.some(q=>pin(pts,q[0],q[1]))),yd:!near(SITE.stationAt)&&vrai('couvreVoie',pts)},o); // yd : remise au-dessus d'une voie de garage (toit effaçable comme la gare, bldA) // cvb : couvre un chemin couvert, effacé seulement par « Masquer la gare »
+    const b=Object.assign({p:mkPath(pts,true),pts,m,lit,dark,st:near(SITE.stationAt),h:7,canopy:false,fade:(SITE.fade||[]).some(near),cvb:COV.some(P=>P.some(q=>pin(pts,q[0],q[1]))),yd:!near(SITE.stationAt)&&vrai('couvreVoie',pts)},o); // yd : remise au-dessus d'une voie de garage (toit effaçable comme la gare, bldA) // cvb : couvre un chemin couvert, effacé seulement par « Masquer la gare »
     if(!b.cvb&&(b.canopy||SHP.some(q=>pin(pts,q[0],q[1]))))b.fade=b.ab=true; // abri (issue #15) : auvent OSM building=roof, ou bâtiment au-dessus de la file ou du quai : s'efface comme les toits SITE.fade
     if(!b.st&&!b.canopy&&hasOffLine(pts)){b.fl=b.fc||FLOOR_COL;b.yd=true;} // sol intérieur sous une voie hors circuit (voir plus bas) ; le toit s'efface comme celui d'une remise de garage
     LY.bld.push(b);};
@@ -253,6 +253,28 @@ COVD.forEach((c,i)=>{const P=COV[i];if(COVLV[i]<0)return;const S=[];for(let j=1;
   if(M.some(q=>COVSG.length>2&&pipXZ(COVSG,q[0],q[1])||ROCKP.some(R=>pipXZ(R,q[0],q[1]))))return;
   const B=LY.bld.filter(b=>M.some(q=>ctx.isPointInPath(b.p,q[0],q[1])));c.rf=B.length>0&&B.every(b=>b.fade&&!b.st);
   if(c.rf){const m=M[Math.floor(M.length/2)];c.stp=STAIRS.some(o=>dPl(m[0],m[1],o.p)<.3);}}); // c.stp : le couloir est un escalier, dessiné par drawSteps (pas de sol de couloir par-dessus)
+// Sol d'un chemin dans un bâtiment (propriétaire, 04/12, escalier de Zeus way 1353118268 : « on voit de l'herbe, on devrait voir du béton »). Cause : le sol du bâtiment n'existait que sous une voie
+// de train hors circuit (b.fl) ; un escalier / chemin / couloir dans un bâtiment n'avait aucun sol sous lui : toit effacé, le gazon du sol voisin apparaissait autour des marches. Généralisation :
+// tout chemin ouvert (highway=footway|steps|path|pedestrian|corridor) dont la moitié au moins des points est dans l'emprise d'un bâtiment (building=* sauf gare et building=roof, building:part),
+// ou escalier couvert (OSM.stairs cv : tunnel=building_passage, covered, indoor ; niveau < 0 exclu : couloirs souterrains de la gare), a une bande de sol sous lui : surface OSM (solOf, asphalt = texture
+// d'asphalte), sinon béton gris FLOOR ESTIMÉ ; largeur = celle du chemin tel que dessiné, bordure comprise (escalier : width + 0,3 ; allée : footW, largeur d'allée, + bordure 0,6) + SOLB_MARGE de chaque côté ESTIMÉE. Dessinée au rang du chemin (layer / level), seulement quand le toit
+// (ou le couloir couvert) s'efface : transparence 1 - bldA (bâtiment rendu effaçable, comme une remise) ou 1 - stH (escalier couvert, même facteur que les marches). Hors bâtiment : rien.
+const SOLB_MARGE=.3,SOLB_BETON='#8b8c88';
+const SOLB=(()=>{const out=[],B=LY.bld.filter(b=>b.pts&&!b.st&&!b.canopy),PART=OSM.feats.filter(f=>f.k==='building:part'&&f.c&&f.p.length>3).map(f=>f.p),
+  FILE=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1);
+  const samp=P=>{const o=[];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};
+  const add=(P,w,o,cv,steps)=>{if(!P||P.length<2||(o.qs&&o.qs.length))return;const S=samp(P);
+    if(COVSG.length>2&&S.filter(q=>pipXZ(COVSG,q[0],q[1])).length>=S.length*.5)return; // dans la gare : plancher de la gare
+    if(S.filter(q=>FILE.some(A=>dPl(q[0],q[1],A)<1.6)).length>=S.length*.8)return; // sur la file : son propre sol
+    const m=S[S.length>>1],inB=S.filter(q=>B.some(b=>pipXZ(b.pts,q[0],q[1]))||PART.some(R=>pipXZ(R,q[0],q[1]))).length>=S.length*.5;
+    if(!cv&&!inB)return;
+    const bs=B.filter(b=>S.some(q=>pipXZ(b.pts,q[0],q[1])));if(!cv)for(const b of bs)b.yd=true; // le bâtiment qui abrite le chemin devient effaçable (toit comme celui d'une remise)
+    const sf=tagOf(o,'surface'),lv=lvOf(o);if(lv!=null&&lv<0)return;
+    out.push({path:mkPath(P),w:0,wf:()=>(typeof w==='function'?w():w)+2*SOLB_MARGE,col:sf?(solOf(sf)||TEX.asph):SOLB_BETON,rk:rangOf(lv),h:cv&&steps?()=>stH(o):()=>bs.length?Math.min(...bs.map(bldA)):hideA});};
+  for(const o of STAIRS)if(!o.gen)add(o.p,(o.w||1.5)+.3,o,!!o.cv,true);
+  for(const f of OSM.feats)if(!f.c&&!f.cv&&!f.br&&!f.in&&/^highway=(footway|path|pedestrian|corridor)$/.test(f.k))add(f.p,()=>footW(f.p)+.6,f,false,false);
+  return out;})(),SOLR=[...new Set(SOLB.map(s=>s.rk).filter(r=>r>0))];
+function drawSolB(r){let n=0;for(const s of SOLB)if(s.rk===r){const a=1-s.h();if(a<.02)continue;if(!n++){ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';}ctx.globalAlpha=a;ctx.strokeStyle=s.col;ctx.lineWidth=s.w||(s.w=s.wf());ctx.stroke(s.path);}if(n)ctx.restore();}
 const covH=c=>c.rf?Math.min(hideA,roofA):hideA; // 1 = couloir caché, 0 = montré
 const inCov=(x,z)=>COVB.some((o,i)=>x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<o.r&&covH(COVD[i])>=.5); // personne dans un couloir couvert encore caché
 // visiteur de la file (issue #29, OzIris 1580105935) : dans un couloir couvert seulement si le tronçon de son allée où il se tient EST un morceau de ce couloir (ses deux
@@ -649,7 +671,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const p of LY.aire)if(!p.up)SURF.aire(p); // aires OSM (area:highway=*, playground, attraction, pilier, îlot…) : après les eaux, sous tout le reste
   for(const t of LY.trait){ctx.strokeStyle=t.col;lw(t.w,.6);ctx.stroke(t.p);} // contours discrets et lignes (power, boundary…)
   drawExc(); // tranchées OSM : ouvertes dans le sol (eau, pelouses), sous la voie et les chemins
-  drawFloors(); // sol des remises OSM qui abritent une voie hors circuit (b.fl) : sous les rails, visible toit effacé
+  drawFloors();drawSolB(0); // sol des remises OSM qui abritent une voie hors circuit (b.fl) : sous les rails, visible toit effacé
   appel('dessin','sol',D); // sol propre au type (terre battue sous une charpente en bois…)
   for(const o of LY.str)if(!strAbove(o))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail, au-dessus du sol propre au type (une structure remplace le sol)
   {const R=LY.road.filter(p=>!p.up);for(const p of R)roadEdge(p);for(const p of R)roadFill(p);}
@@ -657,7 +679,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   const pedClip=()=>{if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');return true;}return false;};
   {const k=pedClip();ctx.strokeStyle='#a89a78';for(const[w,p]of footGroups()){ctx.lineWidth=w+.6;ctx.stroke(p);}if(k)ctx.restore();}ctx.strokeStyle=TEX.sand;for(const[w,p]of footGroups()){ctx.lineWidth=w;ctx.stroke(p);}
   ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;for(const p of LY.hedge)if(!p.up)ctx.stroke(p);
-  for(const r of UPR)for(const u of UPS)if(u.r===r&&!u.it)SURF[u.c](u.e); // surfaces au sol de rang > 0 : au-dessus de celles de rang inférieur (ordre vertical commun)
+  for(const r of [...new Set(UPR.concat(SOLR))].sort((a,b)=>a-b)){drawSolB(r);for(const u of UPS)if(u.r===r&&!u.it)SURF[u.c](u.e);} // surfaces au sol de rang > 0 : au-dessus de celles de rang inférieur (ordre vertical commun)
   // file d'attente (allée réelle, barrières des deux côtés)
   ctx.lineCap='round';{const k=pedClip();ctx.strokeStyle=LK.rail.edge;for(const [w,P] of QWP){ctx.lineWidth=w+LK.rail.ew;ctx.stroke(P);}if(k)ctx.restore();}for(const [w,P,id] of QWP){ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;ctx.stroke(P);} // largeur adaptée (QWP), sol du chemin OSM (GAME.look.ways) sinon sol des allées
   if(QRAILP.length)railDraw(QRAIL,QRAILP,1.2,1); // barrières entre allées collées : ombre, main courante, poteaux (matériau GAME.look.rail, issue #45)
