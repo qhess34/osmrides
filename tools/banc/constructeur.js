@@ -10,6 +10,8 @@
      toit         toit de gare : bâtiment OSM building=roof de l'emprise de la gare, forme et couleur dans ses tags (f.t)
      quai         zone railway=platform le long de la voie (quai lu dans OSM, de 3 m et 4 m de part et d'autre de l'axe)
      quaiCourt    gare taguée station de 4 m, plus courte que le train de 6 m, quai commençant à 1 m de st0 (arrêt au-delà de st1)
+     voies        highway=* par type (z 120 à 162, x -40 à -10) : w120 residential, w121 path (width 1,8, surface gravel), w122 cycleway, w123 track, w124 service (width 6, asphalt), w125 tertiary layer 2, w126 type inconnu (proposed), w127 cycleway confondue avec la file (non redessinée), w128 footway (allée d'avant)
+     attractions  une attraction=* par type de la table (types-osm.js : w130 à w145, grille de 5 par ligne dès z 180, x -40 à 110), un nœud carrousel (n140) et un nœud de type inconnu (n141) ; w145 : inconnu_xyz (emprise à liseré) ; w132 : tour de chute height 40
      allees       deux allées highway=footway, l'une avec width 1 (OSM.widths), l'autre sans
      garageChemin  voie de garage (x 5, z 8 à 24) déclarée aussi comme chemin : OSM.paths.gar1 et SITE.paths (tracé de la voie) ; plus une allée SITE.paths (16 ; -14) -> (5 ; 8) qui touche le bout de la voie (jamais empruntée : propriétaire 04/12)
      sortieCourte  allée SITE.paths dont un tronçon de 1,4 m aboutit au palier d'un escalier (OSM.stairs, porte de sortie à moins de 4 m : palier à ce bout) ; le court tronçon reste dessiné
@@ -105,6 +107,15 @@ function construire(opt) {
     poly('w86', 'landuse=commercial', { landuse: 'commercial' }, -40); poly('w94', 'leisure=pitch', { leisure: 'pitch' }, -34); poly('w95', 'amenity=cafe', { amenity: 'cafe' }, -28);
     ligne('w87', 'power=minor_line', { power: 'minor_line' }, -22); ligne('w88', 'boundary=administrative', { boundary: 'administrative' }, -16); poly('w89', 'bridge:support=pier', { 'bridge:support': 'pier' }, -10);
     poly('w90', 'place=islet', { place: 'islet' }, -4); poly('w91', 'attraction=carousel', { attraction: 'carousel' }, 2); ligne('w92', 'level=2', { level: '2' }, 8); poly('w93', 'wall=no', { wall: 'no' }, 14); }
+  if (o.voies) { const V = (id, hw, P, t) => OSM.feats.push({ k: 'highway=' + hw, n: null, c: 0, p: P, id, v: 1, t: Object.assign({ highway: hw }, t) }), ln = z => [[-40, z], [-10, z]];
+    V('w120', 'residential', ln(120)); V('w121', 'path', ln(126), { width: '1.8', surface: 'gravel' }); V('w122', 'cycleway', ln(132)); V('w123', 'track', ln(138));
+    V('w124', 'service', ln(144), { width: '6', surface: 'asphalt' }); V('w125', 'tertiary', ln(150), { layer: '2' }); V('w126', 'proposed', ln(156));
+    V('w127', 'cycleway', queue.map(q => [q[0] + .3, q[1]]), {}); // se confond avec la file : non redessinée
+    V('w128', 'footway', ln(162)); } // allée : dessinée par le moteur comme avant (LY.foot), jamais dans LY.road
+  if (o.attractions) { const TY = ['carousel', 'big_wheel', 'drop_tower', 'swing_ship', 'bumper_car', 'bumper_boats', 'water_slide', 'log_flume', 'dark_ride', 'maze', 'kiddie_ride', 'animal', 'amusement_ride', 'roller_coaster', 'pirate_ship', 'inconnu_xyz'];
+    TY.forEach((ty, i) => { const x = -40 + (i % 5) * 30, z = 180 + Math.floor(i / 5) * 28, wide = ['swing_ship', 'water_slide', 'log_flume', 'dark_ride', 'roller_coaster', 'bumper_car'].includes(ty);
+      OSM.feats.push({ k: 'attraction=' + ty, n: i === 0 ? 'Carrousel' : null, c: 1, p: rect(x, z, x + (wide ? 26 : 16), z + (wide ? 16 : 16)), id: 'w' + (130 + i), v: 1, t: Object.assign({ attraction: ty }, ty === 'drop_tower' ? { height: '40' } : {}) }); });
+    OSM.feats.push({ k: 'attraction=carousel', n: null, c: 0, p: [[100, 190]], id: 'n140', v: 1, t: { attraction: 'carousel' } }, { k: 'attraction=truc_inconnu', n: null, c: 0, p: [[100, 210]], id: 'n141', v: 1, t: { attraction: 'truc_inconnu' } }); }
   if (o.allees) { const A = [[-40, 40], [-20, 40]], B = [[-40, 46], [-20, 46]]; // deux allées OSM : A avec width 1 (OSM.widths), B sans
     for (const [i, P] of [A, B].entries()) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w' + (60 + i), v: 1, t: { highway: 'footway' } });
     OSM.widths = [[1, A]]; }

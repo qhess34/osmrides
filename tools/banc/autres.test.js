@@ -8,7 +8,7 @@ require('./lib.js').essai('autres', async ({ ouvrir, ok }) => {
   const r = await page.evaluate(() => { let st = 0; const cs = ctx.stroke.bind(ctx); ctx.stroke = (...x) => { st++; return cs(...x); }; render(1 / 30); ctx.stroke = cs;
     return { sol: LY.sol.map(p => p.sc), aire: LY.aire.map(p => p.sc), trait: LY.trait.length, st, bld: LY.bld.length }; });
   ok('sols : commercial et pitch teintés (sourds)', r.sol.join() === '#b3ad9f,#9c9a82', r);
-  ok('aires : pilier béton, îlot herbe, attraction, wall seul gris neutre', r.aire.join() === '#8a8a85,#6a7c55,#a9a596,#8e8f8c', r);
+  ok('aires : pilier béton, îlot herbe, attraction (carrousel : sol du type, attractions-types), wall seul gris neutre', r.aire.join() === '#8a8a85,#6a7c55,#a39f92,#8e8f8c', r);
   ok('traits : amenity, power, boundary, level seul', r.trait === 4 && r.st >= 4, r);
   ok('aucun bâtiment ni visiteur ajouté', r.bld === 0, r);
   await page.close();
