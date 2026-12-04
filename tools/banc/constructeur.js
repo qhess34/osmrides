@@ -166,6 +166,7 @@ function construire(opt) {
     const R = (id, p, t) => OSM.feats.push({ k: 'building=yes', n: null, c: 1, p, id, v: 1, t: Object.assign({ building: 'yes', level: '1', 'roof:shape': 'flat', 'roof:material': 'wood' }, t || {}) });
     OSM.feats.push({ k: 'landuse=grass', n: null, c: 1, p: rect(-70, 140, -20, 170), id: 'w119', v: 1, t: { landuse: 'grass' } });
     R('w120', rect(-60, 145, -48, 153), { 'roof:colour': 'white;red' }); R('w121', rect(-44, 145, -32, 153));
+    OSM.feats.push({ k: 'building=roof', n: null, c: 1, p: rect(-6, -12, 6, -2), id: 'w122', v: 1, t: { building: 'roof', layer: '3', 'roof:colour': 'white;red', 'roof:material': 'fabric', 'roof:shape': 'gabled' } }); // toit de gare de Goudurix (way 1585383058)
   }
   if (o.solBat) {
     const R = (id, k, c, p, t, x) => OSM.feats.push(Object.assign({ k, n: null, c, p, id, v: 1, t }, x || {}));
