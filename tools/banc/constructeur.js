@@ -41,6 +41,7 @@
      rangs        ordre vertical commun (layer / level) : lift B de niveau 1 (haut), retour D de niveau 2 (bas) ; allée w70 layer 2 en travers du lift ; canal w71 layer 1 croisé par
                   une allée w72 layer 2 et une allée w73 sans niveau (loin de la voie) ; voies voisines OSM.others : une layer 1 en travers du lift, une sans niveau en travers du retour (OSM.othersLv [1, null])
      rangsSansTags  même géométrie que rangs, sans aucun niveau (ni OSM.levels, ni layer, ni OSM.othersLv) : rendu d'avant
+     solTous      sol de TOUT bâtiment (04/12) : herbe landuse=grass x -70..-20, z 200..260 et sous la gare (x -9..9, z -21..7) ; w150 building=yes (x -60..-48, z 205..213, effaçable SITE.fade) ; w151 building=yes min_height 5, height 8, level 2, gabled (x -44..-32, même z, effaçable) ; w152 building=roof (x -60..-48, z 220..228) au-dessus du chemin w154 ; w153 building=roof seul (x -44..-32, même z) ; w155 building=yes (x -60..-48, z 232..248, non effaçable) qui couvre un chemin couvert w156 (cv, building_passage) ; w157 building=yes sur l'emprise de la gare, min_height 5, level 2 (effaçable : SITE.fade de la gare)
      batBois      bâtiment en bois plat (05/12, Goudurix w1585388393) : herbe landuse=grass x -70..-20, z 140..170 ; w120 (x -60..-48, z 145..153) {building=yes, level=1, roof:shape=flat, roof:material=wood, roof:colour=white;red}, effaçable (SITE.fade) ; w121 identique à côté (x -44..-32), non effaçable
      remise       trois bâtiments OSM building=yes : w40 sur la voie de garage (x 2-9, z 12-22), w41 sans aucune voie (loin au nord-ouest, x -38 à -30), w42 sur une voie décorative OSM.deco immobile (x -30 à -18) ; w43 : voie décorative hors de tout bâtiment
      (garage)     toujours déclaré (le moteur exige SITE.yard) : aiguillage coulissant et une voie
@@ -168,6 +169,16 @@ function construire(opt) {
     R('w120', rect(-60, 145, -48, 153), { 'roof:colour': 'white;red' }); R('w121', rect(-44, 145, -32, 153));
     OSM.feats.push({ k: 'building=roof', n: null, c: 1, p: rect(-6, -12, 6, -2), id: 'w122', v: 1, t: { building: 'roof', layer: '3', 'roof:colour': 'white;red', 'roof:material': 'fabric', 'roof:shape': 'gabled' } }); // toit de gare de Goudurix (way 1585383058)
   }
+  if (o.solTous) {
+    const R = (id, k, c, p, t, x) => OSM.feats.push(Object.assign({ k, n: null, c, p, id, v: 1, t }, x || {}));
+    R('w160', 'landuse=grass', 1, rect(-70, 200, -20, 260), { landuse: 'grass' }); R('w161', 'landuse=grass', 1, rect(-9, -21, 9, 7), { landuse: 'grass' });
+    R('w150', 'building=yes', 1, rect(-60, 205, -48, 213), { building: 'yes', height: '6' });
+    R('w151', 'building=yes', 1, rect(-44, 205, -32, 213), { building: 'yes', height: '8', min_height: '5', level: '2', 'roof:shape': 'gabled', 'roof:colour': '#ccb281' });
+    R('w152', 'building=roof', 1, rect(-60, 220, -48, 228), { building: 'roof', height: '4' }); R('w154', 'highway=footway', 0, [[-58, 224], [-50, 224]], { highway: 'footway', width: '1.5' });
+    R('w153', 'building=roof', 1, rect(-44, 220, -32, 228), { building: 'roof', height: '4' });
+    R('w155', 'building=yes', 1, rect(-60, 232, -48, 248), { building: 'yes', height: '6' }); R('w156', 'highway=footway', 0, [[-58, 240], [-50, 240]], { highway: 'footway', tunnel: 'building_passage', width: '1.5' }, { cv: 1 });
+    R('w157', 'building=yes', 1, gare.map(q => q.slice()), { building: 'yes', height: '8', min_height: '5', level: '2' });
+  }
   if (o.solBat) {
     const R = (id, k, c, p, t, x) => OSM.feats.push(Object.assign({ k, n: null, c, p, id, v: 1, t }, x || {}));
     R('w109', 'landuse=grass', 1, rect(-70, 95, -20, 130), { landuse: 'grass' });
@@ -214,6 +225,7 @@ function construire(opt) {
   };
   if (o.solBat) site.fade.push([-54, 105, 9]);
   if (o.batBois) site.fade.push([-54, 149, 5]);
+  if (o.solTous) site.fade.push([-54, 209, 9], [-38, 209, 9]);
   if (o.sansVue) delete site.view;
   if (o.passerelle) site.catwalks = { side: o.passerelle && typeof o.passerelle === 'object' ? o.passerelle : { Lift: 1 } }; else site.catwalks = false;
   // garage : toujours déclaré (le moteur exige SITE.yard) ; aiguillage coulissant en aval de la gare, une voie à l'est
