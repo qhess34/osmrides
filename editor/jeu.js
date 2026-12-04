@@ -1,6 +1,6 @@
 'use strict';
 /* Éditeur OSMrides — écran « Jeu » (propriétaire 04/12 ; docs/ref/editeur-general.md) : étage au-dessus de l'éditeur d'une attraction, ouvert au lancement et par le bouton « Jeu ».
-   Pour chaque lieu du dépôt de jeu : attractions du jeu (registre `elements` de lieux/<type>/<lieu>/lieu.js : ordre du menu, nom affiché) avec Modifier, Réimporter depuis OSM, Supprimer
+   Pour chaque lieu du dépôt de jeu : attractions du jeu (registre du catalogue lieux/index.js, données seules : ordre du menu, nom = name OSM de la relation) avec Modifier, Réimporter depuis OSM, Supprimer
    (retirée du registre après confirmation ; fichiers supprimés seulement sur une seconde confirmation distincte) ; « Nouvelle attraction depuis OSM » (relation type=site désignée par son
    identifiant, une adresse OSM collée ou une recherche par nom, sans dépendre de la carte affichée) ; réglages généraux (horaires du lieu). « Nouveau lieu » : dossier et lieu.js.
    Le navigateur télécharge depuis OSM (le serveur local peut être sans DNS) ; le serveur valide et écrit (editor/server.js). Aucun nom de lieu ni d'attraction ici. */
@@ -10,26 +10,34 @@
   const ED = () => window.ED;
   let J = null, msg = {}; // J : GET /api/jeu ; msg : dernier message par lieu
   const slug = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-  // registre du lieu : `elements` de lieu.js ; absent = liste déduite des fichiers <el>.js (nom = SITE.title), écrite à la première modification
-  const reg = L => L.lieu.lieu && Array.isArray(L.lieu.lieu.elements) ? L.lieu.lieu.elements : null;
-  const liste = L => reg(L) || L.els.filter(e => e.js).map(e => ({ id: e.id, nom: e.title || e.id }));
+  // registre du lieu = `elements` de son entrée du CATALOGUE lieux/index.js (décision du propriétaire 04/12) ; à défaut (migration) `elements` d'un lieu.js de la version précédente
+  // de cet écran, sinon liste déduite des fichiers <el>.js (nom = `name` OSM de la relation de la fiche, sinon SITE.title) ; écrit dans le catalogue à la première modification
+  const catL = L => { const C = J.catalogue && J.catalogue.cat; return C ? C.lieux.find(x => x.type + '/' + x.id === L.id) : null; };
+  const vieux = L => L.lieu.lieu && Array.isArray(L.lieu.lieu.elements) ? L.lieu.lieu.elements : null;
+  const reg = L => { const c = catL(L); return c && Array.isArray(c.elements) ? c.elements : vieux(L); };
+  const liste = L => reg(L) || L.els.filter(e => e.js).map(e => Object.assign({ id: e.id, nom: e.relNom || e.title || e.id }, e.rel ? { rel: e.rel } : {}));
+  const CAT = 'lieux/index.js';
   const lieuOf = id => J.lieux.find(L => L.id === id);
 
   async function show() { J = await api('/api/jeu'); render(); ED().jeu = { data: () => J, msg: () => msg }; }
   function render() {
     const h = [`<h2 style="color:var(--gold);margin:0 0 4px">Jeu</h2><p class="note">Moteur du jeu : <b>${esc(J.moteur || 'non lu')}</b> (<code>MOTEUR</code> de <code>jeu.html</code> : version du moteur et de l'éditeur, changée à l'adoption d'une version). Rien n'est envoyé à Git : relire puis committer soi-même.</p>`];
+    const K = J.catalogue || {};
+    if (K.error) h.push(`<p class="err">${CAT} illisible (${esc(K.error)}) : registre en lecture seule.</p>`);
+    else if (K.code) h.push(`<p class="warn">${CAT} contient encore du code (<code>${esc(K.code.split('\n')[0].slice(0, 90))}…</code>) : l'éditeur le lit mais ne l'écrit pas. Côté jeu : ne garder dans ce fichier que <code>const TYPES</code> et <code>const LIEUX</code> (modèle <code>tools/jeu/choix.js</code>, docs/ref/editeur-general.md).</p>`);
     for (const L of J.lieux) h.push(lieuHTML(L));
     h.push(`<section><h2>Nouveau lieu</h2><div id="nlBox">${nlHTML()}</div></section>`);
     $('jeuBox').innerHTML = h.join(''); bind();
   }
   function lieuHTML(L) {
-    const R = reg(L), A = liste(L), ids = new Set(A.map(e => e.id)), hors = L.els.filter(e => !ids.has(e.id)), file = 'lieux/' + L.id + '/lieu.js', nom = L.lieu.lieu && L.lieu.lieu.nom;
+    const R = reg(L), A = liste(L), ids = new Set(A.map(e => e.id)), hors = L.els.filter(e => !ids.has(e.id)), file = 'lieux/' + L.id + '/lieu.js', nom = catL(L) ? catL(L).nom : L.lieu.lieu && L.lieu.lieu.nom;
     const ofE = id => L.els.find(e => e.id === id) || {};
     const rows = A.map((e, i) => { const f = ofE(e.id);
-      return `<div class="el" data-l="${L.id}" data-e="${e.id}"><span class="k"><input type="text" data-nom maxlength="${60}" value="${esc(e.nom)}" title="Nom affiché au menu du jeu (texte libre)"> <code>${esc(e.id)}</code>
+      const rel = e.rel || f.rel;
+      return `<div class="el" data-l="${L.id}" data-e="${e.id}"><span class="k"><b data-nom>${esc(e.nom)}</b> <code>${esc(e.id)}</code> ${rel ? '<span class="tag t-osm" title="Nom = name de la relation OSM type=site">OSM r' + rel + '</span>' : '<span class="tag t-est" title="Relation OSM inconnue : nom repris tel quel">relation OSM inconnue</span>'}
         ${f.game ? '<span class="tag t-mod">game.js</span>' : ''}${f.spec ? '' : ' <span class="tag t-est">sans fiche d\'import</span>'}</span>
         <button data-act="up" ${i ? '' : 'disabled'}>Monter</button><button data-act="down" ${i < A.length - 1 ? '' : 'disabled'}>Descendre</button>
-        <button data-act="edit" class="go">Modifier</button><button data-act="imp" ${f.spec ? '' : 'disabled'}>Réimporter depuis OSM</button><button data-act="del" class="bad">Supprimer</button></div>`; }).join('');
+        ${rel ? '<button data-act="osm" title="Relire le nom (name) de la relation OSM">Relire le nom dans OSM</button>' : ''}<button data-act="edit" class="go">Modifier</button><button data-act="imp" ${f.spec ? '' : 'disabled'}>Réimporter depuis OSM</button><button data-act="del" class="bad">Supprimer</button></div>`; }).join('');
     const hr = hors.map(f => `<div class="el hors" data-l="${L.id}" data-e="${f.id}"><span class="k"><code>${esc(f.id)}</code> ${f.js ? '<span class="tag t-est">hors du jeu</span>' : '<span class="tag t-orph">en préparation : configuration <code>' + esc(f.id) + '.js</code> à écrire</span>'}
         ${f.data ? '<span class="tag">données OSM</span>' : ''}${f.spec ? '<span class="tag">fiche</span>' : ''}</span>${f.js ? '<button data-act="add" class="go">Remettre dans le jeu</button>' : ''}<button data-act="rm" class="bad">Supprimer les fichiers</button></div>`).join('');
     const H = L.lieu.lieu && L.lieu.lieu.hours, o = H ? H.open : S.LIEU_DEF.open, c = H ? H.close : S.LIEU_DEF.close;
@@ -37,7 +45,7 @@
     return `<section class="lieu" data-l="${L.id}"><h2>Lieu ${nom ? esc(nom) + ' ' : ''}<code style="text-transform:none">${esc(L.id)}</code></h2>
       ${L.lieu.error ? `<p class="err">${esc(file)} illisible (${esc(L.lieu.error)}) : rien n'y sera écrit avant correction.</p>` : ''}
       <h3>Attractions du jeu</h3>
-      <p class="note">${R ? 'Ordre et noms du menu du jeu : registre <code>elements</code> de <code>' + esc(file) + '</code>.' : 'Pas encore de registre dans <code>' + esc(file) + '</code> : liste déduite des fichiers <code>&lt;el&gt;.js</code> du lieu, écrite dans le registre à la première modification.'}</p>
+      <p class="note">${catL(L) && Array.isArray(catL(L).elements) ? 'Ordre du menu du jeu : registre du catalogue <code>' + CAT + '</code> ; nom affiché = <code>name</code> de la relation OSM <code>type=site</code> (relu par « Relire le nom dans OSM » ; se corrige dans OSM).' : R ? 'Registre repris de <code>' + esc(file) + '</code> (version précédente), écrit dans <code>' + CAT + '</code> à la première modification.' : 'Lieu absent du catalogue <code>' + CAT + '</code> : liste déduite des fichiers <code>&lt;el&gt;.js</code>, écrite dans le catalogue à la première modification.'}</p>
       <div class="list" style="max-height:none">${rows || '<p class="note">Aucune attraction dans le jeu.</p>'}</div>
       ${hr ? '<h3>Hors du jeu</h3><p class="note">Fichiers présents dans le lieu mais absents du menu du jeu.</p>' + hr : ''}
       <div class="row"><button data-new="${L.id}" class="go">Nouvelle attraction depuis OSM</button></div>
@@ -47,19 +55,29 @@
       <p class="note">Horaires communs à toutes les attractions du lieu (<code>${esc(file)}</code>) : l'horloge du jeu tourne de l'ouverture à la fermeture (salaires, affluence, bilan) ; ${S.LIEU_MIN / 60} h au moins (ESTIMÉ). Aucun équivalent OSM lu (<code>opening_hours</code> du parc : à décider).</p>
       <p class="note" data-msg>${msg[L.id] || ''}</p></section>`;
   }
-  // écriture de lieu.js : objet complet (horaires, registre, nom, emprise) ; validé par le serveur (editor/schema.js validateLieu, attraction du registre = <el>.js présent)
-  async function writeLieu(lid, fn) {
+  // écriture de lieu.js (relation, emprise, horaires) ; validée par le serveur (editor/schema.js validateLieu) ; `nom` et `elements` d'une version précédente n'y sont plus écrits
+  const lieuMsg = r => r.errors ? '<span class="err">Refusé : ' + esc(r.errors.join(' ; ')) + '</span>' : 'Enregistré : <code>' + esc(r.written) + '</code>. Tant que rien n\'est commité : <code>git diff ' + esc(r.written) + '</code>, et <code>git restore ' + esc(r.written) + '</code> pour revenir.';
+  async function writeLieu(lid, fn, garder) {
     const L = lieuOf(lid); if (L.lieu.error) { msg[lid] = '<span class="err">lieu.js illisible : rien écrit.</span>'; return render(); }
-    const n = JSON.parse(JSON.stringify(L.lieu.lieu || {})); if (!Array.isArray(n.elements)) n.elements = liste(L).map(e => ({ id: e.id, nom: e.nom }));
+    const o = L.lieu.lieu || {}, n = {}; for (const k of S.LIEU_KEYS) if (k in o) n[k] = JSON.parse(JSON.stringify(o[k]));
     fn(n); if (n.hours === null) delete n.hours;
-    const r = await put('/api/lieu/' + lid, { lieu: n });
-    msg[lid] = r.errors ? '<span class="err">Refusé : ' + esc(r.errors.join(' ; ')) + '</span>' : 'Enregistré : <code>' + esc(r.written) + '</code>. Tant que rien n\'est commité : <code>git diff ' + esc(r.written) + '</code>, et <code>git restore ' + esc(r.written) + '</code> pour revenir.';
+    const r = await put('/api/lieu/' + lid, { lieu: n }); if (!garder) msg[lid] = lieuMsg(r);
     await show(); return !r.errors;
+  }
+  // écriture du registre : catalogue lieux/index.js entier (types, lieux, attractions) ; validé par le serveur (validateCat : <el>.js présent, identifiants uniques dans le jeu)
+  async function writeReg(lid, fn) {
+    const L = lieuOf(lid), K = J.catalogue || {}, C = K.cat ? JSON.parse(JSON.stringify(K.cat)) : { types: [], lieux: [] }, [t, l] = lid.split('/');
+    if (!C.types.some(x => x.id === t)) C.types.push({ id: t, nom: (S.TYPES_LIEU.find(x => x[0] === t) || [t, t])[1] });
+    let e = C.lieux.find(x => x.type === t && x.id === l); if (!e) C.lieux.push(e = { type: t, id: l, nom: (L.lieu.lieu && L.lieu.lieu.nom) || l, elements: null });
+    if (!Array.isArray(e.elements)) e.elements = liste(L).map(x => Object.assign({ id: x.id, nom: x.nom }, x.rel ? { rel: x.rel } : {}));
+    fn(e.elements);
+    const r = await put('/api/catalogue', { cat: C }); msg[lid] = lieuMsg(r);
+    if (!r.errors && L.lieu.lieu && ('elements' in L.lieu.lieu || 'nom' in L.lieu.lieu)) await writeLieu(lid, () => { }, true); // migration : registre retiré de lieu.js
+    else await show(); return !r.errors;
   }
   function bind() {
     const B = $('jeuBox');
     for (const b of B.querySelectorAll('.el button')) b.onclick = () => act(b.closest('.el').dataset.l, b.closest('.el').dataset.e, b.dataset.act);
-    for (const i of B.querySelectorAll('.el input[data-nom]')) i.onchange = () => { const v = i.value.trim(), el = i.closest('.el'); if (!v) return render(); writeLieu(el.dataset.l, n => { n.elements.find(e => e.id === el.dataset.e).nom = v; }); };
     for (const s of B.querySelectorAll('section.lieu')) {
       const lid = s.dataset.l, hs = () => ({ open: s.querySelector('[data-h=open]').value, close: s.querySelector('[data-h=close]').value });
       for (const x of s.querySelectorAll('select[data-h]')) x.onchange = () => writeLieu(lid, n => { n.hours = hs(); });
@@ -69,14 +87,18 @@
     bindNl();
   }
   async function act(lid, id, a) {
-    const L = lieuOf(lid), e = liste(L).find(x => x.id === id), file = 'lieux/' + lid + '/lieu.js';
+    const L = lieuOf(lid), e = liste(L).find(x => x.id === id) || {};
     if (a === 'edit') return T.open(lid + '/' + id);
     if (a === 'imp') return showImp(lid + '/' + id);
-    if (a === 'up' || a === 'down') return writeLieu(lid, n => { const i = n.elements.findIndex(x => x.id === id), j = i + (a === 'up' ? -1 : 1); if (i < 0 || j < 0 || j >= n.elements.length) return; [n.elements[i], n.elements[j]] = [n.elements[j], n.elements[i]]; });
-    if (a === 'add') { const f = L.els.find(x => x.id === id); return writeLieu(lid, n => { n.elements.push({ id, nom: f.title || id }); }); }
+    if (a === 'up' || a === 'down') return writeReg(lid, A => { const i = A.findIndex(x => x.id === id), j = i + (a === 'up' ? -1 : 1); if (i < 0 || j < 0 || j >= A.length) return; [A[i], A[j]] = [A[j], A[i]]; });
+    if (a === 'add') { const f = L.els.find(x => x.id === id); return writeReg(lid, A => { A.push(Object.assign({ id, nom: f.relNom || f.title || id }, f.rel ? { rel: f.rel } : {})); }); }
+    if (a === 'osm') { // nom affiché = name de la relation OSM type=site (décision du propriétaire 04/12), relu à la demande
+      const rel = e.rel || (L.els.find(x => x.id === id) || {}).rel;
+      try { const r = (await getJson(J.api, '/api/0.6/relation/' + rel + '.json')).elements[0], n = r && r.tags && r.tags.name; if (!n) throw new Error('relation r' + rel + ' sans name');
+        return writeReg(lid, A => { const x = A.find(q => q.id === id); x.nom = n; x.rel = rel; }); } catch (er) { msg[lid] = '<span class="err">Lecture OSM impossible : ' + esc(er.message) + '</span>'; return render(); } }
     if (a === 'del') {
-      if (!await T.ask('Retirer « ' + e.nom + ' » du jeu ?', `L'attraction <code>${esc(id)}</code> disparaît du menu du jeu (registre de <code>${esc(file)}</code>). <b>Aucun fichier n'est supprimé</b> : elle reste « hors du jeu » ici, et « Remettre dans le jeu » l'y remet. Tant que rien n'est commité : <code>git restore ${esc(file)}</code>.`, 'Retirer du jeu')) return;
-      return writeLieu(lid, n => { n.elements = n.elements.filter(x => x.id !== id); });
+      if (!await T.ask('Retirer « ' + e.nom + ' » du jeu ?', `L'attraction <code>${esc(id)}</code> disparaît du menu du jeu (registre du catalogue <code>${CAT}</code>). <b>Aucun fichier n'est supprimé</b> : elle reste « hors du jeu » ici, et « Remettre dans le jeu » l'y remet. Tant que rien n'est commité : <code>git restore ${CAT}</code>.`, 'Retirer du jeu')) return;
+      return writeReg(lid, A => { const i = A.findIndex(x => x.id === id); if (i >= 0) A.splice(i, 1); });
     }
     if (a === 'rm') {
       const f = L.els.find(x => x.id === id), fl = [f.js && 'lieux/' + lid + '/' + id + '.js', f.data && 'lieux/' + lid + '/' + id + '.data.js', f.game && 'lieux/' + lid + '/' + id + '.game.js', f.spec && 'tools/specs/' + id + '.json'].filter(Boolean);
@@ -197,6 +219,7 @@
     const Qs = D.questions || []; let sp = D.spec; for (const q of Qs) { const n = fi.ans[q.id] || 0; if (n > 0) sp = ImportOSM.withAnswers(sp, q.choices[n].answers); }
     $('fQs').innerHTML = Qs.map(q => `<div class="fld"><span>${esc(q.text)}</span><select data-q="${esc(q.id)}">${q.choices.map((c, i) => `<option value="${i}"${(fi.ans[q.id] || 0) === i ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select></div>`).join('');
     for (const x of $('fQs').querySelectorAll('select')) x.onchange = () => { fi.ans[x.dataset.q] = +x.value; $('fConf').checked = false; ficheView(); };
+    sp = Object.assign({}, sp, { site_rel: +D.site.id }, D.site.name ? { site_name: D.site.name } : {}); // relation et son name OSM : nom affiché au menu une fois l'attraction au registre
     fi.spec = sp; fi.site = fi.lid + '/' + el;
     const r = await post('/api/import/' + fi.site + '/fiche-apercu?nouveau=1', { elements: fi.els, spec: sp }); ED().ficheView = { spec: sp, notes: D.notes, todo: D.todo, view: r };
     if (r.error) { $('fMsg').innerHTML = '<span class="err">' + esc(r.error) + (/déjà pris/.test(r.error) ? ' : choisir un autre identifiant' : '') + '</span>' + (r.warnings ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : ''); return; }
@@ -218,7 +241,7 @@
   // ── nouveau lieu : type, nom, identifiant, emplacement (objet OSM du lieu : identifiant, adresse ou nom ; ou point #map=…) ; le serveur crée lieux/<type>/<lieu>/lieu.js (registre vide) ──
   let nl = { msg: '' };
   function nlHTML() {
-    return `<p class="note">Crée le dossier <code>lieux/&lt;type&gt;/&lt;lieu&gt;/</code> et son <code>lieu.js</code> (nom, emprise, registre d'attractions vide) ; on y importe ensuite des attractions (« Nouvelle attraction depuis OSM »). Le nom et l'emprise sont lus dans OSM quand le lieu y est (way ou relation, par exemple <code>leisure=theme_park</code>).</p>
+    return `<p class="note">Ajoute le lieu au catalogue <code>${CAT}</code> (nom, registre d'attractions vide) et crée le dossier <code>lieux/&lt;type&gt;/&lt;lieu&gt;/</code> avec son <code>lieu.js</code> (relation, emprise) ; on y importe ensuite des attractions (« Nouvelle attraction depuis OSM »). Le nom et l'emprise sont lus dans OSM quand le lieu y est (way ou relation, par exemple <code>leisure=theme_park</code>).</p>
       <div class="fld"><span>Type de lieu</span><select id="nlType">${J.types.map(t => fOpt(t[0], t[1])).join('')}</select><span></span></div>
       <div class="row"><label class="note">Lieu dans OSM : identifiant (<code>way/123</code>, <code>relation/456</code>), adresse openstreetmap.org (objet ou <code>#map=…</code>) ou nom <input id="nlRef" type="text" size="34" autocomplete="off"></label><button id="nlFind">Chercher dans OSM</button></div>
       <div id="nlRes"></div>
@@ -240,10 +263,10 @@
         $('nlRes').innerHTML = L.map((o, i) => `<label class="note" style="display:block"><input type="radio" name="nlR" value="${i}"> ${esc(o.type)} ${o.id} « ${esc(o.name)} »</label>`).join('');
         for (const i of $('nlRes').querySelectorAll('input')) i.onchange = () => pick(L[+i.value]);
       } catch (e) { nl.msg = 'Recherche impossible (' + esc(e.message) + ') : donner l\'identifiant ou coller l\'adresse OSM.'; refresh(); } };
-    $('nlGo').onclick = async () => { rd(); const lieu = { nom: (nl.nom || '').trim() }; if (nl.rel) lieu.rel = nl.rel; if (nl.bbox) lieu.bbox = nl.bbox;
-      const t = $('nlType').value, r = await post('/api/lieu-nouveau', { type: t, id: nl.id, lieu }); ED().lieuCree = r;
+    $('nlGo').onclick = async () => { rd(); const lieu = {}; if (nl.rel) lieu.rel = nl.rel; if (nl.bbox) lieu.bbox = nl.bbox;
+      const t = $('nlType').value, r = await post('/api/lieu-nouveau', { type: t, id: nl.id, nom: (nl.nom || '').trim(), lieu }); ED().lieuCree = r;
       if (r.errors) { nl.msg = '<span class="err">Refusé : ' + esc(r.errors.join(' ; ')) + '</span>'; return refresh(); }
-      nl = { msg: 'Créé : <code>' + esc(r.written) + '</code>. Importer maintenant ses attractions (« Nouvelle attraction depuis OSM » du lieu). L\'écran de choix du jeu doit lire ce registre pour l\'afficher (dépôt de jeu). Pour revenir tant que rien n\'est commité : supprimer le dossier <code>lieux/' + esc(r.id) + '/</code>.' };
+      nl = { msg: 'Créé : <code>' + r.written.map(esc).join('</code>, <code>') + '</code>. Importer maintenant ses attractions (« Nouvelle attraction depuis OSM » du lieu). L\'écran de choix du jeu le montre s\'il lit le catalogue (modèle tools/jeu/choix.js). Pour revenir tant que rien n\'est commité : supprimer le dossier <code>lieux/' + esc(r.id) + '/</code> et <code>git restore ' + CAT + '</code>.' };
       show(); };
   }
   function refresh() { const t = $('nlType').value; $('nlBox').innerHTML = nlHTML(); $('nlType').value = t; bindNl(); }
