@@ -51,6 +51,8 @@ Format d'import (à produire par `tools/make_site.py` des jeux) : chaque objet d
 
 ## Promenade et sortie des visiteurs (propriétaire 03/12, osmrides#53 ; `engine/noyau/chemins.js`)
 
+- **Voies de train jamais praticables** (propriétaire, 04/12, tous les jeux) : les visiteurs ne vont jamais sur une voie de garage, de maintenance, un rail mobile ni le circuit (ils ne peuvent pas être envoyés au garage). `engine/noyau/base.js` : les clés `garage`, `switch`, `moving`, `circuit`, `garA`, `garB`, `gar<n>`, `gS` de `OSM.paths` sont retirées de tout ce que marchent les visiteurs (`cheminsOSM()` : début de file, escaliers de passerelle, marche de l'entrée de file) ; un tracé de `SITE.paths` dont tous les points sont à moins de 1 m (ESTIMÉ) d'une voie de train (ces clés, `OSM.others`, circuit, `SITE.yard.lanes`) est écarté (`cheminsSite()` : promenade, sortie, dessin des allées). Le moteur n'a donc aucune liste à tenir dans le jeu : déclarer une voie de garage dans `paths` ne la rend pas praticable. Micro-test `garage-non-praticable`.
+
 Aucune clé de `SITE` : `SITE.noStroll` et `SITE.exit.tails` n'existent plus (ignorés s'ils sont encore écrits).
 
 - **Promenade** (`decor.js`, `promenadeOk`) : par défaut **autorisée partout où il y a un chemin** (`highway=footway` ouvert, hors gare et file). Seul un objet OSM tagué **`access=private`** l'interdit (décision du propriétaire, 04/12 : `access=no` et `access=permissive` ne l'interdisent pas) : sur le chemin lui-même, ou sur un chemin dont le sommet du milieu est dans une zone (polygone fermé) ainsi taguée. Le chemin reste dessiné ; les chemins de `SITE.paths` (écrits à la main) se parcourent toujours. L'import de l'éditeur transporte `access` dans `f.t` (`TKEYS`).

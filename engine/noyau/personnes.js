@@ -61,7 +61,7 @@ QS.auto=(()=>{if(!QS.ways||!QS.ways.length)return {used:false,why:'SITE.queue.wa
   QS.manual=H;QS.parts=r.parts;return {used:true,dir:r.dir,forks:r.parts.filter(p=>p.loop).map(p=>p.name),endGap:r.endGap,diff};})();
 // début de la file (barrière d'entrée) : premier nœud d'un chemin de file OSM (OSM.paths) que suit le premier tronçon, dans ses 15 premiers mètres (sens de la file)
 const QSTART=(()=>{const p0=QS.parts[0]&&QS.parts[0].pts;if(!p0||p0.length<2)return null;let best=null;
-  for(const k in OSM.paths||{}){const W=OSM.paths[k];if(!W||W.length<2)continue;const r=_np(p0,W[0][0],W[0][1]),r1=_np(p0,W[1][0],W[1][1]);
+  const CO0=cheminsOSM();for(const k in CO0){const W=CO0[k];if(!W||W.length<2)continue;const r=_np(p0,W[0][0],W[0][1]),r1=_np(p0,W[1][0],W[1][1]);
     if(r.d<.6&&r1.d<.6&&r1.at>r.at&&r.at<=15&&(!best||r.at<best.at))best=r;}
   if(!best||best.at<.05)return best?{side:1}:null;const P=p0,d=best.at,lead=[];let acc=0,i=1;lead.push(P[0]);
   for(;i<P.length;i++){const l=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(acc+l>=d-.05)break;acc+=l;lead.push(P[i]);}
@@ -91,7 +91,7 @@ const BRIDGE_DEF=OSM.feats.filter(f=>f.br).map((f,k)=>{const P=f.p,w=f.w?Math.ma
 // (width OSM de l'escalier ou du chemin raccordé, sinon largeur de la file à cet endroit, 1,2 à 2 m ; jamais plus large que la file ; pas de chevauchement entre escaliers voisins).
 const STAIRS=(OSM.stairs||OSM.feats.filter(f=>f.k==='highway=steps'&&!f.c).map(f=>({p:f.p,up:0}))).map(o=>Object.assign({},o)); // données anciennes (sans OSM.stairs) : escaliers du décor, sens inconnu
 (function bridgeStairs(){
-  const lines=Object.values(OSM.paths||{}).concat(SITE.paths||[],OSM.feats.filter(f=>f.k.startsWith('highway=')&&f.k!=='highway=steps'&&!f.c&&!f.br).map(f=>f.p));
+  const lines=Object.values(cheminsOSM()).concat(cheminsSite(),OSM.feats.filter(f=>f.k.startsWith('highway=')&&f.k!=='highway=steps'&&!f.c&&!f.br).map(f=>f.p));
   const ends=P=>[P[0],P[P.length-1]],at=(q,E,r)=>Math.hypot(q[0]-E[0],q[1]-E[1])<r;
   for(const b of BRIDGE_DEF){if(b.h<1||!(b.ty>=0&&b.h>b.ty))continue; // seulement une passerelle qui franchit la voie
     // escalier OSM à un bout (directement, ou au bout d'un court palier de moins de 5 m de chemin : propriétaire, Trace du Hourra, 2026-11-16, lot 4) ou autre passerelle :
@@ -175,7 +175,7 @@ const QENTRY=(()=>{const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,C
   const pin=(P,q)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++)if((P[i][1]>q[1])!==(P[j][1]>q[1])&&q[0]<(P[j][0]-P[i][0])*(q[1]-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c;return c;};
   const PED=OSM.feats.filter(f=>f.k==='highway=pedestrian'&&f.c&&f.p.length>3),LN=[],BLD=OSM.feats.filter(f=>/^building=/.test(f.k)&&f.k!=='building=roof'&&f.c&&f.p.length>3).map(f=>f.p);
   for(const f of OSM.feats)if(/^highway=(footway|steps|pedestrian|path)$/.test(f.k)&&!(f.c&&f.p.length>3))LN.push([f.p,f.w?f.w/2:1.2]);
-  for(const k in OSM.paths||{})if(OSM.paths[k]&&OSM.paths[k].length>1)LN.push([OSM.paths[k],1.2]);for(const P of QE_SAVE.app.concat(AUTO_APP))if(P.length>1)LN.push([P,1.2]); // accès écrits (SITE.approach) et calculés : praticables
+  {const CO=cheminsOSM();for(const k in CO)if(CO[k]&&CO[k].length>1)LN.push([CO[k],1.2]);}for(const P of QE_SAVE.app.concat(AUTO_APP))if(P.length>1)LN.push([P,1.2]); // accès écrits (SITE.approach) et calculés : praticables
   const walk=q=>!BLD.some(P=>pin(P,q))&&(dPl(q[0],q[1],C.length>1?C:[ENTRY0,ENTRY0])<1.5||PED.some(f=>pin(f.p,q)&&!(f.h||[]).some(H=>pin(H,q)))||LN.some(([P,hw])=>dPl(q[0],q[1],P)<hw));
   const want=clamp(+o.len,0,QE_MAX),t=+o.ang*Math.PI/180,ux=Math.cos(t),uz=Math.sin(t),at=d=>d>.05?[r2(ENTRY0[0]+ux*d),r2(ENTRY0[1]+uz*d)]:ENTRY0.slice();let d=0;
   while(d<want-1e-6){const n=Math.min(want,d+.2);if(!walk([ENTRY0[0]+ux*n,ENTRY0[1]+uz*n]))break;d=n;}
