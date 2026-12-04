@@ -35,6 +35,12 @@ function send(res, code, body, type) {
   res.writeHead(code, Object.assign({ 'Content-Type': type || 'application/json; charset=utf-8' }, SEC));
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
+// Écriture atomique d'un fichier du dépôt de jeu ; toute erreur du système de fichiers devient une erreur HTTP 500 en français (jamais une exception qui arrête le serveur).
+function ecrire(f, data) {
+  const tmp = f + '.tmp-' + process.pid;
+  try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(tmp, data, { mode: 0o644 }); fs.renameSync(tmp, f); }
+  catch (e) { try { fs.unlinkSync(tmp); } catch (_) { } const err = new Error('Écriture impossible : ' + path.relative(ROOT, f) + ' (' + (/^(EROFS|EACCES|EPERM)$/.test(e.code) ? 'dossier en lecture seule ou sans droit d\'écriture ?' : e.code || e.message) + ')'); err.status = 500; throw err; }
+}
 function readGame(id) {
   const p = gamePath(id);
   if (!fs.existsSync(p)) return { exists: false, game: null, text: '' };
@@ -97,7 +103,7 @@ async function ficheRoute(id, act, req, res) {
   }
   const imp = FICHES.get(id);
   if (!imp || b.token !== imp.token) return send(res, 409, { error: 'aperçu à refaire' });
-  const tmp = specPath(id) + '.tmp-' + process.pid; fs.mkdirSync(path.dirname(specPath(id)), { recursive: true }); fs.writeFileSync(tmp, JSON.stringify(imp.spec, null, 1) + '\n', { mode: 0o644 }); fs.renameSync(tmp, specPath(id)); // seul fichier écrit
+  ecrire(specPath(id), JSON.stringify(imp.spec, null, 1) + '\n'); // seul fichier écrit
   console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, specPath(id)));
   return send(res, 200, { written: file });
 }
@@ -115,7 +121,7 @@ async function importRoute(id, act, req, res) {
   if (act === 'preview') return send(res, 200, v.view);
   if (act === 'write') {
     if (v.view.same) return send(res, 200, Object.assign(v.view, { written: null }));
-    const tmp = dataPath(id) + '.tmp-' + process.pid; fs.writeFileSync(tmp, v.after, { mode: 0o644 }); fs.renameSync(tmp, dataPath(id)); // seul fichier écrit par l'import
+    ecrire(dataPath(id), v.after); // seul fichier écrit par l'import
     console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, dataPath(id)));
     return send(res, 200, Object.assign(v.view, { written: v.view.file, same: true }));
   }
@@ -140,15 +146,15 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/decors' && req.method === 'POST') { // décor image (GAME.decors) : copie du fichier choisi dans img/decors/ du dépôt de jeu ; même contenu = même fichier
         const b = await body(req, 6e6), buf = typeof b.data === 'string' ? Buffer.from(b.data, 'base64') : null, f = S.decorFile(b.name, buf);
         if (f.errors.length) return send(res, 422, { errors: f.errors });
-        const dir = path.join(ROOT, 'img', 'decors'), [base, ext] = f.nom.split('.'); fs.mkdirSync(dir, { recursive: true });
+        const dir = path.join(ROOT, 'img', 'decors'), [base, ext] = f.nom.split('.');
         let nom = f.nom; for (let k = 2; fs.existsSync(path.join(dir, nom)) && !fs.readFileSync(path.join(dir, nom)).equals(buf); k++) nom = base + '-' + k + '.' + ext;
-        if (!fs.existsSync(path.join(dir, nom))) { const tmp = path.join(dir, nom + '.tmp-' + process.pid); fs.writeFileSync(tmp, buf, { mode: 0o644 }); fs.renameSync(tmp, path.join(dir, nom)); console.log(new Date().toISOString(), 'écrit', 'img/decors/' + nom); }
+        if (!fs.existsSync(path.join(dir, nom))) { ecrire(path.join(dir, nom), buf); console.log(new Date().toISOString(), 'écrit', 'img/decors/' + nom); }
         return send(res, 200, { src: 'img/decors/' + nom });
       }
       const mo = /^\/api\/osm\/send\/([^/]+\/[^/]+\/[^/]+)$/.exec(p);
       if (mo && req.method === 'POST') { if (!checkSite(mo[1])) return send(res, 404, { error: 'attraction inconnue' }); const r = await OSM.send(mo[1].split('/')[2], await body(req)); /* tools/specs/<el>.json */ return send(res, r.code, r.body); }
       const mi = /^\/api\/import\/([^/]+\/[^/]+\/[^/]+)\/(plan|preview|write|fiche-contexte|fiche-apercu|fiche-ecrire)$/.exec(p);
-      if (mi) { if (!checkSite(mi[1])) return send(res, 404, { error: 'attraction inconnue' }); return importRoute(mi[1], mi[2], req, res); }
+      if (mi) { if (!checkSite(mi[1])) return send(res, 404, { error: 'attraction inconnue' }); return await importRoute(mi[1], mi[2], req, res); }
       const ml = /^\/api\/lieu\/([^/]+\/[^/]+)$/.exec(p);
       if (ml) {
         if (!checkLieu(ml[1])) return send(res, 404, { error: 'lieu inconnu' });
@@ -156,8 +162,7 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'PUT') {
           const b = await body(req), r = proposeLieu(ml[1], b.lieu);
           if (!r.ok) return send(res, 422, r);
-          const tmp = lieuPath(ml[1]) + '.tmp-' + process.pid;
-          fs.writeFileSync(tmp, r.after, { mode: 0o644 }); fs.renameSync(tmp, lieuPath(ml[1]));
+          ecrire(lieuPath(ml[1]), r.after);
           console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, lieuPath(ml[1])));
           return send(res, 200, Object.assign(readLieu(ml[1]), { written: 'lieux/' + ml[1] + '/lieu.js', warnings: r.warnings }));
         }
@@ -173,8 +178,7 @@ const server = http.createServer(async (req, res) => {
       if (m[1] === 'game' && req.method === 'PUT') {
         const b = await body(req), r = propose(id, b.game, ctxOf(b));
         if (!r.ok) return send(res, 422, r);
-        const tmp = gamePath(id) + '.tmp-' + process.pid;
-        fs.writeFileSync(tmp, r.after, { mode: 0o644 }); fs.renameSync(tmp, gamePath(id)); // écriture atomique, seul fichier écrit par l'éditeur
+        ecrire(gamePath(id), r.after); // écriture atomique
         console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, gamePath(id)));
         return send(res, 200, Object.assign(readGame(id), { written: 'lieux/' + id + '.game.js', warnings: r.warnings }));
       }
@@ -192,7 +196,11 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'HEAD') return res.end();
       fs.createReadStream(f).pipe(res);
     });
-  } catch (e) { send(res, 400, { error: e.message }); }
+  } catch (e) { if (e.status !== 500) console.error(new Date().toISOString(), req.method, req.url, e.message); if (!res.headersSent) send(res, e.status || 400, { error: e.message }); else res.end(); }
 });
+// Aucune erreur ne doit arrêter l'éditeur : journalisée, le serveur continue.
+process.on('unhandledRejection', e => console.error(new Date().toISOString(), 'promesse rejetée :', e && e.stack || e));
+process.on('uncaughtException', e => console.error(new Date().toISOString(), 'exception :', e && e.stack || e));
+server.on('clientError', (e, sock) => { try { sock.destroy(); } catch (_) { } });
 server.listen(PORT, HOST, () => console.log('Éditeur OSMrides : http://127.0.0.1:' + PORT + '/ (dépôt de jeu ' + ROOT + ', éditeur et moteur ' + LIB + ')'));
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => process.exit(0)));

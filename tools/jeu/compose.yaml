@@ -4,7 +4,8 @@
 #   docker compose down
 # Version de l'éditeur = celle du moteur du jeu (const MOTEUR='…' dans jeu.html), téléchargée depuis GitHub à chaque démarrage ;
 # autre version pour essai : OSMRIDES=0.0.2 docker compose up -d (ou main).
-# Dépôt monté en lecture seule, sauf lieux/ (lieux/<type>/<lieu>/<el>.game.js, lieu.js, .data.js) et img/decors/ (décors images). Port lié à 127.0.0.1.
+# Dépôt monté en lecture seule, sauf les dossiers que l'éditeur écrit : lieux/ (lieux/<type>/<lieu>/<el>.game.js, lieu.js, .data.js), img/decors/ (décors images)
+# et tools/specs/ (fiches d'import <el>.json). Un dossier écrit par l'éditeur absent de cette liste = « Écriture impossible » (erreur 500). Port lié à 127.0.0.1.
 # Envoi vers OSM (facultatif) : osm.local.json à la racine du dépôt (jamais commité : .gitignore), voir editor/README.md d'osmrides.
 services:
   editeur:
@@ -41,6 +42,11 @@ services:
       - type: bind           # décors images (GAME.decors) copiés par l'éditeur
         source: ./img/decors
         target: /depot/img/decors
+        bind:
+          create_host_path: true
+      - type: bind           # fiches d'import (tools/specs/<el>.json) écrites par « Fiche d'import depuis OSM »
+        source: ./tools/specs
+        target: /depot/tools/specs
         bind:
           create_host_path: true
     ports:
