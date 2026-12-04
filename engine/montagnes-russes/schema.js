@@ -19,7 +19,7 @@
   const RAIL_IDS = ['circuit', 'garage']; // rails mobiles : rail du circuit, rail du chariot ou tronçon en S (engine/voies/garage.js)
   const YCATW = ['none', 'left', 'right', 'both']; // passerelle de service d'un rail mobile (yard.catwalks[<id de rail>]) : côté par rapport au sens de marche du rail (absent = aucune)
   const CATW_SIDE = ['auto', 'none', 'left', 'right', 'both', 1, -1]; // passerelle de service par zone : côté (absent = automatique)
-  const ZKEYS = ['trim', 'launch', 'hold', 'stop']; // par zone de freinage B<k> suivie d'un canton : vitesse limite (trim.v), vitesse de lancement, temps d'arrêt, arrêt obligatoire (engine/montagnes-russes/zones.js)
+  const ZKEYS = ['trim', 'launch', 'hold', 'stop', 'drive']; // par zone de freinage B<k> (toutes identiques, #57 point 4) : vitesse limite (trim.v), vitesse de lancement, temps d'arrêt, arrêt obligatoire, moteurs (engine/montagnes-russes/zones.js)
   const DEPTH = [0.5, 6]; // profondeur des travées d'attente (m, issue #27), bornes ESTIMÉES (le moteur garde au moins un rang)
   // GAME.site : liste blanche stricte, clé par clé (toute clé hors liste est refusée). Une clé absente = valeur d'origine de SITE.
   const txt = v => typeof v === 'string' && v.trim() && v.length <= SL.txt && !/[\u0000-\u001f<>"\\]/.test(v);
@@ -134,19 +134,19 @@
           else for (const id of Object.keys(D)) {
             const p = 'site.catwalks.side.' + id, m = /^B([1-9]\d?)$/.exec(id);
             if (id !== 'Lift' && !m) { E.push(p + ' : seuls Lift et les zones de freinage B1, B2… sont réglables ici'); continue; }
-            if (m && Number.isInteger(ctx.blocs) && +m[1] > ctx.blocs) E.push(p + ' : seules les zones de freinage B1 à B' + ctx.blocs + ' sont réglables ici');
+            if (m && Number.isInteger(ctx.blocs) && +m[1] > ctx.blocs) E.push(p + ' : cette attraction n\'a que les zones de freinage B1 à B' + ctx.blocs);
             if (!CATW_SIDE.includes(D[id])) E.push(p + ' : auto, none, left, right, both attendu (1 = droite, -1 = gauche)');
           }
         }
       }
     }
-    if ('zones' in T) { // zones de freinage suivies d'un canton B1…Bn : vitesse limite, vitesse de lancement, temps d'arrêt, arrêt obligatoire
+    if ('zones' in T) { // zones de freinage B1…Bn (ctx.blocs = toutes, ctx.blk = celles suivies d'un canton) : vitesse limite, vitesse de lancement, temps d'arrêt, arrêt obligatoire, moteurs
       const Z = T.zones;
       if (!Z || typeof Z !== 'object' || Array.isArray(Z)) E.push('site.zones : objet {B<k>:{…}} attendu');
       else for (const id of Object.keys(Z)) {
         const p = 'site.zones.' + id, z = Z[id], m = /^B([1-9]\d?)$/.exec(id);
         if (!m) { E.push(p + ' : seules les zones de freinage B1, B2… sont réglables ici'); continue; }
-        if (Number.isInteger(ctx.blocs) && +m[1] > ctx.blocs) E.push(p + ' : seules les zones de freinage B1 à B' + ctx.blocs + ' (suivies d\'un canton) sont réglables ici');
+        if (Number.isInteger(ctx.blocs) && +m[1] > ctx.blocs) E.push(p + ' : cette attraction n\'a que les zones de freinage B1 à B' + ctx.blocs);
         if (!z || typeof z !== 'object' || Array.isArray(z)) { E.push(p + ' : objet attendu'); continue; }
         for (const f of Object.keys(z)) {
           if (!ZKEYS.includes(f)) E.push(p + '.' + f + ' : clé refusée (autorisées : ' + ZKEYS.join(', ') + ')');
@@ -155,9 +155,10 @@
             else if (!S.num(z.trim.v, SL.zoneV[0], SL.zoneV[1])) E.push(p + '.trim.v : vitesse limite de ' + SL.zoneV[0] + ' à ' + SL.zoneV[1] + ' m/s');
           } else if (f === 'launch') { if (!S.num(z.launch, SL.zoneV[0], SL.zoneV[1])) E.push(p + '.launch : vitesse de lancement de ' + SL.zoneV[0] + ' à ' + SL.zoneV[1] + ' m/s'); }
           else if (f === 'hold') { if (!S.num(z.hold, SL.zoneHold[0], SL.zoneHold[1])) E.push(p + '.hold : temps d\'arrêt de ' + SL.zoneHold[0] + ' à ' + SL.zoneHold[1] + ' s'); }
-          else if (typeof z.stop !== 'boolean') E.push(p + '.stop : oui ou non');
+          else if (typeof z[f] !== 'boolean') E.push(p + '.' + f + ' : oui ou non');
         }
-        if ('hold' in z && z.stop !== true) W.push(p + '.hold : le temps d\'arrêt ne s\'applique qu\'avec l\'arrêt obligatoire (stop)');
+        const stop0 = Number.isInteger(ctx.blk) && +m[1] > ctx.blk; // zone sans canton propre (dernière avant la gare ou le pont) : arrêt obligatoire par défaut (moteur, ZRG)
+        if ('hold' in z && (z.stop === false || (z.stop !== true && !stop0))) W.push(p + '.hold : le temps d\'arrêt ne s\'applique qu\'avec l\'arrêt obligatoire (stop)');
         if (S.num(z.launch, 0, 1e3) && z.trim && S.num(z.trim.v, 0, 1e3) && z.launch > z.trim.v) W.push(p + ' : la vitesse de lancement est ramenée à la vitesse limite');
       }
     }

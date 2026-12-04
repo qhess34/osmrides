@@ -87,8 +87,8 @@ const CATW=(function(){
     TAG.brk!=null?[{id:ZF,a:S_BRK,b:S_HOLD+.5}]:[],PSB?[{id:ZP,a:Math.min(PSB_A,S_PSB-TLEN),b:S_PSB+.5}]:[]);
   const lift=zones[0];
   const norm=v=>v===1||v==='right'?1:v===-1||v==='left'?-1:v==='both'||v==='none'?v:null; // choix explicite (éditeur) : droite / gauche / les deux / aucune ; sinon automatique
-  for(const zn of zones){if(cf.skip&&(cf.skip.includes(zn.id)||cf.skip.includes(Z_ANC[zn.id])))continue;
-    const ch=norm(FS[zn.id]!=null?FS[zn.id]:FS[Z_ANC[zn.id]]);if(ch==='none'||ch==null&&typeof SITE_BASE!=='undefined'&&SITE_BASE.catwalks===false)continue; // SITE.catwalks:false d'origine : seuls les choix explicites de GAME.site dessinent une passerelle
+  for(const zn of zones){if(cf.skip&&cf.skip.includes(zn.id))continue;
+    const ch=norm(FS[zn.id]);if(ch==='none'||ch==null&&typeof SITE_BASE!=='undefined'&&SITE_BASE.catwalks===false)continue; // SITE.catwalks:false d'origine : seuls les choix explicites de GAME.site dessinent une passerelle
     let i0=ii(zn.a),i1=ii(zn.b);
     if(zn.lift){let k=0;while(k<40&&el(fr(i0))>.2&&!inTunS((i0-1)*DS)){i0--;k++;}zn.foot=el(fr(i0))>.2;} // pied du lift : la passerelle-escalier descend jusqu'au sol
     else if(zn.a<=lift.b+4&&zn.a>=lift.b-2&&lift.ws){for(const w of lift.ws)w.i1=Math.max(w.i1,i1);continue;} // frein collé au sommet du lift : même passerelle
