@@ -16,6 +16,6 @@ require('./lib.js').essai('bati-bois', async ({ ouvrir, ok }) => {
   ok('toit de gare (building=roof, gabled, fabric, white;red) : pans lus, bandes blanc / rouge perpendiculaires au faîtage (alternent le long de la longueur, constantes en travers), toile sans texture, roof:colour multiple lu par colsOf', r.gare.st && r.gare.pans > 0 && r.gare.cols === 2 && r.gare.toile && r.gA[1] > r.gB[1] + 40 && r.gC[1] > r.gB[1] + 40 && r.gAv[1] > r.gBv[1] + 40 && r.gLong, r);
   ok('bâtiment effaçable : sol béton sourd ESTIMÉ ; toit effacé : pas d\'herbe dans l\'emprise', r.a.fade && r.a.fl === '#8b8c88' && !vert(r.toitEffaceA), r);
   ok('contrôle : l\'herbe du terrain est bien verte', vert(r.herbe), r.herbe);
-  ok('bâtiment non effaçable : pas de sol (son toit ne s\'efface jamais)', !r.c.fade && r.c.fl === null && !vert(r.toitEffaceC), r);
+  ok('bâtiment non effaçable : sol béton (règle de tout bâtiment) jamais visible, son toit reste opaque : pas de vert', !r.c.fade && r.c.fl === '#8b8c88' && !vert(r.toitEffaceC), r);
   await page.close();
 });
