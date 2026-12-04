@@ -47,7 +47,7 @@
   }
   // hypot correctement arrondi (math.hypot de Python l'est presque toujours ; Math.hypot peut différer d'une unité du dernier chiffre, ce qui suffit à changer un arrondi)
   const dec = x => { DV.setFloat64(0, x); const hi = DV.getUint32(0), lo = DV.getUint32(4), ex = (hi >>> 20) & 0x7ff; let m = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo); if (ex === 0) return [m, -1074]; return [m | (1n << 52n), ex - 1075]; };
-  const isqrt = n => { if (n < 2n) return n; let x = BigInt(Math.floor(Math.sqrt(Number(n)))); for (;;) { const y = (x + n / x) >> 1n; if (y >= x) { while (x * x > n) x -= 1n; while ((x + 1n) * (x + 1n) <= n) x += 1n; return x; } x = y; } };
+  const isqrt = n => { if (n < 2n) return n; if (n.toString(2).length > 100) { let x = 1n << BigInt((n.toString(2).length + 1) >> 1); for (;;) { const y = (x + n / x) >> 1n; if (y >= x) return x; x = y; } } /* grands entiers (écarts d'exposant de plus de 50 bits entre les coordonnées) : l'estimation flottante ci-dessous est trop imprécise, la boucle de correction ne finissait pas */ let x = BigInt(Math.floor(Math.sqrt(Number(n)))); for (;;) { const y = (x + n / x) >> 1n; if (y >= x) { while (x * x > n) x -= 1n; while ((x + 1n) * (x + 1n) <= n) x += 1n; return x; } x = y; } };
   function hyp(...v) {
     v = v.map(Math.abs); if (!v.every(isFinite)) return Math.hypot(...v); v = v.filter(x => x !== 0); if (!v.length) return 0; if (v.length === 1) return v[0];
     const d = v.map(dec), e = Math.min(...d.map(q => q[1])); let S = 0n; for (const [m, ex] of d) { const M = m << BigInt(ex - e); S += M * M; }
@@ -720,6 +720,37 @@
       q.choices[0].answers = {}; q.choices[1].answers = ans; q.default = 0; }
     return R;
   }
+  // ── Profil déduit de « ele » (osmrides#54) ──
+  // Nœuds de voie du circuit (ordre de la voie, départ au début du tronçon de gare) : « ele » (m, altitude) sinon « height » (m, au-dessus du sol) ; rien d'autre n'est lu comme hauteur.
+  // Hauteur du profil = relative à la gare (médiane des valeurs des nœuds du tronçon de gare), format de GAME.profile / OSM.cps : [[s, h], …], s = abscisse sur le circuit (m).
+  // Entre deux nœuds relevés, le profil interpole (ESTIMÉ, signalé) ; sans valeur exploitable : null (l'appelant garde le profil plat « à confirmer »). Rien n'est inventé : pas de référence de gare = pas de profil.
+  function profileFromEle(chain, startNodes, NTAG, pxz, track, WAY) {
+    const num = x => { if (x == null) return null; const v = parseFloat(String(x).replace(/,/g, '.').replace(/m/g, '').trim()); return isFinite(v) ? v : null; };
+    const pts = chain.slice(0, -1).map(pxz), N = pts.length, cum = [0];
+    for (let i = 0; i < N; i++) cum.push(cum[i] + Math.hypot(pts[(i + 1) % N][0] - pts[i][0], pts[(i + 1) % N][1] - pts[i][1]));
+    const L = cum[N];
+    let key = 'ele'; if (!chain.some(i => num((NTAG.get(i) || {}).ele) != null)) key = 'height';
+    const val = i => num((NTAG.get(i) || {})[key]);
+    const rel = startNodes.map(val).filter(v => v != null).sort((a, b) => a - b);
+    const have = []; for (let i = 0; i < N; i++) { const v = val(chain[i]); if (v != null) have.push(i); }
+    const out = { notes: [], todo: [] };
+    if (!have.length) return null;
+    if (!rel.length) { out.todo.push('« ' + key + ' » présent sur ' + have.length + ' nœud(s) de voie mais aucun sur la gare : pas de référence, profil laissé plat (à confirmer)'); return out; }
+    const ref = rel[rel.length >> 1], r1 = x => Math.round(x * 10) / 10, r2 = x => Math.round(x * 100) / 100, P = [];
+    for (const i of have) { const s = r1(cum[i]); if (!P.length || s - P[P.length - 1][0] >= 0.5) P.push([s, r2(val(chain[i]) - ref)]); }
+    if (P.length < 2 || P.every(q => q[1] === P[0][1])) { out.todo.push('« ' + key + ' » : ' + have.length + ' nœud(s) de voie, tous à la hauteur de la gare : profil laissé plat (à confirmer)'); return out; }
+    if (P[0][0] > 0.5) P.unshift([0, P[P.length - 1][1]]); // départ non relevé : prolonge la dernière valeur (ESTIMÉ)
+    if (L - P[P.length - 1][0] > 0.5) P.push([r1(L), P[0][1]]);  // fermeture du circuit : retour à la valeur du départ (périodique)
+    const gaps = []; let a = null; // nœuds sans valeur : interpolés, ESTIMÉ
+    for (let i = 0; i <= N; i++) { const miss = i < N && val(chain[i]) == null; if (miss && a == null) a = i; if (!miss && a != null) { gaps.push([r1(cum[a]), r1(cum[i])]); a = null; } }
+    const lay = track.filter(m => { const l = parseFloat((WAY.get(m).t || {}).layer); return l < 0; });
+    out.profile = P;
+    out.notes.push('profil en hauteur : ' + have.length + ' nœud(s) de voie avec « ' + key + ' » (hauteurs relatives à la gare, médiane ' + ref + ' m sur ' + rel.length + ' nœud(s))');
+    if (gaps.length) out.todo.push('profil ESTIMÉ (interpolé) hors nœuds relevés, s = ' + gaps.slice(0, 6).map(g => g[0] + '..' + g[1]).join(', ') + (gaps.length > 6 ? ', … (' + gaps.length + ' zones)' : '') + ' ; à régler dans l\'éditeur (Hauteurs du circuit)');
+    if (lay.length) out.todo.push('tronçons en layer < 0 (' + lay.map(m => 'w' + m).join(', ') + ') : la profondeur vient de « ' + key + ' » seulement ; sans valeur sous le sol, à régler dans l\'éditeur');
+    out.level = 0; out.flat = [0, Math.ceil(L)];
+    return out;
+  }
   // ── Fiche d'import déduite de la relation type=site (osmrides#54, docs/ref/import-osm.md) ──
   // Entrée : extrait qui contient la relation et ses membres (relation/<id>/full.json). Sortie : { spec, site, notes, todo }.
   // spec = fiche complète (même forme que tools/specs/<el>.json) ; notes = ce qui a été déduit ; todo = ce que l'utilisateur confirme (profil, repères forcés, zones keep, figures, physique, skip).
@@ -771,9 +802,13 @@
     const all = []; for (const m of track.concat(...Object.values(paths).map(v => [].concat(v).map(String))).concat(spec.polys ? [String(spec.polys.station)] : [])) for (const i of nd(m)) all.push(pxz(i));
     const M = 80, xs = all.map(q => q[0]), zs = all.map(q => q[1]);
     spec.bbox = [Math.floor(Math.min(...xs) - M), Math.ceil(Math.max(...xs) + M), Math.floor(Math.min(...zs) - M), Math.ceil(Math.max(...zs) + M)];
-    // le profil reste à confirmer : plat tant que les nœuds de voie n'ont pas « ele »
+    // profil : lu sur « ele » des nœuds de voie quand il existe (profileFromEle), sinon plat « à confirmer »
+    const chainN = []; for (const m of track) { let n = nd(m); if (chainN.length && n[0] !== chainN[chainN.length - 1]) n = n.slice().reverse(); chainN.push(...(chainN.length ? n.slice(1) : n)); }
+    const PE = profileFromEle(chainN, nd(start), NTAG, pxz, track, WAY);
     spec.level = 0; spec.flat = [0, 0]; spec.profile = [[0, 0]];
-    todo.push('profil en hauteur : plat (niveau 0) tant que les nœuds de voie n\'ont pas « ele » ; à régler (profile, level, flat)');
+    if (PE && PE.profile) { spec.profile = PE.profile; spec.level = PE.level; spec.flat = PE.flat; }
+    if (PE) { notes.push(...PE.notes); todo.push(...PE.todo); }
+    if (!PE || !PE.profile) todo.push('profil en hauteur : plat (niveau 0) tant que les nœuds de voie n\'ont pas « ele » ; à régler (profile, level, flat)');
     todo.push('à confirmer dans l\'éditeur si besoin : repères forcés (tags, roles), zones keep, figures (inversions), physique (phys), clés écartées (skip)');
     notes.unshift('relation r' + site.id + ' « ' + (site.t.name || '?') + ' » : circuit de ' + track.length + ' tronçon(s) depuis la gare w' + start);
     return { spec, site: { id: site.id, name: site.t.name || null }, notes, todo, warnings, questions: questions.concat(Y.questions), yard: Y.yard };
