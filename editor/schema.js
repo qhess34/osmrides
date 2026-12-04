@@ -21,29 +21,63 @@
       for (const p of SITE_PARTS) p.validate(T, E, W, ctx || {});
     },
     normalize(t) { const o = {}; for (const p of SITE_PARTS) p.normalize(t, o); return o; } });
-  // LIEU (osmrides#53) : lieux/<type>/<lieu>/lieu.js, `const LIEU = {hours:{open:'hh:mm', close:'hh:mm'}}` ; commun à toutes les attractions du lieu, facultatif (absent = horaires du moteur, 10:00 à 19:00).
+  // LIEU (osmrides#53) : lieux/<type>/<lieu>/lieu.js, `const LIEU = {hours:{open:'hh:mm', close:'hh:mm'}, elements:[{id, nom, resume?}]}` ; commun à toutes les attractions du lieu, facultatif
+  // (absent = horaires du moteur, 10:00 à 19:00). `elements` = registre des attractions du lieu (écran « Jeu » de l'éditeur, docs/ref/editeur-general.md) : ordre du menu du jeu,
+  // nom affiché ; absent = pas de registre (l'éditeur déduit la liste des fichiers lieux/<type>/<lieu>/<el>.js). Une attraction du registre a toujours son <el>.js (ctx.fichiers, serveur).
   const HM = /^([01]?\d|2[0-3]):([0-5]\d)$/, hm = v => { const m = HM.exec(v); return m ? +m[1] * 60 + +m[2] : NaN; };
   const LIEU_MIN = 120; // ouverture d'au moins 2 h (ESTIMÉ, même borne que le moteur : engine/noyau/base.js)
-  function validateLieu(L) {
+  const LIEU_DEF = { open: '10:00', close: '19:00' }; // horaires sans lieu.js (même valeur que engine/noyau/base.js T_OPEN, T_CLOSE)
+  const EL_ID = /^[a-z0-9-]{1,40}$/, EL_RES = ['lieu', 'plan', 'index'], EL_MAX = 64, EL_NOM = 60, EL_RESUME = 120; // EL_RES : noms de fichiers du lieu (lieu.js, plan.data.js), jamais une attraction
+  const LIEU_KEYS = ['nom', 'rel', 'bbox', 'hours', 'elements']; // nom du lieu, relation OSM du lieu (facultative), emprise (degrés, lue dans OSM ou autour d'un point), horaires, registre
+  const TYPES_LIEU = [['parc', 'Parc d\'attractions']]; // types de lieu proposés à la création d'un lieu (docs/hierarchie.md) ; les autres viendront avec leur couche du moteur
+  const r7 = v => Math.round(v * 1e7) / 1e7;
+  const txt = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max && !/[\u0000-\u001f<>]/.test(v);
+  function validateLieu(L, ctx) {
     const E = [], W = [];
     if (!L || typeof L !== 'object' || Array.isArray(L)) return { errors: ['LIEU doit être un objet'], warnings: W };
-    for (const k of Object.keys(L)) if (k !== 'hours') E.push('lieu.' + k + ' : clé refusée (autorisée : hours)');
+    for (const k of Object.keys(L)) if (!LIEU_KEYS.includes(k)) E.push('lieu.' + k + ' : clé refusée (autorisées : ' + LIEU_KEYS.join(', ') + ')');
+    if ('nom' in L && !txt(L.nom, EL_NOM)) E.push('lieu.nom : texte de 1 à ' + EL_NOM + ' caractères attendu');
+    if ('rel' in L && !(Number.isInteger(L.rel) && L.rel > 0)) E.push('lieu.rel : identifiant de relation OSM attendu');
+    if ('bbox' in L && !(Array.isArray(L.bbox) && L.bbox.length === 4 && L.bbox.every(v => typeof v === 'number' && isFinite(v)) && L.bbox[0] >= -180 && L.bbox[2] <= 180 && L.bbox[1] >= -90 && L.bbox[3] <= 90
+      && L.bbox[0] < L.bbox[2] && L.bbox[1] < L.bbox[3] && L.bbox[2] - L.bbox[0] <= 1 && L.bbox[3] - L.bbox[1] <= 1)) E.push('lieu.bbox : emprise [ouest, sud, est, nord] en degrés attendue (1 degré au plus)');
     if ('hours' in L) {
-      const H = L.hours;
+      const H = L.hours, E0 = E.length;
       if (!H || typeof H !== 'object' || Array.isArray(H)) E.push('lieu.hours : objet {open, close} attendu');
       else {
         for (const k of Object.keys(H)) if (k !== 'open' && k !== 'close') E.push('lieu.hours.' + k + ' : clé refusée');
         for (const k of ['open', 'close']) if (typeof H[k] !== 'string' || !HM.test(H[k])) E.push('lieu.hours.' + k + ' : heure hh:mm attendue');
-        if (!E.length && hm(H.close) - hm(H.open) < LIEU_MIN) E.push('lieu.hours : ouverture de ' + (LIEU_MIN / 60) + ' h au moins (ESTIMÉ), fermeture avant minuit');
-        if (!E.length) W.push('lieu.hours : vaut pour TOUTES les attractions du lieu (fichier lieu.js commun)');
+        if (E.length === E0 && hm(H.close) - hm(H.open) < LIEU_MIN) E.push('lieu.hours : ouverture de ' + (LIEU_MIN / 60) + ' h au moins (ESTIMÉ), fermeture avant minuit');
+        if (E.length === E0) W.push('lieu.hours : vaut pour TOUTES les attractions du lieu (fichier lieu.js commun)');
+      }
+    }
+    if ('elements' in L) {
+      const A = L.elements, vus = new Set(), F = ctx && Array.isArray(ctx.fichiers) ? ctx.fichiers : null;
+      if (!Array.isArray(A) || A.length > EL_MAX) E.push('lieu.elements : liste de ' + EL_MAX + ' attractions au plus attendue');
+      else {
+        if (!A.length) W.push('lieu.elements : aucune attraction dans le jeu (menu vide)');
+        A.forEach((e, i) => {
+          const at = 'lieu.elements[' + i + ']';
+          if (!e || typeof e !== 'object' || Array.isArray(e)) return E.push(at + ' : objet {id, nom} attendu');
+          for (const k of Object.keys(e)) if (!['id', 'nom', 'resume'].includes(k)) E.push(at + '.' + k + ' : clé refusée (autorisées : id, nom, resume)');
+          if (typeof e.id !== 'string' || !EL_ID.test(e.id) || EL_RES.includes(e.id)) E.push(at + '.id : identifiant de fichier attendu (a-z, 0-9, -), ni ' + EL_RES.join(', '));
+          else if (vus.has(e.id)) E.push(at + '.id : « ' + e.id + ' » en double'); else vus.add(e.id);
+          if (!txt(e.nom, EL_NOM)) E.push(at + '.nom : texte de 1 à ' + EL_NOM + ' caractères attendu');
+          if ('resume' in e && !txt(e.resume, EL_RESUME)) E.push(at + '.resume : texte de 1 à ' + EL_RESUME + ' caractères attendu');
+          if (F && typeof e.id === 'string' && EL_ID.test(e.id) && !F.includes(e.id)) E.push(at + ' : « ' + e.id + ' » sans fichier de configuration <el>.js dans le lieu');
+        });
       }
     }
     return { errors: E, warnings: W };
   }
   const pad2 = n => String(n).padStart(2, '0'), hhmm = v => { const t = hm(v); return pad2(Math.floor(t / 60)) + ':' + pad2(t % 60); };
-  const LIEU_HEAD = '// Réglages du lieu, écrits par l\'éditeur OSMrides (section « Lieu ») : valent pour TOUTES les attractions du lieu. Facultatif ; absent = valeurs par défaut du moteur.\n';
-  const textLieu = L => { const o = {}; if (L && L.hours) o.hours = { open: hhmm(L.hours.open), close: hhmm(L.hours.close) }; return LIEU_HEAD + 'const LIEU = ' + JSON.stringify(o, null, 2) + ';\n'; };
-  function parseLieu(src) { const m = /const\s+LIEU\s*=\s*/.exec(src); if (!m) throw new Error('`const LIEU =` introuvable'); return JSON.parse(src.slice(m.index + m[0].length).replace(/;\s*$/, '')); }
+  const LIEU_HEAD = '// Réglages du lieu, écrits par l\'éditeur OSMrides (écran « Jeu ») : valent pour TOUTES les attractions du lieu. Facultatif ; absent = valeurs par défaut du moteur.\n'
+    + '// elements = attractions du jeu dans l\'ordre du menu (registre lu par l\'écran de choix du jeu et par l\'éditeur).\n';
+  const textLieu = L => { const o = {}; if (L && L.nom) o.nom = L.nom.trim(); if (L && L.rel) o.rel = L.rel; if (L && L.bbox) o.bbox = L.bbox.map(r7); if (L && L.hours) o.hours = { open: hhmm(L.hours.open), close: hhmm(L.hours.close) };
+    if (L && Array.isArray(L.elements)) o.elements = L.elements.map(e => Object.assign({ id: e.id, nom: e.nom.trim() }, e.resume ? { resume: e.resume.trim() } : {}));
+    return LIEU_HEAD + 'const LIEU = ' + JSON.stringify(o, null, 2) + ';\n'; };
+  // Lecture : JSON strict (fichier écrit par l'éditeur) ; à défaut, littéral JS simple écrit à la main (clés sans guillemets, chaînes entre apostrophes, sans apostrophe intérieure), sans eval
+  function parseLieu(src) { const m = /const\s+LIEU\s*=\s*/.exec(src); if (!m) throw new Error('`const LIEU =` introuvable'); const t = src.slice(m.index + m[0].length).replace(/;\s*$/, '').replace(/;\s*(\/\/[^\n]*\s*)*$/, '');
+    try { return JSON.parse(t); } catch (e) { const j = t.replace(/'([^'\\"\n]*)'/g, '"$1"').replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":').replace(/,(\s*[}\]])/g, '$1'); try { return JSON.parse(j); } catch (e2) { throw e; } } }
   // GAME.look (issue #45, D11) : apparence de la file et des quais ; textures et matériaux générés par le moteur (engine/render.js mkLook).
   const LOOK = { tex: ['concrete', 'asphalt', 'sand', 'pavers', 'deck'], rail: ['metal', 'wood', 'stone'] };
   const LIM = { xz: 5000, ang: 720, len: [0.2, 20], size: [0.5, 40], rooms: 1, barriers: 500, areas: 1, pts: [3, 64], qeLen: [0, 30], qeAng: 360, local: 60 }; // qeLen / qeAng : entrée de file (issue #39), longueur en m (même borne que le moteur, QE_MAX) et orientation en degrés // depth (travées) : engine/montagnes-russes/schema.js
@@ -305,7 +339,7 @@
       if (/<script|<foreignObject|\son[a-z]+\s*=|javascript:|<!ENTITY|(href|src)\s*=\s*["']\s*(https?:|\/\/|file:|data:text)/i.test(t)) E.push('SVG refusé : script, objet étranger, entité ou ressource externe'); }
     return { errors: E, nom: base + '.' + ext };
   }
-  const api = { DEC, decorFile, sitePart, validateLieu, textLieu, parseLieu, LIEU_MIN, osmDiff, OSM_TAGS, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
+  const api = { DEC, decorFile, sitePart, validateLieu, textLieu, parseLieu, LIEU_MIN, LIEU_DEF, EL_ID, EL_RES, TYPES_LIEU, osmDiff, OSM_TAGS, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     // Node (serveur, tests) : sections de chaque couche du moteur de cette version (engine/<couche>/schema.js) ; navigateur : chargées par editor/editor.js

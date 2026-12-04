@@ -5,7 +5,10 @@
    - envoi vers OSM (issue #46) : GET /osm/login, /osm/callback (OAuth2 PKCE), GET /api/osm/status, POST /api/osm/send/<site> ;
    - API : GET /api/couches (parties d'éditeur des couches du moteur), GET /api/sites, GET /api/game/<site>, POST /api/diff/<site>, PUT /api/game/<site>, <site> = <type>/<lieu>/<el> (docs/hierarchie.md) ;
    - décors images (GAME.decors) : POST /api/decors {name, data (base64)} copie un .svg / .png vérifié (editor/schema.js decorFile) dans img/decors/ du dépôt de jeu ;
-   - n'écrit QUE lieux/<type>/<lieu>/<el>.game.js (liste blanche : un lieux/<type>/<lieu>/<el>.js existant) et lieux/<type>/<lieu>/lieu.js (GET/PUT /api/lieu/<type>/<lieu>, horaires du lieu), après validation (editor/schema.js) ; aucune opération Git ;
+   - n'écrit QUE lieux/<type>/<lieu>/<el>.game.js (liste blanche : un lieux/<type>/<lieu>/<el>.js existant) et lieux/<type>/<lieu>/lieu.js (GET/PUT /api/lieu/<type>/<lieu>, horaires du lieu et
+     registre des attractions), après validation (editor/schema.js) ; aucune opération Git ;
+   - écran « Jeu » (docs/ref/editeur-general.md) : GET /api/jeu (lieux, registre, fichiers de chaque attraction, version du moteur de jeu.html) ; POST /api/element/<site>/supprimer :
+     supprime les fichiers d'une attraction déjà retirée du registre, sur seconde confirmation de l'interface ({confirme: <el>}) ;
    - réimport OSM (docs/ref/import-osm.md) : GET /api/import/<site>/plan, POST /api/import/<site>/preview (objets OSM téléchargés PAR LE NAVIGATEUR, catégories), POST /api/import/<site>/write :
      écrit lieux/<type>/<lieu>/<el>.data.js, seulement sur ce dernier appel (bouton « Écrire » après l'aperçu).
    Variables : PORT (8787), HOST (127.0.0.1 ; 0.0.0.0 dans le conteneur, le port publié reste lié à 127.0.0.1 sur l'hôte), T2Z_ROOT (dépôt de jeu, défaut : ce dépôt). */
@@ -24,7 +27,7 @@ const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referr
 // Éléments = lieux/<type>/<lieu>/<el>.js écrits à la main (ni .data.js ni .game.js) ; identifiant « <type>/<lieu>/<el> ».
 const NOM = /^[a-z0-9-]{1,40}$/, dirs = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory() && NOM.test(e.name)).map(e => e.name); } catch (e) { return []; } };
 const siteIds = () => dirs(LIEUX).flatMap(t => dirs(path.join(LIEUX, t)).flatMap(l => fs.readdirSync(path.join(LIEUX, t, l))
-  .filter(f => /^[a-z0-9-]{1,40}\.js$/.test(f) && f !== 'lieu.js' && !/\.(data|game)\.js$/.test(f)).map(f => t + '/' + l + '/' + f.slice(0, -3)))).sort();
+  .filter(f => /^[a-z0-9-]{1,40}\.js$/.test(f) && !S.EL_RES.includes(f.slice(0, -3)) && !/\.(data|game)\.js$/.test(f)).map(f => t + '/' + l + '/' + f.slice(0, -3)))).sort();
 // Couches du moteur de cette version qui ont une partie d'éditeur (docs/ARCHITECTURE.md D14) : engine/<couche>/schema.js (sections de GAME), editeur.js (panneaux)
 const parBase = (a, b) => (a.slice(0, -3) > b.slice(0, -3)) - (a.slice(0, -3) < b.slice(0, -3)); // schema.js avant schema-<nom>.js (tri simple : « - » avant « . »)
 const couches = () => dirs(path.join(LIB, 'engine')).map(nom => ({ nom, fichiers: ['schema', 'editeur'].flatMap(b => fs.readdirSync(path.join(LIB, 'engine', nom)).filter(f => new RegExp('^' + b + '(-[a-z0-9-]+)?\\.js$').test(f)).sort(parBase)) })).filter(c => c.fichiers.length);
@@ -67,10 +70,25 @@ function propose(id, game, ctx) {
 // Réglages du lieu (osmrides#53) : lieux/<type>/<lieu>/lieu.js, `const LIEU = {…}`, commun à toutes les attractions du lieu (lu par engine/moteur.js, facultatif). Seul autre fichier écrit par l'éditeur.
 const lieuPath = id => path.join(LIEUX, id, 'lieu.js'), checkLieu = id => typeof id === 'string' && /^[a-z0-9-]{1,40}\/[a-z0-9-]{1,40}$/.test(id) && dirs(path.join(LIEUX, id.split('/')[0])).includes(id.split('/')[1]);
 function readLieu(id) { const p = lieuPath(id); if (!fs.existsSync(p)) return { exists: false, lieu: null, text: '' }; const text = fs.readFileSync(p, 'utf8'); try { return { exists: true, lieu: S.parseLieu(text), text }; } catch (e) { return { exists: true, lieu: null, text, error: 'fichier illisible : ' + e.message }; } }
-function proposeLieu(id, lieu) { const v = S.validateLieu(lieu), cur = readLieu(id); if (v.errors.length) return { ok: false, errors: v.errors, warnings: v.warnings }; const text = S.textLieu(lieu); return { ok: true, warnings: v.warnings, exists: cur.exists, before: cur.text, after: text, same: cur.text === text, diff: S.diff(cur.text, text) }; }
+const lieuFichiers = id => siteIds().filter(s => s.startsWith(id + '/')).map(s => s.split('/')[2]); // attractions du lieu qui ont leur <el>.js (seules admises au registre)
+function proposeLieu(id, lieu) { const v = S.validateLieu(lieu, { fichiers: lieuFichiers(id) }), cur = readLieu(id); if (v.errors.length) return { ok: false, errors: v.errors, warnings: v.warnings }; const text = S.textLieu(lieu); return { ok: true, warnings: v.warnings, exists: cur.exists, before: cur.text, after: text, same: cur.text === text, diff: S.diff(cur.text, text) }; }
+// Écran « Jeu » (docs/ref/editeur-general.md) : chaque lieu, son lieu.js (horaires, registre `elements`), les fichiers de chaque attraction (<el>.js écrit à la main, .data.js, .game.js,
+// fiche tools/specs/<el>.json) et SITE.title lu dans <el>.js (nom proposé à l'ajout au registre) ; version du moteur = MOTEUR de jeu.html (même lecture que tools/jeu/compose.yaml).
+const lieuIds = () => dirs(LIEUX).flatMap(t => dirs(path.join(LIEUX, t)).map(l => t + '/' + l)).sort();
+const elFiles = id => { const [t, l, el] = id.split('/'), d = path.join(LIEUX, t, l); return [path.join(d, el + '.js'), path.join(d, el + '.data.js'), path.join(d, el + '.game.js'), path.join(ROOT, 'tools', 'specs', el + '.json')]; };
+function jeuView() {
+  let moteur = null; try { const m = /const\s+MOTEUR\s*=\s*'([^']{1,40})'/.exec(fs.readFileSync(path.join(ROOT, 'jeu.html'), 'utf8')); moteur = m ? m[1] : null; } catch (e) { }
+  return { moteur, lieux: lieuIds().map(id => {
+    const ids = [...new Set(fs.readdirSync(path.join(LIEUX, id)).map(f => /^([a-z0-9-]{1,40})(\.data)?\.js$/.exec(f)).filter(m => m && !S.EL_RES.includes(m[1])).map(m => m[1]))].sort();
+    return { id, lieu: readLieu(id), els: ids.map(el => { const [js, data, game, spec] = elFiles(id + '/' + el).map(f => fs.existsSync(f)); let title = null;
+      if (js) { const m = /\btitle\s*:\s*(['"])([^'"\n]{1,80})\1/.exec(fs.readFileSync(path.join(LIEUX, id, el + '.js'), 'utf8')); if (m) title = m[2]; }
+      return { id: el, js, data, game, spec, title }; }) }; }) };
+}
 // Réimport OSM (docs/ref/import-osm.md) : fiche tools/specs/<el>.json du dépôt de jeu ; le navigateur télécharge (le serveur n'a pas forcément de DNS), le serveur calcule et écrit.
 const specPath = id => path.join(ROOT, 'tools', 'specs', id.split('/')[2] + '.json'), dataPath = id => path.join(LIEUX, id + '.data.js');
 const importApi = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(process.env.OSM_CONFIG || path.join(__dirname, 'osm.local.json'), 'utf8')); } catch (e) { } return String(c.api || 'https://api.openstreetmap.org').replace(/\/+$/, ''); };
+// Recherche par nom (nouvelle attraction, nouveau lieu) : service Nominatim, faite par le navigateur ; `nominatim` de editor/osm.local.json (défaut : service public d'OSM)
+const nominatimApi = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(process.env.OSM_CONFIG || path.join(__dirname, 'osm.local.json'), 'utf8')); } catch (e) { } return String(c.nominatim || 'https://nominatim.openstreetmap.org').replace(/\/+$/, ''); };
 const IMPORTS = new Map(); // site -> { token, B } : dernier import calculé (les cases à cocher refont seulement la fusion)
 function importView(id, imp, cats) {
   const cur = fs.existsSync(dataPath(id)) ? fs.readFileSync(dataPath(id), 'utf8') : null, res = IMP.merge(cur, imp.B, cats), after = IMP.text(res);
@@ -82,7 +100,10 @@ function importView(id, imp, cats) {
 const FICHES = new Map(); // site -> { token, spec, B }
 const ficheOk = f => f && typeof f === 'object' && !Array.isArray(f) && Array.isArray(f.track_ways) && f.track_ways.length > 0 && f.track_ways.every(w => Number.isInteger(w) && w > 0) && Number.isInteger(f.start_way)
   && Array.isArray(f.origin) && f.origin.length === 2 && f.origin.every(v => typeof v === 'number' && isFinite(v)) && Array.isArray(f.bbox) && f.bbox.length === 4 && f.bbox.every(v => typeof v === 'number' && isFinite(v));
-async function ficheRoute(id, act, req, res) {
+// Nouvelle attraction (écran « Jeu ») : identifiant libre dans un lieu existant, sans <el>.js nulle part ; la fiche écrite, ses données OSM <el>.data.js sont écrites aussi (même aperçu).
+const checkNew = id => typeof id === 'string' && /^[a-z0-9-]{1,40}\/[a-z0-9-]{1,40}\/[a-z0-9-]{1,40}$/.test(id) && checkLieu(id.split('/').slice(0, 2).join('/')) && !S.EL_RES.includes(id.split('/')[2])
+  && !siteIds().some(s => s.split('/')[2] === id.split('/')[2]);
+async function ficheRoute(id, act, req, res, nouveau) {
   const has = fs.existsSync(specPath(id)); let cur = null; try { cur = has ? JSON.parse(fs.readFileSync(specPath(id), 'utf8')) : null; } catch (e) { }
   const file = 'tools/specs/' + id.split('/')[2] + '.json';
   if (act === 'fiche-contexte' && req.method === 'GET') return send(res, 200, { api: importApi(), file, exists: has, current: cur && { origin: cur.origin, level: cur.level, flat: cur.flat, profile: cur.profile } });
@@ -99,10 +120,13 @@ async function ficheRoute(id, act, req, res) {
   if (!imp || b.token !== imp.token) return send(res, 409, { error: 'aperçu à refaire' });
   const tmp = specPath(id) + '.tmp-' + process.pid; fs.mkdirSync(path.dirname(specPath(id)), { recursive: true }); fs.writeFileSync(tmp, JSON.stringify(imp.spec, null, 1) + '\n', { mode: 0o644 }); fs.renameSync(tmp, specPath(id)); // seul fichier écrit
   console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, specPath(id)));
-  return send(res, 200, { written: file });
+  if (!nouveau) return send(res, 200, { written: file });
+  const v = importView(id, imp, null), tmd = dataPath(id) + '.tmp-' + process.pid; fs.writeFileSync(tmd, v.after, { mode: 0o644 }); fs.renameSync(tmd, dataPath(id));
+  console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, dataPath(id)));
+  return send(res, 200, { written: file, data: v.view.file });
 }
-async function importRoute(id, act, req, res) {
-  if (act.startsWith('fiche-')) return ficheRoute(id, act, req, res);
+async function importRoute(id, act, req, res, nouveau) {
+  if (act.startsWith('fiche-')) return ficheRoute(id, act, req, res, nouveau);
   if (!fs.existsSync(specPath(id))) return send(res, 404, { error: 'fiche d\'import absente : tools/specs/' + id.split('/')[2] + '.json (dépôt de jeu)' });
   const specText = fs.readFileSync(specPath(id), 'utf8'), spec = JSON.parse(specText);
   if (act === 'plan' && req.method === 'GET') return send(res, 200, { api: importApi(), plan: IMP.plan(spec), spec: { track_ways: spec.track_ways, paths: spec.paths, polys: spec.polys, drop_ways: spec.drop_ways }, cats: IMP.CATS, file: 'lieux/' + id + '.data.js' });
@@ -148,7 +172,34 @@ const server = http.createServer(async (req, res) => {
       const mo = /^\/api\/osm\/send\/([^/]+\/[^/]+\/[^/]+)$/.exec(p);
       if (mo && req.method === 'POST') { if (!checkSite(mo[1])) return send(res, 404, { error: 'attraction inconnue' }); const r = await OSM.send(mo[1].split('/')[2], await body(req)); /* tools/specs/<el>.json */ return send(res, r.code, r.body); }
       const mi = /^\/api\/import\/([^/]+\/[^/]+\/[^/]+)\/(plan|preview|write|fiche-contexte|fiche-apercu|fiche-ecrire)$/.exec(p);
-      if (mi) { if (!checkSite(mi[1])) return send(res, 404, { error: 'attraction inconnue' }); return importRoute(mi[1], mi[2], req, res); }
+      if (mi) { // ?nouveau=1 : fiche d'une NOUVELLE attraction (écran « Jeu ») : identifiant libre exigé, jamais la fiche d'une attraction existante
+        const nv = url.searchParams.get('nouveau') === '1' && mi[2].startsWith('fiche-');
+        if (nv && !checkNew(mi[1])) return send(res, 409, { error: 'identifiant déjà pris par une attraction, ou lieu inconnu' });
+        if (!nv && !checkSite(mi[1])) return send(res, 404, { error: 'attraction inconnue' }); return importRoute(mi[1], mi[2], req, res, nv); }
+      if (req.method === 'GET' && p === '/api/jeu') return send(res, 200, Object.assign(jeuView(), { api: importApi(), nominatim: nominatimApi(), types: S.TYPES_LIEU }));
+      if (req.method === 'POST' && p === '/api/lieu-nouveau') { // nouveau lieu (écran « Jeu ») : dossier lieux/<type>/<lieu>/ et son lieu.js (nom, emprise, registre vide) ; rien d'autre
+        const b = await body(req), t = b.type, l = b.id;
+        if (!S.TYPES_LIEU.some(x => x[0] === t)) return send(res, 422, { errors: ['type de lieu inconnu'] });
+        if (typeof l !== 'string' || !/^[a-z0-9-]{1,40}$/.test(l)) return send(res, 422, { errors: ['identifiant du lieu : a-z, 0-9, - (40 caractères au plus)'] });
+        if (fs.existsSync(path.join(LIEUX, t, l))) return send(res, 409, { errors: ['le lieu ' + t + '/' + l + ' existe déjà'] });
+        const L = Object.assign({ elements: [] }, b.lieu), v = S.validateLieu(L, { fichiers: [] });
+        if (!L.nom) v.errors.push('lieu.nom : nom du lieu attendu');
+        if (v.errors.length) return send(res, 422, { errors: v.errors });
+        fs.mkdirSync(path.join(LIEUX, t, l), { recursive: true }); const f = lieuPath(t + '/' + l), tmp = f + '.tmp-' + process.pid;
+        fs.writeFileSync(tmp, S.textLieu(L), { mode: 0o644 }); fs.renameSync(tmp, f); console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, f));
+        return send(res, 201, { written: 'lieux/' + t + '/' + l + '/lieu.js', id: t + '/' + l });
+      }
+      const md = /^\/api\/element\/([^/]+\/[^/]+\/[^/]+)\/supprimer$/.exec(p);
+      if (md && req.method === 'POST') { // fichiers d'une attraction RETIRÉE du registre (lieu.js avec `elements` qui ne la contient pas), sur seconde confirmation
+        const id = md[1], [t, l, el] = id.split('/'), lid = t + '/' + l, b = await body(req), L = readLieu(lid);
+        if (!checkLieu(lid) || !S.EL_ID.test(el) || S.EL_RES.includes(el)) return send(res, 404, { error: 'attraction inconnue' });
+        if (b.confirme !== el) return send(res, 422, { error: 'confirmation absente' });
+        if (!L.lieu || !Array.isArray(L.lieu.elements) || L.lieu.elements.some(e => e.id === el)) return send(res, 409, { error: 'retirer d\'abord l\'attraction du jeu (registre de lieu.js)' });
+        const del = elFiles(id).filter(f => fs.existsSync(f)); if (!del.length) return send(res, 404, { error: 'aucun fichier' });
+        for (const f of del) { fs.unlinkSync(f); console.log(new Date().toISOString(), 'supprimé', path.relative(ROOT, f)); }
+        IMPORTS.delete(id); FICHES.delete(id);
+        return send(res, 200, { deleted: del.map(f => path.relative(ROOT, f).split(path.sep).join('/')) });
+      }
       const ml = /^\/api\/lieu\/([^/]+\/[^/]+)$/.exec(p);
       if (ml) {
         if (!checkLieu(ml[1])) return send(res, 404, { error: 'lieu inconnu' });
