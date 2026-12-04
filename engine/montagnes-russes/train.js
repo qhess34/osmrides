@@ -50,17 +50,17 @@ const BZ0=BLK.map(b=>{const k=Object.keys(TAG).find(q=>/^blk\d+$/.test(q)&&TAG[q
 const KAP=TR.map((f,i)=>{const a=TR[(i-2+N)%N].T,b=TR[(i+2)%N].T;return ((b.x-a.x)*f.R.x+(b.z-a.z)*f.R.z)/(4*DS);});
 /* Zones de freinage (propriétaire, 26/11, #57 point 4) : toutes ordinaires, « Frein 1…n » dans l'ordre de marche, chacune attend que la section suivante soit libre.
    Ids : B1…Bn (BLK, suivies d'un canton), ZF = B<n+1> (dernière avant la gare ou le rail du pont : S_BRK → S_HOLD), ZP = B<n+2> (entre le pont et la gare, si OSM la donne :
-   repères pre0/pre1, PSB_A → S_PSB ; le train y attend la gare libre). BI(z) : indice dans BLK, sinon -1. Anciens ids 'Fin' / 'Pre' (sauvegardes, SITE.yard.at,
-   SITE.zones) : Z_OLD. SITE.preBrake et SITE.holdBack (anciennes clés) : ignorés. */
+   repères pre0/pre1, PSB_A → S_PSB ; le train y attend la gare libre). BI(z) : indice dans BLK, sinon -1. Anciens ids 'Fin' / 'Pre' : seulement
+   les anciennes sauvegardes (Z_OLD) ; plus lus dans SITE (zones, catwalks, yard.at). SITE.preBrake et SITE.holdBack (anciennes clés) : ignorés. */
 const ZF='B'+(BLK.length+1),ZP='B'+(BLK.length+2),Z_OLD={Fin:ZF,Pre:ZP},BI=z=>{const m=/^B(\d+)$/.exec(z),i=m?m[1]-1:-1;return i<BLK.length?i:-1;};
 const PSB=TAG.pre0!=null&&TAG.pre1!=null,S_PSB=PSB?Math.min(TAG.pre1,L-.5):L,PSB_A=PSB?(TAG.pre0<S_PSB-TLEN?TAG.pre0:S_PSB-(TLEN+.5)):L;
 if(PSB&&PSB_A<S_HOLD+1)throw new Error('Repères pre0/pre1 : pas de place entre la zone de freinage précédente et la gare');
 /* Zones toutes équivalentes (propriétaire, issue #36) : la gare est une zone d'attente comme les autres ; entre deux zones d'attente consécutives, un canton ordinaire ;
    le garage est branché sur une zone d'attente quelconque du circuit, YZ = SITE.yard.at : 'St' (gare) ou 'B<k>' (frein k) ; alias compatibles 'station' = 'St',
-   'brake' / 'Fin' = ZF, 'Pre' = ZP. ANCH = point d'arrêt de l'avant du train dans cette zone (point de raccordement).
+   'brake' = ZF (alias toléré, à remplacer par 'B<k>' dans SITE). ANCH = point d'arrêt de l'avant du train dans cette zone (point de raccordement).
    Pont transbordeur droit : seulement sur ZF (sa géométrie suit le rail de transfert OSM, S_HOLD). Aiguillage en amont (yard.back) : gare ou zone à marche arrière (contrôle après ZONES). */
 // Déclaration à la couche « voies » (engine/voies/reseau.js) : longueur des trains, hauteur du garage, zones d'attente dans l'ordre de marche, raccordement du garage.
-(()=>{const YD=SITE.yard;const YZ=(a=>a==null||a==='station'?'St':a==='brake'?ZF:Z_OLD[a]||String(a))(YD.at),k=/^B(\d+)$/.exec(YZ);
+(()=>{const YD=SITE.yard;const YZ=(a=>a==null||a==='station'?'St':a==='brake'?ZF:String(a))(YD.at),k=/^B(\d+)$/.exec(YZ);
 if(YZ!=='St'&&!(k&&+k[1]>=1&&+k[1]<=BLK.length+(PSB?2:1)))throw new Error('SITE.yard.at : zone d\'attente inconnue « '+YD.at+' » (St, B1…B'+(BLK.length+(PSB?2:1))+', ou les alias station / brake)');
 if(YD.device==='traverser'&&YZ!==ZF)throw new Error('SITE.yard : pont transbordeur droit seulement sur la zone de freinage qui précède le pont (at:\'brake\')');
   const fr=(id,s,o)=>Object.assign({id,s,dit:'le frein '+id.slice(1)},o);

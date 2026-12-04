@@ -53,7 +53,7 @@ Règle de modèle (`docs/PILOTAGE.md`) : **Sonnet** par défaut ; **Opus** pour 
 | Rails `moving` : édition sur la carte, tag « non connecté » (étape B) | #64 | Opus (en cours) ou Sonnet si découpée |
 | Quais en WYSIWYG, lus dans OSM, renvoyables | #57 (point 3) | Sonnet ; importeur côté parcs : `ouvrier` Sonnet |
 | Fenêtres au clic (freins, gare, voies `moving`) | #57 (point 4) | Sonnet |
-| Suppression du « frein final » à part (règle commune de retenue, `holdBack`, `Fin`) | #57 (point 4) | Opus (cantonnement) |
+| Suppression du « frein final » à part (règle commune de retenue, `holdBack`, `Fin`) : fait (0.11.0, puis clic sur les freins et la gare, mêmes réglages pour toutes les zones, 04/12) ; reste côté parcs : `yard.at:'brake'` → `'B<k>'` | #57 (point 4) | fait |
 | Hauteurs choisies sur le circuit, sur la carte | #57 (point 5) | Sonnet |
 | Caméras en WYSIWYG | #57 (point 6) | Sonnet |
 | Matière des tunnels (lue, réglée, renvoyée vers OSM) | #63 | Sonnet ; liste des valeurs OSM : `explorateur` Haiku |
