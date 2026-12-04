@@ -215,6 +215,10 @@
         if (g > PROF.slope) W.push('profile : pente de ' + Math.round(g * 100) + ' % entre s = ' + a[0] + ' et ' + q[0] + ' m (au-delà de ' + PROF.slope * 100 + ' %, ESTIMÉ : à vérifier dans le jeu)'); });
       if (ctx && ctx.faisa && ctx.faisa.bloque) W.push('profile : le train s\'arrêterait vers s = ' + ctx.faisa.sOrig + ' m (vitesse estimée ' + ctx.faisa.vMin + ' m/s, minimum du moteur ' + ctx.faisa.vmin + ' m/s) : circuit infaisable');
     } });
-  Object.assign(S, { SK, SL, SITE_KEYS, ZKEYS, PROF, RAIL_IDS }); S.LIM.depth = DEPTH; // panneaux de l'éditeur (engine/montagnes-russes/editeur.js)
+  // Palette sobre des trains (section « Trains » de l'éditeur : choix dans la liste, pas de saisie) ; contient les teintes déjà utilisées par les attractions. Teintes sourdes, ESTIMÉES.
+  const TPAL = [['Noir', '#2a2a2c'], ['Anthracite', '#3a3a3e'], ['Gris', '#7a7f87'], ['Gris clair', '#cfd3da'], ['Blanc cassé', '#d9dde2'], ['Rouge sourd', '#9a2d28'], ['Bordeaux', '#6e2a30'],
+    ['Orange sourd', '#b9672a'], ['Jaune sourd', '#d8a92a'], ['Sable', '#f2c14e'], ['Vert mousse', '#3f6b47'], ['Vert sapin', '#2d4f3c'], ['Turquoise', '#1c8a94'], ['Bleu sarcelle', '#17727c'],
+    ['Bleu sourd', '#2c4f8c'], ['Bleu nuit', '#1f2f4d'], ['Violet sourd', '#5a3f6b'], ['Brun', '#6b4a32']];
+  Object.assign(S, { SK, SL, SITE_KEYS, ZKEYS, PROF, RAIL_IDS, TPAL }); S.LIM.depth = DEPTH; // panneaux de l'éditeur (engine/montagnes-russes/editeur.js)
   });
 })(typeof module !== 'undefined' && module.exports ? f => { module.exports = f; } : f => f(window.T2ZSchema));
