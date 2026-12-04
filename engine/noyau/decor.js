@@ -67,6 +67,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     const b=Object.assign({p:mkPath(pts,true),m,lit,dark,st:near(SITE.stationAt),h:7,canopy:false,fade:(SITE.fade||[]).some(near),cvb:COV.some(P=>P.some(q=>pin(pts,q[0],q[1]))),yd:!near(SITE.stationAt)&&vrai('couvreVoie',pts)},o); // yd : remise au-dessus d'une voie de garage (toit effaçable comme la gare, bldA) // cvb : couvre un chemin couvert, effacé seulement par « Masquer la gare »
     if(!b.cvb&&(b.canopy||SHP.some(q=>pin(pts,q[0],q[1]))))b.fade=b.ab=true; // abri (issue #15) : auvent OSM building=roof, ou bâtiment au-dessus de la file ou du quai : s'efface comme les toits SITE.fade
     if(!b.st&&!b.canopy&&hasOffLine(pts)){b.fl=b.fc||FLOOR_COL;b.yd=true;} // sol intérieur sous une voie hors circuit (voir plus bas) ; le toit s'efface comme celui d'une remise de garage
+    b.r=rangOf(b.r);b.bb=pts.reduce((a,q)=>[Math.min(a[0],q[0]),Math.max(a[1],q[0]),Math.min(a[2],q[1]),Math.max(a[3],q[1])],[1e9,-1e9,1e9,-1e9]); // rang (ordre vertical commun, rangOf) et boîte du bâtiment : un décor image de rang / hauteur supérieurs est dessiné au-dessus de son toit (drawWorld)
     LY.bld.push(b);};
   // Voies hors circuit (garage, voies décoratives OSM.deco, voisines OSM.others non confondues avec le garage) : une voie dans l'emprise d'un bâtiment OSM matérialise un sol de remise (propriétaire 1/12).
   // Le noyau ne connaît pas les voies : le type donne les siennes par `voiesHorsCircuit` (listes de [x,z]) ; calculé une fois par bâtiment, rangé dans b.fl (couleur) et dessiné par drawFloors.
@@ -103,7 +104,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     else if(k.startsWith('highway=')){if(!f.br&&!f.in&&!surLaFile(f.p)){const S=voieStyle(k.slice(8),OSMWID.get(f.id)||numOf(f,'width'),tagOf(f,'surface'));p.vw=S.w;p.vc=S.c;p.vm=S.m;LY.road.push(p);}} // autres highway (path, cycleway, service, track, residential…) : par type (types-osm.js) ; passerelle (f.br) : drawBridge ; ni file ni sortie (déjà des allées)
     else if(k==='barrier=hedge'||k==='natural=tree_row')LY.hedge.push(p);
     else if(k==='man_made=tunnel'){if(!tunnelP){tunnelP=1;tunnelC=cen(f.p);}} // polygone man_made=tunnel : seulement l'étiquette (le premier) ; couverture le long de la voie (TPOLY, drawTunnel, issue #42)
-    else if(k.startsWith('building'))addBld(f.p,{ // rf, rc : forme et couleur du toit lues dans OSM (f.t, issue #68) ; mh : min_height (sans effet en vue aérienne)
+    else if(k.startsWith('building'))addBld(f.p,{r:lvOf(f), // rf, rc : forme et couleur du toit lues dans OSM (f.t, issue #68) ; mh : min_height (sans effet en vue aérienne)
       col:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),fc:matOf(tagOf(f,'floor:material'))||matOf(tagOf(f,'surface')),mh:numOf(f,'min_height'),ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
     else autre(k,f,p,c);
   });
@@ -707,7 +708,10 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const r of ROCKS)items.push({h:r.h,r:r.rk||0,rock:r}); // rang du rocher = rang le plus élevé des voies en tunnel qu'il couvre : il passe au-dessus d'elles
   for(const b of BRIDGES)items.push({h:b.h,r:b.rk,br:b});
   for(const u of UPS)if(u.it)items.push({h:-1e9,r:u.r,up:u}); // surface de rang > 0 sur une voie de rang inférieur
-  for(const d of decorList()){const i=decorImg(d.src),r=Math.hypot(d.w,decorH(d,i))/2;if(i&&vis(d.x-r,d.x+r,d.z-r,d.z+r))items.push({h:+d.haut||0,r:rangOf(d.rang),dec:d,img:i});} // décors images : rang, puis hauteur
+  const roofs=[...LY.bld.filter(b=>!b.un&&!b.ctl),...LY.bld.filter(b=>!b.un&&b.ctl)],decAbove=new Map; // toits dessinés après la voie (plus bas) ; décors images au-dessus de l'un d'eux : dessinés juste après le dernier toit qu'ils dépassent
+  for(const d of decorList()){const i=decorImg(d.src),r=Math.hypot(d.w,decorH(d,i))/2;if(!i||!vis(d.x-r,d.x+r,d.z-r,d.z+r))continue;const o={h:+d.haut||0,r:rangOf(d.rang),dec:d,img:i};
+    let k=-1;roofs.forEach((b,j)=>{if(b.bb[0]<d.x+r&&b.bb[1]>d.x-r&&b.bb[2]<d.z+r&&b.bb[3]>d.z-r&&parRang({r:b.r,h:b.h},o)<0)k=j;}); // décors images : rang, puis hauteur, comme la voie et les toits qu'il recouvre
+    if(k<0)items.push(o);else decAbove.set(k,[...(decAbove.get(k)||[]),o]);}
   const mxR=items.reduce((m,o)=>Math.max(m,o.r||0),0);for(const g of OTHG)if(g.r<mxR)items.push({h:1e9,r:g.r,oth:g}); // voies voisines sous un objet de rang supérieur
   items.sort(parRang); // ordre vertical commun : rang, puis hauteur à rang égal (tri stable : sans rang, ordre d'avant)
   for(const o of items){
@@ -730,7 +734,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const g of BARS)leaf(g,g.t);ctx.lineCap='butt'; // barrières indépendantes (issue #37) : t = 1 fermée (A), 0 ouverte (B)
   // toitures (la gare et le garage s'effacent en zoomant)
   roofA=lerp(roofA,G.roofOff||G.hideSt?0:s>9.5?.08:1,Math.min(1,dt*5));if(roofA<.004)roofA=0;
-  for(const b of LY.bld)if(!b.un&&!b.ctl)drawBld(b,s);for(const b of LY.bld)if(!b.un&&b.ctl)drawBld(b,s); // la salle de contrôle (volume prioritaire, au-dessus d'une dalle ou du toit voisin à son niveau) en dernier ; bâtiments survolés par la voie (b.un, ROOFB) : déjà dessinés sous la voie
+  roofs.forEach((b,j)=>{drawBld(b,s);for(const o of decAbove.get(j)||[]){ctx.globalAlpha=1;drawDecor(o.dec,o.img);}}); // la salle de contrôle (volume prioritaire, au-dessus d'une dalle ou du toit voisin à son niveau) en dernier ; bâtiments survolés par la voie (b.un, ROOFB) : déjà dessinés sous la voie
   ctx.globalAlpha=1;
   // Files couvertes, gare affichée (propriétaire, lot 6) : repère très discret de leur tracé, pointillé fin et clair à faible contraste, par-dessus toits et rochers
   if(COVD.some(c=>c.q&&!c.ug&&covH(c)>.03)){const d=Math.max(.45,4/cam.s);ctx.save();ctx.lineCap='butt';lw(.14,1.2);ctx.setLineDash([d,d]); // tirets clairs puis sombres en alternance : lisible, à peine, sur toit sombre comme sur quai clair
