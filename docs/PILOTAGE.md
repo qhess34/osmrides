@@ -46,11 +46,13 @@ la session de pilotage :
 
 ## État courant
 
-_Mis à jour le 2026-12-03 (soir) par le Chef moteur._
+_Mis à jour le 2026-12-04 par le Chef moteur (fusion 0.17)._
 
 **Rôle** : Chef moteur d'`osmrides` (moteur + éditeur, librairie versionnée D13, `docs/versions.md`) **et d'`osmrides_parks`** (fusion du 27/11, #70) : il adopte lui-même chaque version dans les parcs. Ajouter `osmrides_parks` d'emblée à la session (`add_repo` accès push, `git clone --depth 1` dans `../osmrides_parks`, `register_repo_root`) et lire son `docs/PILOTAGE.md`. Chef stations (`osmrides_skiresort`) : session séparée, dépôt hors de portée (message d'une ligne à transmettre par le propriétaire).
 
 **Versions** (étiquettes posées par le propriétaire seulement) : posées jusqu'à **`0.16.0`** (c262db2, 03/12), adoptée dans `osmrides_parks` (`jeu.html` : `MOTEUR='0.16.0'`, e9da1d5). Notes : `docs/versions.md`. Chef stations prévenu de 0.16.0 (message du 03/12) et des changements génériques depuis 0.15.0 ; pas de montée de version de sa part à ce jour.
+
+**0.17.0 prête, non étiquetée** (04/12) : branche locale `moteur-0.17` (non poussée) = fusion des branches des agents (#54 fiche d'import complète et bouton de l'éditeur, décors images `GAME.decors`, étiquettes `GAME.labels`, chemins des visiteurs et zones piétonnes de sortie, cadrage, aires et objets OSM restants, salle de contrôle, sortie courte, trains). Décision du propriétaire du 04/12 appliquée : seul `access=private` interdit la promenade. Batterie 33 PASS, `editor-test`, `osm-sync-test`, `import-osm-test` PASS. À faire : propriétaire pousse `moteur-0.17` sur `main` et étiquette ; adoption dans les parcs (réimport OSM, `make_site.py`, branches parcs `zeus-sans-garde-corps`, `zeus-statue-svg`, `site-etiquettes`, `site-visiteurs-vue`, statue dans `GAME.decors`, tests des parcs) : liste dans `docs/versions.md`.
 
 **Issues** : #68, #72, #73 fermées. Restent ouvertes : **#53 et #57** (réglages de `SITE` à passer à l'éditeur : `jobsites`, `cams`, salles de contrôle, `maxRun` ; **fenêtre au clic sur un frein et sur la gare**, point 1 de #57 : non faite ; sauvegarde du quai vers OSM ; page du lieu ; hauteurs choisies sur le circuit ; caméras en WYSIWYG), **#54** (créer une attraction depuis OSM), **#63** (matière des tunnels : galerie lue dans `material` / `tunnel:material`, fait côté moteur), **#65** (aiguillage rotatif déduit d'OSM), **#66**, **#56** (plusieurs éléments par page). Lots de maturité : `docs/ROADMAP.md` (2 éditeur complet WYSIWYG en cours).
 
