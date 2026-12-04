@@ -11,6 +11,7 @@
      quai         zone railway=platform le long de la voie (quai lu dans OSM, de 3 m et 4 m de part et d'autre de l'axe)
      quaiCourt    gare taguée station de 4 m, plus courte que le train de 6 m, quai commençant à 1 m de st0 (arrêt au-delà de st1)
      allees       deux allées highway=footway, l'une avec width 1 (OSM.widths), l'autre sans
+     garageChemin  voie de garage (x 5, z 8 à 24) déclarée aussi comme chemin : OSM.paths.gar1 et SITE.paths (tracé de la voie) ; plus une allée SITE.paths (16 ; -14) -> (5 ; 8) qui touche le bout de la voie (jamais empruntée : propriétaire 04/12)
      sortieCourte  allée SITE.paths dont un tronçon de 1,4 m aboutit au palier d'un escalier (OSM.stairs, porte de sortie à moins de 4 m : palier à ce bout) ; le court tronçon reste dessiné
      aires        quatre aires area:highway=* (w80 service asphalt, w81 service gravel, w82 parking sans surface, w83 service sand layer 1 hors de toute voie) une partie de bâtiment building:part (w84, non dessinée) et un tube de jeu playground=tunnel_tube bambou level 3 (w85, x -20 à -14, z 74 à 80), x -40 à -10, z 60 à 70
      autres       objets OSM sans dessin propre (rien d'écarté) : landuse=commercial w86 et leisure=pitch w94 (sols), amenity=cafe w95 (contour), power=minor_line w87 et boundary w88 (lignes), bridge:support=pier w89, place=islet w90, attraction=carousel w91, wall=no w93 (aires), level seul w92 (ligne), x -40 à 0, z 90 à 110
@@ -87,6 +88,7 @@ function construire(opt) {
   const OSM = { cps, doors: [[-8, 6, 'main', null, 'n1', 3], [4, -8, 'exit', null, 'n2', 3]], barriers: [], tunnels: [], feats: [], others: [], trees: [], pois: [], deco: [], attrs: {} };
   const queue = [[-26, 22], [-24, 14], [-20, 8], [-12, 8], [-6, 6]], sortie = [[4, -8], [10, -12], [16, -14]], prom = [[-30, 26], [-26, 22]];
   OSM.paths = { queue, prom, xout: sortie };
+  if (o.garageChemin) OSM.paths.gar1 = [[5, 8], [5, 16], [5, 24]];
   // bâtiment de gare : polygone de la gare (SITE.stationPoly), lu aussi comme bâtiment OSM quand `toit` est demandé
   const gare = rect(-6, -18, 6, 4);
   OSM.polys = { station: gare };
@@ -162,7 +164,7 @@ function construire(opt) {
     plat: { load: 5, exit: 3, back: .5, front: 1.5 },
     booth: [4.5, -2, 0], boothLabel: [7, -4], beacon: [4.8, -4],
     queue: { entry0: queue[0], link: [[-28, 24]], ways: [queue], parts: [{ pts: queue }] },
-    paths: o.sortieCourte ? [[[6.5, -8], [7.9, -8], [8.3, -1], [12, 0]]] : [], approach: [{ w: 1, pts: prom }],
+    paths: o.sortieCourte ? [[[6.5, -8], [7.9, -8], [8.3, -1], [12, 0]]] : o.garageChemin ? [OSM.paths.gar1, [[16, -14], [5, 8]]] : [], approach: [{ w: 1, pts: prom }],
     board: { via: [queue[queue.length - 1]], walk: 3.5 },
     exit: { door: sortie[0], path: sortie },
     jobsites: { liftFix: [20, 38], chainRev: [20, 38], trackRev: [44, -8], brakeFix: [20, -42], brakeRev: [20, -42], trainRev: [-12, -10], rearm: [8, -6] },

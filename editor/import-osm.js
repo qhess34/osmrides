@@ -496,7 +496,7 @@
     if (!opt.sansNouveaux && others_lv.some(v => v !== null)) res.othersLv = others_lv.map(v => v === null ? null : Number.isInteger(v) ? BigInt(v) : v);
     res.paths = {}; for (const k of Object.keys(paths)) { try { res.paths[k] = chain_pts(paths[k]); } catch (e) { if (!(e instanceof Missing || e instanceof Stop)) throw e; skipped.paths[k] = true; warn('chemin « ' + k + ' » de la fiche non importé : ' + e.message); } }
     // niveau OSM des voies hors circuit (garage, aiguillage, rails mobiles, maintenance : clés garage, switch, moving, garA/garB, gar1…n, gS de la fiche) -> OSM.yardLv (layer sinon level, max, entier ; absent sans niveau). Nouveauté du portage JS, non comparée à make_site.py
-    if (!opt.sansNouveaux) { let yl = null; for (const k of Object.keys(paths)) if (/^(garage|switch|moving|gar[AB]|gar\d+|gS)$/.test(k)) for (const m of pathIds(paths[k])) { const w = WAY.get(m); if (!w) continue; const v = lvOfWay(tags(w)); if (v !== null && (yl === null || v > yl)) yl = v; } if (yl !== null) res.yardLv = BigInt(Math.trunc(yl)); }
+    if (!opt.sansNouveaux) { let yl = null; for (const k of Object.keys(paths)) if (TRAIN_KEY.test(k)) for (const m of pathIds(paths[k])) { const w = WAY.get(m); if (!w) continue; const v = lvOfWay(tags(w)); if (v !== null && (yl === null || v > yl)) yl = v; } if (yl !== null) res.yardLv = BigInt(Math.trunc(yl)); }
     res.polys = {}; for (const k of Object.keys(spec.polys || {})) { const w = WAY.get(String(spec.polys[k])); if (w) res.polys[k] = nds(w).map(i => xy(i, 1)); else { skipped.polys[k] = true; warn('polygone « ' + k + ' » de la fiche absent d\'OSM : w' + spec.polys[k]); } }
     res.trees = [...NTAG].filter(([i, t]) => t.natural === 'tree' && inb(xy(i))).map(([i]) => xy(i, 1));
     res.pois = [...NTAG].filter(([i, t]) => t.name && inb(xy(i))).map(([i, t]) => [xy(i, 1), t.name, ...NSRC(i)]);
@@ -798,7 +798,8 @@
     notes.push(...Q.notes); todo.push(...Q.todo);
     if (Object.keys(paths).length) spec.paths = paths;
     if (Q.queue_paths.length) spec.queue_paths = Q.queue_paths;
-    const Y = deduceYard({ WAY, NTAG, MW, track, nd, pxz, spec, paths, notes, todo }); if (Object.keys(paths).length) spec.paths = paths; // garage et aiguillage (avant la zone : ils y entrent)
+    const Y = deduceYard({ WAY, NTAG, MW, track, nd, pxz, spec, paths, notes, todo }); if (Object.keys(paths).length) spec.paths = paths;
+    const TP = trainPaths(paths); if (TP.length) spec.train_paths = TP; // voies de train, séparées des chemins piétons (file : queue_paths ; le reste de paths : allées, sortie) // garage et aiguillage (avant la zone : ils y entrent)
     const all = []; for (const m of track.concat(...Object.values(paths).map(v => [].concat(v).map(String))).concat(spec.polys ? [String(spec.polys.station)] : [])) for (const i of nd(m)) all.push(pxz(i));
     const M = 80, xs = all.map(q => q[0]), zs = all.map(q => q[1]);
     spec.bbox = [Math.floor(Math.min(...xs) - M), Math.ceil(Math.max(...xs) + M), Math.floor(Math.min(...zs) - M), Math.ceil(Math.max(...zs) + M)];
@@ -818,16 +819,20 @@
     const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]), { WAY, RELS } = index(els);
     return RELS.filter(r => r.t.type === 'site').map(r => ({ id: r.id, name: r.t.name || null, coaster: r.mem.some(m => m.type === 'way' && WAY.has(m.ref) && WAY.get(m.ref).t.roller_coaster === 'track') }));
   }
+  const TRAIN_KEY = /^(garage|switch|moving|circuit|gar[AB]|gar\d+|gS)$/, trainPaths = P => Object.keys(P).filter(k => TRAIN_KEY.test(k));
   function withAnswers(spec, ans) { // réponses confirmées par l'utilisateur (fiche partielle) : ses clés l'emportent, polys, paths, tags et phys se complètent clé par clé
     const o = Object.assign({}, spec, ans || {});
+    if (o.train_paths) delete o.train_paths; // recalculé ci-dessous
     for (const k of ['polys', 'paths', 'tags', 'phys']) if (spec[k] && ans && ans[k]) o[k] = Object.assign({}, spec[k], ans[k]);
     if (o.paths) for (const k of Object.keys(o.paths)) if (o.paths[k] === null) delete o.paths[k]; // réponse nulle = chemin retiré (choix d'une question de deduceQueues)
+    if (o.paths) { const TP = trainPaths(o.paths); if (TP.length) o.train_paths = TP; }
     return o;
   }
   // ── Garage et aiguillage déduits des tronçons de la relation type=site (osmrides#54, #65 ; docs/ref/import-osm.md, « Garage et aiguillage ») ──
   // Clés de la fiche (noms des fiches écrites à la main, lus par les SITE des jeux) : garage (une voie) ou gar1…n (de la plus proche de l'appareil à la plus éloignée),
   // switch (tronçon mobile en S d'un aiguillage coulissant), garA / garB (rail mobile du circuit / rail du chariot d'un pont transbordeur à deux rails),
   // gS (tronçon en S entre un nœud du circuit à trois branches et la voie de garage). Rend { yard, questions } : appareil reconnu (indication pour SITE.yard) et questions à choix.
+  // Voies de train (garage, rails mobiles, aiguillage) : jamais des chemins de visiteurs (propriétaire, 04/12 ; moteur : engine/noyau/base.js CLE_VOIE_TRAIN). La fiche les liste à part dans `train_paths`.
   const VOIE_GARAGE = /^(maintenance|storage|yard|siding)$/, ZONE_TAG = /^(waiting|brake_run|block_brake|storage|transfer)$/;
   const CONTACT = 2, PARALLELE = 5; // m : bout d'un tronçon mobile « au contact » d'une voie de garage ; degrés : rail du chariot parallèle au rail mobile du circuit (ESTIMÉS)
   function deduceYard(c) {

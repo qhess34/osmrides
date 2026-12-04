@@ -36,6 +36,7 @@ function extrait(cas) {
 const D1 = I.deduceSpec(extrait('coulissant')), P1 = D1.spec.paths;
 ok(JSON.stringify(P1.garage) === '[31,32]' && P1.switch === 30 && D1.yard.device === 'switch' && D1.yard.at === 'St' && !D1.yard.rotary && !D1.questions.length, 'aiguillage coulissant : voie (maintenance + prolongement, depuis l\'appareil), S mobile, raccordé à la gare');
 ok(/aiguillage coulissant/.test(D1.spec.note_garage || ''), 'la fiche porte une note sur le garage déduit');
+ok(JSON.stringify(D1.spec.train_paths) === '["garage","switch"]' && !(D1.spec.queue_paths || []).some(k => D1.spec.train_paths.includes(k)), 'voies de train listées à part (train_paths), jamais dans les chemins de file (queue_paths)');
 const D2 = I.deduceSpec(extrait('pont')), P2 = D2.spec.paths;
 ok(P2.gar1 === 40 && P2.gar2 === 41 && P2.garB === 42 && P2.garA === 11 && P2.garage == null && D2.yard.device === 'traverser' && D2.yard.at === 'brake' && !D2.yard.single, 'pont à deux rails : voies de la plus proche à la plus éloignée, rail du chariot, rail du circuit, raccordé à la zone de freinage');
 const D3 = I.deduceSpec(extrait('pont-unique')), P3 = D3.spec.paths;
@@ -45,6 +46,7 @@ ok(P4.gS === 50 && P4.garage === 51 && D4.yard.rotary && D4.yard.s && D4.yard.ba
 const D5 = I.deduceSpec(extrait('ambigu')), P5 = D5.spec.paths;
 ok(P5.garB == null && P5.switch == null && D5.questions.length === 1 && D5.questions[0].choices.length === 3 && JSON.stringify(D5.questions[0].choices[0].answers) === '{}' && D5.todo.some(t => /question/.test(t)), 'tronçon mobile ambigu : question à choix, aucune valeur inventée');
 const R5 = I.withAnswers(D5.spec, D5.questions[0].choices[2].answers);
+ok(JSON.stringify(R5.train_paths) === '["gar1","garB","garA"]' || (R5.train_paths.includes('garB') && R5.train_paths.includes('garA')), 'la réponse met aussi garB et garA dans train_paths');
 ok(R5.paths.garB === 42 && R5.paths.garA === 11 && R5.paths.gar1 === 40, 'la réponse choisie complète la fiche');
 const B = I.build(extrait('rotatif'), D4.spec);
 ok(B.ok.circuit && B.res.paths.garage && B.res.paths.gS && B.res.paths.garage.length === 2 && B.warnings.length === 0, 'build lit le garage de la fiche déduite (OSM.paths), sans avertissement');

@@ -153,3 +153,18 @@ function startJob(type,t){
   log('🔧 '+G.job.label+' en cours…');
 }
 function finishJob(){const {type,t}=G.job;G.job=null;JOBS[type].fin(t);}
+/* Voies de train, jamais des chemins de visiteurs (propriétaire, 04/12) : voie de garage ou de maintenance, rail mobile, circuit. Les visiteurs ne peuvent pas être envoyés au garage.
+   Une voie de train n'entre dans aucun graphe de promenade, de sortie ni de marche des visiteurs, quelle que soit sa déclaration :
+   - OSM.paths : clés garage, switch, moving, circuit, garA, garB, gar<n>, gS (`cheminsOSM()` rend OSM.paths sans elles ; la file, la sortie et les allées restent) ;
+   - SITE.paths (et tout tracé confondu avec une voie) : un tracé dont tous les points sont à moins de CONFOND_VOIE m d'une voie de train (OSM.paths de train, OSM.others, circuit OSM.cps,
+     voies SITE.yard.lanes) est écarté (`cheminsSite()`). CONFOND_VOIE : ESTIMÉ. */
+const CLE_VOIE_TRAIN=/^(garage|switch|moving|circuit|gar[AB]|gar\d+|gS)$/,CONFOND_VOIE=1;
+const cheminsOSM=()=>{const o={};for(const k in OSM.paths||{})if(!CLE_VOIE_TRAIN.test(k))o[k]=OSM.paths[k];return o;};
+function voiesTrain(){const L=[];for(const k in OSM.paths||{})if(CLE_VOIE_TRAIN.test(k)&&Array.isArray(OSM.paths[k]))L.push(OSM.paths[k]);
+    for(const P of OSM.others||[])L.push(P.p||P);if(Array.isArray(OSM.cps))L.push(OSM.cps.map(c=>[c[0],c[2]]));
+    for(const l of ((typeof SITE!=='undefined'&&SITE.yard&&SITE.yard.lanes)||[]))if(l&&Array.isArray(l.pts))L.push(l.pts);
+  return L.filter(P=>Array.isArray(P)&&P.length>1);}
+function surVoieTrain(P,V){if(!Array.isArray(P)||!P.length)return false;
+  const d=(q,V)=>{let m=1e9;for(let i=1;i<V.length;i++){const a=V[i-1],b=V[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1e-9,t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dz)/l));m=Math.min(m,Math.hypot(a[0]+dx*t-q[0],a[1]+dz*t-q[1]));}return m;};
+  return P.every(q=>V.some(W=>d(q,W)<CONFOND_VOIE));}
+const cheminsSite=()=>{const V=voiesTrain();return (SITE.paths||[]).filter(P=>!surVoieTrain(P,V));};

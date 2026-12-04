@@ -88,7 +88,7 @@ function suiteChemins(N,dep,raccord,lmax,dans,exclus,tol){
   return out;}
 let GRAPHE_CH=null;
 function grapheSortie(){ // construit à la première sortie (zones piétonnes : ~0,5 s sur une grande zone)
-  if(!GRAPHE_CH){const L=OSM.feats.filter(f=>!f.c&&CH_KINDS.test(f.k)&&promenadeOk(f)).map(f=>f.p).concat(SITE.paths||[],[[SITE.exit.path[SITE.exit.path.length-1]]]), // la fin du trajet de sortie est un nœud (elle peut toucher une zone piétonne)
+  if(!GRAPHE_CH){const L=OSM.feats.filter(f=>!f.c&&CH_KINDS.test(f.k)&&promenadeOk(f)).map(f=>f.p).concat(cheminsSite(),[[SITE.exit.path[SITE.exit.path.length-1]]]), // la fin du trajet de sortie est un nœud (elle peut toucher une zone piétonne)
       zones=OSM.feats.filter(f=>f.c&&f.p.length>3&&f.k==='highway=pedestrian'&&promenadeOk(f)),
       obst={bats:OSM.feats.filter(f=>f.c&&f.p.length>3&&/^building=/.test(f.k)&&f.k!=='building=roof').map(f=>f.p),routes:OSM.feats.filter(f=>!f.c&&ROUTES.test(f.k)).map(f=>f.p)};
     GRAPHE_CH=grapheChemins(L,FUSION_SORTIE,zones,obst);}
