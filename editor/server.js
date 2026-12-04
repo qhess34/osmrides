@@ -4,6 +4,7 @@
      docs/versions.md : l'éditeur et le moteur d'une même version vont ensemble), le reste depuis le dépôt de jeu T2Z_ROOT (jeu.html, lieux/) ;
    - envoi vers OSM (issue #46) : GET /osm/login, /osm/callback (OAuth2 PKCE), GET /api/osm/status, POST /api/osm/send/<site> ;
    - API : GET /api/couches (parties d'éditeur des couches du moteur), GET /api/sites, GET /api/game/<site>, POST /api/diff/<site>, PUT /api/game/<site>, <site> = <type>/<lieu>/<el> (docs/hierarchie.md) ;
+   - décors images (GAME.decors) : POST /api/decors {name, data (base64)} copie un .svg / .png vérifié (editor/schema.js decorFile) dans img/decors/ du dépôt de jeu ;
    - n'écrit QUE lieux/<type>/<lieu>/<el>.game.js (liste blanche : un lieux/<type>/<lieu>/<el>.js existant) et lieux/<type>/<lieu>/lieu.js (GET/PUT /api/lieu/<type>/<lieu>, horaires du lieu), après validation (editor/schema.js) ; aucune opération Git ;
    - réimport OSM (docs/ref/import-osm.md) : GET /api/import/<site>/plan, POST /api/import/<site>/preview (objets OSM téléchargés PAR LE NAVIGATEUR, catégories), POST /api/import/<site>/write :
      écrit lieux/<type>/<lieu>/<el>.data.js, seulement sur ce dernier appel (bouton « Écrire » après l'aperçu).
@@ -135,6 +136,14 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'GET' && p === '/api/osm/status') return send(res, 200, OSM.status());
       if (req.method === 'GET' && p === '/api/couches') return send(res, 200, couches());
+      if (p === '/api/decors' && req.method === 'POST') { // décor image (GAME.decors) : copie du fichier choisi dans img/decors/ du dépôt de jeu ; même contenu = même fichier
+        const b = await body(req, 6e6), buf = typeof b.data === 'string' ? Buffer.from(b.data, 'base64') : null, f = S.decorFile(b.name, buf);
+        if (f.errors.length) return send(res, 422, { errors: f.errors });
+        const dir = path.join(ROOT, 'img', 'decors'), [base, ext] = f.nom.split('.'); fs.mkdirSync(dir, { recursive: true });
+        let nom = f.nom; for (let k = 2; fs.existsSync(path.join(dir, nom)) && !fs.readFileSync(path.join(dir, nom)).equals(buf); k++) nom = base + '-' + k + '.' + ext;
+        if (!fs.existsSync(path.join(dir, nom))) { const tmp = path.join(dir, nom + '.tmp-' + process.pid); fs.writeFileSync(tmp, buf, { mode: 0o644 }); fs.renameSync(tmp, path.join(dir, nom)); console.log(new Date().toISOString(), 'écrit', 'img/decors/' + nom); }
+        return send(res, 200, { src: 'img/decors/' + nom });
+      }
       const mo = /^\/api\/osm\/send\/([^/]+\/[^/]+\/[^/]+)$/.exec(p);
       if (mo && req.method === 'POST') { if (!checkSite(mo[1])) return send(res, 404, { error: 'attraction inconnue' }); const r = await OSM.send(mo[1].split('/')[2], await body(req)); /* tools/specs/<el>.json */ return send(res, r.code, r.body); }
       const mi = /^\/api\/import\/([^/]+\/[^/]+\/[^/]+)\/(plan|preview|write|fiche-contexte|fiche-apercu|fiche-ecrire)$/.exec(p);

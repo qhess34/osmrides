@@ -257,7 +257,8 @@ const ROCKS=ROCKP.map((P,k)=>{const m=cen(P);let {ty,tu,to,rk}=fournit('hauteurR
   const ridges=new Path2D;P.forEach((q,i)=>{if(i%2)return;ridges.moveTo(q[0],q[1]);ridges.lineTo(m[0]+(q[0]-m[0])*.55,m[1]+(q[1]-m[1])*.55);});
   return {P,m,h,pa,inset,ridges,cov,ports,rk:rk||0};});
 function drawRock(r){
-  const a=r.cov?.05+.95*hideA:1; // « Masquer la gare » : rocher presque invisible, seul son contour restectx.save();ctx.globalAlpha=a;
+  const a=r.cov?.05+.95*hideA:1; // « Masquer la gare » : rocher presque invisible, seul son contour reste
+  ctx.save();ctx.globalAlpha=a;
   ctx.fillStyle=TEX.rock;ctx.fill(r.pa);ctx.save();ctx.clip(r.pa);
   {const R=Math.max(...r.P.map(q=>Math.hypot(q[0]-r.m[0],q[1]-r.m[1]))),g=ctx.createRadialGradient(r.m[0]-R*.25,r.m[1]-R*.2,R*.05,r.m[0],r.m[1],R*1.05); // modelé : sommet éclairé, pied sombre
     g.addColorStop(0,'rgba(240,232,214,.22)');g.addColorStop(.55,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(18,14,10,.38)');ctx.fillStyle=g;ctx.fill(r.pa);}
@@ -597,6 +598,24 @@ const UPS=(()=>{const U=[],dn=P=>{const o=[];for(let i=1;i<P.length;i++){const a
   return U;})(),UPR=[...new Set(UPS.filter(u=>!u.it).map(u=>u.r))].sort((a,b)=>a-b);
 const pplOn=(P,hw)=>{for(const v of G.queue)if(dPoly(v.x,v.z,P)<hw)person(v.x,v.z,v.ci,v.ph,v.mv,0,v.hd);for(const k of G.walkers)if(dPoly(k.x,k.z,P)<hw)person(k.x,k.z,k.ci,k.ph,true);
   for(const p of strollers)if(dPoly(p.x,p.z,P)<hw)person(p.x,p.z,p.ci,p.ph,G.speed>0);}; // visiteurs d'une allée de rang > 0 dessinée dans la liste triée
+/* ── Décors en fichiers image (propriétaire 03/12 ; docs/ref/decor.md « Décors images ») : GAME.decors=[{id, src, x, z, w, h?, angle, haut, rang?}], posés dans l'éditeur.
+   Image PNG transparente ou SVG (src relatif à jeu.html : img/decors/…), centrée en (x, z), w × h m (h absent : proportions de l'image), tournée de angle degrés (sens horaire
+   vu du ciel), haut = hauteur de l'objet en m (ombre seulement), rang = ordre vertical commun (0 par défaut ; trié avec la voie : rang, puis haut). Relu à chaque image
+   (l'éditeur modifie GAME en place). Chargement par Image() (file:// : ni fetch ni lecture de pixels). Ombre : silhouette (canal alpha) étirée du sol à `haut` dans la
+   direction du soleil (SHX, SHZ, comme les bâtiments), intensité selon la météo (dry) ; rendue une fois dans un canevas, refaite si l'image change de taille ou d'angle. */
+const DECOR_IMG=new Map(),DECOR_SH=new WeakMap(),DSH_PX=8; // DSH_PX : px par m du canevas d'ombre (ESTIMÉ : ombre douce, coût faible)
+function decorImg(src){let i=DECOR_IMG.get(src);if(!i){i=new Image();i.onload=()=>{i.ok=true;};i.onerror=()=>{i.bad=true;};i.src=src;DECOR_IMG.set(src,i);}return i.ok?i:null;} // null tant que l'image n'est pas chargée
+const decorList=()=>Array.isArray(GM.decors)?GM.decors.filter(d=>d&&typeof d.src==='string'&&isFinite(d.x)&&isFinite(d.z)&&d.w>0):[];
+const decorH=(d,i)=>d.h>0?d.h:d.w*(i&&i.naturalWidth&&i.naturalHeight?i.naturalHeight/i.naturalWidth:1); // hauteur de l'image au sol (m) : h, sinon proportions de l'image
+function drawDecor(d,i,c){const h=decorH(d,i);c=c||ctx;c.save();c.translate(d.x,d.z);c.rotate((+d.angle||0)*Math.PI/180);try{c.drawImage(i,-d.w/2,-h/2,d.w,h);}catch(e){}c.restore();}
+function decorShadow(d,i){const H=+d.haut||0;if(!(H>0))return null;const h=decorH(d,i),A=+d.angle||0,key=[d.src,d.w,h,A,H].join('|');let o=DECOR_SH.get(d);if(o&&o.key===key)return o;
+  const a=A*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),ex=(c*d.w+s*h)/2,ez=(s*d.w+c*h)/2,ox=H*SHX,oz=H*SHZ;
+  const x0=-ex+Math.min(0,ox),x1=ex+Math.max(0,ox),z0=-ez+Math.min(0,oz),z1=ez+Math.max(0,oz),k=Math.min(DSH_PX,2048/Math.max(x1-x0,z1-z0));
+  const cv=document.createElement('canvas');cv.width=Math.max(1,Math.ceil((x1-x0)*k));cv.height=Math.max(1,Math.ceil((z1-z0)*k));const g=cv.getContext('2d');
+  const n=Math.min(64,Math.max(1,Math.ceil(Math.hypot(ox,oz)*k))); // silhouette répétée du sol (j = 0) au sommet (j = n) : un pas par pixel du canevas
+  for(let j=0;j<=n;j++){g.setTransform(k,0,0,k,(ox*j/n-x0)*k,(oz*j/n-z0)*k);drawDecor({x:0,z:0,w:d.w,h,angle:A},i,g);}
+  g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-in';g.fillStyle='rgb(12,28,14)';g.fillRect(0,0,cv.width,cv.height); // canal alpha seul, teinte des autres ombres
+  o={key,cv,x0,z0,w:x1-x0,h:z1-z0};DECOR_SH.set(d,o);return o;}
 function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : application à chaud, issue #45)
   hideA=lerp(hideA,G.hideSt?0:1,Math.min(1,dt*5));if(hideA<.004)hideA=0;
   const s=cam.s,x0=cam.x-VW/2/s,x1=cam.x+VW/2/s,z0=cam.z-VH/2/s,z1=cam.z+VH/2/s,vis=(a,b,c,d)=>a<x1&&b>x0&&c<z1&&d>z0,dry=1-wet*.8,D={s,dt,dry,vis}; // D : passé aux dessins du type (appel('dessin', étape, D))
@@ -642,6 +661,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
     ctx.strokeStyle=`rgba(12,28,14,${.26*dry})`;
     appel('dessin','ombres',D); // ombres de la voie, des trains, des passerelles (couche du type)
     if(SITE.draw&&SITE.draw.shadows)SITE.draw.shadows(ctx,dry,API);
+    for(const d of decorList()){const i=decorImg(d.src),o=i&&decorShadow(d,i);if(o&&vis(d.x+o.x0,d.x+o.x0+o.w,d.z+o.z0,d.z+o.z0+o.h)){ctx.save();ctx.globalAlpha=.3*dry;ctx.drawImage(o.cv,d.x+o.x0,d.z+o.z0,o.w,o.h);ctx.restore();}} // ombres des décors images (silhouette)
   }
   // sol de la gare, voie de garage
   appel('dessin','gare',D);drawLands(s);drawSteps(true);drawMouths(true);drawQSide(QSIDE2,QSIDEP2);drawBooth(s);appel('dessin','portillons',D); // garage, sol de la gare, portillons : couche du type
@@ -668,14 +688,17 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   const items=[];
   appel('objets',items,dt,vis); // voie, trains, tunnels, passerelles… (couche du type : {h, …}, dessinés par dessinObjet)
   for(const o of LY.str)if(strAbove(o))items.push({h:STRUCT_H+o.lv,r:rangOf(o.lv),stc:o}); // structures OSM au-dessus (strAbove) du rail et des trains
-  for(const r of ROCKS)items.push({h:r.h,r:r.rk||0,rock:r}); // rang du rocher = rang le plus élevé des voies en tunnel qu'il couvre : il passe au-dessus d'ellesfor(const b of BRIDGES)items.push({h:b.h,r:b.rk,br:b});
+  for(const r of ROCKS)items.push({h:r.h,r:r.rk||0,rock:r}); // rang du rocher = rang le plus élevé des voies en tunnel qu'il couvre : il passe au-dessus d'elles
+  for(const b of BRIDGES)items.push({h:b.h,r:b.rk,br:b});
   for(const u of UPS)if(u.it)items.push({h:-1e9,r:u.r,up:u}); // surface de rang > 0 sur une voie de rang inférieur
+  for(const d of decorList()){const i=decorImg(d.src),r=Math.hypot(d.w,decorH(d,i))/2;if(i&&vis(d.x-r,d.x+r,d.z-r,d.z+r))items.push({h:+d.haut||0,r:rangOf(d.rang),dec:d,img:i});} // décors images : rang, puis hauteur
   const mxR=items.reduce((m,o)=>Math.max(m,o.r||0),0);for(const g of OTHG)if(g.r<mxR)items.push({h:1e9,r:g.r,oth:g}); // voies voisines sous un objet de rang supérieur
   items.sort(parRang); // ordre vertical commun : rang, puis hauteur à rang égal (tri stable : sans rang, ordre d'avant)
   for(const o of items){
     if(o.up){ctx.save();SURF[o.up.c](o.up.e);ctx.restore();if(o.up.c==='foot')pplOn(o.up.e.pts,(o.up.e.fw||FOOT_W)/2+.2);continue;}
     if(o.oth){drawOthers(o.oth.ps);continue;}
     if(o.rock){drawRock(o.rock);continue;}
+    if(o.dec){drawDecor(o.dec,o.img);continue;}
     if(o.stc){drawStruct(o.stc);continue;}
     if(o.br){drawBridge(o.br);continue;}
     for(const e of EXTENSIONS)if(e.dessinObjet&&e.dessinObjet(o,s))break;
@@ -699,7 +722,8 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
     ctx.setLineDash([]);ctx.lineDashOffset=0;ctx.restore();}
   if(roofA<.6&&SITE.draw&&SITE.draw.underRoof)SITE.draw.underRoof(ctx,roofA,API); // charpente visible sous le toit effacé
   if(pplLate)appel('dessin','quai',D); // toit effacé : personnes du quai au-dessus du toit, de la charpente et des colonnes
-  const al=vrai('alarme'); // gyrophare de la salle de contrôle : défaut signalé par le typectx.fillStyle=al?(Math.sin(clock*9)>0?'#ff2a2a':'#7a0000'):'#3f9a66';const bc=beaconAt();if(bc){ctx.beginPath();ctx.arc(bc[0],bc[1],.2,0,7);ctx.fill();}
+  const al=vrai('alarme'); // gyrophare de la salle de contrôle : défaut signalé par le type
+  ctx.fillStyle=al?(Math.sin(clock*9)>0?'#ff2a2a':'#7a0000'):'#3f9a66';const bc=beaconAt();if(bc){ctx.beginPath();ctx.arc(bc[0],bc[1],.2,0,7);ctx.fill();}
   if(SITE.draw&&SITE.draw.landmarks){SITE.draw.landmarks(ctx,s,API);for(const g of BARS)leaf(g,g.t);ctx.lineCap='butt';}
   for(const g of BARS)if(g.evHi&&!g.off){const k=.55+.45*Math.sin(clock*6),cx=(g.h[0]+g.a[0])/2,cz=(g.h[1]+g.a[1])/2; // barrière fermée qui bloque une évacuation (issue #41, evacTick) : halo rouge pulsé jusqu'à son ouverture
     ctx.beginPath();ctx.arc(cx,cz,g.w/2+.9,0,7);ctx.fillStyle=`rgba(220,60,40,${.16*k})`;ctx.fill();ctx.strokeStyle=`rgba(235,70,45,${.55+.4*k})`;lw(.22,2);ctx.stroke();} // barrières redessinées au-dessus d'un monument qui enjambe l'entrée (statue de Zeus, issue #10) : elle se clique sur la carte

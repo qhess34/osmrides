@@ -38,6 +38,8 @@
      yard         objet fusionné dans SITE.yard (retract, rails…) ; passerellesRails : SITE.yard.catwalks = {circuit|garage: 'left'|'right'|'both'} (passerelle de service solidaire d'un rail mobile)
      freins       une zone de freinage de bloc en parcours (B1, repères bz1/blk1 sur le retour) en plus de la zone finale brk/fin
      montee       la zone de bloc B1 est en montée (bosse de 3 m : ralentissement libre du train sous les mâchoires) ; implique freins
+     decors       décors images GAME.decors (SVG en data: : ellipse opaque dans un cadre transparent, 10 x 5 m) : d1 au sol loin de la voie (haut 0), d2 sur le lift
+                  (haut 6, rang 0, tourné de 30°), d3 sur le lift (haut 1, rang 1)
      wagons       nombre de wagons par train (défaut 4), trains : nombre de trains (défaut 2) */
 const R = 6, PAS = 2;
 const arrondi = v => Math.round(v * 100) / 100;
@@ -160,11 +162,16 @@ function construire(opt) {
   return { OSM, site };
 }
 
+// Décors images du banc (option decors) : une ellipse opaque dans un cadre transparent (silhouette vérifiable : coins transparents), en data: (aucun fichier, pas de canevas « sali »)
+const SVG_BANC = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><ellipse cx="100" cy="50" rx="96" ry="46" fill="#8f897d"/></svg>';
+const decorsBanc = () => { const src = 'data:image/svg+xml;base64,' + Buffer.from(SVG_BANC).toString('base64');
+  return [{ id: 'd1', src, x: -30, z: -20, w: 10, angle: 0, haut: 0 }, { id: 'd2', src, x: 20, z: 32, w: 10, h: 5, angle: 30, haut: 6 }, { id: 'd3', src, x: 12, z: 32, w: 10, h: 5, angle: 0, haut: 1, rang: 1 }]; };
 // Source du fichier site.js : `const OSM`, puis `const SITE` (le moteur lit ces deux constantes, comme les fichiers .data.js et .js d'un jeu)
 function source(opt) {
   const { OSM, site } = construire(opt);
   const j = JSON.stringify(site).replace('"POLY"', 'OSM.polys.station').replace('"LABELS"', '()=>[]');
-  return `'use strict';\nconst OSM=${JSON.stringify(OSM)};\nconst SITE=${j};\n`;
+  const g = opt && opt.decors ? `const GAME=${JSON.stringify({ decors: decorsBanc() })};\n` : '';
+  return `'use strict';\nconst OSM=${JSON.stringify(OSM)};\nconst SITE=${j};\n` + g;
 }
 function ecrire(dossier, opt) {
   const fs = require('fs'), path = require('path');
