@@ -42,7 +42,7 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <p class="lead">Une librairie sans dépendance pour simuler l'exploitation d'installations réelles, vues du dessus, sur le tracé d'OpenStreetMap. Le joueur tient le pupitre : trains, quai, file d'attente, garage, maintenance, météo. Le moteur et l'éditeur sont publiés par version ; chaque jeu choisit la sienne.</p>
 
 <div class="grid">
-  <div class="card"><h3>Version courante</h3><p><b>0.18.1</b> (04/12/2026, à étiqueter). Notes de version : <a href="https://github.com/qhess34/osmrides/blob/main/docs/versions.md">docs/versions.md</a>.</p></div>
+  <div class="card"><h3>Version courante</h3><p><b>0.18.2</b> (04/12/2026, à étiqueter). Notes de version : <a href="https://github.com/qhess34/osmrides/blob/main/docs/versions.md">docs/versions.md</a>.</p></div>
   <div class="card"><h3>Jeux qui l'utilisent</h3><p><a href="https://qhess34.github.io/osmrides_parks/">Parcs d'attractions</a> : quatre montagnes russes du Parc Astérix. <a href="https://github.com/qhess34/osmrides_skiresort">Stations de ski</a> : en préparation.</p></div>
   <div class="card"><h3>Code source</h3><p><a href="https://github.com/qhess34/osmrides">qhess34/osmrides</a> : <code>engine/</code> (moteur), <code>editor/</code> (éditeur). Jeu de fan, non officiel.</p></div>
 </div>
@@ -127,7 +127,7 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <p>La liste complète des points d'appel est en tête de <code>engine/noyau/base.js</code>. L'éditeur suit le même principe : <code>schema.js</code> et <code>editeur.js</code> d'une couche ajoutent leurs sections (ici « Attraction » et les travées).</p>
 
 <h2>L'éditeur</h2>
-<p>Éditeur local, sans intelligence artificielle : il ouvre la vraie page du jeu et ajoute une couche d'édition par-dessus ; ce qui est affiché est exactement le rendu du jeu. Il n'écrit qu'un fichier par élément, <code>&lt;el&gt;.game.js</code>, après un aperçu des différences.</p>
+<p>Éditeur local, sans intelligence artificielle : il ouvre la vraie page du jeu et ajoute une couche d'édition par-dessus ; ce qui est affiché est exactement le rendu du jeu. Il n'écrit qu'un fichier par élément, <code>&lt;el&gt;.game.js</code>, après un aperçu des différences. Son écran « Jeu » (à l'ouverture) liste les attractions de chaque lieu (registre du catalogue <code>lieux/index.js</code>), réimporte depuis OSM, crée une attraction ou un lieu et règle les horaires.</p>
 <ul>
   <li>barrières de file posées à la main, aimantées aux bords des allées</li>
   <li>salle de contrôle, zone d'attente du quai, profondeur des travées, entrée de la file</li>
@@ -147,6 +147,7 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <h2>Versions</h2>
 <table>
   <tr><th>Version</th><th>Date</th><th>Contenu</th></tr>
+  <tr><td><b>0.18.2</b></td><td>04/12/2026</td><td>Bandes de toit en travers, sol de tout bâtiment, colonnes en cercle lisse (import à 0,01 m) ; éditeur : écran « Jeu » (attractions, nouveau lieu, horaires), clic sur les zones de freinage et la gare, serveur robuste avec message d'erreur clair.</td></tr>
   <tr><td><b>0.18.1</b></td><td>04/12/2026</td><td>Disque d'attraction supprimé, toits effacés dès 14 px/m, sol sous les abris, roof:colour multiple en bandes (toit à pans, abri, gare), toile sans texture.</td></tr>
   <tr><td><b>0.18.0</b></td><td>04/12/2026</td><td>Parties de bâtiment (building:part) dessinées depuis OSM, sol sous chemin et escalier dans un bâtiment, décors images comparés au rang des toits, fenêtre de l'éditeur déplaçable, décors visibles sans recharger.</td></tr>
   <tr><td><b>0.17.0</b></td><td>04/12/2026</td><td>Décors images, étiquettes de la carte, promenade des visiteurs sur tout chemin sauf access=private, voies de garage jamais praticables, highway et attraction dessinés par type, fiche d'import OSM dans l'éditeur.</td></tr>
