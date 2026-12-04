@@ -13,6 +13,7 @@
      allees       deux allées highway=footway, l'une avec width 1 (OSM.widths), l'autre sans
      sortieCourte  allée SITE.paths dont un tronçon de 1,4 m aboutit au palier d'un escalier (OSM.stairs, porte de sortie à moins de 4 m : palier à ce bout) ; le court tronçon reste dessiné
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
+     salle        salle de contrôle (building=yes w81 + OSM.ctl) chevauchée par un grand bâtiment à toit à pans (w80, listé après) ; 'sansCtl' = sans OSM.ctl
      toits        un bâtiment OSM par valeur de roof:shape (id w10…, rangée au sud du circuit : 13 formes, quadruple_saltbox et valeur inconnue = plat) et quelques combinaisons de tags (orientation, direction, matériau, couleur)
      plateforme   deux man_made=platform metal : w50 level 0 sans voie dessous (x 30-36, z 20-26), w51 level 1 sous le lift de niveau 2 (x 12-20, z 30-34) ; OSM.levels comme structureNiveaux
      structureBois  une structure man_made=structure en bois, level 0 (id w40)
@@ -117,6 +118,10 @@ function construire(opt) {
     TOITS.forEach((t, i) => { const x = (i % 10) * 22, z = 60 + Math.floor(i / 10) * 18;
       OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(x, z, x + 16, z + 10), id: 'w' + (10 + i), v: 1, t: Object.assign({ building: 'yes', height: '6' }, t) }); });
   }
+  if (o.salle) { // salle de contrôle (building=yes, OSM.ctl) listée AVANT un grand bâtiment à toit à pans qui la recouvre d'un demi-mètre : la salle doit se dessiner en dernier
+    OSM.feats.push({ k: 'building=yes', n: 'Salle de contrôle', c: 1, p: rect(110, -22, 114, -18), id: 'w81', v: 1, t: { building: 'yes', height: '5', 'roof:shape': 'flat' } });
+    OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(100, -40, 130, -19.5), id: 'w80', v: 1, t: { building: 'yes', height: '8', 'roof:shape': 'gabled' } });
+    if (o.salle !== 'sansCtl') OSM.ctl = [{ x: 112, z: -20, angle: 0, w: 4, d: 2, name: 'Salle de contrôle', id: 'w81', v: 1 }]; }
   const site = {
     id: 'banc', title: 'Banc d\'essai', kind: o.inverse ? 'inverted' : o.bois ? 'wood' : 'steel', trackName: 'Voie', goal: 100,
     car: Object.assign({ len: 1.5, n: o.wagons, seats: 2 }, o.bois ? { w: 1.4 } : {}),
