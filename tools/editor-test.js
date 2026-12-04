@@ -19,7 +19,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
-const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12); // --seulement=decors (ou fiche) : le seul bloc des décors images (ou de la fiche d'import)
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12); // --seulement=decors (ou fiche, serveur) : le seul bloc des décors images (ou de la fiche d'import, de la robustesse du serveur)
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -802,6 +802,35 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       ok(fs.readFileSync(dp, 'utf8') === had, 'import : ' + id + '.data.js rendu à l\'identique');
       ok(!errors.length, 'import : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
       console.log(id + ' (import OSM) :\n  ' + out.join('\n  '));
+    }
+    // ── robustesse du serveur (propriétaire 04/12 : « ERR_CONNECTION_RESET » puis « REFUSED » à l'écriture de la fiche, dépôt monté en lecture seule dans Docker) : une écriture impossible
+    //    (tools/specs/ remplacé par un fichier : en root chmod ne bloque rien) répond 500 avec un message clair, le serveur reste vivant ; puis, le dossier rétabli, la fiche est écrite.
+    //    Dépôt de jeu jetable (copie de zeus.js seulement) : le vrai dépôt n'est pas touché.
+    if (!ONLY || ONLY === 'serveur') {
+      const out = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
+      const R = fs.mkdtempSync(path.join(require('os').tmpdir(), 'jeu-ro-')), D = path.join(R, 'lieux', 'parc', 'asterix'), SPD = path.join(R, 'tools', 'specs');
+      fs.mkdirSync(D, { recursive: true }); fs.mkdirSync(path.join(R, 'tools')); fs.copyFileSync(path.join(ROOT, 'lieux', 'parc', 'asterix', 'zeus.js'), path.join(D, 'zeus.js')); fs.writeFileSync(SPD, 'pas un dossier');
+      const IMP = require(path.join(LIB, 'editor/import-osm.js')), lat = 49.13136, lon = 2.573495, kx = 111320 * Math.cos(lat * Math.PI / 180), E = []; let nid = 2e12;
+      const nd = q => { E.push({ type: 'node', id: ++nid, version: 1, lat: +(lat - q[1] / 111320).toFixed(7), lon: +(lon + q[0] / kx).toFixed(7) }); return nid; };
+      const ring = [[-60, -40], [60, -40], [60, 40], [-60, 40]].map(nd), W = [9101, 9102, 9103, 9104];
+      W.forEach((w, k) => E.push({ type: 'way', id: w, version: 1, nodes: [ring[k], ring[(k + 1) % 4]], tags: Object.assign({ roller_coaster: 'track' }, k === 0 ? { 'roller_coaster:track': 'station' } : {}) }));
+      E.push({ type: 'relation', id: 9001, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })), tags: { type: 'site', name: 'Essai' } });
+      const spec = IMP.deduceSpec(IMP.mergeElements([E]), { rel: 9001 }).spec, U = BASE + '/api/import/parc/asterix/zeus/';
+      const post = async (a, b) => { const r = await fetch(U + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { code: r.status, j: await r.json() }; };
+      const si = spawn(process.execPath, [path.join(LIB, 'editor/server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), T2Z_ROOT: R }), stdio: ['ignore', 'pipe', 'pipe'] }); let log = ''; si.stderr.on('data', c => log += c);
+      try {
+        for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/api/sites')).ok) break; } catch (e) { } await sleep(50); }
+        const a = await post('fiche-apercu', { spec, elements: E }); ok(a.code === 200 && a.j.token, 'serveur : aperçu de la fiche calculé');
+        const w1 = await post('fiche-ecrire', { token: a.j.token });
+        ok(w1.code === 500 && /^Écriture impossible : tools\/specs\/zeus\.json/.test(w1.j.error), 'serveur : écriture impossible = HTTP 500 et message clair (« ' + (w1.j.error || w1.code) + ' »)');
+        const a2 = await post('fiche-apercu', { spec, elements: E }); ok(a2.code === 200 && a2.j.token, 'serveur : toujours vivant après l\'échec (aperçu refait)');
+        const bad = await post('fiche-apercu', { spec: { track_ways: [] }, elements: [] }); ok(bad.code === 422, 'serveur : fiche incomplète refusée (422), serveur vivant');
+        const pj = await fetch(U + 'fiche-ecrire', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{pas du json' }); ok(pj.status === 400, 'serveur : corps invalide refusé (400)');
+        fs.unlinkSync(SPD); const w2 = await post('fiche-ecrire', { token: a2.j.token });
+        ok(w2.code === 200 && w2.j.written === 'tools/specs/zeus.json' && JSON.parse(fs.readFileSync(path.join(SPD, 'zeus.json'), 'utf8')).start_way === spec.start_way, 'serveur : dossier rétabli, fiche écrite');
+        ok(si.exitCode === null && !/Error: EEXIST/.test(log), 'serveur : processus jamais arrêté');
+      } finally { si.kill('SIGTERM'); await sleep(200); fs.rmSync(R, { recursive: true, force: true }); }
+      console.log('serveur (écriture impossible) :\n  ' + out.join('\n  '));
     }
     // ── fiche d'import déduite de la relation type=site (osmrides#54) : FAUX serveur OSM local (aucun réseau) ; relation trouvée dans la zone visible, téléchargée, fiche déduite, questions
     //    (origine, profil), aperçu avant / après, confirmation requise, fiche écrite (seul fichier écrit) ; fiche et données du jeu rendues à la fin
