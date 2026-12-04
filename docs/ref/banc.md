@@ -29,6 +29,7 @@ Options du constructeur (toutes fausses par défaut) : `pont: 'deux'` (pont à d
 | `plateforme` | `man_made=platform` (option `plateforme`) : plancher plein calculé, level 0 sans voie dessous et level 1 sous une voie de niveau 2 : sous le rail ; sans objet : rien | |
 | `structure-bois` | structure `man_made=structure` en bois (option `structureBois`) : platelage calculé, dessinée après le sol propre au type, sous le rail | |
 | `tunnel-bat` | galerie d'un tunnel de voie `layer>0` : dessinée hors bâtiment, rien (ni galerie, ni portails) sous un bâtiment (`batTunnel`) ou un rocher (`rocherTunnel`) ; le rocher a le rang des voies en tunnel (`niveauCircuit`) | |
+| `salle` | salle de contrôle (`OSM.ctl`) : son bâtiment se dessine après un grand bâtiment qui la recouvre ; sans `OSM.ctl`, ordre de la liste ; option `salle` | 3/12 |
 | `toits` | toits OSM (`roofGeom`) : un bâtiment par `roof:shape` (nombre de pans, faîtage, hauteur `roof:height` / `roof:angle` / `roof:levels`, orientation, `roof:direction` du skillion, matériau et couleur), formes inconnues = plat, rendu sans erreur de page ; `CAPTURE=<fichier.jpg>` : une vue des toits | |
 | `tunnel-poly` | polygone `man_made=tunnel` sans tunnel de voie : `ground` par défaut, `roof` si layer > 0, matière (`material`, `tunnel:material`) -> teinte ; option `tunnelPoly` | #68, #63 |
 | `allees` | largeur du sable des allées : `width` OSM + 0,4 m, sinon 3,2 m ; option `allees` (deux allées, l'une avec `OSM.widths`) ; capture `docs/img/banc-allees.jpg` | 1/12 |
