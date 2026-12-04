@@ -36,9 +36,9 @@ input{width:76px;background:#141d33}
 .warn{color:var(--warn)}.err{color:#ff8a8d}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
-#modal.on,#modalOsm.on,#modalImp.on,#modalFiche.on{display:flex}
-#modalOsm,#modalImp,#modalFiche{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
-#modalOsm .box,#modalImp .box,#modalFiche .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;padding:12px}
+#modal.on,#modalOsm.on,#modalImp.on,#modalFiche.on,#modalErr.on{display:flex}
+#modalOsm,#modalImp,#modalFiche,#modalErr{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
+#modalOsm .box,#modalImp .box,#modalFiche .box,#modalErr .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;padding:12px}
 #iCats label,#fRels label{display:block;font-size:12px;padding:2px 0}#fQ .fld{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:12px}#iList details,#fList details{font-size:12px;border-bottom:1px solid var(--line);padding:2px 0}#iList details>div,#fList details>div{max-height:180px;overflow:auto;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace}#iList .a,#fList .a{color:#9ff0bf}#iList .r,#fList .r{color:#ffb3b5}#iList .c,#fList .c{color:var(--dim)}
 #oList label{display:block;font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)}#oList code{color:var(--dim)}
 #modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;display:flex;flex-direction:column;padding:12px}
@@ -91,6 +91,11 @@ input{width:76px;background:#141d33}
   </div>
 </main>
 </div>
+<div id="modalErr" role="alertdialog" aria-labelledby="eT"><div class="box" style="width:min(520px,94vw)">
+  <h2 id="eT" style="margin:0 0 6px;color:var(--gold);font-size:14px">Erreur</h2>
+  <div id="eMsg" class="note err"></div>
+  <div class="row" style="justify-content:flex-end"><button id="eClose">Fermer</button></div>
+</div></div>
 <div id="modal"><div class="box">
   <h2 style="margin:0 0 6px;color:var(--gold);font-size:14px">Différences — <span id="mFile"></span></h2>
   <div class="cols"><div id="mBefore"></div><div id="mAfter"></div></div>
