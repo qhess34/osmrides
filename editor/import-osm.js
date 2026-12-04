@@ -785,7 +785,7 @@
     if (off.length) notes.push('tronçons de voie membres hors circuit (voies décoratives ou de garage, lues par les règles génériques) : ' + off.map(m => 'w' + m).join(', '));
     // origine et zone : emprise du circuit, des chemins et de la gare ; marge de 80 m (ESTIMÉ)
     let cb = [Infinity, Infinity, -Infinity, -Infinity]; for (const m of track) for (const i of nd(m)) { const q = NODE.get(i); cb = [Math.min(cb[0], q.la), Math.min(cb[1], q.lo), Math.max(cb[2], q.la), Math.max(cb[3], q.lo)]; }
-    const r6 = x => Math.round(x * 1e6) / 1e6, lat0 = r6((cb[0] + cb[2]) / 2), lon0 = r6((cb[1] + cb[3]) / 2), kx = 111320 * Math.cos(lat0 * RAD);
+    const r6 = x => Math.round(x * 1e6) / 1e6, lat0 = opt.origin ? opt.origin[0] : r6((cb[0] + cb[2]) / 2), lon0 = opt.origin ? opt.origin[1] : r6((cb[1] + cb[3]) / 2), kx = 111320 * Math.cos(lat0 * RAD);
     const pxz = i => { const q = NODE.get(i); return [(q.lo - lon0) * kx, -(q.la - lat0) * 111320]; };
     const spec = { origin: [lat0, lon0], track_ways: track.map(Number), start_way: Number(start) };
     // gare : plus petit bâtiment fermé qui contient le milieu du tronçon de gare
@@ -812,6 +812,11 @@
     todo.push('à confirmer dans l\'éditeur si besoin : repères forcés (tags, roles), zones keep, figures (inversions), physique (phys), clés écartées (skip)');
     notes.unshift('relation r' + site.id + ' « ' + (site.t.name || '?') + ' » : circuit de ' + track.length + ' tronçon(s) depuis la gare w' + start);
     return { spec, site: { id: site.id, name: site.t.name || null }, notes, todo, warnings, questions: questions.concat(Y.questions), yard: Y.yard };
+  }
+  // Relations type=site d'un extrait (liste proposée dans l'éditeur) : id, nom, et si un tronçon roller_coaster=track membre est dans l'extrait
+  function siteRelations(input) {
+    const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]), { WAY, RELS } = index(els);
+    return RELS.filter(r => r.t.type === 'site').map(r => ({ id: r.id, name: r.t.name || null, coaster: r.mem.some(m => m.type === 'way' && WAY.has(m.ref) && WAY.get(m.ref).t.roller_coaster === 'track') }));
   }
   function withAnswers(spec, ans) { // réponses confirmées par l'utilisateur (fiche partielle) : ses clés l'emportent, polys, paths, tags et phys se complètent clé par clé
     const o = Object.assign({}, spec, ans || {});
@@ -905,5 +910,5 @@
     return urls.slice(0, max || 40);
   }
 
-  return { build, deduceSpec, deduceQueues, withAnswers, merge, summary, counts, text, parseData, parseRaw, dumps, plan, needed, mergeElements, xmlElements, CATS, catOfFeat, pyRound, pyRepr, pysum, Raw };
+  return { build, deduceSpec, deduceQueues, siteRelations, withAnswers, merge, summary, counts, text, parseData, parseRaw, dumps, plan, needed, mergeElements, xmlElements, CATS, catOfFeat, pyRound, pyRepr, pysum, Raw };
 });
