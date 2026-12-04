@@ -67,7 +67,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     if(!b.cvb&&(b.canopy||SHP.some(q=>pin(pts,q[0],q[1]))))b.fade=b.ab=true; // abri (issue #15) : auvent OSM building=roof, ou bâtiment au-dessus de la file ou du quai : s'efface comme les toits SITE.fade
     if(!b.st&&!b.canopy){if(hasOffLine(pts)){b.fl=b.fc||FLOOR_COL;b.yd=true;}else if(b.fade&&!b.cvb)b.fl=b.fc||FLOOR_COL;} // + toit effaçable (abri) : sol aussi, jamais l'herbe dessous // sol intérieur sous une voie hors circuit (voir plus bas) ; le toit s'efface comme celui d'une remise de garage
     b.r=rangOf(b.r);b.bb=pts.reduce((a,q)=>[Math.min(a[0],q[0]),Math.max(a[1],q[0]),Math.min(a[2],q[1]),Math.max(a[3],q[1])],[1e9,-1e9,1e9,-1e9]); // rang (ordre vertical commun, rangOf) et boîte du bâtiment : un décor image de rang / hauteur supérieurs est dessiné au-dessus de son toit (drawWorld)
-    if(o&&o.rcs&&o.rcs.length>1){const g=b.rf||roofGeom(pts,{t:{'roof:shape':'flat'}});if(g)b.bd={c:g.c,d:g.d,hl:g.hl,hw:g.hw,cols:o.rcs};} // roof:colour multiple (« white;red ») : bandes alternées parallèles au faîtage (ou au grand axe)
+    if(o&&o.rcs&&o.rcs.length>1){const g=b.rf||roofGeom(pts,{t:{'roof:shape':'flat'}});if(g)b.bd={c:g.c,d:g.d,hl:g.hl,hw:g.hw,cols:o.rcs};} // roof:colour multiple (« white;red ») : bandes alternées perpendiculaires au faîtage (ou au grand axe)
     b.pts=pts;LY.bld.push(b);};
   // Voies hors circuit (garage, voies décoratives OSM.deco, voisines OSM.others non confondues avec le garage) : une voie dans l'emprise d'un bâtiment OSM matérialise un sol de remise (propriétaire 1/12).
   // Le noyau ne connaît pas les voies : le type donne les siennes par `voiesHorsCircuit` (listes de [x,z]) ; calculé une fois par bâtiment, rangé dans b.fl (couleur) et dessiné par drawFloors.
@@ -605,8 +605,8 @@ function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
   ctx.globalAlpha=bldA(b);ctx.fillStyle=(b.st?LK.roof||b.rc||SITE.stationRoofCol:b.rc)||b.col; // toit : OSM roof:colour (b.rc) ; gare : GAME.look.roof > OSM roof:colour > SITE.stationRoofCol (issue #46)
   ctx.fill(b.p);
   ctx.save();ctx.clip(b.p);
-  if(b.bd&&!(b.st&&LK.roof)){const z=b.bd,e=[-z.d[1],z.d[0]],W=ROOF_BANDE,al=ctx.globalAlpha;for(let k=0,t=-z.hw;t<z.hw;t+=W,k++){ctx.fillStyle=z.cols[k%z.cols.length];ctx.globalAlpha=al;ctx.beginPath();
-    for(const[u,v]of[[-1,t],[1,t],[1,t+W],[-1,t+W]])ctx.lineTo(z.c[0]+z.d[0]*z.hl*u*1.01+e[0]*v,z.c[1]+z.d[1]*z.hl*u*1.01+e[1]*v);ctx.fill();}}
+  if(b.bd&&!(b.st&&LK.roof)){const z=b.bd,e=[-z.d[1],z.d[0]],W=ROOF_BANDE,al=ctx.globalAlpha,H=z.hw*1.01;for(let k=0,t=-z.hl;t<z.hl;t+=W,k++){ctx.fillStyle=z.cols[k%z.cols.length];ctx.globalAlpha=al;ctx.beginPath(); // bandes PERPENDICULAIRES au faîtage / grand axe (propriétaire 04/12) : elles se succèdent le long de d, chacune traverse toute la largeur
+    for(const[u,v]of[[t,-H],[t,H],[t+W,H],[t+W,-H]])ctx.lineTo(z.c[0]+z.d[0]*u+e[0]*v,z.c[1]+z.d[1]*u+e[1]*v);ctx.fill();}}
   if(s>4&&!b.toile){ctx.fillStyle=TEX.rows;ctx.globalAlpha*=.35;ctx.fill(b.p);ctx.globalAlpha=bldA(b);}
   if(b.rf&&b.rf.pans.length)drawPans(b.rf,bldA(b)); // toit à pans lu dans OSM (roof:shape) : prime sur le dessin SITE.draw.stationRoof
   else if(b.st&&!b.rf&&SITE.draw&&SITE.draw.stationRoof)SITE.draw.stationRoof(ctx,b,API); // ancien dessin de jeu, seulement si OSM ne donne aucune forme
