@@ -54,7 +54,8 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
   // voie qui se confond avec la file ou la sortie (80 % de ses sommets à moins de 1,6 m d'un axe : file, liaison, chemins OSM.paths, trajet de sortie) : non redessinée (le moteur la dessine déjà)
   const AXP=Object.values(OSM.paths||{}).concat((SITE.exit&&SITE.exit.path&&SITE.exit.path.length>1)?[SITE.exit.path]:[]).filter(P=>P&&P.length>1),
     OSMWID=new Map((OSM.widths||[]).filter(w=>w[2]).map(w=>[w[2],w[0]])); // width OSM par identifiant (OSM.widths, make_site)
-  const surLaFile=P=>P.filter(q=>onQ(q[0],q[1])||AXP.some(A=>dPl(q[0],q[1],A)<1.6)).length>=P.length*.8;
+  const VT=voiesTrain(); // voies de train (garage, rails mobiles, voisines, circuit : base.js) : jamais dessinées comme route ni comme allée (propriétaire 04/12)
+  const surLaFile=P=>P.filter(q=>onQ(q[0],q[1])||AXP.some(A=>dPl(q[0],q[1],A)<1.6)||VT.some(A=>dPl(q[0],q[1],A)<1.6)).length>=P.length*.8;
   const stroll=pts=>{let run=[];const flush=()=>{if(run.length>1)stroll0(run);run=[];};for(let a=0;a+1<pts.length;a++){const A=pts[a],B=pts[a+1],n=Math.max(1,Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.5));for(let k=0;k<=n;k++){if(a&&!k)continue;const q=[A[0]+(B[0]-A[0])*k/n,A[1]+(B[1]-A[1])*k/n];if(inSt(q[0],q[1])||onQ(q[0],q[1]))flush();else run.push(q);}}flush();}; // les promeneurs ne traversent jamais la gare (voie, quais) ni la file
   // chemins couverts OSM (f.cv : tunnel, covered, indoor, layer<0, tools/make_site.py) : le bâtiment qui les recouvre s'efface au zoom, comme la gare
   COV.push(...OSM.feats.filter(f=>f.cv).map(f=>f.p));COVLV.push(...OSM.feats.filter(f=>f.cv).map(f=>f.lv||0)); // COVLV : niveau OSM (f.lv < 0 : souterrain)
