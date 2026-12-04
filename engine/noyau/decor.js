@@ -215,6 +215,7 @@ function strike(){const K=SITE.strike||{},A=K.area||[VIEW.x-VIEW.w/2,VIEW.x+VIEW
   bolt={x,z,br};}
 const strollers=[];
 (function(){const tot=FOOT.reduce((a,f)=>a+f.len,0);for(const f of FOOT){const n=Math.round(90*f.len/tot);for(let i=0;i<n;i++)strollers.push({f,d:rnd(0,f.len),v:(Math.random()<.5?-1:1)*rnd(.9,1.6),side:rnd(-1.1,1.1),ci:Math.floor(Math.random()*12),ph:rnd(0,6),x:0,z:0});}})();
+const ROOF_ZOOM=14; // échelle (px/m) au-delà de laquelle les toits effaçables s’effacent (propriétaire 04/12 : plus près qu’avant, 9,5 ; ESTIMÉ)
 let clock=0,wet=0,roofA=1,hideA=1;
 // Files couvertes (propriétaire, 2026-11-16, lot 5, générique) : couloirs sous la gare, sous un bâtiment, sous un rocher ou en tunnel, et leurs visiteurs, MASQUÉS par défaut ;
 // visibles seulement avec « Masquer la gare » (G.hideSt, hideA → 0), plus au simple zoom ni avec les toits retirés.
@@ -756,7 +757,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   // barrières de la file (dessinées au-dessus des arbres : elles se cliquent sur la carte)
   for(const g of BARS)leaf(g,g.t);ctx.lineCap='butt'; // barrières indépendantes (issue #37) : t = 1 fermée (A), 0 ouverte (B)
   // toitures (la gare et le garage s'effacent en zoomant)
-  roofA=lerp(roofA,G.roofOff||G.hideSt?0:s>9.5?.08:1,Math.min(1,dt*5));if(roofA<.004)roofA=0;
+  roofA=lerp(roofA,G.roofOff||G.hideSt?0:s>ROOF_ZOOM?.08:1,Math.min(1,dt*5));if(roofA<.004)roofA=0;
   for(const o of LY.part)if(!o.par)drawPart(o); // parties de bâtiment sans parent : avant les toits ; celles d'un bâtiment affiché sont dessinées juste avant son toit (ci-dessous), visibles quand il s'efface
   roofs.forEach((b,j)=>{for(const o of LY.part)if(o.par===b)drawPart(o);drawBld(b,s);for(const o of decAbove.get(j)||[]){ctx.globalAlpha=1;drawDecor(o.dec,o.img);}}); // la salle de contrôle (volume prioritaire, au-dessus d'une dalle ou du toit voisin à son niveau) en dernier ; bâtiments survolés par la voie (b.un, ROOFB) : déjà dessinés sous la voie
   ctx.globalAlpha=1;
