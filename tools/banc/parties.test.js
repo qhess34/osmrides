@@ -7,13 +7,17 @@ require('./lib.js').essai('parties', async ({ ouvrir, ok }) => {
   await page.close();
   page = await ouvrir({ parties: true });
   const r = await page.evaluate(() => { const P = {}; for (const o of LY.part) P[o.id] = { col: o.col, src: o.src, rond: o.rond, mh: o.mh, h: o.h, rk: o.rk, par: o.par ? (o.par.st ? 'gare' : 'autre') : null, skip: !!o.skip }; return P; });
-  ok('six parties lues', Object.keys(r).length === 6, r);
+  ok('sept parties lues', Object.keys(r).length === 7, r);
   ok('poteau rond sans tag : bois sourd ESTIMÉ, dans la gare', r.w141.rond && r.w141.col === '#6b5541' && r.w141.par === 'gare', r.w141);
   ok('building:material=steel : teinte de la table commune', r.w142.col === '#7d8489' && r.w142.src === 'building:material', r.w142);
   ok('colour prime sur material', r.w143.col === '#d8d6d0' && r.w143.src === 'colour', r.w143);
   ok('part à min_height : 3 à 4 m, rang 1 (layer), hors bâtiment, gris ESTIMÉ', r.w144.mh === 3 && r.w144.h === 4 && r.w144.rk === 1 && r.w144.par === null && r.w144.col === '#8e8f8c', r.w144);
   ok('sans hauteur : 3 m ESTIMÉS', r.w147.h === 3 && r.w147.mh === 0, r.w147);
   ok('part qui coïncide avec son bâtiment : non dessiné', r.w145.skip && r.w145.par === 'autre', r.w145);
+  const g = await page.evaluate(() => { const v = id => LY.part.find(x => x.id === id), rr = o => { const c = o.pts.slice(0, -1), m = [c.reduce((a, q) => a + q[0], 0) / c.length, c.reduce((a, q) => a + q[1], 0) / c.length], R = c.map(q => Math.hypot(q[0] - m[0], q[1] - m[1])); return [Math.max(...R) - Math.min(...R), R[0], o.pts.length]; };
+    const brut = OSM.feats.find(f => f.id === 'w148').p, a = v('w148'); return { col: rr(a), poteau: rr(v('w141')), rect: v('w147').pts.length, brutN: brut.length, ombre: ctx.isPointInPath(a.sh, -5.2, -6), centre: a.m }; });
+  ok('colonne irrégulière (13 sommets à 0,1 m, écart de rayon ~10 %) : cercle lisse, rayon = moyenne ~0,535 m', g.col[0] < 1e-9 && Math.abs(g.col[1] - .535) < .04 && g.col[2] === 49 && Math.abs(g.centre[0] + 5.2) < .05, g);
+  ok("colonne dessinée avec ombre et teinte (bois ESTIMÉ), part rectangulaire inchangé (5 sommets)", g.ombre && g.rect === 5 && r.w148.col === '#6b5541', g);
   const o = await page.evaluate(() => { const L = []; const f = drawPart, g = drawBld; drawPart = x => { if (!x.skip) L.push(x.id); return f(x); }; drawBld = (b, s) => { L.push(b.st ? 'gare' : 'bat'); return g(b, s); };
     render(1 / 30); drawPart = f; drawBld = g; const a = LY.part.find(x => x.id === 'w144'), sh = (x, z) => ctx.isPointInPath(a.sh, x, z);
     return { L, ombre: [sh(63 + 3.5 * SHX, 2 + 3.5 * SHZ), sh(60.2, .2)] }; });
