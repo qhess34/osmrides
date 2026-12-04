@@ -21,29 +21,102 @@
       for (const p of SITE_PARTS) p.validate(T, E, W, ctx || {});
     },
     normalize(t) { const o = {}; for (const p of SITE_PARTS) p.normalize(t, o); return o; } });
-  // LIEU (osmrides#53) : lieux/<type>/<lieu>/lieu.js, `const LIEU = {hours:{open:'hh:mm', close:'hh:mm'}}` ; commun à toutes les attractions du lieu, facultatif (absent = horaires du moteur, 10:00 à 19:00).
+  // LIEU (osmrides#53) : lieux/<type>/<lieu>/lieu.js, `const LIEU = {rel?, bbox?, hours?}` ; commun à toutes les attractions du lieu, facultatif (absent = horaires du moteur, 10:00 à 19:00).
+  // Le nom du lieu et le registre de ses attractions sont dans le CATALOGUE du jeu (lieux/index.js, ci-dessous ; décision du propriétaire 04/12), pas ici.
   const HM = /^([01]?\d|2[0-3]):([0-5]\d)$/, hm = v => { const m = HM.exec(v); return m ? +m[1] * 60 + +m[2] : NaN; };
   const LIEU_MIN = 120; // ouverture d'au moins 2 h (ESTIMÉ, même borne que le moteur : engine/noyau/base.js)
+  const LIEU_DEF = { open: '10:00', close: '19:00' }; // horaires sans lieu.js (même valeur que engine/noyau/base.js T_OPEN, T_CLOSE)
+  const ID = /^[a-z0-9-]{1,40}$/, EL_ID = ID, EL_RES = ['lieu', 'plan', 'index'], EL_MAX = 64, EL_NOM = 80, EL_RESUME = 120; // EL_RES : noms de fichiers du lieu (lieu.js, plan.data.js), jamais une attraction
+  const LIEU_KEYS = ['rel', 'bbox', 'hours']; // relation OSM du lieu (facultative), emprise (degrés, lue dans OSM ou autour d'un point), horaires
+  const TYPES_LIEU = [['parc', 'Parcs d\'attractions']]; // types de lieu proposés à la création d'un lieu (docs/hierarchie.md) ; les autres viendront avec leur couche du moteur
+  const IMG = /^img\/[a-z0-9_\/.-]{1,120}\.(jpg|jpeg|png|webp)$/; // vignette de l'écran de choix (fichier du dépôt de jeu)
+  const r7 = v => Math.round(v * 1e7) / 1e7, relOk = v => Number.isInteger(v) && v > 0;
+  const txt = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max && !/[\u0000-\u001f<>]/.test(v);
   function validateLieu(L) {
     const E = [], W = [];
     if (!L || typeof L !== 'object' || Array.isArray(L)) return { errors: ['LIEU doit être un objet'], warnings: W };
-    for (const k of Object.keys(L)) if (k !== 'hours') E.push('lieu.' + k + ' : clé refusée (autorisée : hours)');
+    for (const k of Object.keys(L)) if (!LIEU_KEYS.includes(k)) E.push('lieu.' + k + ' : clé refusée (autorisées : ' + LIEU_KEYS.join(', ') + ')');
+    if ('rel' in L && !relOk(L.rel)) E.push('lieu.rel : identifiant de relation OSM attendu');
+    if ('bbox' in L && !(Array.isArray(L.bbox) && L.bbox.length === 4 && L.bbox.every(v => typeof v === 'number' && isFinite(v)) && L.bbox[0] >= -180 && L.bbox[2] <= 180 && L.bbox[1] >= -90 && L.bbox[3] <= 90
+      && L.bbox[0] < L.bbox[2] && L.bbox[1] < L.bbox[3] && L.bbox[2] - L.bbox[0] <= 1 && L.bbox[3] - L.bbox[1] <= 1)) E.push('lieu.bbox : emprise [ouest, sud, est, nord] en degrés attendue (1 degré au plus)');
     if ('hours' in L) {
-      const H = L.hours;
+      const H = L.hours, E0 = E.length;
       if (!H || typeof H !== 'object' || Array.isArray(H)) E.push('lieu.hours : objet {open, close} attendu');
       else {
         for (const k of Object.keys(H)) if (k !== 'open' && k !== 'close') E.push('lieu.hours.' + k + ' : clé refusée');
         for (const k of ['open', 'close']) if (typeof H[k] !== 'string' || !HM.test(H[k])) E.push('lieu.hours.' + k + ' : heure hh:mm attendue');
-        if (!E.length && hm(H.close) - hm(H.open) < LIEU_MIN) E.push('lieu.hours : ouverture de ' + (LIEU_MIN / 60) + ' h au moins (ESTIMÉ), fermeture avant minuit');
-        if (!E.length) W.push('lieu.hours : vaut pour TOUTES les attractions du lieu (fichier lieu.js commun)');
+        if (E.length === E0 && hm(H.close) - hm(H.open) < LIEU_MIN) E.push('lieu.hours : ouverture de ' + (LIEU_MIN / 60) + ' h au moins (ESTIMÉ), fermeture avant minuit');
+        if (E.length === E0) W.push('lieu.hours : vaut pour TOUTES les attractions du lieu (fichier lieu.js commun)');
       }
     }
     return { errors: E, warnings: W };
   }
   const pad2 = n => String(n).padStart(2, '0'), hhmm = v => { const t = hm(v); return pad2(Math.floor(t / 60)) + ':' + pad2(t % 60); };
-  const LIEU_HEAD = '// Réglages du lieu, écrits par l\'éditeur OSMrides (section « Lieu ») : valent pour TOUTES les attractions du lieu. Facultatif ; absent = valeurs par défaut du moteur.\n';
-  const textLieu = L => { const o = {}; if (L && L.hours) o.hours = { open: hhmm(L.hours.open), close: hhmm(L.hours.close) }; return LIEU_HEAD + 'const LIEU = ' + JSON.stringify(o, null, 2) + ';\n'; };
-  function parseLieu(src) { const m = /const\s+LIEU\s*=\s*/.exec(src); if (!m) throw new Error('`const LIEU =` introuvable'); return JSON.parse(src.slice(m.index + m[0].length).replace(/;\s*$/, '')); }
+  const LIEU_HEAD = '// Réglages du lieu, écrits par l\'éditeur OSMrides (écran « Jeu ») : valent pour TOUTES les attractions du lieu. Facultatif ; absent = valeurs par défaut du moteur.\n';
+  const textLieu = L => { const o = {}; if (L && L.rel) o.rel = L.rel; if (L && L.bbox) o.bbox = L.bbox.map(r7); if (L && L.hours) o.hours = { open: hhmm(L.hours.open), close: hhmm(L.hours.close) };
+    return LIEU_HEAD + 'const LIEU = ' + JSON.stringify(o, null, 2) + ';\n'; };
+  // Littéral JS de données (objets, tableaux, chaînes '…' ou "…", nombres, true / false / null, clés sans guillemets, virgule finale) lu sans eval ; rend [valeur, position suivante]
+  function lit(src, i) {
+    const ws = () => { for (;;) { while (/\s/.test(src[i] || '')) i++; if (src.startsWith('//', i)) { i = src.indexOf('\n', i); if (i < 0) i = src.length; } else if (src.startsWith('/*', i)) { i = src.indexOf('*/', i) + 2; if (i < 2) throw new Error('commentaire non fermé'); } else return; } };
+    const str = () => { const q = src[i++]; let o = ''; while (src[i] !== q) { if (i >= src.length) throw new Error('chaîne non fermée'); if (src[i] === '\\') { const c = src[++i]; o += c === 'n' ? '\n' : c === 't' ? '\t' : c === 'u' ? String.fromCharCode(parseInt(src.substr(i + 1, 4), 16)) : c; if (c === 'u') i += 4; i++; } else o += src[i++]; } i++; return o; };
+    const val = () => { ws(); const c = src[i];
+      if (c === '{') { i++; const o = {}; for (;;) { ws(); if (src[i] === '}') { i++; return o; } let k; if (src[i] === '"' || src[i] === "'") k = str(); else { const m = /^[A-Za-z_$][\w$]*/.exec(src.slice(i)); if (!m) throw new Error('clé attendue à ' + i); k = m[0]; i += k.length; }
+        ws(); if (src[i++] !== ':') throw new Error('« : » attendu à ' + i); o[k] = val(); ws(); if (src[i] === ',') i++; else if (src[i] !== '}') throw new Error('« , » ou « } » attendu à ' + i); } }
+      if (c === '[') { i++; const a = []; for (;;) { ws(); if (src[i] === ']') { i++; return a; } a.push(val()); ws(); if (src[i] === ',') i++; else if (src[i] !== ']') throw new Error('« , » ou « ] » attendu à ' + i); } }
+      if (c === '"' || c === "'") return str();
+      const m = /^(-?\d+(\.\d+)?([eE][-+]?\d+)?|true|false|null)/.exec(src.slice(i)); if (!m) throw new Error('valeur attendue à ' + i); i += m[0].length; return JSON.parse(m[0]); };
+    const v = val(); return [v, i];
+  }
+  // Lecture : JSON strict (fichier écrit par l'éditeur) ou littéral JS simple écrit à la main ; `elements` d'un lieu.js de la branche précédente lu pour la migration vers le catalogue
+  function parseLieu(src) { const m = /const\s+LIEU\s*=\s*/.exec(src); if (!m) throw new Error('`const LIEU =` introuvable'); return lit(src, m.index + m[0].length)[0]; }
+  // CATALOGUE du jeu (décision du propriétaire 04/12) : lieux/index.js du dépôt de jeu, DONNÉES seules : `const TYPES = [{id, nom}]; const LIEUX = [{type, id, nom, elements: [{id, nom, rel?, resume?, img?}]}];`
+  // = registre des attractions de chaque lieu (ordre du menu ; nom = `name` de la relation OSM type=site `rel`), lu par l'écran de choix du jeu et par l'éditeur. Tout autre code du fichier
+  // (fonctions, migration) empêche l'éditeur de l'écrire (`code` : ce qui reste à déplacer côté jeu).
+  function parseCat(src) {
+    const out = { types: null, lieux: null }, reste = [];
+    let i = 0; const re = /const\s+(TYPES|LIEUX)\s*=\s*/g; let m;
+    while ((m = re.exec(src))) { reste.push(src.slice(i, m.index)); const [v, j] = lit(src, m.index + m[0].length); out[m[1] === 'TYPES' ? 'types' : 'lieux'] = v; i = j; if (src[i] === ';') i++; re.lastIndex = i; }
+    reste.push(src.slice(i));
+    const code = reste.join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/['"]use strict['"];?/g, '').trim();
+    if (!out.types || !out.lieux) throw new Error('`const TYPES =` ou `const LIEUX =` introuvable');
+    return { types: out.types, lieux: out.lieux, code: code ? code.slice(0, 160) : '' };
+  }
+  // ctx : {lieux: ['<type>/<lieu>' des dossiers existants], fichiers: {'<type>/<lieu>': [<el> qui ont leur <el>.js]}}
+  function validateCat(C, ctx) {
+    const E = [], W = [], c = ctx || {};
+    if (!C || !Array.isArray(C.types) || !Array.isArray(C.lieux)) return { errors: ['catalogue {types, lieux} attendu'], warnings: W };
+    const ty = new Set();
+    C.types.forEach((t, i) => { const at = 'TYPES[' + i + ']'; if (!t || typeof t !== 'object' || Array.isArray(t)) return E.push(at + ' : objet {id, nom} attendu');
+      for (const k of Object.keys(t)) if (k !== 'id' && k !== 'nom') E.push(at + '.' + k + ' : clé refusée');
+      if (typeof t.id !== 'string' || !ID.test(t.id) || ty.has(t.id)) E.push(at + '.id : identifiant attendu, unique'); else ty.add(t.id);
+      if (!txt(t.nom, EL_NOM)) E.push(at + '.nom : texte de 1 à ' + EL_NOM + ' caractères attendu'); });
+    const lx = new Set(), els = new Set();
+    C.lieux.forEach((l, i) => { const at = 'LIEUX[' + i + ']'; if (!l || typeof l !== 'object' || Array.isArray(l)) return E.push(at + ' : objet {type, id, nom, elements} attendu');
+      for (const k of Object.keys(l)) if (!['type', 'id', 'nom', 'elements'].includes(k)) E.push(at + '.' + k + ' : clé refusée (autorisées : type, id, nom, elements)');
+      if (!ty.has(l.type)) E.push(at + '.type : type absent de TYPES');
+      const lid = l.type + '/' + l.id;
+      if (typeof l.id !== 'string' || !ID.test(l.id) || lx.has(lid)) E.push(at + '.id : identifiant de dossier attendu, unique'); else lx.add(lid);
+      if (Array.isArray(c.lieux) && !c.lieux.includes(lid)) E.push(at + ' : dossier lieux/' + lid + '/ absent');
+      if (!txt(l.nom, EL_NOM)) E.push(at + '.nom : texte de 1 à ' + EL_NOM + ' caractères attendu');
+      const A = l.elements, F = c.fichiers && c.fichiers[lid];
+      if (!Array.isArray(A) || A.length > EL_MAX) return E.push(at + '.elements : liste de ' + EL_MAX + ' attractions au plus attendue');
+      if (!A.length) W.push(at + ' : aucune attraction dans le menu du lieu');
+      A.forEach((e, j) => { const ae = at + '.elements[' + j + ']';
+        if (!e || typeof e !== 'object' || Array.isArray(e)) return E.push(ae + ' : objet {id, nom} attendu');
+        for (const k of Object.keys(e)) if (!['id', 'nom', 'rel', 'resume', 'img'].includes(k)) E.push(ae + '.' + k + ' : clé refusée (autorisées : id, nom, rel, resume, img)');
+        if ('img' in e && !(typeof e.img === 'string' && IMG.test(e.img) && !e.img.includes('..'))) E.push(ae + '.img : vignette img/….jpg|png|webp du dépôt de jeu attendue');
+        if (typeof e.id !== 'string' || !ID.test(e.id) || EL_RES.includes(e.id)) E.push(ae + '.id : identifiant de fichier attendu (a-z, 0-9, -), ni ' + EL_RES.join(', '));
+        else if (els.has(e.id)) E.push(ae + '.id : « ' + e.id + ' » déjà dans le jeu (les fiches tools/specs/<el>.json sont communes à tout le jeu)'); else els.add(e.id);
+        if (!txt(e.nom, EL_NOM)) E.push(ae + '.nom : texte de 1 à ' + EL_NOM + ' caractères attendu');
+        if ('rel' in e && !relOk(e.rel)) E.push(ae + '.rel : identifiant de relation OSM attendu');
+        if ('resume' in e && !txt(e.resume, EL_RESUME)) E.push(ae + '.resume : texte de 1 à ' + EL_RESUME + ' caractères attendu');
+        if (F && typeof e.id === 'string' && !F.includes(e.id)) E.push(ae + ' : « ' + e.id + ' » sans fichier de configuration <el>.js dans le lieu'); }); });
+    return { errors: E, warnings: W };
+  }
+  const CAT_HEAD = '// Catalogue du jeu (docs/hierarchie.md), DONNÉES seules, écrit par l\'éditeur OSMrides (écran « Jeu ») : types de lieux, lieux, et pour chaque lieu le registre de ses attractions\n'
+    + '// dans l\'ordre du menu (nom = `name` de la relation OSM type=site `rel`). Lu par l\'écran de choix, plan.html, jeu.html et l\'éditeur. Aucun code ici.\n';
+  const textCat = C => CAT_HEAD + 'const TYPES = ' + JSON.stringify(C.types.map(t => ({ id: t.id, nom: t.nom.trim() })), null, 2) + ';\nconst LIEUX = '
+    + JSON.stringify(C.lieux.map(l => ({ type: l.type, id: l.id, nom: l.nom.trim(), elements: l.elements.map(e => Object.assign({ id: e.id, nom: e.nom.trim() }, e.rel ? { rel: e.rel } : {}, e.resume ? { resume: e.resume.trim() } : {}, e.img ? { img: e.img } : {})) })), null, 2) + ';\n';
   // GAME.look (issue #45, D11) : apparence de la file et des quais ; textures et matériaux générés par le moteur (engine/render.js mkLook).
   const LOOK = { tex: ['concrete', 'asphalt', 'sand', 'pavers', 'deck'], rail: ['metal', 'wood', 'stone'] };
   const LIM = { xz: 5000, ang: 720, len: [0.2, 20], size: [0.5, 40], rooms: 1, barriers: 500, areas: 1, pts: [3, 64], qeLen: [0, 30], qeAng: 360, local: 60 }; // qeLen / qeAng : entrée de file (issue #39), longueur en m (même borne que le moteur, QE_MAX) et orientation en degrés // depth (travées) : engine/montagnes-russes/schema.js
@@ -305,7 +378,7 @@
       if (/<script|<foreignObject|\son[a-z]+\s*=|javascript:|<!ENTITY|(href|src)\s*=\s*["']\s*(https?:|\/\/|file:|data:text)/i.test(t)) E.push('SVG refusé : script, objet étranger, entité ou ressource externe'); }
     return { errors: E, nom: base + '.' + ext };
   }
-  const api = { DEC, decorFile, sitePart, validateLieu, textLieu, parseLieu, LIEU_MIN, osmDiff, OSM_TAGS, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
+  const api = { DEC, decorFile, sitePart, validateLieu, textLieu, parseLieu, LIEU_MIN, LIEU_DEF, EL_ID, EL_RES, TYPES_LIEU, LIEU_KEYS, parseCat, validateCat, textCat, osmDiff, OSM_TAGS, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     // Node (serveur, tests) : sections de chaque couche du moteur de cette version (engine/<couche>/schema.js) ; navigateur : chargées par editor/editor.js

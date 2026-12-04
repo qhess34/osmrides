@@ -20,20 +20,26 @@
   const jeuUrl = id => { const [t, l, e] = id.split('/'); return '/jeu.html?type=' + t + '&lieu=' + l + '&el=' + e + '&moteur=local&mode=sandbox&editeur=' + Date.now(); };
 
   // ── ouverture d'une attraction ──
+  // Écran « Jeu » (editor/jeu.js, docs/ref/editeur-general.md) au-dessus de l'éditeur d'une attraction : ouvert sans ?site=, et par le bouton « Jeu » ; ?site=<type>/<lieu>/<el> ouvre l'attraction.
   async function loadSites() {
     const L = await api('/api/sites'), s0 = new URLSearchParams(location.search).get('site');
-    $('site').innerHTML = L.map(s => `<option value="${s.id}">${s.id}${s.game ? ' (game.js)' : ''}</option>`).join('');
-    const s1 = L.find(s => s.id === s0) || L.find(s => s.id.split('/')[2] === s0); // ?site=parc/asterix/zeus (ou zeus seul)
-    open(s1 ? s1.id : L[0].id);
+    const s1 = s0 && (L.find(s => s.id === s0) || L.find(s => s.id.split('/')[2] === s0)); // ?site=parc/asterix/zeus (ou zeus seul)
+    if (s1) open(s1.id); else showJeu();
+  }
+  function showJeu() {
+    ready = false; window.ED.ready = false; sel = null; closeSel(); site = ''; fr.src = 'about:blank'; document.body.classList.add('jeu'); $('jeuScr').hidden = false;
+    history.replaceState(null, '', location.pathname); if (window.T2ZJeu) window.T2ZJeu.show();
   }
   async function open(id) {
-    ready = false; sel = null; wsel = '*'; adding = null; picking = null; site = id; $('site').value = id; setName(''); siteUndo = null; keep = null; sideTop = 0;
+    document.body.classList.remove('jeu'); $('jeuScr').hidden = true; closeSel();
+    ready = false; sel = null; wsel = '*'; adding = null; picking = null; site = id; $('elNom').textContent = id; setName(''); siteUndo = null; keep = null; sideTop = 0;
     history.replaceState(null, '', '?site=' + id);
     orig = await api('/api/game/' + id);
     $('file').textContent = 'lieux/' + id + '.game.js : ' + (orig.exists ? (orig.error ? 'ILLISIBLE (' + orig.error + ')' : 'présent') : 'absent (créé à la première sauvegarde)');
     fr.src = jeuUrl(id);
   }
   fr.addEventListener('load', () => {
+    if (!site) return; // écran « Jeu » : cadre vide
     W = fr.contentWindow; E = s => W.eval(s);
     const t0 = Date.now(), wait = () => {
       let ok = false; try { ok = E("typeof gateList==='function'&&typeof ctlRooms==='function'&&typeof reBoard==='function'&&typeof cam==='object'"); } catch (e) { }
@@ -335,7 +341,12 @@
   let mOpen = false, mRet = null;
   function modalSync() { const m = $('mSel'); if (!sel) mOpen = false; m.hidden = !mOpen; if (mOpen) { const b = $('selBox').querySelector('b'); $('mSelT').textContent = b ? b.textContent : 'Sélection'; mPlace(); } }
   function openSel() { if (!sel) return; if (!mOpen) mRet = document.activeElement; mOpen = true; panelLite(); const f = $('selBox').querySelector('button:not(:disabled),input,select') || $('mSelX'); try { f.focus(); } catch (e) { } }
-  function closeSel() { if (!mOpen) return; mOpen = false; $('mSel').hidden = true; try { if (mRet && mRet.focus && mRet !== document.body) mRet.focus(); } catch (e) { } mRet = null; }
+  // Confirmation dans la même fenêtre (écran « Jeu » : retirer une attraction, supprimer ses fichiers) : promesse vraie sur le bouton d'action, fausse sur Annuler, Fermer, Échap
+  let mAsk = null;
+  function ask(titre, html, oui) { return new Promise(fin => { closeSel(); mRet = document.activeElement; mOpen = true; mAsk = fin; $('mSelT').textContent = titre;
+    $('selBox').innerHTML = '<div class="note">' + html + '</div><div class="row"><button id="askOui" class="bad">' + esc(oui) + '</button><button id="askNon">Annuler</button></div>';
+    $('mSel').hidden = false; mPlace(); $('askOui').onclick = () => { mAsk = null; closeSel(); fin(true); }; $('askNon').onclick = closeSel; $('askNon').focus(); }); }
+  function closeSel() { if (mAsk) { const f = mAsk; mAsk = null; f(false); } if (!mOpen) return; mOpen = false; $('mSel').hidden = true; try { if (mRet && mRet.focus && mRet !== document.body) mRet.focus(); } catch (e) { } mRet = null; }
   $('mSelX').onclick = closeSel;
   // Fenêtre flottante (propriétaire 04/12 : « pouvoir déplacer les modales ») : glissée par sa barre de titre (souris et tactile, pointeurs), gardée dans la fenêtre du navigateur,
   // dernière position gardée tant que la page reste ouverte (aucun stockage) ; double-clic sur la barre = recentrée. Hors de la fenêtre, la carte reste cliquable (elle ne ferme plus).
@@ -431,119 +442,7 @@
   $('oLogin').onclick = () => { window.open('/osm/login', 'osmlogin', 'width=720,height=820'); };
   window.addEventListener('message', e => { if (/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(e.origin) && e.data === 'osm-login' && $('modalOsm').classList.contains('on')) showOsm(); });
 
-  // ── réimport depuis OSM (docs/ref/import-osm.md) : le NAVIGATEUR télécharge (le serveur local peut être sans DNS), le serveur calcule l'aperçu par catégorie ; rien n'est écrit sans « Écrire » ──
-  let imp = null;
-  const impCats = () => [...$('iCats').querySelectorAll('input:checked')].map(c => c.value), post = (u, b) => api(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
-  async function showImp() {
-    if (!site) return; $('iSite').textContent = site; $('modalImp').classList.add('on'); $('iWrite').disabled = true; $('iList').innerHTML = ''; $('iCats').innerHTML = ''; imp = null;
-    const r = await api('/api/import/' + site + '/plan');
-    if (r.error) { $('iMsg').innerHTML = '<span class="err">' + esc(r.error) + '</span>'; $('iGet').disabled = true; return; }
-    imp = Object.assign({ token: null }, r);
-    $('iCats').innerHTML = '<b>Catégories à reprendre d\'OSM</b> (les autres restent telles quelles dans le fichier)' + r.cats.map(([c, l]) => `<label><input type="checkbox" value="${c}" checked> ${esc(l)}</label>`).join('');
-    for (const c of $('iCats').querySelectorAll('input')) c.onchange = () => { if (imp && imp.token) preview(); };
-    $('iMsg').innerHTML = `Serveur OSM : <code>${esc(r.api)}</code> ; zone de la fiche d'import : ${r.plan.urls.length} tuile(s). Le navigateur télécharge, l'éditeur montre les écarts avec <code>${esc(r.file)}</code> ; rien n'est écrit avant « Écrire ».`;
-    $('iGet').disabled = false;
-  }
-  async function download() {
-    if (!imp) return; $('iGet').disabled = true; $('iWrite').disabled = true;
-    const get = async u => { const x = await fetch(imp.api + u, { cache: 'no-store' }); if (!x.ok) throw new Error(u + ' : ' + x.status); return x.json(); };
-    try {
-      const parts = []; let k = 0;
-      for (const u of imp.plan.urls) { $('iMsg').textContent = 'Téléchargement de la zone ' + (++k) + '/' + imp.plan.urls.length + '…'; parts.push(await get(u)); }
-      const ex = ImportOSM.needed(ImportOSM.mergeElements(parts), imp.spec); k = 0;
-      for (const u of ex) { $('iMsg').textContent = 'Objets complets ' + (++k) + '/' + ex.length + '…'; try { parts.push(await get(u)); } catch (e) { } } // objet supprimé (404, 410) : signalé ensuite par l'import
-      $('iMsg').textContent = 'Calcul de l\'aperçu…';
-      await preview(ImportOSM.mergeElements(parts));
-    } catch (e) { $('iMsg').innerHTML = '<span class="err">Téléchargement impossible : ' + esc(e.message) + '</span>'; }
-    $('iGet').disabled = false;
-  }
-  const impCounts = (a, b) => Object.keys(b).filter(k => b[k] || (a && a[k])).map(k => k + ' ' + (a && a[k] != null ? (a[k] === b[k] ? b[k] : a[k] + ' → ' + b[k]) : b[k])).join(', ');
-  const impList = sm => Object.values(sm).filter(s => s.changes.length).map(s => `<details><summary>${esc(s.label)} : ${s.changes.length} écart(s)</summary><div>${s.changes.map(c => `<div class="${c[0] === '+' ? 'a' : c[0] === '-' ? 'r' : 'c'}">${esc(c)}</div>`).join('')}</div></details>`).join('');
-  async function preview(els) {
-    $('iWrite').disabled = true;
-    const r = await post('/api/import/' + site + '/preview', els ? { elements: els, cats: impCats() } : { token: imp.token, cats: impCats() });
-    window.ED.importView = r;
-    if (r.error) { $('iMsg').innerHTML = '<span class="err">' + esc(r.error) + '</span>' + (r.warnings ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : ''); return; }
-    imp.token = r.token;
-    $('iMsg').innerHTML = (r.same ? 'Aucun écart avec <code>' + esc(r.file) + '</code> pour les catégories cochées.' : 'Écarts avec <code>' + esc(r.file) + '</code> pour les catégories cochées (+ ajouté, - retiré, ~ modifié). Rien n\'est écrit avant « Écrire ».')
-      + (r.warnings.length ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : '') + '<br>Objets : ' + esc(impCounts(r.before, r.counts));
-    $('iList').innerHTML = impList(r.summary);
-    $('iWrite').disabled = r.same;
-  }
-  async function writeImp() {
-    $('iWrite').disabled = true;
-    const r = await post('/api/import/' + site + '/write', { token: imp.token, cats: impCats() });
-    window.ED.importWritten = r;
-    if (!r.written) { $('iMsg').innerHTML = '<span class="err">' + esc(r.error || 'rien à écrire') + '</span>'; return; }
-    $('iMsg').innerHTML = 'Écrit : <code>' + esc(r.written) + '</code>. Rien n\'est envoyé à Git : relire, puis committer soi-même. Vérification : rechargement du jeu…'; $('iList').innerHTML = '';
-    window.ED.importCheck = null; reloadPreview(); const t0 = Date.now(); // le moteur relit le fichier écrit
-    const chk = () => { if (!window.ED.ready) { if (Date.now() - t0 < 30000) return setTimeout(chk, 200); window.ED.importCheck = { ok: false }; $('iMsg').innerHTML += ' <span class="err">le jeu ne s\'est pas chargé avec ces données.</span>'; return; }
-      const c = { ok: true, cps: E('OSM.cps.length'), feats: E('OSM.feats.length') }; window.ED.importCheck = c;
-      $('iMsg').innerHTML += ` <span class="ok">le jeu se charge (${c.cps} points de voie, ${c.feats} objets du décor).</span>` + (r.warnings.length ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : ''); };
-    setTimeout(chk, 300);
-  }
-  $('bImp').onclick = showImp; $('iClose').onclick = () => $('modalImp').classList.remove('on'); $('iGet').onclick = download; $('iWrite').onclick = writeImp;
-
-  // ── fiche d'import déduite de la relation type=site (osmrides#54, docs/ref/import-osm.md) : le navigateur télécharge la relation puis la zone (mêmes aperçu et liste que le réimport), l'éditeur pose les questions restantes sous forme de choix, enregistre tools/specs/<el>.json sur demande ──
-  let fi = null; // { api, file, cur (fiche actuelle), rel, els, pickLL, token }
-  const fOpt = (v, l) => `<option value="${v}">${esc(l)}</option>`, fGet = async u => { const x = await fetch(fi.api + u, { cache: 'no-store' }); if (!x.ok) throw new Error(u + ' : ' + x.status); return x.json(); };
-  async function showFiche() {
-    if (!site) return; $('fSite').textContent = site; $('modalFiche').classList.add('on'); for (const k of ['fWrite', 'fGet']) $(k).disabled = true; $('fList').innerHTML = ''; $('fRels').innerHTML = ''; $('fQ').hidden = true; $('fConf').checked = false; $('fId').value = ''; fi = null;
-    const r = await api('/api/import/' + site + '/fiche-contexte'); if (r.error) { $('fMsg').innerHTML = '<span class="err">' + esc(r.error) + '</span>'; return; }
-    fi = { api: r.api, file: r.file, cur: r.current, rel: null, els: null, pickLL: null, token: null };
-    $('fFind').disabled = !(fi.cur && fi.cur.origin);
-    $('fMsg').innerHTML = `Serveur OSM : <code>${esc(r.api)}</code>. Choisir la relation <code>type=site</code> de l'attraction${fi.cur && fi.cur.origin ? ' (liste des relations de la zone visible, ou son identifiant OSM)' : ' (son identifiant OSM : pas de fiche actuelle, donc pas de zone visible à explorer)'}, puis « Télécharger et déduire » ; rien n'est écrit avant « Enregistrer la fiche » (<code>${esc(r.file)}</code>).`;
-  }
-  async function findRels() { // relations type=site de la zone visible de la carte (origine = celle de la fiche actuelle) ; zone limitée à 0,01 degré (limite de l'API /map)
-    try {
-      const c = E('cam'), v = E("document.getElementById('view').getBoundingClientRect()"), [lat0, lon0] = fi.cur.origin, kx = 111320 * Math.cos(lat0 * Math.PI / 180), hx = Math.min(v.width / 2 / c.s, .005 * kx), hz = Math.min(v.height / 2 / c.s, .005 * 111320);
-      const bb = [lon0 + (c.x - hx) / kx, lat0 - (c.z + hz) / 111320, lon0 + (c.x + hx) / kx, lat0 - (c.z - hz) / 111320].map(q => Math.round(q * 1e7) / 1e7); $('fMsg').textContent = 'Recherche dans la zone visible…';
-      const L = ImportOSM.siteRelations(await fGet('/api/0.6/map.json?bbox=' + bb.join(','))).sort((a, b) => b.coaster - a.coaster);
-      $('fRels').innerHTML = L.length ? L.map(r => `<label><input type="radio" name="fRel" value="${esc(r.id)}"> r${esc(r.id)} « ${esc(r.name || '?')} »${r.coaster ? '' : ' (aucun tronçon de montagnes russes dans la zone)'}</label>`).join('') : '<span class="warn">Aucune relation type=site dans la zone visible : déplacer la carte, ou donner l\'identifiant.</span>';
-      for (const i of $('fRels').querySelectorAll('input')) i.onchange = () => { $('fId').value = i.value; $('fGet').disabled = false; };
-      $('fMsg').textContent = L.length + ' relation(s) type=site dans la zone visible.';
-    } catch (e) { $('fMsg').innerHTML = '<span class="err">Recherche impossible : ' + esc(e.message) + '</span>'; }
-  }
-  async function getFiche() { // relation complète, puis zone autour du circuit déduit ; ensuite les questions
-    const rel = $('fId').value.replace(/\D/g, ''); if (!rel) return; $('fGet').disabled = true; $('fWrite').disabled = true; $('fList').innerHTML = '';
-    try {
-      $('fMsg').textContent = 'Téléchargement de la relation r' + rel + '…'; const parts = [await fGet('/api/0.6/relation/' + rel + '/full.json')];
-      const D0 = ImportOSM.deduceSpec(ImportOSM.mergeElements(parts), { rel }), pl = ImportOSM.plan(D0.spec); let k = 0;
-      for (const u of pl.urls) { $('fMsg').textContent = 'Téléchargement de la zone ' + (++k) + '/' + pl.urls.length + '…'; parts.push(await fGet(u)); }
-      fi.rel = rel; fi.els = ImportOSM.mergeElements(parts); fi.pickLL = null; fi.token = null; fi.ans = {};
-      $('fOrig').innerHTML = fOpt('auto', 'Centre du circuit (proposé)') + (fi.cur && fi.cur.origin ? fOpt('fiche', 'Origine de la fiche actuelle') : ''); $('fPick').hidden = !(fi.cur && fi.cur.origin);
-      $('fProf').innerHTML = fOpt('osm', D0.spec.profile && D0.spec.profile.length > 1 ? 'Profil lu dans OSM (« ele » des nœuds, proposé)' : 'Plat, niveau 0 (proposé)') + (fi.cur && fi.cur.profile ? fOpt('fiche', 'Profil de la fiche actuelle') : ''); $('fConf').checked = false; $('fQ').hidden = false;
-      await ficheView();
-    } catch (e) { $('fMsg').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; }
-    $('fGet').disabled = false;
-  }
-  async function ficheView() { // fiche déduite avec les réponses, aperçu avant / après avec lieux/<…>.data.js (même rendu que le réimport)
-    $('fWrite').disabled = true; const o = $('fOrig').value, p = $('fProf').value;
-    let D; try { D = ImportOSM.deduceSpec(fi.els, { rel: fi.rel, origin: o === 'fiche' ? fi.cur.origin : o === 'carte' ? fi.pickLL : undefined }); } catch (e) { $('fMsg').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
-    // questions de la déduction (files, garage) : une liste de choix chacune, le premier choix est celui de la fiche proposée
-    const Qs = D.questions || []; let sp = D.spec; for (const q of Qs) { const n = fi.ans[q.id] || 0; if (n > 0) sp = ImportOSM.withAnswers(sp, q.choices[n].answers); }
-    $('fQs').innerHTML = Qs.map(q => `<div class="fld"><span>${esc(q.text)}</span><select data-q="${esc(q.id)}">${q.choices.map((c, i) => `<option value="${i}"${(fi.ans[q.id] || 0) === i ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select></div>`).join('');
-    for (const x of $('fQs').querySelectorAll('select')) x.onchange = () => { fi.ans[x.dataset.q] = +x.value; $('fConf').checked = false; ficheView(); };
-    const spec = ImportOSM.withAnswers(sp, p === 'fiche' ? { level: fi.cur.level, flat: fi.cur.flat, profile: fi.cur.profile } : null); fi.spec = spec;
-    const r = await post('/api/import/' + site + '/fiche-apercu', { elements: fi.els, spec }); window.ED.ficheView = { spec, notes: D.notes, todo: D.todo, view: r };
-    if (r.error) { $('fMsg').innerHTML = '<span class="err">' + esc(r.error) + '</span>' + (r.warnings ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : ''); return; }
-    fi.token = r.token;
-    $('fMsg').innerHTML = D.notes.map(esc).join('<br>') + '<br><span class="warn">' + D.todo.concat(D.warnings || []).map(esc).join('<br>') + '</span><br>Aperçu des écarts avec <code>' + esc(r.file) + '</code> (+ ajouté, - retiré, ~ modifié) : ' + (r.same ? 'aucun écart.' : 'voir ci-dessous.') + (r.warnings.length ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : '') + '<br>Objets : ' + esc(impCounts(r.before, r.counts));
-    $('fList').innerHTML = impList(r.summary); ficheCanWrite();
-  }
-  const ficheCanWrite = () => { $('fWrite').disabled = !(fi && fi.token && $('fConf').checked); };
-  async function writeFiche() {
-    $('fWrite').disabled = true; const r = await post('/api/import/' + site + '/fiche-ecrire', { token: fi.token }); window.ED.ficheWritten = r;
-    $('fMsg').innerHTML = r.written ? 'Écrit : <code>' + esc(r.written) + '</code>. Rien n\'est envoyé à Git : relire, puis committer soi-même. « Réimporter depuis OSM » écrit ensuite les données de l\'attraction.' : '<span class="err">' + esc(r.error || 'rien à écrire') + '</span>';
-  }
-  function pickOrigin() { // origine pointée sur la carte (repère de la fiche actuelle)
-    $('modalFiche').classList.remove('on');
-    X.pick(([x, z]) => { const [lat0, lon0] = fi.cur.origin; fi.pickLL = [Math.round((lat0 - z / 111320) * 1e6) / 1e6, Math.round((lon0 + x / (111320 * Math.cos(lat0 * Math.PI / 180))) * 1e6) / 1e6];
-      if (!$('fOrig').querySelector('[value=carte]')) $('fOrig').insertAdjacentHTML('beforeend', fOpt('carte', 'Point pointé sur la carte')); $('fOrig').value = 'carte'; $('modalFiche').classList.add('on'); ficheView(); });
-  }
-  $('bFiche').onclick = showFiche; $('fClose').onclick = () => $('modalFiche').classList.remove('on'); $('fFind').onclick = findRels; $('fGet').onclick = getFiche; $('fWrite').onclick = writeFiche; $('fPick').onclick = pickOrigin;
-  $('fId').oninput = () => { $('fGet').disabled = !$('fId').value.replace(/\D/g, ''); };
-  $('fOrig').onchange = $('fProf').onchange = () => { $('fConf').checked = false; ficheView(); }; $('fConf').onchange = ficheCanWrite;
+  // Réimport depuis OSM et fiche d'import (nouvelle attraction) : écran « Jeu », editor/jeu.js.
 
   // ── diff et sauvegarde ──
   const summary = g => `${Object.keys((g && g.barriers) || {}).length} barrière(s) · salle : ${g && Array.isArray(g.controlRooms) ? (g.controlRooms.length ? g.controlRooms.map(r => `${r.id} (${r.x}, ${r.z}), ${r.angle}°, ${r.w} x ${r.d} m`).join('') : 'aucune') : 'OSM ou SITE.booth (repli)'} · zone d'attente : ${g && g.boardAreas && g.boardAreas.length ? g.boardAreas.map(a => a.id + ', ' + a.pts.length + ' sommets').join('') : 'calcul auto'} · travées : ${g && g.board ? g.board.depth + ' m' : 'calcul auto'} · entrée de la file : ${g && g.queueEntry ? g.queueEntry.len + ' m à ' + g.queueEntry.ang + '°' : 'calcul auto'} · attraction (SITE) : ${g && g.site ? Object.keys(g.site).join(', ') : 'valeurs d\'origine'}`;
@@ -567,7 +466,7 @@
   $('bDiff').onclick = showDiff; $('bSave').onclick = save; $('bCancel').onclick = () => $('modal').classList.remove('on');
   $('bReload').onclick = () => { if (!window.ED.dirty || confirm('Abandonner les modifications ?')) open(site); };
   $('bMig').onclick = () => { migrate(); sel = { t: 'room' }; panel(); };
-  $('site').onchange = () => { if (window.ED.dirty && !confirm('Abandonner les modifications ?')) { $('site').value = site; return; } open($('site').value); };
+  $('bJeu').onclick = () => { if (site && window.ED.dirty && !confirm('Abandonner les modifications ?')) return; showJeu(); };
 
   // ── GAME.site (D9) : aides communes aux sections des couches (noyau, types). Valeur égale à celle de SITE_BASE (origine) : surcharge retirée ; objets vides retirés ; aperçu rechargé ──
   const pth = (o, p) => p.reduce((a, k) => a == null ? undefined : a[k], o), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -580,6 +479,7 @@
   const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () => site, draft, panel, panelLite, reloadPreview, focus, pth, same, siteChange, setSite, delSite, prune: M => { if (M.site) { prune(M.site); if (!Object.keys(M.site).length) delete M.site; } }, pick: cb => { picking = cb; try { E('cv').style.cursor = 'crosshair'; } catch (e) { } }, getSel: () => sel, setSel: v => { sel = v; }, openSel: () => openSel(), closeSel: () => closeSel(), modalOn: () => mOpen, setUndo: v => { siteUndo = v; } };
   // Accès pour les tests (tools/editor-test.js) : rien de plus que ce que fait l'interface.
   window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, openSel: () => openSel(), closeSel: () => closeSel() };
+  window.T2ZEd = { open: id => open(id), showJeu, ask, api, esc, jeuUrl, modal: () => mOpen };
   // couches du moteur servies par editor/server.js (GET /api/couches) : schéma (sections de GAME) puis panneau, avant l'ouverture d'une attraction
   (async () => { let C = []; try { C = await api('/api/couches'); } catch (e) { }
     for (const c of C) for (const f of c.fichiers) await new Promise(ok => { const sc = document.createElement('script'); sc.src = '/engine/' + c.nom + '/' + f; sc.onload = sc.onerror = ok; document.head.appendChild(sc); });

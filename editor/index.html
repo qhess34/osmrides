@@ -40,6 +40,9 @@ input{width:76px;background:#141d33}
 #modalOsm,#modalImp,#modalFiche,#modalErr{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
 #modalOsm .box,#modalImp .box,#modalFiche .box,#modalErr .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;padding:12px}
 #iCats label,#fRels label{display:block;font-size:12px;padding:2px 0}#fQ .fld{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:12px}#iList details,#fList details{font-size:12px;border-bottom:1px solid var(--line);padding:2px 0}#iList details>div,#fList details>div{max-height:180px;overflow:auto;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace}#iList .a,#fList .a{color:#9ff0bf}#iList .r,#fList .r{color:#ffb3b5}#iList .c,#fList .c{color:var(--dim)}
+#jeuScr{flex:1;overflow:auto;padding:12px}#jeuScr[hidden]{display:none}#jeuBox{max-width:860px;margin:0 auto}#jeuBox h3{margin:10px 0 4px;font-size:12px}
+.el{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:5px 6px;border-bottom:1px solid var(--line)}.el .k{flex:1;min-width:180px}.el input[type=text]{width:220px}.el.hors{opacity:.8}
+body.jeu header .att{display:none}body.jeu main{display:none}
 #oList label{display:block;font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)}#oList code{color:var(--dim)}
 #modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;display:flex;flex-direction:column;padding:12px}
 #diff{flex:1;overflow:auto;background:#0b1120;border-radius:6px;padding:6px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
@@ -67,16 +70,16 @@ input{width:76px;background:#141d33}
 <div id="app">
 <header>
   <h1>Éditeur OSMrides</h1>
-  <select id="site" title="Attraction"></select>
-  <span id="file" class="note"></span>
+  <button id="bJeu" title="Écran « Jeu » : attractions du jeu (modifier, réimporter depuis OSM, retirer, nouvelle attraction) et réglages généraux">Jeu</button>
+  <b id="elNom" class="att"></b>
+  <span id="file" class="note att"></span>
   <span class="sp"></span>
-  <span id="dirty">aucune modification</span>
-  <button id="bReload" title="Abandonner les modifications et relire lieux/relire lieux/parc/asterix/&lt;el&gt;.game.jslt;typerelire lieux/parc/asterix/&lt;el&gt;.game.jsgt;/relire lieux/parc/asterix/&lt;el&gt;.game.jslt;lieurelire lieux/parc/asterix/&lt;el&gt;.game.jsgt;/relire lieux/parc/asterix/&lt;el&gt;.game.jslt;elrelire lieux/parc/asterix/&lt;el&gt;.game.jsgt;.game.js">Recharger</button>
-  <button id="bImp" title="Relire les données OSM de l'attraction (choix des catégories, aperçu des écarts, puis écriture sur demande)">Réimporter depuis OSM</button>
-  <button id="bFiche" title="Déduire la fiche d'import de cette attraction d'après sa relation type=site dans OSM (aperçu avant enregistrement)">Fiche d'import depuis OSM</button>
-  <button id="bOsm"title="Renvoyer vers OpenStreetMap les réglages qui s'écartent d'OSM (jamais automatique)">Envoyer vers OSM</button>
-  <button id="bDiff" class="go" title="Voir les différences avant d'enregistrer">Différences et enregistrement</button>
+  <span id="dirty" class="att">aucune modification</span>
+  <button id="bReload" class="att" title="Abandonner les modifications et relire le game.js de l'attraction">Recharger</button>
+  <button id="bOsm" class="att" title="Renvoyer vers OpenStreetMap les réglages qui s'écartent d'OSM (jamais automatique)">Envoyer vers OSM</button>
+  <button id="bDiff" class="go att" title="Voir les différences avant d'enregistrer">Différences et enregistrement</button>
 </header>
+<div id="jeuScr" hidden><div id="jeuBox"></div></div>
 <main>
   <div id="stage"><iframe id="fr" title="Jeu"></iframe><canvas id="ov"></canvas></div>
   <div id="side">
@@ -118,19 +121,20 @@ input{width:76px;background:#141d33}
   <div class="row" style="justify-content:flex-end"><button id="iClose">Fermer</button><button id="iGet">Télécharger depuis OSM</button><button id="iWrite" class="go" disabled>Écrire</button></div>
 </div></div>
 <div id="modalFiche"><div class="box">
-  <h2 style="margin:0 0 6px;color:var(--gold);font-size:14px">Fiche d'import depuis la relation OSM type=site — <span id="fSite"></span></h2>
+  <h2 style="margin:0 0 6px;color:var(--gold);font-size:14px">Nouvelle attraction depuis la relation OSM type=site — <span id="fSite"></span></h2>
   <div id="fMsg" class="note"></div>
-  <div class="row"><button id="fFind">Chercher les relations dans la zone visible</button><label class="note">ou identifiant de la relation <input id="fId" type="text" size="12" inputmode="numeric" autocomplete="off"></label></div>
+  <div class="row"><label class="note">Identifiant de l'attraction (nom des fichiers : a-z, 0-9, -) <input id="fNew" type="text" size="18" maxlength="40" autocomplete="off" spellcheck="false"></label></div>
+  <div class="row"><label class="note">Chercher : nom, adresse openstreetmap.org (objet ou <code>#map=…</code>) <input id="fNear" type="text" size="30" autocomplete="off"></label><button id="fFind">Chercher</button><label class="note">ou relation (identifiant ou adresse) <input id="fId" type="text" size="14" autocomplete="off"></label></div>
   <div id="fRels"></div>
   <div id="fQ" hidden>
     <b>Questions</b>
-    <div class="fld"><span>Origine du plan</span><select id="fOrig"></select><button id="fPick" hidden>Pointer sur la carte</button></div>
+    <div class="fld"><span>Origine du plan</span><select id="fOrig"></select></div>
     <div class="fld"><span>Profil en hauteur</span><select id="fProf"></select></div>
     <div id="fQs"></div>
     <label class="note"><input type="checkbox" id="fConf"> Je confirme le profil et les réponses choisis (sans « ele » sur les nœuds de voie, le profil proposé est plat)</label>
   </div>
   <div id="fList"></div>
-  <div class="row" style="justify-content:flex-end"><button id="fClose">Fermer</button><button id="fGet" disabled>Télécharger et déduire</button><button id="fWrite" class="go" disabled>Enregistrer la fiche</button></div>
+  <div class="row" style="justify-content:flex-end"><button id="fClose">Fermer</button><button id="fGet" disabled>Télécharger et déduire</button><button id="fWrite" class="go" disabled>Enregistrer la fiche et les données</button></div>
 </div></div>
 <div id="mSel" role="dialog" aria-modal="false" aria-labelledby="mSelT" hidden><div class="box">
   <div class="hd"><h2 id="mSelT" title="Glisser pour déplacer la fenêtre ; double-clic : la recentrer">Sélection</h2><button id="mSelX">Fermer</button></div>
@@ -139,5 +143,6 @@ input{width:76px;background:#141d33}
 <script src="schema.js"></script>
 <script src="import-osm.js"></script>
 <script src="editor.js"></script>
+<script src="jeu.js"></script>
 </body>
 </html>

@@ -157,7 +157,7 @@
   const q=n=>{const m=new RegExp('[?&]'+n+'=([^&]+)').exec(location.search);return m?decodeURIComponent(m[1]):'';};
   const site=q('site'),moteur=q('moteur')||'../../engine/';
   const load=(src,next)=>{const s=document.createElement('script');s.src=src;s.onload=next;s.onerror=()=>{document.body.innerHTML='<p>Introuvable : '+src+'</p>';};document.body.appendChild(s);};
-  window.cleSauvegarde=(t,l,el,m)=>'t2z.save.banc.'+el+'.'+m; // clé de sauvegarde (le catalogue des jeux, lieux/index.js, la définit ; ici aucun lieu : pas de lieu.js)
+  if(!q('sanscle'))window.cleSauvegarde=(t,l,el,m)=>'t2z.save.banc.'+el+'.'+m; // clé de sauvegarde (ancien catalogue des jeux ; ici aucun lieu : pas de lieu.js) ; ?sanscle=1 : clé du moteur
   load(site,()=>load(moteur+'moteur.js'));
 })();
 </script>
