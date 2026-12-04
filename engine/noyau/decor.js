@@ -15,7 +15,7 @@ const cen=pts=>{let x=0,z=0;for(const p of pts){x+=p[0];z+=p[1];}return [x/pts.l
 // Voies des attractions voisines (OSM.others) : un tronçon qui suit une voie de garage du site (au moins la moitié de ses points à moins de 1,5 m, ESTIMÉ) EST cette voie
 // (Zeus : voie de maintenance OSM 938337765 / 938337766) : il n'est pas redessiné en gris par-dessus le garage et ses trains (issue #43, propriétaire 20/11).
 const onYard=P=>vrai('surVoieDeGarage',P.p||P); // couche du type
-const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],aire:[],sol:[],trait:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],pier:[],exc:[],str:[],attO:[]},trees=[],FOOT=[],PLACES=[];
+const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],aire:[],sol:[],trait:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],part:[],pier:[],exc:[],str:[],attO:[]},trees=[],FOOT=[],PLACES=[];
 // Objets OSM sans dessin propre (propriétaire 3/12 : rien d'écarté, rendu sobre) : surface de sol teintée (landuse, leisure ; LY.sol, sous les zones piétonnes), aire (attraction, pilier, îlot, sans clé connue ;
 // LY.aire, après les eaux), contour discret ou ligne (boundary, power, amenity, tourism, grands polygones, lignes sans clé ; LY.trait). Teintes sourdes ESTIMÉES ; gris neutre sans information.
 const SOL_LAND={commercial:'#b3ad9f',retail:'#b3ad9f',residential:'#aaa699',industrial:'#9d9c96',farmland:'#b4ad86',orchard:'#8f9a6a',vineyard:'#8f9a6a',cemetery:'#8d9879',recreation_ground:'#7f9468',village_green:'#7f9468',brownfield:'#9a8e78'},
@@ -67,7 +67,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     const b=Object.assign({p:mkPath(pts,true),m,lit,dark,st:near(SITE.stationAt),h:7,canopy:false,fade:(SITE.fade||[]).some(near),cvb:COV.some(P=>P.some(q=>pin(pts,q[0],q[1]))),yd:!near(SITE.stationAt)&&vrai('couvreVoie',pts)},o); // yd : remise au-dessus d'une voie de garage (toit effaçable comme la gare, bldA) // cvb : couvre un chemin couvert, effacé seulement par « Masquer la gare »
     if(!b.cvb&&(b.canopy||SHP.some(q=>pin(pts,q[0],q[1]))))b.fade=b.ab=true; // abri (issue #15) : auvent OSM building=roof, ou bâtiment au-dessus de la file ou du quai : s'efface comme les toits SITE.fade
     if(!b.st&&!b.canopy&&hasOffLine(pts)){b.fl=b.fc||FLOOR_COL;b.yd=true;} // sol intérieur sous une voie hors circuit (voir plus bas) ; le toit s'efface comme celui d'une remise de garage
-    LY.bld.push(b);};
+    b.pts=pts;LY.bld.push(b);};
   // Voies hors circuit (garage, voies décoratives OSM.deco, voisines OSM.others non confondues avec le garage) : une voie dans l'emprise d'un bâtiment OSM matérialise un sol de remise (propriétaire 1/12).
   // Le noyau ne connaît pas les voies : le type donne les siennes par `voiesHorsCircuit` (listes de [x,z]) ; calculé une fois par bâtiment, rangé dans b.fl (couleur) et dessiné par drawFloors.
   const OFFL=[].concat(...appel('voiesHorsCircuit')).concat((OSM.others||[]).filter(P=>!onYard(P)).map(P=>P.p||P)).filter(P=>P&&P.length>1),
@@ -92,7 +92,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     else if(k==='amenity=parking'){if(c)LY.asph.push(p);}
     else if(k.startsWith('area:highway=')){if(c){p.sc=solOf(tagOf(f,'surface'));LY.aire.push(p);}} // aire au sol OSM (service…) : sous tout le reste, non praticable (aucun visiteur)
     else if(k.startsWith('playground=')){if(c){p.sc=matOf(tagOf(f,'material'))||solOf(tagOf(f,'surface'));p.ed=1;LY.aire.push(p);}} // élément de jeu fermé (tunnel_tube…) : surface teintée par material, liseré sombre, rang par level ; sans objet 3D ni visiteurs
-    else if(k.startsWith('building:part')){} // partie de bâtiment : conservée dans les données, non dessinée (le bâtiment parent l'est)
+    else if(k.startsWith('building:part')){if(c&&f.p.length>3)LY.part.push(partie(f,p));} // partie de bâtiment OSM (parties.js) : volume, sous le toit de son bâtiment parent
     else if(k==='man_made=pier')LY.pier.push(p);
     else if(k==='man_made=structure'){if(c)LY.str.push({p,pts:f.p,lv:lvOf(f),m:tagOf(f,'material')});} // structure sous / sur un rail mobile (issue #68) : drawStruct
     else if(k==='man_made=platform'){if(c)LY.str.push({p,pts:f.p,lv:lvOf(f),m:tagOf(f,'material'),pf:1});} // plateforme OSM (plancher plein, pas une charpente ajourée) : même ordre vertical que les structures (strAbove), dessinée par drawPlancher ; railway=platform (quais) traité à part
@@ -109,6 +109,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
   });
   for(const p of cheminsSite()){{const cs=cutStairs(p);addFoot(cs.map(q=>mkPath(q)),cs);}stroll(p);}          // allées ajoutées par la configuration
   for(const b of SITE.buildings||[])addBld(b.p,Object.assign({col:'#8a8f96',un:vrai('sousVoie',b.p)},b)); // bâtiments ajoutés par la configuration
+  partParents(LY.part,LY.bld); // parent de chaque partie de bâtiment, tri par rang (parties.js)
   // arbres : dans les bois cartographiés + arbres isolés relevés
   ctx.setTransform(1,0,0,1,0,0);
   const col=()=>({c:`rgb(${rnd(34,56)|0},${rnd(80,110)|0},${rnd(36,56)|0})`,c2:`rgba(${rnd(88,124)|0},${rnd(142,170)|0},${rnd(64,92)|0},.8)`,l:[0,1,2,3,4].map(i=>i?[rnd(-.5,.5),rnd(-.5,.5),rnd(.48,.72)]:[0,0,.8])});
@@ -671,6 +672,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
     ctx.fillStyle=`rgba(12,28,14,${.3*dry})`;
     for(const t of trees)if(vis(t.x-t.r,t.x+t.r*3,t.z-t.r,t.z+t.r*3)){ctx.beginPath();ctx.ellipse(t.x+t.r*1.25,t.z+t.r*.95,t.r*1.05,t.r*.9,.6,0,7);ctx.fill();}
     for(const b of LY.bld){ctx.save();ctx.translate(b.h*SHX,b.h*SHZ);ctx.globalAlpha=bldA(b);ctx.fill(b.p);ctx.restore();}
+    partOmbres(); // ombres des parties de bâtiment sans parent, balayées de min_height à height
     for(const a of LY.attO)ombreAtt(ctx,a,dry); // ombre d'un mât (tour de chute, height OSM)
     for(const r of ROCKS){ctx.save();ctx.translate(r.h*SHX*.6,r.h*SHZ*.6);ctx.globalAlpha=r.cov?.2+.8*hideA:1;ctx.fill(r.pa);ctx.restore();} // ombre du rocher (relief arrondi : ombre plus courte)
     for(const b of BRIDGES){ctx.save();ctx.translate(b.h*SHX,b.h*SHZ);ctx.strokeStyle=`rgba(12,28,14,${.3*dry})`;ctx.lineWidth=b.w;ctx.stroke(b.deck);ctx.restore();}
@@ -696,7 +698,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const p of strollers){p.d+=p.v*dt*G.speed;if(p.d>p.f.len||p.d<0){p.v=-p.v;p.d=clamp(p.d,0,p.f.len);}pathPos(p.f.P,p.f.C,p.d,p,p.side);if(p.x>x0-1&&p.x<x1+1&&p.z>z0-1&&p.z<z1+1)person(p.x,p.z,p.ci,p.ph,G.speed>0);}
   if(G.job){const p=JOBSITE[G.job.type];person(p[0],p[1],C_TECH,.5,true,'#fff3b0');person(p[0]+1.1,p[1]+.5,C_TECH,2,true,'#fff3b0');}
   // bâtiments survolés par la voie (ROOFB, issue #14) : sous la voie, ses poteaux posés sur le toit, les passerelles et les trains ; ombres de la voie, des trains et des passerelles sur le toit
-  for(const b of LY.bld)if(b.un){drawBld(b,s);ctx.globalAlpha=1;
+  for(const b of LY.bld)if(b.un){for(const o of LY.part)if(o.par===b)drawPart(o);drawBld(b,s);ctx.globalAlpha=1;
     if(dry>.25){ctx.save();ctx.clip(b.p);ctx.translate(-b.h*SHX,-b.h*SHZ);ctx.fillStyle=ctx.strokeStyle=`rgba(12,28,14,${.26*dry})`;
       appel('dessin','ombresSurToit',D);
       ctx.restore();}}
@@ -730,6 +732,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const g of BARS)leaf(g,g.t);ctx.lineCap='butt'; // barrières indépendantes (issue #37) : t = 1 fermée (A), 0 ouverte (B)
   // toitures (la gare et le garage s'effacent en zoomant)
   roofA=lerp(roofA,G.roofOff||G.hideSt?0:s>9.5?.08:1,Math.min(1,dt*5));if(roofA<.004)roofA=0;
+  for(const o of LY.part)if(!o.par||!o.par.un)drawPart(o); // parties de bâtiment : sous le toit de leur parent (visibles quand il s'efface), sans parent avant les toits
   for(const b of LY.bld)if(!b.un&&!b.ctl)drawBld(b,s);for(const b of LY.bld)if(!b.un&&b.ctl)drawBld(b,s); // la salle de contrôle (volume prioritaire, au-dessus d'une dalle ou du toit voisin à son niveau) en dernier ; bâtiments survolés par la voie (b.un, ROOFB) : déjà dessinés sous la voie
   ctx.globalAlpha=1;
   // Files couvertes, gare affichée (propriétaire, lot 6) : repère très discret de leur tracé, pointillé fin et clair à faible contraste, par-dessus toits et rochers
