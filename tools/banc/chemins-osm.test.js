@@ -26,6 +26,19 @@ require('./lib.js').essai('chemins-osm', async ({ ouvrir, ok }) => {
   ok('jamais le chemin access=private', s.privé === 0, s);
   ok('exitPath : le trajet se prolonge sur le chemin OSM (arrive près d\'un des deux bouts)', s.nPre > 5 && (Math.hypot(s.fin[0] - 34, s.fin[1] + 22) < 3 || Math.hypot(s.fin[0] - 30, s.fin[1] + 2) < 3), s);
   await page.close();
+  // sortie qui finit au bord d'une zone piétonne (propriétaire 04/12) : traversée sans trou, bâtiment ni route, puis chemin au-delà
+  page = await ouvrir({ sortieZone: true });
+  const z = await page.evaluate(() => {
+    const e = SITE.exit.path[SITE.exit.path.length - 1], fins = new Set(); let dedans = 0, coupe = 0, n = 0;
+    const pin = (P, x, y) => pipXZ(P, x, y);
+    for (let i = 0; i < 100; i++) { const L = suiteSortie(e); n += L.length; fins.add(L[L.length - 1].map(Math.round).join(','));
+      for (let k = 1; k < L.length; k++) for (let t = 0; t <= 20; t++) { const x = L[k - 1][0] + (L[k][0] - L[k - 1][0]) * t / 20, y = L[k - 1][1] + (L[k][1] - L[k - 1][1]) * t / 20;
+        if (x > 18.1 && x < 23.9 && y > -21.9 && y < -17.1) dedans++; if (x > 10 && x < 30 && y < -26.2 && y > -29.9) coupe++; } }
+    return { fins: [...fins], dedans, coupe, n };
+  });
+  ok('zone piétonne : la sortie la traverse et repart par le chemin au-delà, (44 ; -22)', z.fins.includes('44,-22') && z.n > 100, z);
+  ok('zone piétonne : jamais dans le bâtiment (trou), jamais au sud de la route', z.dedans === 0 && z.coupe === 0 && !z.fins.includes('20,-40'), z);
+  await page.close();
   // cadrage
   page = await ouvrir({ sansVue: true });
   const v = await page.evaluate(() => ({ V: JSON.parse(JSON.stringify(VIEW)), cam: [cam.x, cam.z] , e: vueEmprise() }));
