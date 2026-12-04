@@ -40,7 +40,8 @@
      montee       la zone de bloc B1 est en montée (bosse de 3 m : ralentissement libre du train sous les mâchoires) ; implique freins
      decors       décors images GAME.decors (SVG en data: : ellipse opaque dans un cadre transparent, 10 x 5 m) : d1 au sol loin de la voie (haut 0), d2 sur le lift
                   (haut 6, rang 0, tourné de 30°), d3 sur le lift (haut 1, rang 1)
-     wagons       nombre de wagons par train (défaut 4), trains : nombre de trains (défaut 2) */
+     wagons       nombre de wagons par train (défaut 4), trains : nombre de trains (défaut 2)
+     jeu          objet écrit en `const GAME` dans site.js (données de l'éditeur : GAME.site.trains…), absent = aucun GAME ; fusionné avec decors */
 const R = 6, PAS = 2;
 const arrondi = v => Math.round(v * 100) / 100;
 
@@ -170,7 +171,7 @@ const decorsBanc = () => { const src = 'data:image/svg+xml;base64,' + Buffer.fro
 function source(opt) {
   const { OSM, site } = construire(opt);
   const j = JSON.stringify(site).replace('"POLY"', 'OSM.polys.station').replace('"LABELS"', '()=>[]');
-  const g = opt && opt.decors ? `const GAME=${JSON.stringify({ decors: decorsBanc() })};\n` : '';
+  const jeu = Object.assign({}, opt && opt.jeu, opt && opt.decors ? { decors: decorsBanc() } : {}), g = Object.keys(jeu).length ? `const GAME=${JSON.stringify(jeu)};\n` : '';
   return `'use strict';\nconst OSM=${JSON.stringify(OSM)};\nconst SITE=${j};\n` + g;
 }
 function ecrire(dossier, opt) {
