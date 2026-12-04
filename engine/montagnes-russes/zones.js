@@ -5,10 +5,10 @@
    des moteurs (pneus / roues de propulsion) : bouton Avancer au pupitre (pas de Reculer, #58 point 7 ; Arrêt seulement sur une zone sans freins, serrer les freins arrête déjà) ;
    moteurs de la gare : dessinés, commandés par le seul bouton Départ. Les zones de freinage B*, RA sont en AUTO par défaut (cantonnement) ;
    le joueur peut passer chacune en MANU (G.zm[z]) : ses freins et moteurs obéissent alors au pupitre. Gare, rail B et voies : toujours manuels.
-   SITE.zones : { <zone ou groupe B / L> : {brake, drive} } (drive : true | 'fwd' | false ; anciennes clés Fin / Pre lues pour ZF / ZP) ; défauts : freins et moteurs partout, zones suivies d'un canton en marche avant seule
+   SITE.zones : { <zone ou groupe B / L> : {brake, drive} } (drive : true | 'fwd' | false) ; défauts : freins et moteurs partout, zones suivies d'un canton en marche avant seule
    (drive:'fwd', propriétaire 2026-11-17 : roues de propulsion, marche avant seule ; disposition ESTIMÉE ; true et 'fwd' se commandent pareil depuis la fin de l'AR). */
-const Z_ANC=Object.fromEntries(Object.entries(Z_OLD).map(([a,b])=>[b,a])); // ZF → 'Fin', ZP → 'Pre' (anciens ids : SITE.zones, signature des sauvegardes)
-const ZCFG=z=>Object.assign({brake:true,drive:BI(z)>=0?'fwd':true},SITE.zones&&SITE.zones[z.replace(/\d+$/,'')],SITE.zones&&SITE.zones[Z_ANC[z]],SITE.zones&&SITE.zones[z]);
+const Z_ANC=Object.fromEntries(Object.entries(Z_OLD).map(([a,b])=>[b,a])); // ZF → 'Fin', ZP → 'Pre' : seulement la signature des anciennes sauvegardes (plus lus dans SITE)
+const ZCFG=z=>Object.assign({brake:true,drive:BI(z)>=0?'fwd':true},SITE.zones&&SITE.zones[z.replace(/\d+$/,'')],SITE.zones&&SITE.zones[z]);
 const ZONES=[{id:'St',name:'Gare',sec:'st'},{id:'Lift',name:'Lift',sec:'lift'}]
   .concat(BLK.map((_,i)=>({id:'B'+(i+1),name:'Frein '+(i+1),sec:'brk',auto:true,bloc:true})),[{id:ZF,name:'Frein '+ZF.slice(1),sec:'brk',auto:true}],
     SG?[{id:'RB',name:YD.railName||'Rail du pont',sec:'brk',auto:true}]:TRAV?[{id:'RA',name:RA?RAS:'Rail du parcours',sec:'brk',auto:true},{id:'RB',name:'Rail du chariot',sec:'brk'}]:[],
@@ -28,6 +28,12 @@ const BLAUNCH=BLK.map((_,i)=>+BZONE(i).launch||0),BSTOP=BLK.map((_,i)=>!!BZONE(i
    poussé jusqu'à VPROP puis rendu à la gravité quand sa queue a passé le frein ; sans roues (drive:false), le relâchement suffit. En AUTO : inchangé. VPROP = PH.vmin, ESTIMÉ. */
 // Aiguillage en amont (issue #38) : a > un train, sinon le train arrêté dans la zone de raccordement est sur l'appareil (entrée au garage : « Envoyer le train » de la voie)
 if(LBK&&YZ!=='St'&&YD.a<TLEN+1)console.warn('SITE.yard.back : a = '+YD.a+' m, moins d\'un train : le train arrêté '+YZ+' est sur l\'appareil');
+/* Mêmes réglages pour les zones de freinage sans canton propre (ZF, ZP ; #57 point 4 : toutes les zones de freinage sont identiques, éditeur : fenêtre au clic sur la zone).
+   ZRG(z) : trim.v = vitesse limite à l'approche (défaut 6 m/s, ZP 4 m/s : vitesses d'avant) ; launch = vitesse de relance vers la section suivante (défaut 6 m/s vers la gare,
+   4 m/s de ZF vers ZP, au plus trim.v) ; stop = arrêt obligatoire (défaut OUI : ces zones arrêtaient toujours le train ; NON : il continue sans s'arrêter si la section suivante
+   est libre, comme une zone suivie d'un canton) ; hold = temps d'arrêt (s, au moins 1 s, défaut d'avant). Sans ces clés rien ne change. */
+const ZRG=z=>{const Z=ZONES.find(o=>o.id===z)||{},tr=Z.trim&&+Z.trim.v||0,la=+Z.launch||0,st=Z.stop!==false;return {tr,la:la&&tr?Math.min(la,tr):la,stop:st,hold:Math.max(1,st&&+Z.hold||0)};};
+const ZFR=ZRG(ZF),ZPR=ZRG(ZP);
 const BDRV=BLK.map((_,i)=>!!(ZONES.find(o=>o.id==='B'+(i+1))||{}).drive),VPROP=PH.vmin;
 // S_PRE : arrêt avant le chariot du pont droit (aucun rail en ligne, ZF serrée, rail occupé) = fin de la zone ZF lue dans OSM (repère fin) si elle est avant le pont.
 const S_PRE=TAG.fin!=null&&TAG.fin<R0-.4&&TAG.fin>S_BRK?TAG.fin:R0-.4;
@@ -44,3 +50,13 @@ function tZone(t){ // zone où se trouve un train
   if(TRAV&&t.s>R0+.5)return SG||bIn()?'RB':'RA';
   return ZF;
 }
+/* Éditeur (engine/montagnes-russes/editeur.js, section « Freins et gare », #57 point 4) : zones de freinage Frein 1…n et gare, cliquables sur la carte. Pour chaque zone :
+   tronçon du circuit (début a, fin b = point d'arrêt, points [x, z] tous les mètres environ), nom, réglages effectifs et défauts du moteur (sans SITE ni GAME). Gare : tronçon
+   d'arrêt du train (S_ST − longueur du train → S_ST) et emprise (quai lu dans OSM, sinon SITE.stationPoly). Lecture seule, rien ne change dans le jeu. */
+function freinsEd(){const f=mkF(),pts=(a,b)=>{if(b<a)b+=L;const n=Math.max(2,Math.ceil(b-a)),P=[];for(let i=0;i<=n;i++){frameAt((((a+(b-a)*i/n)%L)+L)%L,f);P.push([+f.p.x.toFixed(2),+f.p.z.toFixed(2)]);}return P;};
+  const Z=BLK.map((b,i)=>({id:'B'+(i+1),a:BZ0[i],b})).concat([{id:ZF,a:S_BRK!=null&&S_BRK<S_HOLD?S_BRK:S_HOLD-TLEN,b:TRAV?S_PRE:S_HOLD}],PSB?[{id:ZP,a:PSB_A,b:S_PSB}]:[]);
+  return {zones:Z.map(o=>{const C=ZONES.find(q=>q.id===o.id)||{},i=BI(o.id),R=i<0?ZRG(o.id):null;
+      return Object.assign(o,{name:C.name||o.id,pts:pts(o.a,o.b),raccord:o.id===YZ,
+        eff:i>=0?{trim:BTRIM[i],launch:BLAUNCH[i],stop:BSTOP[i],hold:BHOLD[i],drive:BDRV[i]}:{trim:R.tr,launch:R.la,stop:R.stop,hold:R.hold,drive:!!C.drive},
+        def:i>=0?{trim:0,launch:0,stop:false,hold:0,drive:true}:{trim:o.id===ZP?4:6,launch:o.id===ZF&&PSB?4:6,stop:true,hold:1,drive:true}});}),
+    gare:{id:'St',name:(ZONES.find(q=>q.id==='St')||{}).name||'Gare',pts:pts(S_ST-TLEN,S_ST),poly:QUAI_OSM||(SITE.stationPoly&&SITE.stationPoly.length>2?SITE.stationPoly:null),osm:!!QUAI_OSM}};}

@@ -68,26 +68,10 @@
   const fx = v => v == null ? '—' : String(Math.round(v * 100) / 100).replace('.', ',');
   function extraHTML(kind) {
     const h = [], SL = S.SL, ded = (() => { try { return E('DEDUIT'); } catch (e) { return {}; } })(), ev = k => { try { return E('SITE.' + k); } catch (e) { return undefined; } };
-    h.push('<h3>Gare et quais</h3>', ...[
-      { p: ['stopBack'], l: 'Arrêt avant la fin de la gare (m)', t: 'num', st: .5, d: 0, lim: SL.stopBack },
-      { p: ['plat', 'load'], l: 'Profondeur du quai d\'embarquement (m)', t: 'num', st: .1, d: 7.9, lim: SL.plat.load }, { p: ['plat', 'exit'], l: 'Profondeur du quai de sortie (m)', t: 'num', st: .1, d: 0, lim: SL.plat.exit },
-      { p: ['plat', 'back'], l: 'Quai derrière le dernier wagon (m)', t: 'num', st: .1, d: .1, lim: SL.plat.back }, { p: ['plat', 'front'], l: 'Quai devant le premier wagon (m)', t: 'num', st: .1, d: 1.6, lim: SL.plat.front }].map(f => fieldHTML(f, kind)),
-      '<p class="note">Un quai plus court réduit aussi la profondeur maximale des travées d\'attente (section « Zone d\'attente du quai »). Valeurs du moteur : ESTIMÉES.</p>');
-    // zones de freinage suivies d'un canton (B1…Bn) : vitesse limite, vitesse de lancement, temps d'arrêt, arrêt obligatoire
-    let nb = 0; try { nb = E('BLK.length'); } catch (e) { }
-    if (nb) {
-      h.push('<h3>Zones de freinage</h3>');
-      for (let k = 1; k <= nb; k++) {
-        const id = 'B' + k, Z = E(`ZONES.find(o=>o.id==='${id}')`) || {}, zt = Z.trim && Z.trim.v || 0;
-        h.push(`<div class="note" style="margin-top:6px"><b>${esc(Z.name || id)}</b></div>`, ...[
-          { p: ['zones', id, 'trim', 'v'], l: 'Vitesse limite (m/s)', t: 'num', st: .5, d: zt || null, lim: SL.zoneV, zero: 1, orig: zt ? zt + ' (SITE)' : 'aucune limite' },
-          { p: ['zones', id, 'launch'], l: 'Vitesse de lancement (m/s)', t: 'num', st: .5, d: Z.launch || null, lim: SL.zoneV, zero: 1, orig: Z.launch ? Z.launch + ' (SITE)' : 'vitesse d\'entrée du train' },
-          { p: ['zones', id, 'stop'], l: 'Arrêt obligatoire', t: 'bool', d: false }, { p: ['zones', id, 'hold'], l: 'Temps d\'arrêt (s)', t: 'num', st: 1, d: 0, lim: SL.zoneHold }].map(f => fieldHTML(f, kind)));
-      }
-      h.push('<p class="note">Vitesse limite : le train est ramené à cette vitesse au frein puis continue (zone en AUTO, canton suivant libre). Lancement : vitesse à laquelle le frein relance un train arrêté (sinon : sa vitesse d\'entrée ; plafonnée par la vitesse limite). Arrêt obligatoire : en AUTO le train s\'arrête au frein même si le canton suivant est libre ; le temps d\'arrêt (avec l\'arrêt obligatoire seulement) est la durée minimale avant la relance. 0 = pas de réglage. Bornes 1 à 30 m/s, 0 à 300 s (ESTIMÉES).</p>');
-    }
+    // gare (arrêt, profondeurs du quai) et zones de freinage (vitesses, arrêt, moteurs, passerelle) : section « Freins et gare », fenêtre au clic sur la carte (#57 point 4)
+    h.push('<h3>Gare et zones de freinage</h3><p class="note">Réglées dans la section « Freins et gare » : cliquer la gare ou une zone de freinage sur la carte (contour orange).</p>');
     // passerelles de service (dessin.js, CATW) : par zone (lift, zones de freinage), GAME.site.catwalks.side[<zone>] ; absent = automatique
-    { const ids = []; let lift = false; try { lift = E('S_LIFT1>S_LIFT0'); } catch (e) { } if (lift) ids.push('Lift'); for (let k = 1; k <= nb; k++) ids.push('B' + k);
+    { const ids = []; let lift = false; try { lift = E('S_LIFT1>S_LIFT0'); } catch (e) { } if (lift) ids.push('Lift'); // zones de freinage : dans leur fenêtre (section « Freins et gare »)
       if (ids.length) {
         const CWO = [['auto', 'Automatique'], ['none', 'Aucune'], ['left', 'Gauche'], ['right', 'Droite'], ['both', 'Les deux']], nrm = v => v === 1 ? 'right' : v === -1 ? 'left' : v == null ? 'auto' : v;
         h.push('<h3>Passerelles de service</h3>');
@@ -96,7 +80,7 @@
           const Z = id === 'Lift' ? { name: 'Lift' } : E(`ZONES.find(o=>o.id==='${id}')`) || {};
           h.push(`<div class="fld${mod ? ' mod' : ''}"><span>${esc(Z.name || id)} : passerelle de service</span><select data-cw="${id}">${CWO.map(([v, n]) => `<option value="${v}"${v === eff ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="orig">origine : ${CWO.find(o => o[0] === nrm(bs))[1].toLowerCase()}</span><button data-rev="${key}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div>`);
         }
-        h.push('<p class="note">Côtés vus dans le sens de marche. Automatique : le côté le plus dégagé, et rien sur une zone au sol ni sur un rail mobile (sa passerelle se règle dans « Rails mobiles »). Un choix explicite vaut aussi pour une zone au sol. Largeur, paliers et escaliers : ESTIMÉS.</p>');
+        h.push('<p class="note">Côtés vus dans le sens de marche. Automatique : le côté le plus dégagé, et rien sur une zone au sol ni sur un rail mobile (sa passerelle se règle dans « Rails mobiles »). Un choix explicite vaut aussi pour une zone au sol. Zones de freinage : dans leur fenêtre (section « Freins et gare »). Largeur, paliers et escaliers : ESTIMÉS.</p>');
       } }
     if (ev('yard')) h.push('<h3>Appareil de voie et garage</h3>', ...[
       { p: ['yard', 'move', 'v'], l: 'Vitesse de l\'appareil (m/s)', t: 'num', st: .1, d: 2.4, lim: SL.move.v }, { p: ['yard', 'move', 'vc'], l: 'Vitesse du train sur l\'appareil (m/s)', t: 'num', st: .1, d: .6, lim: SL.move.vc }, { p: ['yard', 'move', 't'], l: 'Durée de la manœuvre (s)', t: 'num', st: .5, d: 3, lim: SL.move.t },
@@ -142,7 +126,7 @@
       try { $('siteBox').innerHTML = siteHTML(); bindSite(); }
       catch (e) { $('siteBox').innerHTML = '<p class="err">Section « Attraction » illisible : SITE doit garder ses valeurs d\'origine (kind, car, trains, track ou trough, phys) ; GAME.site ne contient que les modifications. Détail : ' + String(e.message).replace(/</g, '&lt;') + '</p>'; console.error(e); }
     },
-    contexte(x) { X = x; const c = { trainMax: tMax() }; try { c.depthMax = E('boardDepth().max'); c.blocs = E('BLK.length'); c.lanes = E('LANES.length'); } catch (e) { } return c; } }); // validation : nombre de trains au plus, borne des travées (selon le quai), freins de bloc
+    contexte(x) { X = x; const c = { trainMax: tMax() }; try { c.depthMax = E('boardDepth().max'); c.blocs = E('BLK.length+1+(PSB?1:0)'); c.blk = E('BLK.length'); c.lanes = E('LANES.length'); } catch (e) { } return c; } }); // validation : nombre de trains au plus, borne des travées (selon le quai), zones de freinage (toutes ; blk : suivies d'un canton)
   T2ZEditeur.section({ id: 'depth', // travées d'attente : poignée (losange orange) et champ ajouté à la section « Zone d'attente du quai »
     hit(p, tol, x) { X = x; const D = dep(), q = depthH(D); if (Math.hypot(p[0] - q[0], p[1] - q[1]) < tol) return { t: 'depth', m: 'depth' }; },
     drag(p, x) { X = x; const D = dep(); setDepth((p[0] - D.u.o[0]) * D.u.r[0] + (p[1] - D.u.o[1]) * D.u.r[1]); }, // profondeur = distance à la ligne des portillons
@@ -162,6 +146,105 @@
       $('bDepthAuto').onclick = revertDepth; }
     },
     ed(x) { X = x; return { depth: () => dep() }; } }); // accès de test (tools/editor-test.js ED.depth)
+  /* ── Freins et gare sur la carte (#57 point 4 ; modèle : « Rails mobiles », fenêtre modale commune #69) ──
+     Chaque zone de freinage (Frein 1…n, toutes identiques : aucune n'est « finale ») est un tronçon du circuit au contour orange, et la gare son tronçon d'arrêt et son emprise
+     (quai lu dans OSM, sinon SITE.stationPoly) ; clic = fenêtre avec les réglages que le moteur sait appliquer (freinsEd(), engine/montagnes-russes/zones.js), sans valeur à
+     saisir : curseurs bornés (pas fixe), boutons de choix, « Origine ». Écrit GAME.site.zones.B<k> {trim:{v}, launch, stop, hold, drive}, GAME.site.catwalks.side.B<k>,
+     GAME.site.stopBack, GAME.site.plat (schema.js) ; clé absente = comportement d'origine. Priorité de clic la plus basse (après barrières, salle, zone d'attente, poignées). */
+  let fz = null, fzT = 0, fkeep = null, fpan = null;
+  const FE = () => { const t = Date.now(); if (!fz || t - fzT > 1000) { try { fz = E('freinsEd()'); } catch (e) { fz = null; } fzT = t; } return fz; };
+  const fSel = () => { const s = X.getSel(); return s && s.t === 'freins' ? s : null; };
+  const fZone = id => { const F = FE(); return F && (id === 'St' ? F.gare : F.zones.find(z => z.id === id)); };
+  const nearL = (L, p, w) => { for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1e-9, t = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / l2, 0, 1);
+    if (Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w) return true; } return false; };
+  const pip = (P, p) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > p[1]) !== (P[j][1] > p[1]) && p[0] < (P[j][0] - P[i][0]) * (p[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+  const kmh = v => Math.round(v * 3.6); // fr1 : plus bas (Hauteurs du circuit)
+  const vTxt = v => v > 0 ? fr1(v) + ' m/s (' + kmh(v) + ' km/h)' : '—';
+  function fKeep() { fkeep = { sel: Object.assign({}, fSel()), open: X.modalOn() }; fz = null; }
+  // valeur d'origine d'un réglage de zone : SITE.zones (zone, puis groupe B), sinon défaut du moteur (sans GAME)
+  const zOrig = (z, k) => { const b = SB().zones || {}, q = k === 'trim' ? ['trim', 'v'] : [k], v = pth(b, [z.id].concat(q)), g = pth(b, ['B'].concat(q)), o = v !== undefined ? v : g !== undefined ? g : z.def[k]; return k === 'drive' || k === 'stop' ? !!o : +o || 0; };
+  const zKey = k => k === 'trim' ? ['trim', 'v'] : [k];
+  const zGame = (z, k) => pth(GM().site || {}, ['zones', z.id].concat(zKey(k)));
+  const zCur = (z, k) => { const g = zGame(z, k); return g !== undefined ? (k === 'drive' || k === 'stop' ? !!g : +g) : zOrig(z, k); };
+  function zSet(z, k, v) { fKeep(); const p = ['zones', z.id].concat(zKey(k));
+    siteChange(s => { if (v === undefined || same(v, zOrig(z, k))) { delSite(s, p); if (k === 'trim' && s.zones && s.zones[z.id]) delete s.zones[z.id].trim; } else { let o = s; for (const q of p.slice(0, -1)) { if (!o[q] || typeof o[q] !== 'object') o[q] = {}; o = o[q]; } o[p[p.length - 1]] = v; } }); }
+  // passerelle de service de la zone (même règle que la section « Attraction » pour le lift)
+  const CWO = [['auto', 'Automatique'], ['none', 'Aucune'], ['left', 'Gauche'], ['right', 'Droite'], ['both', 'Les deux']], nrmCw = v => v === 1 ? 'right' : v === -1 ? 'left' : v == null ? 'auto' : v;
+  const cwCur = id => nrmCw(pth(GM().site || {}, ['catwalks', 'side', id]) !== undefined ? pth(GM().site, ['catwalks', 'side', id]) : pth(SB(), ['catwalks', 'side', id]));
+  function cwSet(id, v) { fKeep(); const p = ['catwalks', 'side', id], bs = pth(SB(), p), same0 = nrmCw(bs) === v;
+    siteChange(s => { if (same0) delSite(s, p); else { s.catwalks = s.catwalks || {}; s.catwalks.side = s.catwalks.side || {}; s.catwalks.side[id] = v; } }); }
+  // ligne à curseur : libellé, valeur affichée (mise à jour en glissant), curseur borné à pas fixe, origine, bouton Origine de la ligne
+  const rng = (key, lab, cur, mn, mx, st, txt, orig, mod, dis) => `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>${lab}</span> : <b data-frv="${key}">${esc(txt(cur))}</b></div>
+    <input type="range" data-fr="${key}" min="${mn}" max="${mx}" step="${st}" value="${clamp(cur, mn, mx)}" aria-label="${lab}"${dis ? ' disabled' : ''} style="width:100%">
+    <div class="row" style="margin-top:2px;align-items:center"><span class="orig" style="flex:1">${orig}</span><button data-frev="${key}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div></div>`;
+  const choix = (key, lab, opts, cur, mod, why) => `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div>${lab}</div><div class="row" role="group" aria-label="${lab}">${opts.map(([v, n, off]) => `<button data-fb="${key}" data-v="${v}" aria-pressed="${String(v) === String(cur)}"${off ? ' disabled title="' + esc(off) + '"' : ''}>${n}</button>`).join('')}</div>${why ? `<div class="orig">${why}</div>` : ''}</div>`;
+  function zoneHTML(z) {
+    const SL = S.SL, o = k => zOrig(z, k), c = k => zCur(z, k), m = k => zGame(z, k) !== undefined, any = !!pth(GM().site || {}, ['zones', z.id]) || pth(GM().site || {}, ['catwalks', 'side', z.id]) !== undefined;
+    const vo = v => v > 0 ? vTxt(v) : 'aucune limite', lo = (v, k) => v > 0 ? vTxt(v) : k === 'launch' ? 'vitesse d\'entrée du train' : 'aucune limite';
+    const h = [`<div><b>${esc(z.name)}</b> ${any ? '<span class="tag t-ovr">réglée</span>' : '<span class="tag t-est">réglages d\'origine</span>'}</div>`,
+      `<p class="note">Zone de freinage (tronçon orange sur la carte). Comme toutes les zones de freinage, elle retient le train tant que la section suivante n'est pas libre. Les réglages ci-dessous valent en AUTO ; glisser un curseur, le jeu se recharge.</p>`,
+      rng('trim', 'Vitesse limite', c('trim'), SL.zoneV[0], SL.zoneV[1], .5, vo, 'origine : ' + lo(o('trim'), 'trim') + ' ; le train est ramené à cette vitesse dans la zone', m('trim')),
+      rng('launch', 'Vitesse de lancement', c('launch'), SL.zoneV[0], SL.zoneV[1], .5, v => v > 0 ? vTxt(v) : 'vitesse d\'entrée du train', 'origine : ' + lo(o('launch'), 'launch') + ' ; vitesse de relance d\'un train arrêté (au plus la vitesse limite)', m('launch')),
+      choix('stop', 'Arrêt obligatoire', [[true, 'Oui'], [false, 'Non']], c('stop'), m('stop'), 'origine : ' + (o('stop') ? 'oui' : 'non') + ' ; non : le train ne s\'arrête que si la section suivante est occupée'),
+      rng('hold', 'Temps d\'arrêt', c('hold'), SL.zoneHold[0], SL.zoneHold[1], 1, v => fr1(v) + ' s', 'origine : ' + fr1(o('hold')) + ' s ; avec l\'arrêt obligatoire seulement', m('hold'), !c('stop')),
+      choix('drive', 'Moteurs (pneus, roues de propulsion)', [[true, 'Oui'], [false, 'Non', z.raccord ? 'Zone de raccordement du garage : ses moteurs conduisent les trains vers l\'appareil' : '']], c('drive'), m('drive'), 'origine : ' + (o('drive') ? 'oui' : 'non') + ' ; sans moteurs, pas de bouton AVANCER au pupitre'),
+      choix('cw', 'Passerelle de service', CWO, cwCur(z.id), pth(GM().site || {}, ['catwalks', 'side', z.id]) !== undefined, 'côtés vus dans le sens de marche ; automatique : le côté le plus dégagé'),
+      `<div class="row"><button id="bFRev" ${any ? '' : 'disabled'} title="Revenir aux réglages d'origine de cette zone">Origine</button></div>`];
+    return h.join('');
+  }
+  const PLATF = [['load', 'Profondeur du quai d\'embarquement'], ['exit', 'Profondeur du quai de sortie'], ['back', 'Quai derrière le dernier wagon'], ['front', 'Quai devant le premier wagon']];
+  const PLAT0 = { load: 7.9, exit: 0, back: .1, front: 1.6 }; // défauts du moteur (quai.js, ESTIMÉS)
+  function gareHTML(g) {
+    const SL = S.SL, ov = GM().site || {}, sv = (p, d) => { const v = pth(ov, p); if (v !== undefined) return v; const b = pth(SB(), p); return b !== undefined ? b : d; }, mod = p => pth(ov, p) !== undefined;
+    const ob = p => { const b = pth(SB(), p); return b !== undefined ? b : null; }, any = ov.stopBack !== undefined || ov.plat !== undefined, osm = g.osm;
+    const pl = (() => { try { return E('SITE.plat') || {}; } catch (e) { return {}; } })();
+    return [`<div><b>${esc(g.name)}</b> ${any ? '<span class="tag t-ovr">réglée</span>' : '<span class="tag t-est">réglages d\'origine</span>'}</div>`,
+      `<p class="note">Zone d'attente du circuit où les trains se chargent (tronçon orange : le train arrêté${g.poly ? ' ; emprise : ' + (osm ? 'quai lu dans OSM' : 'gare de SITE') : ''}). Départ : bouton Départ du pupitre.</p>`,
+      rng('stopBack', 'Arrêt avant la fin de la gare', sv(['stopBack'], 0), SL.stopBack[0], SL.stopBack[1], .5, v => fr1(v) + ' m', 'origine : ' + fr1(ob(['stopBack']) || 0) + ' m' + (g.poly ? ' ; avec une emprise de quai, le train s\'arrête le long du quai' : ''), mod(['stopBack'])),
+      osm ? `<p class="note">Profondeurs du quai lues dans OSM (zone railway=platform) : ${PLATF.map(([k, l]) => l.toLowerCase() + ' ' + fr1(pl[k] || 0) + ' m').join(', ')}. Elles se règlent en modifiant la zone dans OSM.</p>`
+        : PLATF.map(([k, l]) => rng('plat.' + k, l, sv(['plat', k], PLAT0[k]), SL.plat[k][0], SL.plat[k][1], .1, v => fr1(v) + ' m', 'origine : ' + fr1(ob(['plat', k]) != null ? ob(['plat', k]) : PLAT0[k]) + ' m' + (ob(['plat', k]) == null ? ' (défaut du moteur, ESTIMÉ)' : ''), mod(['plat', k]))).join(''),
+      `<p class="note">Sur la carte : zone d'attente du quai (jaune) et profondeur des travées (losange orange) ; un quai plus court réduit la profondeur maximale des travées.</p>`,
+      `<div class="row"><button id="bFArea">Zone d'attente du quai</button><button id="bFDepth">Travées d'attente</button><button id="bFRev" ${any ? '' : 'disabled'} title="Revenir aux réglages d'origine de la gare">Origine</button></div>`].join('');
+  }
+  function fBind() {
+    const s = fSel(), z = s && fZone(s.id); if (!z) return; const B = $('selBox'), gare = s.id === 'St';
+    for (const el of B.querySelectorAll('[data-fr]')) {
+      const k = el.dataset.fr, lab = B.querySelector(`[data-frv="${k}"]`), fmt = k === 'trim' || k === 'launch' ? vTxt : k === 'hold' ? v => fr1(v) + ' s' : v => fr1(v) + ' m';
+      el.oninput = () => { if (lab) lab.textContent = fmt(+el.value); };
+      el.onchange = () => { const v = +el.value; if (gare) { fKeep(); setSite(k.split('.'), v); } else zSet(z, k, v); };
+    }
+    for (const el of B.querySelectorAll('[data-frev]')) el.onclick = () => { const k = el.dataset.frev; fKeep(); if (gare) siteChange(o => delSite(o, k.split('.'))); else zSet(z, k, undefined); };
+    for (const el of B.querySelectorAll('[data-fb]')) el.onclick = () => { const k = el.dataset.fb, v = el.dataset.v; if (k === 'cw') cwSet(z.id, v); else zSet(z, k, v === 'true'); };
+    const rv = $('bFRev'); if (rv) rv.onclick = () => { fKeep(); siteChange(o => { if (gare) { delete o.stopBack; delete o.plat; } else { delSite(o, ['zones', z.id]); delSite(o, ['catwalks', 'side', z.id]); } }); };
+    const ba = $('bFArea'); if (ba) ba.onclick = () => { X.setSel({ t: 'area' }); X.openSel(); };
+    const bd = $('bFDepth'); if (bd) bd.onclick = () => { X.setSel({ t: 'depth' }); X.openSel(); };
+  }
+  function fShow(id) { const z = fZone(id); if (!z) return; const m = z.pts[Math.floor(z.pts.length / 2)]; X.setSel({ t: 'freins', id }); X.focus(m[0], m[1]); panel(); X.openSel(); }
+  T2ZEditeur.section({ id: 'freins', titre: 'Freins et gare', avant: 'secLook', box: 'freinsBox',
+    hitBas(p, tol, x) { X = x; const F = FE(); if (!F) return; const w = Math.max(tol, 1.2); // priorité la plus basse : après les poignées, barrières, salle, zone d'attente
+      for (const z of F.zones) if (nearL(z.pts, p, w)) return { t: 'freins', id: z.id, m: 'z', p };
+      if (nearL(F.gare.pts, p, w) || (F.gare.poly && pip(F.gare.poly, p))) return { t: 'freins', id: 'St', m: 'g', p }; },
+    drag(p, x) { X = x; const s = fSel(); if (!fpan) { fpan = s && s.p ? s.p : p; E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = E('cam'); c.x -= p[0] - fpan[0]; c.z -= p[1] - fpan[1]; }, // glisser sur une zone : déplace la carte
+    end(d, x) { X = x; fpan = null; },
+    tap(d, x) { X = x; fpan = null; },
+    draw(P, oc, x) { X = x; const F = FE(); if (!F) return; const s = fSel(), sc = E('cam').s;
+      const line = (L, col, a, w, dash) => { const Q = L.map(q => P(q[0], q[1])); oc.lineCap = 'butt'; oc.setLineDash(dash || []); oc.strokeStyle = col; oc.globalAlpha = a; oc.lineWidth = w; oc.beginPath(); Q.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); oc.globalAlpha = 1; oc.setLineDash([]); return Q; };
+      const tag = (q, t, col) => { oc.font = '600 11px system-ui'; oc.lineWidth = 3; oc.strokeStyle = '#0b1120'; oc.strokeText(t, q[0] + 8, q[1] - 6); oc.fillStyle = col; oc.fillText(t, q[0] + 8, q[1] - 6); };
+      const W0 = Math.max(3, 1.1 * sc);
+      for (const z of F.zones.concat([F.gare])) { const on = s && s.id === z.id;
+        if (z === F.gare && z.poly && on) line(z.poly.concat([z.poly[0]]), '#f2c14e', .8, 1.5, [6, 4]);
+        const Q = line(z.pts, on ? '#f2c14e' : '#d08a3a', on ? .75 : .45, W0 * (on ? 1 : .8)); if (on) line(z.pts, '#fff', 1, W0 * .25);
+        if (sc > 2.2 || on) tag(Q[Math.floor(Q.length / 2)], z.name, on ? '#f2c14e' : '#e0a060'); } },
+    selHTML(x) { X = x; const s = fSel(), z = s && fZone(s.id); return !z ? '<span class="err">Zone introuvable.</span>' : s.id === 'St' ? gareHTML(z) : zoneHTML(z); },
+    selBind(x) { X = x; fBind(); },
+    panel(x) { X = x; fz = null; fpan = null; const B = $('freinsBox'); if (!B) return; const F = FE();
+      if (fkeep && !X.getSel()) { const k = fkeep; fkeep = null; if (k.sel && fZone(k.sel.id)) { X.setSel(k.sel); if (k.open) X.openSel(); } } fkeep = null;
+      if (!F) { B.innerHTML = '<p class="note">Aucune zone de freinage sur cette attraction.</p>'; return; }
+      const s = fSel(), mods = id => !!pth(GM().site || {}, ['zones', id]) || pth(GM().site || {}, ['catwalks', 'side', id]) !== undefined;
+      B.innerHTML = `<p class="note">Cliquer une zone de freinage ou la gare sur la carte (contour orange) : ses réglages s'ouvrent dans une fenêtre. Toutes les zones de freinage ont les mêmes réglages.</p><div class="row">`
+        + F.zones.concat([F.gare]).map(z => `<button data-fsel="${z.id}"${s && s.id === z.id ? ' class="go"' : ''}>${esc(z.name)}${z.id !== 'St' && mods(z.id) || z.id === 'St' && GM().site && (GM().site.stopBack !== undefined || GM().site.plat) ? ' *' : ''}</button>`).join('') + '</div>';
+      for (const el of B.querySelectorAll('[data-fsel]')) el.onclick = () => fShow(el.dataset.fsel); },
+    ed(x) { X = x; return { freins: { info: () => (fz = null, FE()), show: id => fShow(id), cur: (id, k) => zCur(fZone(id), k), orig: (id, k) => zOrig(fZone(id), k) } }; } });
   // ── Hauteurs du circuit (GAME.profile, osmrides#53 lot 2) : graphique s / hauteur, points déplaçables, repères du circuit ; le moteur (engine/voies/trace.js, PROF) applique ──
   let pf = null, psel = -1, pdrag = null;
   const fr1 = v => String(Math.round(v * 10) / 10).replace('.', ','), PL = () => S.PROF, pEd = () => Array.isArray(GM().profile), pts = () => (GM().profile || []).map(q => q.slice());
