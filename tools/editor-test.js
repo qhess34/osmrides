@@ -644,6 +644,57 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       ok(!errors.length, 'aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
       console.log(id + ':\n  ' + out.join('\n  '));
     }
+    // ── étiquettes de la carte (engine/noyau/etiquettes.js, GAME.labels) : noms OSM masqués par défaut ; clic sur l'étiquette = fenêtre modale (texte, afficher / masquer, Origine),
+    //    glisser = replacer ; enregistré dans GAME.labels, relu et appliqué dans le jeu (file://) ; schéma : clé et champs refusés
+    for (const id of SITES) {
+      const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
+      const had = fs.existsSync(gp(id)) ? fs.readFileSync(gp(id), 'utf8') : null; if (had != null) fs.unlinkSync(gp(id));
+      try {
+        await startServer();
+        const pn = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+        pn.on('pageerror', e => errors.push('étiquettes: ' + String(e.message || e)));
+        await pn.goto(BASE + '/editor/?site=' + id);
+        await pn.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(700);
+        const L0 = await ed(pn, `ED.etiq.list()`), osm = L0.filter(e => e.src === 'osm');
+        ok(L0.length > 0 && osm.every(e => e.hide) && L0.every(e => !e.mod) && /^osm:[wrn]\d+$/.test((osm[0] || { k: 'osm:w1' }).k), `étiquettes ${id} : ${osm.length} nom(s) OSM masqués par défaut, ${L0.length - osm.length} d'origine (SITE.labels), aucune réglée`);
+        const e0 = L0.find(e => e.src === 'osm') || L0[0], k = e0.k;
+        await ed(pn, `ED.E('cam').s=4;0`); await ed(pn, `ED.E('cam').x=${e0.x};0`); await ed(pn, `ED.E('cam').z=${e0.z};0`); await sleep(300);
+        const at = async () => { const q = await ed(pn, `ED.toScr(${(await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}')`)).x},${(await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}')`)).z})`); return [q[0], q[1] - 4]; };
+        let q = await at(); await pn.mouse.click(q[0], q[1]); await sleep(200); // clic sur l'étiquette : fenêtre modale
+        ok(await ed(pn, `ED.modal()`) && await pn.isVisible('#mSel #eHide') && !(await pn.$('#mSel input[type=number]')) && (await pn.textContent('#mSel #eHide')) === (e0.hide ? 'Afficher' : 'Masquer'), `étiquettes ${id} : clic sur l'étiquette « ${e0.t} » = fenêtre modale (texte libre, afficher / masquer, aucune valeur chiffrée)`);
+        await pn.click('#mSel #eHide'); await sleep(150);
+        ok(await ed(pn, `ED.draft().labels&&ED.draft().labels['${k}']&&ED.draft().labels['${k}'].hide`) === !e0.hide, `étiquettes ${id} : afficher / masquer écrit dans GAME.labels`);
+        await pn.fill('#mSel #eText', 'Nom édité'); await pn.dispatchEvent('#mSel #eText', 'change'); await sleep(150);
+        ok(await ed(pn, `ED.draft().labels['${k}'].t`) === 'Nom édité' && (await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}').t`)) === 'Nom édité', `étiquettes ${id} : texte libre appliqué à chaud`);
+        await pn.keyboard.press('Escape'); await sleep(100);
+        q = await at(); await drag(pn, q, [q[0] + 40, q[1] + 30]); // glisser = replacer
+        const ml = await ed(pn, `ED.draft().labels['${k}']`), dx = ml && ml.x - e0.x, dz = ml && ml.z - e0.z;
+        ok(ml && Math.abs(dx - 10) < 1.5 && Math.abs(dz - 7.5) < 1.5 && !(await ed(pn, `ED.modal()`)), `étiquettes ${id} : étiquette glissée de (${dx && dx.toFixed(1)}, ${dz && dz.toFixed(1)}) m sur la carte (échelle 4), sans fenêtre`);
+        await pn.click('#bDiff'); await pn.waitForSelector('#diff .a', { timeout: 30000 }); await pn.click('#bSave'); await pn.waitForFunction(() => window.ED.saved >= 1, null, { timeout: 30000 });
+        const sv = S.parse(fs.readFileSync(gp(id), 'utf8'));
+        ok(sv.labels && sv.labels[k] && sv.labels[k].t === 'Nom édité' && typeof sv.labels[k].x === 'number' && sv.labels[k].hide === !e0.hide, `étiquettes ${id} : game.js écrit (labels.${k})`);
+        const bad = await ed(pn, `Promise.all([{'zz':{t:'x'}},{c1:{t:'x'}},{'osm:w1':{t:'<b>'}},{'osm:w1':{x:1}},{'osm:w1':{hide:'oui'}},{'osm:w1':{q:1}}].map(l=>fetch('/api/diff/parc/asterix/${id}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:{labels:l}})}).then(r=>r.json()).then(j=>j.ok===false&&j.errors.length>=1))).then(a=>a.every(Boolean))`);
+        ok(bad === true, 'étiquettes : clé inconnue, étiquette propre sans position, texte HTML, x sans z, hide non booléen, champ inconnu refusés');
+        await pn.close(); await stopServer();
+        const jg = await browser.newPage({ viewport: { width: 1100, height: 760 } });
+        jg.on('pageerror', e => errors.push('étiquettes jeu: ' + String(e.message || e)));
+        await jg.goto('file://' + ROOT + '/jeu.html?type=parc&lieu=asterix&el=' + id + '&mode=sandbox' + MOT);
+        await jg.waitForFunction(() => typeof etiquettes === 'function', null, { timeout: 30000 });
+        const ge = await jg.evaluate(`(()=>{const e=etiquettes().find(q=>q.k==='${k}');return e&&{t:e.t,hide:e.hide,mod:e.mod,x:e.x};})()`);
+        ok(ge && ge.t === 'Nom édité' && ge.hide === !e0.hide && ge.mod && Math.abs(ge.x - sv.labels[k].x) < .01, `étiquettes ${id} : game.js relu et appliqué dans le jeu (file://)`);
+        await jg.close();
+        await startServer();
+        const pr = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+        pr.on('pageerror', e => errors.push('étiquettes retour: ' + String(e.message || e)));
+        await pr.goto(BASE + '/editor/?site=' + id);
+        await pr.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(700);
+        await pr.click(`#etiqBox [data-etiq="${k}"]`); await sleep(200); await pr.click('#mSel #eRev'); await sleep(150);
+        ok(!(await ed(pr, `ED.draft().labels`)) && (await ed(pr, `ED.etiq.list().find(e=>e.k==='${k}').mod`)) === false, `étiquettes ${id} : « Origine » retire la clé de GAME.labels`);
+        await pr.close();
+      } finally { await stopServer(); if (had != null) fs.writeFileSync(gp(id), had); else try { fs.unlinkSync(gp(id)); } catch (e) { } }
+      ok(!errors.length, 'étiquettes : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
+      console.log(id + ' (étiquettes) :\n  ' + out.join('\n  '));
+    }
     // ── rails mobiles (osmrides#64) : GAME.site.yard.rails, positions réglées sur la carte ; champs chiffrés du pont (0.6.0) retirés, tolérés à la lecture ──
     for (const id of ONLY ? [] : ['oziris', 'hourra', 'zeus']) {
       const out = [], errors = [];
