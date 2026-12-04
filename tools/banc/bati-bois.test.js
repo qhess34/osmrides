@@ -6,11 +6,14 @@ require('./lib.js').essai('bati-bois', async ({ ouvrir, ok }) => {
     const a = g('w120'), c = g('w121'), o = { a: { rc: a.rc, r: a.r, fl: a.fl || null, fade: !!a.fade }, c: { rc: c.rc, r: c.r, fl: c.fl || null, fade: !!c.fade } };
     const px = (x, z, sc) => { cam.x = x; cam.z = z; cam.s = sc || 8; for (let i = 0; i < 40; i++) render(1 / 30); const d = ctx.getImageData(Math.round(DPR * VW / 2), Math.round(DPR * VH / 2), 1, 1).data; return [d[0], d[1], d[2]]; };
     G.roofOff = false; roofA = 1; o.toitFerme = px(-54, 149); o.bandeA = px(-54, 145.5, 7); o.bandeB = px(-54, 146.5); o.bandeC = px(-54, 147.5); o.bd = !!a.bd && a.bd.cols; o.bdC = !!c.bd;
+    const gr = g('w122'); o.gare = { st: !!gr.st, pans: gr.rf && gr.rf.pans.length, cols: gr.bd && gr.bd.cols.length, toile: !!gr.toile, rc: gr.rc };
+    const dir = gr.bd.d, ps = t => { const e = [-dir[1], dir[0]]; return px(gr.bd.c[0] + e[0] * t, gr.bd.c[1] + e[1] * t, 3); }; o.gA = ps(-gr.bd.hw + .5); o.gB = ps(-gr.bd.hw + 1.5); o.gC = ps(-gr.bd.hw + 2.5);
     G.roofOff = true; o.toitEffaceA = px(-54, 149); o.toitEffaceC = px(-38, 149); o.herbe = px(-30, 160); return o; });
   const vert = p => p[1] > p[0] + 8 && p[1] > p[2] + 8; // dominante verte = gazon
   ok('toit bois plat : teinte matOf(wood) #7a6248 (w121 ; w120 a roof:colour), rang = level 1', r.c.rc === '#7a6248' && r.a.r === 1, r);
   ok('toit fermé : pas de vert', !vert(r.toitFerme), r.toitFerme);
   ok('roof:colour=white;red : bandes alternées blanc / rouge / blanc ; couleur unique ou absente : pas de bandes', r.bd && r.bd.length === 2 && r.bandeA[1] > 180 && r.bandeB[1] < 130 && r.bandeB[0] > 150 && r.bandeC[1] > 180 && !r.bdC, r);
+  ok('toit de gare (building=roof, gabled, fabric, white;red) : pans lus, bandes blanc / rouge parallèles au faîtage, toile sans texture, roof:colour multiple lu par colsOf', r.gare.st && r.gare.pans > 0 && r.gare.cols === 2 && r.gare.toile && r.gA[1] > r.gB[1] + 40 && r.gC[1] > r.gB[1] + 40, r.gare);
   ok('bâtiment effaçable : sol béton sourd ESTIMÉ ; toit effacé : pas d\'herbe dans l\'emprise', r.a.fade && r.a.fl === '#8b8c88' && !vert(r.toitEffaceA), r);
   ok('contrôle : l\'herbe du terrain est bien verte', vert(r.herbe), r.herbe);
   ok('bâtiment non effaçable : pas de sol (son toit ne s\'efface jamais)', !r.c.fade && r.c.fl === null && !vert(r.toitEffaceC), r);

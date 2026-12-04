@@ -105,7 +105,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     else if(k==='barrier=hedge'||k==='natural=tree_row')LY.hedge.push(p);
     else if(k==='man_made=tunnel'){if(!tunnelP){tunnelP=1;tunnelC=cen(f.p);}} // polygone man_made=tunnel : seulement l'étiquette (le premier) ; couverture le long de la voie (TPOLY, drawTunnel, issue #42)
     else if(k.startsWith('building'))addBld(f.p,{r:lvOf(f), // rf, rc : forme et couleur du toit lues dans OSM (f.t, issue #68) ; mh : min_height (sans effet en vue aérienne)
-      col:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rcs:colsOf(tagOf(f,'roof:colour')),rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),fc:matOf(tagOf(f,'floor:material'))||matOf(tagOf(f,'surface')),mh:numOf(f,'min_height'),ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
+      col:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rcs:colsOf(tagOf(f,'roof:colour')),toile:/^(fabric|canvas|textile)$/.test(String(tagOf(f,'roof:material')||'').split(';')[0].trim().toLowerCase()),rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),fc:matOf(tagOf(f,'floor:material'))||matOf(tagOf(f,'surface')),mh:numOf(f,'min_height'),ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
     else autre(k,f,p,c);
   });
   for(const p of cheminsSite()){{const cs=cutStairs(p);addFoot(cs.map(q=>mkPath(q)),cs);}stroll(p);}          // allées ajoutées par la configuration
@@ -605,9 +605,9 @@ function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
   ctx.globalAlpha=bldA(b);ctx.fillStyle=(b.st?LK.roof||b.rc||SITE.stationRoofCol:b.rc)||b.col; // toit : OSM roof:colour (b.rc) ; gare : GAME.look.roof > OSM roof:colour > SITE.stationRoofCol (issue #46)
   ctx.fill(b.p);
   ctx.save();ctx.clip(b.p);
-  if(b.bd){const z=b.bd,e=[-z.d[1],z.d[0]],W=ROOF_BANDE,al=ctx.globalAlpha;for(let k=0,t=-z.hw;t<z.hw;t+=W,k++){ctx.fillStyle=z.cols[k%z.cols.length];ctx.globalAlpha=al;ctx.beginPath();
+  if(b.bd&&!(b.st&&LK.roof)){const z=b.bd,e=[-z.d[1],z.d[0]],W=ROOF_BANDE,al=ctx.globalAlpha;for(let k=0,t=-z.hw;t<z.hw;t+=W,k++){ctx.fillStyle=z.cols[k%z.cols.length];ctx.globalAlpha=al;ctx.beginPath();
     for(const[u,v]of[[-1,t],[1,t],[1,t+W],[-1,t+W]])ctx.lineTo(z.c[0]+z.d[0]*z.hl*u*1.01+e[0]*v,z.c[1]+z.d[1]*z.hl*u*1.01+e[1]*v);ctx.fill();}}
-  if(s>4){ctx.fillStyle=TEX.rows;ctx.globalAlpha*=.35;ctx.fill(b.p);ctx.globalAlpha=bldA(b);}
+  if(s>4&&!b.toile){ctx.fillStyle=TEX.rows;ctx.globalAlpha*=.35;ctx.fill(b.p);ctx.globalAlpha=bldA(b);}
   if(b.rf&&b.rf.pans.length)drawPans(b.rf,bldA(b)); // toit à pans lu dans OSM (roof:shape) : prime sur le dessin SITE.draw.stationRoof
   else if(b.st&&!b.rf&&SITE.draw&&SITE.draw.stationRoof)SITE.draw.stationRoof(ctx,b,API); // ancien dessin de jeu, seulement si OSM ne donne aucune forme
   else{ctx.lineWidth=3.4;ctx.strokeStyle='rgba(255,255,255,.2)';ctx.stroke(b.lit);ctx.strokeStyle='rgba(0,0,0,.24)';ctx.stroke(b.dark);}
