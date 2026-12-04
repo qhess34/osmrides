@@ -64,9 +64,7 @@ return {
   animal:{sol:'#9a9e78',r:6,draw:(c,o)=>{c.lineCap='round';c.strokeStyle='#6b5a42';c.lineWidth=.12;c.strokeRect(-o.hw*.94,-o.hh*.94,o.hw*1.88,o.hh*1.88);
     c.setLineDash([.01,3]);c.lineWidth=.45;c.strokeRect(-o.hw*.94,-o.hh*.94,o.hw*1.88,o.hh*1.88);c.setLineDash([]);}}, // enclos : clôture et poteaux, rien d'inventé à l'intérieur
   amusement_ride:{sol:'#a39f92',r:6,draw:(c,o)=>{const r=o.r*.85,N=6;c.lineWidth=.12;c.setLineDash([.4,.5]);dsk(c,0,0,r,null,RIM);c.setLineDash([]);c.lineWidth=Math.max(.2,r*.04);
-    for(let i=0;i<N;i++){const a=i*6.283/N+.3;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*r,Math.sin(a)*r);c.strokeStyle=ST;c.stroke();boite(c,Math.cos(a)*r,Math.sin(a)*r,Math.min(1.4,r*.2),Math.min(1.4,r*.2),PAL[i%PAL.length],DK,a);}dsk(c,0,0,r*.12,DK);}},
-  roller_coaster:{sol:'#a39f92',r:8,draw:(c,o)=>{const tr=()=>{c.beginPath();c.ellipse(0,0,o.hw*.72,o.hh*.68,0,0,7);c.stroke();};c.lineCap='butt';
-    c.strokeStyle='#5a4a38';c.lineWidth=Math.min(1.1,o.r*.12);tr();c.strokeStyle=ST;c.lineWidth=Math.min(.85,o.r*.1);tr();c.strokeStyle='#a39f92';c.lineWidth=Math.min(.5,o.r*.06);tr();boite(c,o.hw*.72,0,1.5,Math.min(5,o.hh*.4),'#8f8c82',RIM);}} // voie en boucle (deux rails sur lit de traverses) et gare
+    for(let i=0;i<N;i++){const a=i*6.283/N+.3;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*r,Math.sin(a)*r);c.strokeStyle=ST;c.stroke();boite(c,Math.cos(a)*r,Math.sin(a)*r,Math.min(1.4,r*.2),Math.min(1.4,r*.2),PAL[i%PAL.length],DK,a);}dsk(c,0,0,r*.12,DK);}}
 };})();
 // rectangle orienté d'aire minimale de la polygonale P : {cx, cz, ang, hw, hh} (hw >= hh : l'axe x local suit le grand côté)
 function attRect(P){let b=null;

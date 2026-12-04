@@ -21,11 +21,10 @@ const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],aire:[],sol:[],tra
 const SOL_LAND={commercial:'#b3ad9f',retail:'#b3ad9f',residential:'#aaa699',industrial:'#9d9c96',farmland:'#b4ad86',orchard:'#8f9a6a',vineyard:'#8f9a6a',cemetery:'#8d9879',recreation_ground:'#7f9468',village_green:'#7f9468',brownfield:'#9a8e78'},
   SOL_LEIS={park:'#7f9468',garden:'#7f9468',common:'#7f9468',pitch:'#9c9a82',sports_centre:'#9c9a82',track:'#9c9a82',playground:'#a89c82',swimming_pool:'#6f8c98'},SOL_GRAND=150000; // m² : au-delà, contour seul
 const aireM2=P=>{let a=0;for(let i=0;i<P.length;i++){const q=P[i],r=P[(i+1)%P.length];a+=q[0]*r[1]-r[0]*q[1];}return Math.abs(a)/2;};
-// attraction=* (propriétaire 04/12, types-osm.js) : polygone fermé de type connu, ou nœud (disque de rayon T.r, ESTIMÉ ; type inconnu : 2 m), rangé dans LY.aire (mêmes passes, même rang) avec
+// attraction=* (propriétaire 04/12, types-osm.js) : polygone fermé de type connu (nœud : rien dessiné, la donnée reste ; roller_coaster : le circuit est dessiné par la voie, emprise à liseré), rangé dans LY.aire (mêmes passes, même rang) avec
 // p.att = {T, g (rectangle orienté), o (paramètres : height OSM)} ; ombre d'un mât seulement avec height OSM. Rend faux pour une emprise de type inconnu (liseré d'avant) ou une ligne.
-function attDessin(f,p,val,c){const T=attType(val),node=f.p.length===1;if(!node&&!(c&&T))return false;
-  let P=f.p,q=p;if(node){const r=T?T.r:2;P=[];for(let i=0;i<=24;i++)P.push([f.p[0][0]+Math.cos(i*Math.PI/12)*r,f.p[0][1]+Math.sin(i*Math.PI/12)*r]);q=mkPath(P,true);q.rk=p.rk;q.pts=P;q.cl=true;}
-  q.ed=1;q.sc=T?T.sol:'#a9a596';const g=attRect(P);
+function attDessin(f,p,val,c){const T=attType(val),node=f.p.length===1;if(node)return true;if(!(c&&T))return false;
+  const P=f.p,q=p;q.ed=1;q.sc=T.sol;const g=attRect(P);
   if(T&&g){const h=numOf(f,'height');q.att={T,g,o:{hw:g.hw,hh:g.hh,r:Math.min(g.hw,g.hh),h}};if(T.ombre&&h>0)LY.attO.push({x:g.cx,z:g.cz,h,r:Math.min(g.hw,g.hh)});}
   LY.aire.push(q);return true;}
 function autre(k,f,p,c){const v=k.split('=')[0],val=k.slice(v.length+1);
