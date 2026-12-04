@@ -50,6 +50,7 @@
      montee       la zone de bloc B1 est en montée (bosse de 3 m : ralentissement libre du train sous les mâchoires) ; implique freins
      decors       décors images GAME.decors (SVG en data: : ellipse opaque dans un cadre transparent, 10 x 5 m) : d1 au sol loin de la voie (haut 0), d2 sur le lift
                   (haut 6, rang 0, tourné de 30°), d3 sur le lift (haut 1, rang 1)
+     decorsBat    (avec decors implicite) décors images posés sur cinq bâtiments building=yes de 2 m (x 10 m d'écart, z -70) : e1 rang 1 (au-dessus), e2 haut 5 (au-dessus à rang égal), e3 haut 0 (dessous), e4 haut 2 (égal : dessous, ordre d'avant), e5 rang 1 sur un bâtiment layer 2 (dessous)
      wagons       nombre de wagons par train (défaut 4), trains : nombre de trains (défaut 2)
      jeu          objet écrit en `const GAME` dans site.js (données de l'éditeur : GAME.site.trains…), absent = aucun GAME ; fusionné avec decors */
 const R = 6, PAS = 2;
@@ -171,6 +172,7 @@ function construire(opt) {
     OSM.stairs = (OSM.stairs || []).concat([{ p: [[-58, 102], [-50, 108]], up: 1, cv: 1, w: 1, id: 'w111', v: 1, t: { surface: 'asphalt', level: '1' } }, { p: [[-40, 104], [-30, 108]], up: 1, w: 1, id: 'w115', v: 1 }]);
     R('w115', 'highway=steps', 0, [[-40, 104], [-30, 108]], { highway: 'steps' });
   }
+  if (o.decorsBat) for (let i = 0; i < 5; i++) OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(-64 + 14 * i, -73, -56 + 14 * i, -67), id: 'w' + (90 + i), v: 1, t: Object.assign({ building: 'yes', height: '2' }, i === 4 ? { layer: '2' } : {}) }); // bâtiments sous les décors e1 à e5 (decorsBat)
   if (o.batTunnel) OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(-80, -80, 80, 80), id: 'w60', v: 1, t: { building: 'yes' } }); // bâtiment qui couvre tout le mini-site
   if (o.rocherTunnel) OSM.feats.push({ k: 'natural=rock', n: null, c: 1, p: rect(-80, -80, 80, 80), id: 'r61', v: 1, t: { natural: 'rock' } }); // rocher (relation) qui couvre tout le mini-site
   if (o.niveauCircuit) OSM.levels = [[0, 1e5, o.niveauCircuit]]; // tout le circuit au niveau OSM donné (rang de tri)
@@ -219,13 +221,13 @@ function construire(opt) {
 
 // Décors images du banc (option decors) : une ellipse opaque dans un cadre transparent (silhouette vérifiable : coins transparents), en data: (aucun fichier, pas de canevas « sali »)
 const SVG_BANC = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><ellipse cx="100" cy="50" rx="96" ry="46" fill="#8f897d"/></svg>';
-const decorsBanc = () => { const src = 'data:image/svg+xml;base64,' + Buffer.from(SVG_BANC).toString('base64');
-  return [{ id: 'd1', src, x: -30, z: -20, w: 10, angle: 0, haut: 0 }, { id: 'd2', src, x: 20, z: 32, w: 10, h: 5, angle: 30, haut: 6 }, { id: 'd3', src, x: 12, z: 32, w: 10, h: 5, angle: 0, haut: 1, rang: 1 }]; };
+const decorsBanc = o => { const src = 'data:image/svg+xml;base64,' + Buffer.from(SVG_BANC).toString('base64');
+  return [{ id: 'd1', src, x: -30, z: -20, w: 10, angle: 0, haut: 0 }, { id: 'd2', src, x: 20, z: 32, w: 10, h: 5, angle: 30, haut: 6 }, { id: 'd3', src, x: 12, z: 32, w: 10, h: 5, angle: 0, haut: 1, rang: 1 }].concat(o && o.decorsBat ? [['e1', 0, 1], ['e2', 5, 0], ['e3', 0, 0], ['e4', 2, 0], ['e5', 0, 1]].map(([id, haut, rang], i) => ({ id, src, x: -60 + 14 * i, z: -70, w: 8, h: 4, angle: 0, haut, rang })) : []); };
 // Source du fichier site.js : `const OSM`, puis `const SITE` (le moteur lit ces deux constantes, comme les fichiers .data.js et .js d'un jeu)
 function source(opt) {
   const { OSM, site } = construire(opt);
   const j = JSON.stringify(site).replace('"POLY"', 'OSM.polys.station').replace('"LABELS"', opt && opt.siteLabels ? JSON.stringify(opt.siteLabels) : '()=>[]');
-  const jeu = Object.assign({}, opt && opt.jeu, opt && opt.decors ? { decors: decorsBanc() } : {}), g = Object.keys(jeu).length ? `const GAME=${JSON.stringify(jeu)};\n` : '';
+  const jeu = Object.assign({}, opt && opt.jeu, opt && (opt.decors || opt.decorsBat) ? { decors: decorsBanc(opt) } : {}), g = Object.keys(jeu).length ? `const GAME=${JSON.stringify(jeu)};\n` : '';
   return `'use strict';\nconst OSM=${JSON.stringify(OSM)};\nconst SITE=${j};\n` + g;
 }
 function ecrire(dossier, opt) {
