@@ -39,7 +39,7 @@ services:
       - type: bind
         source: ./lieux
         target: /depot/lieux
-      - type: bind           # fiches d'import tools/specs/<el>.json (nouvelle attraction depuis OSM, écran « Jeu »)
+      - type: bind           # fiches d'import tools/specs/<el>.json (fiche d'import, nouvelle attraction depuis OSM : écran « Jeu »)
         source: ./tools/specs
         target: /depot/tools/specs
         bind:
@@ -47,11 +47,6 @@ services:
       - type: bind           # décors images (GAME.decors) copiés par l'éditeur
         source: ./img/decors
         target: /depot/img/decors
-        bind:
-          create_host_path: true
-      - type: bind           # fiches d'import (tools/specs/<el>.json) écrites par « Fiche d'import depuis OSM »
-        source: ./tools/specs
-        target: /depot/tools/specs
         bind:
           create_host_path: true
     ports:
