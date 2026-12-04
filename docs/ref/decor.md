@@ -86,6 +86,13 @@ Cause du défaut : le sol d'un bâtiment n'existait que sous une voie de train h
 - Visible seulement quand le toit s'efface : transparence `1 - bldA` (le bâtiment qui abrite un chemin devient effaçable, `b.yd`, comme une remise) ou `1 - stH` pour un escalier couvert (même facteur que les marches). Rien sous la gare (`stationPoly`) ni sur la file (leur sol propre), rien hors bâtiment.
 - Données : l'import de l'éditeur (`editor/import-osm.js`) porte `t` (`surface`, `layer`, `level`) sur chaque entrée de `OSM.stairs` ; un jeu importé avant doit être réimporté (sans `t` : béton, rang 0). Le way 1353118268 n'est dans `zeus.data.js` qu'après réimport. Micro-test `sol-batiment`.
 
+## Bâtiment dont le toit s'efface : sol, couleurs multiples (propriétaire 04/12, Goudurix way 1585388393)
+
+Cause : ce bâtiment (`level=1`, `roof:shape=flat`, `roof:material=wood`) recouvre la file ou un quai : abri, `b.fade`, son toit s'efface au zoom fort (`roofA`), et sous un abri sans voie hors circuit il n'y avait aucun sol : l'herbe du terrain apparaissait. Le toit (bois `matOf`, rang = `level`) était bien dessiné ; `level` ne fait que l'ordre vertical.
+- Règle (`addBld`, `decor.js`) : tout bâtiment OSM dont le toit s'efface (`fade`, hors gare, hors `building=roof`, hors chemin couvert `cvb` : `SOLB`) a un sol `b.fl` dessiné par `drawFloors`, comme les remises : `floor:material`, sinon `surface`, sinon béton `#8b8c88` ESTIMÉ. Pas de plancher bois ni de terre battue (règle la plus simple : une seule). Un bâtiment qui ne s'efface jamais n'a pas de sol (toit opaque).
+- `roof:colour` multiple (`white;red`, `colsOf`, `carte.js`) : toit à bandes alternées de ces couleurs dans l'ordre, parallèles au faîtage ou au grand axe (`ROOF_BANDE` = 1 m ESTIMÉ) ; une seule couleur : inchangé. Seul `roof:colour` colore un toit (`building:colour` / `colour` : murs, non lus ici).
+- Micro-test `bati-bois` (option `batBois`).
+
 ## Toits lus dans OSM
 
 Toit d'un bâtiment OSM : `roofGeom` (`engine/noyau/carte.js`, calculé une fois à la construction du calque : pans, arêtes) et `drawPans` (`decor.js`, pans éclairés selon leur normale et leur pente, lumière du nord-ouest ; faîtage, arêtiers et ruptures de pente en trait clair). Géométrie sur le rectangle d'emprise minimal du polygone, dessin découpé par le polygone. Clé absente : repli ci-dessous ; ce qui est ESTIMÉ ne sert qu'à l'ombrage.

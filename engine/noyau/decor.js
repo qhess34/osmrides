@@ -65,8 +65,9 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     const near=q=>q&&Math.hypot(m[0]-q[0],m[1]-q[1])<q[2];
     const b=Object.assign({p:mkPath(pts,true),pts,m,lit,dark,st:near(SITE.stationAt),h:7,canopy:false,fade:(SITE.fade||[]).some(near),cvb:COV.some(P=>P.some(q=>pin(pts,q[0],q[1]))),yd:!near(SITE.stationAt)&&vrai('couvreVoie',pts)},o); // yd : remise au-dessus d'une voie de garage (toit effaçable comme la gare, bldA) // cvb : couvre un chemin couvert, effacé seulement par « Masquer la gare »
     if(!b.cvb&&(b.canopy||SHP.some(q=>pin(pts,q[0],q[1]))))b.fade=b.ab=true; // abri (issue #15) : auvent OSM building=roof, ou bâtiment au-dessus de la file ou du quai : s'efface comme les toits SITE.fade
-    if(!b.st&&!b.canopy&&hasOffLine(pts)){b.fl=b.fc||FLOOR_COL;b.yd=true;} // sol intérieur sous une voie hors circuit (voir plus bas) ; le toit s'efface comme celui d'une remise de garage
+    if(!b.st&&!b.canopy){if(hasOffLine(pts)){b.fl=b.fc||FLOOR_COL;b.yd=true;}else if(b.fade&&!b.cvb)b.fl=b.fc||FLOOR_COL;} // + toit effaçable (abri) : sol aussi, jamais l'herbe dessous // sol intérieur sous une voie hors circuit (voir plus bas) ; le toit s'efface comme celui d'une remise de garage
     b.r=rangOf(b.r);b.bb=pts.reduce((a,q)=>[Math.min(a[0],q[0]),Math.max(a[1],q[0]),Math.min(a[2],q[1]),Math.max(a[3],q[1])],[1e9,-1e9,1e9,-1e9]); // rang (ordre vertical commun, rangOf) et boîte du bâtiment : un décor image de rang / hauteur supérieurs est dessiné au-dessus de son toit (drawWorld)
+    if(o&&o.rcs&&o.rcs.length>1){const g=b.rf||roofGeom(pts,{t:{'roof:shape':'flat'}});if(g)b.bd={c:g.c,d:g.d,hl:g.hl,hw:g.hw,cols:o.rcs};} // roof:colour multiple (« white;red ») : bandes alternées parallèles au faîtage (ou au grand axe)
     b.pts=pts;LY.bld.push(b);};
   // Voies hors circuit (garage, voies décoratives OSM.deco, voisines OSM.others non confondues avec le garage) : une voie dans l'emprise d'un bâtiment OSM matérialise un sol de remise (propriétaire 1/12).
   // Le noyau ne connaît pas les voies : le type donne les siennes par `voiesHorsCircuit` (listes de [x,z]) ; calculé une fois par bâtiment, rangé dans b.fl (couleur) et dessiné par drawFloors.
@@ -104,7 +105,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     else if(k==='barrier=hedge'||k==='natural=tree_row')LY.hedge.push(p);
     else if(k==='man_made=tunnel'){if(!tunnelP){tunnelP=1;tunnelC=cen(f.p);}} // polygone man_made=tunnel : seulement l'étiquette (le premier) ; couverture le long de la voie (TPOLY, drawTunnel, issue #42)
     else if(k.startsWith('building'))addBld(f.p,{r:lvOf(f), // rf, rc : forme et couleur du toit lues dans OSM (f.t, issue #68) ; mh : min_height (sans effet en vue aérienne)
-      col:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),fc:matOf(tagOf(f,'floor:material'))||matOf(tagOf(f,'surface')),mh:numOf(f,'min_height'),ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
+      col:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rcs:colsOf(tagOf(f,'roof:colour')),rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),fc:matOf(tagOf(f,'floor:material'))||matOf(tagOf(f,'surface')),mh:numOf(f,'min_height'),ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
     else autre(k,f,p,c);
   });
   for(const p of cheminsSite()){{const cs=cutStairs(p);addFoot(cs.map(q=>mkPath(q)),cs);}stroll(p);}          // allées ajoutées par la configuration
@@ -599,10 +600,13 @@ function drawStruct(o){if(o.pf)return drawPlancher(o);const st=/^(steel|metal|ir
   ctx.fillStyle=st?'#666b71':be?'#9d9a92':'#7d7b75';ctx.fill(o.p);ctx.save();ctx.clip(o.p);ctx.fillStyle=TEX.rows;ctx.globalAlpha=.22;ctx.fill(o.p);ctx.globalAlpha=1;
   ctx.strokeStyle='rgba(255,255,255,.12)';lw(.5,1);ctx.translate(-.2,-.15);ctx.stroke(o.p);ctx.restore();ctx.strokeStyle=st?'#3c4045':'#5e5b55';lw(.12,.6);ctx.stroke(o.p);}
 function drawFloors(){for(const b of LY.bld)if(b.fl){ctx.fillStyle=b.fl;ctx.fill(b.p);ctx.save();ctx.clip(b.p);ctx.globalAlpha=.2;ctx.fillStyle=TEX.rows;ctx.fill(b.p);ctx.restore();ctx.strokeStyle='rgba(45,46,44,.55)';lw(.3,.8);ctx.stroke(b.p);}} // dalle : aplat sourd, texture légère, pied de mur
+const ROOF_BANDE=1; // largeur d'une bande de toit à couleurs multiples (m) : ESTIMÉE (OSM ne donne que la liste des couleurs)
 function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
   ctx.globalAlpha=bldA(b);ctx.fillStyle=(b.st?LK.roof||b.rc||SITE.stationRoofCol:b.rc)||b.col; // toit : OSM roof:colour (b.rc) ; gare : GAME.look.roof > OSM roof:colour > SITE.stationRoofCol (issue #46)
   ctx.fill(b.p);
   ctx.save();ctx.clip(b.p);
+  if(b.bd){const z=b.bd,e=[-z.d[1],z.d[0]],W=ROOF_BANDE,al=ctx.globalAlpha;for(let k=0,t=-z.hw;t<z.hw;t+=W,k++){ctx.fillStyle=z.cols[k%z.cols.length];ctx.globalAlpha=al;ctx.beginPath();
+    for(const[u,v]of[[-1,t],[1,t],[1,t+W],[-1,t+W]])ctx.lineTo(z.c[0]+z.d[0]*z.hl*u*1.01+e[0]*v,z.c[1]+z.d[1]*z.hl*u*1.01+e[1]*v);ctx.fill();}}
   if(s>4){ctx.fillStyle=TEX.rows;ctx.globalAlpha*=.35;ctx.fill(b.p);ctx.globalAlpha=bldA(b);}
   if(b.rf&&b.rf.pans.length)drawPans(b.rf,bldA(b)); // toit à pans lu dans OSM (roof:shape) : prime sur le dessin SITE.draw.stationRoof
   else if(b.st&&!b.rf&&SITE.draw&&SITE.draw.stationRoof)SITE.draw.stationRoof(ctx,b,API); // ancien dessin de jeu, seulement si OSM ne donne aucune forme
