@@ -24,6 +24,8 @@ Décor OSM (`tools/make_site.py`) : zones piétonnes (`highway=pedestrian` + `ar
 - `tunnels_ignore` de la spec : tag tunnel OSM ignoré
 - `paths` de la spec : un tronçon ou une liste de tronçons mis bout à bout.
 
+**Zoom d'effacement des toits** : les toits effaçables (gare, remises, abris, bâtiments couvrant un chemin ou une voie hors circuit) s'effacent au-delà de l'échelle `ROOF_ZOOM` = 14 px/m (`engine/noyau/decor.js`, ESTIMÉ ; 9,5 avant le 04/12, demande du propriétaire : s'effacer à un zoom plus rapproché). Une seule constante.
+
 ## Aires au sol `area:highway=*` non piétonnes, éléments de jeu (propriétaire 3/12 : « rien d'écarté, améliore l'affichage »)
 
 Règle unique. L'import (`editor/import-osm.js` `add`, `make_site.py` équivalent) ne retire plus ces objets : polygone fermé `area:highway=<valeur>` autre que piéton (`service`, `parking`…) → `f.k = 'area:highway=<valeur>'`, `f.t` avec `surface`, `layer`, `level` ; polygone fermé `playground=*` (ex. `tunnel_tube`) → `f.k = 'playground=<valeur>'`, `f.t` avec `material`, `level`, `layer` ; `building:part=*` → importé (`f.k = 'building:part=<valeur>'`, hauteur et toit en `f.t`). Catégorie de réimport : « Sol, végétation… ».
