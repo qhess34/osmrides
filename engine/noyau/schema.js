@@ -46,6 +46,24 @@
       if ('cams' in t) { const q = {}; for (const id of Object.keys(t.cams)) { const c = t.cams[id], r = {}; if ('label' in c) r.label = c.label; for (const f of ['x', 'z']) if (f in c) r[f] = S.r2(c[f]); if ('s' in c) r.s = S.r2(c.s); q[id] = r; } o.cams = q; }
       if ('jobsites' in t) { const q = {}; for (const id of Object.keys(t.jobsites).sort()) q[id] = t.jobsites[id].map(S.r2); o.jobsites = q; }
     } });
+  // GAME.labels (étiquettes de la carte, engine/noyau/etiquettes.js) : {<clé>: {t?, x?, z?, hide?}} ; clé d'une étiquette d'origine (osm:<id>, s<n>, p<n>) : chaque champ absent = valeur d'origine
+  // (nom OSM, SITE.labels) ; clé c<n> : étiquette propre au jeu, t, x et z obligatoires. Texte de 1 à 40 caractères, bornes ESTIMÉES (sûres pour le moteur).
+  S.section({ cle: 'labels',
+    validate(L, E) {
+      if (!obj(L)) { E.push('labels : objet {<clé>: {t, x, z, hide}} attendu'); return; }
+      const ks = Object.keys(L); if (ks.length > 400) E.push('labels : 400 étiquettes au plus');
+      for (const k of ks) {
+        const p = 'labels.' + k, q = L[k], base = /^(osm:[wrn][0-9]{1,12}|[sp][0-9]{1,4})$/.test(k), own = /^c[0-9]{1,4}$/.test(k);
+        if (!base && !own) { E.push(p + ' : clé refusée (osm:w123, s1, p1 ou c1)'); continue; }
+        if (!obj(q)) { E.push(p + ' : objet {t, x, z, hide} attendu'); continue; }
+        for (const f of Object.keys(q)) if (!['t', 'x', 'z', 'hide'].includes(f)) E.push(p + '.' + f + ' : clé inconnue');
+        if ('t' in q && !txt(q.t, NL.label)) E.push(p + '.t : texte de 1 à ' + NL.label + ' caractères (sans < > " \\)');
+        if ('x' in q || 'z' in q) for (const f of ['x', 'z']) if (!S.num(q[f], -NL.xz, NL.xz)) E.push(p + '.' + f + ' : en m, de -' + NL.xz + ' à ' + NL.xz + ' (x et z ensemble)');
+        if ('hide' in q && typeof q.hide !== 'boolean') E.push(p + '.hide : booléen');
+        if (own && !('t' in q && 'x' in q && 'z' in q)) E.push(p + ' : étiquette propre au jeu, t, x et z obligatoires');
+      }
+    },
+    normalize(L) { const o = {}; for (const k of Object.keys(L).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) { const q = L[k], r = {}; if ('t' in q) r.t = q.t; if ('x' in q) { r.x = S.r2(q.x); r.z = S.r2(q.z); } if ('hide' in q) r.hide = q.hide; o[k] = r; } return o; } });
   S.NL = NL;
   });
 })(typeof module !== 'undefined' && module.exports ? f => { module.exports = f; } : f => f(window.T2ZSchema));

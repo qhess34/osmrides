@@ -103,6 +103,7 @@ function construire(opt) {
     OSM.widths = [[1, A]]; }
   if (o.structureGarage != null) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(3, 10, 8, 16), id: 'w34', v: 1, t: { man_made: 'structure', material: 'steel', level: String(o.structureGarage) } });
   if (o.yardLv != null) OSM.yardLv = o.yardLv;
+  if (o.noms) o.noms.forEach(([n, r, id], i) => OSM.feats.push({ k: 'building=yes', n, c: 1, p: rect(...r), id: id || 'w' + (80 + i), v: 1, t: { building: 'yes', height: '4' } })); // objets OSM nommés (étiquettes, etiquettes.test.js)
   if (o.plateforme) for (const [id, r, lv, mat] of [['w50', [30, 20, 36, 26], '0', 'metal'], ['w51', [12, 30, 20, 34], '1', 'metal']]) OSM.feats.push({ k: 'man_made=platform', n: null, c: 1, p: rect(...r), id, v: 1, t: { man_made: 'platform', material: mat, level: lv, wall: 'no' } });
   if (o.plateforme) OSM.levels = [[66, 92, 2], [178, 195, 1]];
   if (o.structureBois) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(30, 8, 38, 14), id: 'w40', v: 1, t: { man_made: 'structure', material: 'wood', level: '0' } });
@@ -170,7 +171,7 @@ const decorsBanc = () => { const src = 'data:image/svg+xml;base64,' + Buffer.fro
 // Source du fichier site.js : `const OSM`, puis `const SITE` (le moteur lit ces deux constantes, comme les fichiers .data.js et .js d'un jeu)
 function source(opt) {
   const { OSM, site } = construire(opt);
-  const j = JSON.stringify(site).replace('"POLY"', 'OSM.polys.station').replace('"LABELS"', '()=>[]');
+  const j = JSON.stringify(site).replace('"POLY"', 'OSM.polys.station').replace('"LABELS"', opt && opt.siteLabels ? JSON.stringify(opt.siteLabels) : '()=>[]');
   const jeu = Object.assign({}, opt && opt.jeu, opt && opt.decors ? { decors: decorsBanc() } : {}), g = Object.keys(jeu).length ? `const GAME=${JSON.stringify(jeu)};\n` : '';
   return `'use strict';\nconst OSM=${JSON.stringify(OSM)};\nconst SITE=${j};\n` + g;
 }
