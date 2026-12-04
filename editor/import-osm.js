@@ -395,6 +395,8 @@
     for (const m of DECO) drop.add(m);
     const KEYS = ['building', 'building:part', 'playground', 'highway', 'natural', 'landuse', 'leisure', 'water', 'waterway', 'barrier', 'amenity', 'tourism', 'man_made', 'railway', 'attraction', 'power', 'bridge:support', 'place', 'boundary', 'wall', 'level'];
     const feats = [], others = [], others_src = [], others_lv = [];
+    const PETIT = 8; // emprise (m) sous laquelle un polygone / une ligne est importé à 0,01 m au lieu de 0,1 m (colonnes, poteaux, piliers, petits bâtiments) : seuil ESTIMÉ, un cercle de 1 m arrondi à 0,1 m devient bosselé (±10 %)
+    const xyF = ids => { const q = ids.map(i => xy(i, 2)); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const a of q) { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); z0 = Math.min(z0, a[1]); z1 = Math.max(z1, a[1]); } return Math.max(x1 - x0, z1 - z0) < PETIT ? q : ids.map(i => xy(i, 1)); };
     const area = P => fsum(P.map((q, i) => q[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * q[1])) / 2;
     const inside = (pt, P) => { let c = false, j = P.length - 1; for (let i = 0; i < P.length; i++) { if ((P[i][1] > pt[1]) !== (P[j][1] > pt[1]) && pt[0] < (P[j][0] - P[i][0]) * (pt[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; j = i; } return c; };
     const PED_AREA = ['footway', 'pedestrian', 'path', 'steps', 'living_street', 'cycleway']; // area:highway piéton ; service et autres : pas de zone piétonne
@@ -423,7 +425,7 @@
     }
     for (const [wid, w] of WAY) {
       const t = tags(w), n_ = nds(w); if (!Object.keys(t).length || !n_.length) continue;
-      const pp = n_.map(i => xy(i, 1));
+      const pp = xyF(n_);
       if (t.roller_coaster) { if (!spec.base && !track.includes(wid) && !drop.has(wid) && pp.some(inb)) { others.push(pp); others_src.push(['w' + wid, BigInt(w.v)]); others_lv.push(lvOfWay(t)); } continue; }
       if (drop.has(wid) && !(SPATHS.has(wid) && t.highway && (iscov(t) || (t.bridge != null && t.bridge !== 'no')))) continue;
       add(t, pp, n_[0] === n_[n_.length - 1], null, ['w' + wid, BigInt(w.v)]);

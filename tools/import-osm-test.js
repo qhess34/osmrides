@@ -30,6 +30,7 @@ function extrait(o) {
   node(2201, 40, 15); node(2202, 80, 15); node(2203, 80, 25); node(2204, 40, 25); way(22, [2201, 2202, 2203, 2204, 2201], { natural: 'water', layer: '-1' }); // eau
   node(2301, 50, -10); node(2302, 60, -10); node(2303, 60, -5); node(2304, 50, -5); way(23, [2301, 2302, 2303, 2304, 2301], { man_made: 'structure', material: 'steel' });
   node(2401, 90, -15, { natural: 'tree' });
+  { const c = []; for (let i = 0; i < 12; i++) { const a = Math.PI * 2 * i / 12; node(2501 + i, 70 + .535 * Math.cos(a), -5 + .535 * Math.sin(a)); c.push(2501 + i); } c.push(2501); way(24, c, { 'building:part': 'yes', height: '5' }); } // colonne ronde de 1,07 m (précision 0,01 m)
   E.push({ type: 'relation', id: 30, version: 1, members: [{ type: 'way', ref: 22, role: 'outer' }, { type: 'way', ref: 999, role: 'outer' }], tags: { type: 'multipolygon', landuse: 'grass' } });
   return { elements: E };
 }
@@ -37,6 +38,10 @@ const FICHE = JSON.stringify({ origin: [LAT, LON], bbox: [-60, 160, -40, 60], tr
 const B = I.build(extrait(), FICHE), t1 = I.text(B.res), O = B.res;
 ok(B.ok.circuit && O.cps.length > 30 && O.cps[0].includes('st0') && O.cps.some(r => r.includes('lift1')) && O.cps.some(r => r.includes('brk')), 'circuit assemblé, repères gare / lift / frein lus dans OSM (' + O.cps.length + ' points)');
 ok(O.cps[0][1] === 4n && /"cps":\[\[-?[\d.]+,4,/.test(t1), 'hauteur de la gare écrite en entier comme make_site.py');
+{ const col = O.feats.find(f => f.id === 'w24'), gr = O.feats.find(f => f.id === 'w20'), dec = (P, n) => P.every(q => q.every(v => Math.abs(v * 10 ** n - Math.round(v * 10 ** n)) < 1e-6));
+  const cx = col.p.slice(1).reduce((a, q) => a + q[0], 0) / (col.p.length - 1), cz = col.p.slice(1).reduce((a, q) => a + q[1], 0) / (col.p.length - 1), R = col.p.map(q => Math.hypot(q[0] - cx, q[1] - cz)), mR = R.reduce((a, b) => a + b) / R.length;
+  ok(dec(col.p, 2) && !dec(col.p, 1) && Math.max(...R.map(r => Math.abs(r - mR) / mR)) < .05, 'petit polygone (colonne de 1,07 m, emprise < 8 m) : 2 décimales, cercle fidèle à 5 % près');
+  ok(dec(gr.p, 1) && dec(O.feats.find(f => f.k === 'man_made=structure').p, 1), 'grand polygone (gare 35 m, structure 10 m) : 1 décimale'); }
 const bat = O.feats.find(f => f.id === 'w20'), st = O.feats.find(f => f.k === 'man_made=structure');
 ok(bat && bat.t && bat.t['roof:shape'] === 'gabled' && st.t && st.t.material === 'steel' && O.feats.find(f => f.k === 'natural=water').t.layer === '-1', 'tags transportés f.t (toit, structure, niveau)');
 ok(Array.isArray(O.levels) && O.levels.length === 1 && O.levels[0][2] === 1n && O.levels[0][0] > 0, 'OSM.levels : tronçon du circuit à layer=1 (s du moteur)');
