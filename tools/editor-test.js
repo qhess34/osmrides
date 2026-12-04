@@ -19,7 +19,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
-const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12); // --seulement=decors (ou fiche) : le seul bloc des décors images (ou de la fiche d'import)
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=decors (ou jeu, import) : le seul bloc des décors images (ou de l'écran « Jeu », du réimport OSM)
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -598,8 +598,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const rOld = await ed(pn, `fetch('/api/diff/parc/asterix/${id}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:{site:{goal:200,lap:1,dropAfter:9999,text:{storm:'x'},strike:{area:[3,1,3,1]}}}})}).then(r=>r.json()).then(j=>j.ok===true&&!/lap|dropAfter|strike|storm/.test(j.after)&&/"goal": 200/.test(j.after))`);
         ok(rOld === true, '0.7.0 : lap, dropAfter, text, strike anciens tolérés puis non réécrits');
         // horaires du lieu : écrits dans lieu.js, lus par le jeu ; borne
-        ok(/Ce réglage vaut pour/.test(await ed(pn, `document.getElementById('lieuBox').textContent`)), 'lot 1 : section Lieu : message « vaut pour tout le lieu »');
-        await pn.fill('#hOpen', '09:00'); await pn.fill('#hClose', '20:30'); await pn.dispatchEvent('#hClose', 'change'); await pn.click('#bLieuSave'); await sleep(600);
+        ok(!(await pn.$('#lieuBox')) && !(await pn.$('#bImp')) && !(await pn.$('#bFiche')), 'lot 1 : horaires, réimport et fiche d\'import hors de l\'éditeur de l\'attraction (écran « Jeu »)');
+        await ed(pn, `fetch('/api/lieu/parc/asterix',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({lieu:{hours:{open:'09:00',close:'20:30'}}})}).then(r=>r.status)`);
         const lf = path.join(ROOT, 'lieux', 'parc', 'asterix', 'lieu.js');
         ok(fs.existsSync(lf) && S.parseLieu(fs.readFileSync(lf, 'utf8')).hours.close === '20:30', 'lot 1 : lieu.js écrit (09:00 à 20:30)');
         const bl = await ed(pn, `fetch('/api/lieu/parc/asterix',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({lieu:{hours:{open:'10:00',close:'11:00'}}})}).then(r=>r.status)`);
@@ -677,7 +677,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     }
     // ── étiquettes de la carte (engine/noyau/etiquettes.js, GAME.labels) : noms OSM masqués par défaut ; clic sur l'étiquette = fenêtre modale (texte, afficher / masquer, Origine),
     //    glisser = replacer ; enregistré dans GAME.labels, relu et appliqué dans le jeu (file://) ; schéma : clé et champs refusés
-    for (const id of SITES) {
+    for (const id of ONLY ? [] : SITES) {
       const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
       const had = fs.existsSync(gp(id)) ? fs.readFileSync(gp(id), 'utf8') : null; if (had != null) fs.unlinkSync(gp(id));
       try {
@@ -760,7 +760,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     }
     // ── réimport depuis OSM (osmrides#54, #57 point 7 ; docs/ref/import-osm.md) : FAUX serveur OSM local (CORS), aucun réseau ; le navigateur télécharge, aperçu par catégorie,
     //    « Bâtiments » seuls cochés : la gare rehaussée dans le faux OSM est réécrite, le circuit et le reste du décor restent au caractère près ; le jeu se recharge ; fichier rendu à la fin
-    for (const id of ['zeus'].filter(e => !ONLY && SITES.includes(e) && fs.existsSync(path.join(ROOT, 'tools', 'specs', e + '.json')))) {
+    for (const id of ['zeus'].filter(e => (!ONLY || ONLY === 'import') && SITES.includes(e) && fs.existsSync(path.join(ROOT, 'tools', 'specs', e + '.json')))) {
       const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
       const I = require('../editor/import-osm.js'), dp = path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.data.js'), had = fs.readFileSync(dp, 'utf8'), O = I.parseData(had), spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'specs', id + '.json'), 'utf8'));
       const [lat0, lon0] = spec.origin, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ll = q => ({ lat: +(lat0 - (+q[1]) / 111320).toFixed(7), lon: +(lon0 + (+q[0]) / kx).toFixed(7) });
@@ -779,8 +779,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/api/sites')).ok) break; } catch (e) { } await sleep(50); }
         const pi = await browser.newPage({ viewport: { width: 1200, height: 760 } });
         pi.on('pageerror', e => errors.push('import: ' + String(e.message || e)));
-        await pi.goto(BASE + '/editor/?site=parc/asterix/' + id); await pi.waitForFunction(() => window.ED && window.ED.ready, null, { timeout: 40000 });
-        await pi.click('#bImp'); await pi.waitForSelector('#iCats input', { timeout: 10000 });
+        await pi.goto(BASE + '/editor/'); await pi.waitForSelector(`#jeuBox .el[data-e="${id}"]`, { timeout: 20000 }); // écran « Jeu » : réimport par attraction
+        await pi.click(`#jeuBox .el[data-e="${id}"] [data-act="imp"]`); await pi.waitForSelector('#iCats input', { timeout: 10000 });
         ok(await ed(pi, `document.querySelectorAll('#iCats input:checked').length`) === 7 && /127\.0\.0\.1:18793/.test(await ed(pi, `document.getElementById('iMsg').textContent`)), 'import : fenêtre ouverte, 7 catégories cochées, serveur OSM de la configuration');
         await pi.click('#iGet'); await pi.waitForFunction(() => window.ED.importView, null, { timeout: 60000 });
         const v1 = await ed(pi, 'ED.importView');
@@ -803,62 +803,104 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       ok(!errors.length, 'import : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
       console.log(id + ' (import OSM) :\n  ' + out.join('\n  '));
     }
-    // ── fiche d'import déduite de la relation type=site (osmrides#54) : FAUX serveur OSM local (aucun réseau) ; relation trouvée dans la zone visible, téléchargée, fiche déduite, questions
-    //    (origine, profil), aperçu avant / après, confirmation requise, fiche écrite (seul fichier écrit) ; fiche et données du jeu rendues à la fin
-    for (const id of ['zeus'].filter(e => (!ONLY || ONLY === 'fiche') && SITES.includes(e) && fs.existsSync(path.join(ROOT, 'tools', 'specs', e + '.json')))) {
-      const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
-      const sp = path.join(ROOT, 'tools', 'specs', id + '.json'), dp = path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.data.js'), hadS = fs.readFileSync(sp, 'utf8'), hadD = fs.readFileSync(dp, 'utf8'), spec0 = JSON.parse(hadS);
-      const [lat0, lon0] = spec0.origin, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ll = q => ({ lat: +(lat0 - q[1] / 111320).toFixed(7), lon: +(lon0 + q[0] / kx).toFixed(7) });
-      const E = []; let nid = 2e12; const nd = q => { E.push(Object.assign({ type: 'node', id: ++nid, version: 1 }, ll(q))); return nid; };
+    // ── écran « Jeu » (docs/ref/editeur-general.md) : dépôt de jeu SIMULÉ dans un dossier temporaire (copie de jeu.html, lieux/index.js et d'une attraction de JEU) et FAUX serveurs OSM
+    //    et Nominatim locaux (aucun réseau) : liste, registre (migration, nom, ordre), Supprimer (fenêtre commune, registre seul) puis fichiers (seconde confirmation), horaires, Modifier / Jeu,
+    //    nouvelle attraction hors de toute carte affichée (identifiant, recherche par nom), nouveau lieu (objet OSM du lieu) puis attraction importée dedans ; --seulement=jeu
+    for (const id of (!ONLY || ONLY === 'jeu' ? ['zeus'] : []).filter(e => SITES.includes(e) && fs.existsSync(path.join(ROOT, 'tools', 'specs', e + '.json')))) {
+      const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; if (process.env.DBG) console.log((c ? '' : 'FAIL ') + m); };
+      const TMP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'jeu-menu-')), LA = path.join(TMP, 'lieux', 'parc', 'asterix'), cp = (a, b) => { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(a, b); };
+      cp(path.join(ROOT, 'jeu.html'), path.join(TMP, 'jeu.html')); cp(path.join(ROOT, 'lieux', 'index.js'), path.join(TMP, 'lieux', 'index.js')); cp(path.join(ROOT, 'tools', 'specs', id + '.json'), path.join(TMP, 'tools', 'specs', id + '.json'));
+      for (const x of ['.js', '.data.js']) cp(path.join(ROOT, 'lieux', 'parc', 'asterix', id + x), path.join(LA, id + x));
+      fs.writeFileSync(path.join(LA, 'lieu.js'), "// écrit à la main\nconst LIEU={hours:{open:'10:00',close:'19:00'}};\n"); // littéral JS (pas JSON) : lu sans eval
+      fs.writeFileSync(path.join(LA, 'autre.js'), "const SITE={id:'autre',title:'Autre essai'};\n"); fs.writeFileSync(path.join(LA, 'autre.data.js'), '// essai\n'); // attraction jetable (jamais chargée)
+      // faux OSM : une attraction loin de tout (relation 9001, anneau de 4 tronçons, gare 9110) et un parc (way 9500 leisure=theme_park)
+      const lat0 = 10.5, lon0 = 20.5, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ll = q => ({ lat: +(lat0 - q[1] / 111320).toFixed(7), lon: +(lon0 + q[0] / kx).toFixed(7) });
+      const E = []; let nid = 3e12; const nd = q => { E.push(Object.assign({ type: 'node', id: ++nid, version: 1 }, ll(q))); return nid; };
       const ring = [[-60, -40], [60, -40], [60, 40], [-60, 40]].map(nd), W = [9101, 9102, 9103, 9104];
       W.forEach((w, k) => E.push({ type: 'way', id: w, version: 1, nodes: [ring[k], ring[(k + 1) % 4]], tags: Object.assign({ roller_coaster: 'track' }, k === 0 ? { 'roller_coaster:track': 'station' } : {}) }));
-      const bq = [[50, -50], [70, -50], [70, -30], [50, -30]].map(nd); bq.push(bq[0]); E.push({ type: 'way', id: 9110, version: 1, nodes: bq, tags: { building: 'yes' } }); // gare : contient le point du milieu (rang n/2) du tronçon de gare, ici son 2e nœud
-      const REL = { type: 'relation', id: 9001, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })).concat([{ type: 'way', ref: 9110, role: '' }]), tags: { type: 'site', name: 'Attraction d\'essai' } };
-      const DEC = { type: 'relation', id: 9002, version: 1, members: [{ type: 'way', ref: 9110, role: '' }], tags: { type: 'site', name: 'Relation sans voie' } };
-      const LOGF = [], FPI = 18794, fk = require('http').createServer((q, r) => { const u = new URL(q.url, 'http://x'); LOGF.push(u.pathname); const h = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
-        if (u.pathname === '/api/0.6/map.json') { r.writeHead(200, h); return r.end(JSON.stringify({ version: '0.6', elements: E.concat([REL, DEC]) })); }
-        if (u.pathname === '/api/0.6/relation/9001/full.json') { r.writeHead(200, h); return r.end(JSON.stringify({ version: '0.6', elements: E.concat([REL]) })); } r.writeHead(404, h); r.end('{}'); });
+      const bq = [[50, -50], [70, -50], [70, -30], [50, -30]].map(nd); bq.push(bq[0]); E.push({ type: 'way', id: 9110, version: 1, nodes: bq, tags: { building: 'yes' } });
+      const REL = { type: 'relation', id: 9001, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })).concat([{ type: 'way', ref: 9110, role: '' }]), tags: { type: 'site', name: 'Grand Huit d\'Essai' } };
+      const pk = [[-300, -300], [300, -300], [300, 300], [-300, 300]].map(nd); pk.push(pk[0]); const PARC = { type: 'way', id: 9500, version: 1, nodes: pk, tags: { leisure: 'theme_park', name: 'Parc d\'Essai' } };
+      const LOGF = [], FPI = 18795, js = o => JSON.stringify(Object.assign({ version: '0.6' }, o)), fk = require('http').createServer((q, r) => { const u = new URL(q.url, 'http://x'); LOGF.push(u.pathname + u.search); r.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' });
+        if (u.pathname === '/api/0.6/map.json') return r.end(js({ elements: E.concat([REL]) }));
+        if (u.pathname === '/api/0.6/relation/9001/full.json') return r.end(js({ elements: E.concat([REL]) }));
+        if (u.pathname === '/api/0.6/relation/9001.json') return r.end(js({ elements: [REL] }));
+        if (u.pathname === '/api/0.6/way/9101/relations.json') return r.end(js({ elements: [REL] }));
+        if (u.pathname === '/api/0.6/way/9500/full.json') return r.end(js({ elements: E.filter(e => pk.includes(e.id)).concat([PARC]) }));
+        if (u.pathname === '/search') return r.end(JSON.stringify(/huit/i.test(u.searchParams.get('q')) ? [{ osm_type: 'way', osm_id: 9101, display_name: 'Grand Huit d\'Essai' }] : /parc/i.test(u.searchParams.get('q')) ? [{ osm_type: 'way', osm_id: 9500, display_name: 'Parc d\'Essai' }] : []));
+        r.end('{}'); });
       await new Promise(r => fk.listen(FPI, '127.0.0.1', r));
-      const cf = path.join(require('os').tmpdir(), 'fiche-osm-test-' + process.pid + '.json'); fs.writeFileSync(cf, JSON.stringify({ api: 'http://127.0.0.1:' + FPI }));
-      const si = spawn(process.execPath, [path.join(LIB, 'editor/server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), T2Z_ROOT: ROOT, OSM_CONFIG: cf }), stdio: ['ignore', 'pipe', 'inherit'] });
+      const cf = path.join(TMP, 'osm.local.json'); fs.writeFileSync(cf, JSON.stringify({ api: 'http://127.0.0.1:' + FPI, nominatim: 'http://127.0.0.1:' + FPI }));
+      const si = spawn(process.execPath, [path.join(LIB, 'editor/server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), T2Z_ROOT: TMP, OSM_CONFIG: cf }), stdio: ['ignore', 'pipe', 'inherit'] });
+      const lieuF = () => S.parseLieu(fs.readFileSync(path.join(LA, 'lieu.js'), 'utf8'));
       try {
         for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/api/sites')).ok) break; } catch (e) { } await sleep(50); }
-        const pf = await browser.newPage({ viewport: { width: 1200, height: 760 } });
-        pf.on('pageerror', e => errors.push('fiche: ' + String(e.message || e)));
-        await pf.goto(BASE + '/editor/?site=parc/asterix/' + id); await pf.waitForFunction(() => window.ED && window.ED.ready, null, { timeout: 40000 });
-        await pf.click('#bFiche'); await pf.waitForFunction(() => /rien n'est écrit/.test(document.getElementById('fMsg').textContent), null, { timeout: 10000 });
-        ok(/127\.0\.0\.1:18794/.test(await ed(pf, `document.getElementById('fMsg').textContent`)) && await ed(pf, `!document.getElementById('fFind').disabled && document.getElementById('fGet').disabled && document.getElementById('fQ').hidden`), 'fiche : fenêtre ouverte, serveur OSM de la configuration, recherche possible, rien à déduire encore');
-        await pf.click('#fFind'); await pf.waitForSelector('#fRels input', { timeout: 10000 });
-        const rl = await ed(pf, `[...document.querySelectorAll('#fRels label')].map(l => l.textContent.trim())`);
-        ok(rl.length === 2 && /r9001 « Attraction d'essai »$/.test(rl[0]) && /r9002 .*aucun tronçon/.test(rl[1]), 'fiche : relations type=site de la zone visible listées (celle qui a une voie d\'abord) : ' + rl.join(' | '));
-        await pf.click('#fRels input[value="9001"]'); ok(await ed(pf, `document.getElementById('fId').value === '9001' && !document.getElementById('fGet').disabled`), 'fiche : relation choisie dans la liste');
-        await pf.click('#fGet'); await pf.waitForFunction(() => window.ED.ficheView && window.ED.ficheView.view && window.ED.ficheView.view.token, null, { timeout: 60000 });
-        const v1 = await ed(pf, 'ED.ficheView');
-        ok(LOGF.includes('/api/0.6/relation/9001/full.json') && LOGF.includes('/api/0.6/map.json') && fs.readFileSync(sp, 'utf8') === hadS, 'fiche : relation puis zone téléchargées par le navigateur, aucun fichier écrit');
-        ok(JSON.stringify(v1.spec.track_ways) === '[9101,9102,9103,9104]' && v1.spec.start_way === 9101 && v1.spec.polys && v1.spec.polys.station === 9110 && v1.spec.level === 0, 'fiche : circuit, gare et bâtiment de la gare déduits, profil plat de niveau 0 proposé');
-        ok(!v1.view.same && Object.values(v1.view.summary).some(s => s.changes.length) && /<details>/.test(await ed(pf, `document.getElementById('fList').innerHTML`)) && v1.todo.some(t => /profil/.test(t)), 'fiche : aperçu avant / après lisible, question du profil posée');
-        ok(await ed(pf, `!document.getElementById('fQ').hidden && document.getElementById('fWrite').disabled`), 'fiche : enregistrement bloqué tant que le profil n\'est pas confirmé');
-        await pf.selectOption('#fOrig', 'fiche'); await pf.waitForFunction(o => window.ED.ficheView && JSON.stringify(window.ED.ficheView.spec.origin) === o, JSON.stringify(spec0.origin), { timeout: 20000 });
-        ok(true, 'fiche : origine de la fiche actuelle choisie dans la liste');
-        const stg = await ed(pf, `(r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }))(document.getElementById('stage').getBoundingClientRect())`);
-        await pf.click('#fPick'); await sleep(200); ok(await ed(pf, `!document.getElementById('modalFiche').classList.contains('on')`), 'fiche : fenêtre masquée pour pointer l\'origine sur la carte');
-        await pf.mouse.click(stg.x, stg.y); await pf.waitForFunction(() => document.getElementById('fOrig').value === 'carte' && window.ED.ficheView.spec, null, { timeout: 20000 }); await sleep(500);
-        const o2 = (await ed(pf, 'ED.ficheView')).spec.origin; ok(await ed(pf, `document.getElementById('modalFiche').classList.contains('on')`) && Math.hypot((o2[0] - lat0) * 111320, (o2[1] - lon0) * kx) < 400 && JSON.stringify(o2) !== JSON.stringify(spec0.origin), 'fiche : origine pointée sur la carte (' + o2.join(', ') + ')');
-        await pf.selectOption('#fOrig', 'auto'); await pf.waitForFunction(o => window.ED.ficheView && JSON.stringify(window.ED.ficheView.spec.origin) !== o, JSON.stringify(o2), { timeout: 20000 });
-        await pf.selectOption('#fProf', 'fiche'); await pf.waitForFunction(l => window.ED.ficheView && window.ED.ficheView.spec.level === l, spec0.level, { timeout: 20000 }); await sleep(300);
-        ok(await ed(pf, `document.getElementById('fWrite').disabled`), 'fiche : toute réponse changée redemande la confirmation');
-        await pf.check('#fConf'); ok(await ed(pf, `!document.getElementById('fWrite').disabled`), 'fiche : profil confirmé, enregistrement possible');
-        const spec1 = (await ed(pf, 'ED.ficheView')).spec;
-        await pf.click('#fWrite'); await pf.waitForFunction(() => window.ED.ficheWritten, null, { timeout: 20000 });
-        const W1 = JSON.parse(fs.readFileSync(sp, 'utf8'));
-        ok((await ed(pf, 'ED.ficheWritten')).written === 'tools/specs/' + id + '.json' && JSON.stringify(W1) === JSON.stringify(spec1) && W1.start_way === 9101 && fs.readFileSync(dp, 'utf8') === hadD, 'fiche : tools/specs/' + id + '.json écrit avec la fiche déduite, données du jeu intactes');
-        const bad = await (await fetch(BASE + '/api/import/parc/asterix/' + id + '/fiche-apercu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ elements: [], spec: { track_ways: [] } }) })).json();
-        ok(bad.error, 'fiche : fiche incomplète refusée par le serveur');
-        await pf.close();
-      } finally { si.kill('SIGTERM'); fk.close(); fs.writeFileSync(sp, hadS); fs.writeFileSync(dp, hadD); try { fs.unlinkSync(cf); } catch (e) { } await sleep(200); }
-      ok(fs.readFileSync(sp, 'utf8') === hadS, 'fiche : ' + id + '.json rendu à l\'identique');
-      ok(!errors.length, 'fiche : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
-      console.log(id + ' (fiche d\'import) :\n  ' + out.join('\n  '));
+        const pj = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+        pj.on('pageerror', e => errors.push('jeu: ' + String(e.message || e)));
+        const row = e => `#jeuBox .el[data-e="${e}"]`, idle = () => sleep(400);
+        await pj.goto(BASE + '/editor/'); await pj.waitForSelector(row(id), { timeout: 20000 });
+        ok(await pj.isVisible('#jeuScr') && !(await pj.isVisible('#stage')) && /0\.\d+\.\d+|non lu/.test(await pj.textContent('#jeuBox')) && /Pas encore de registre/.test(await pj.textContent('#jeuBox')), 'jeu : écran « Jeu » à l\'ouverture, liste déduite des fichiers (pas de registre), version du moteur affichée');
+        ok(await pj.inputValue(row('autre') + ' input[data-nom]') === 'Autre essai' && await pj.isVisible(row(id) + ' [data-act="imp"]') && await pj.isVisible(row(id) + ' [data-act="del"]'), 'jeu : attractions listées (nom = SITE.title), Modifier, Réimporter, Supprimer');
+        // horaires : choix (aucune valeur à saisir), écrits dans lieu.js (littéral JS d'origine lu sans perte)
+        await pj.selectOption('section.lieu [data-h="close"]', '20:30'); await idle();
+        let L = lieuF(); ok(L.hours.open === '10:00' && L.hours.close === '20:30' && L.elements.map(e => e.id).join() === 'autre,' + id, 'jeu : horaires choisis écrits dans lieu.js ; registre créé à la première écriture (' + L.elements.map(e => e.id).join(', ') + ')');
+        // nom libre et ordre du menu
+        await pj.fill(row(id) + ' input[data-nom]', 'Nom libre'); await pj.dispatchEvent(row(id) + ' input[data-nom]', 'change'); await idle();
+        await pj.click(row(id) + ' [data-act="up"]'); await idle(); L = lieuF();
+        ok(L.elements[0].id === id && L.elements[0].nom === 'Nom libre', 'jeu : nom du menu changé, attraction montée (ordre du menu)');
+        // Supprimer : fenêtre commune, Annuler ne change rien ; confirmer retire du registre, aucun fichier supprimé
+        await pj.click(row('autre') + ' [data-act="del"]'); await sleep(150);
+        ok(await ed(pj, `!document.getElementById('mSel').hidden`) && /Aucun fichier n'est supprimé/.test(await pj.textContent('#mSel')), 'jeu : Supprimer = confirmation dans la fenêtre modale commune');
+        await pj.click('#mSel #askNon'); await idle(); ok(lieuF().elements.length === 2 && await ed(pj, `document.getElementById('mSel').hidden`), 'jeu : Annuler : registre inchangé');
+        await pj.click(row('autre') + ' [data-act="del"]'); await sleep(150); await pj.click('#mSel #askOui'); await idle();
+        ok(lieuF().elements.map(e => e.id).join() === id && fs.existsSync(path.join(LA, 'autre.js')) && /hors du jeu/.test(await pj.textContent(row('autre'))), 'jeu : retirée du registre seulement (fichiers gardés, « hors du jeu »)');
+        await pj.click(row('autre') + ' [data-act="add"]'); await idle(); ok(lieuF().elements.map(e => e.id).join() === id + ',autre', 'jeu : « Remettre dans le jeu »');
+        await pj.click(row('autre') + ' [data-act="del"]'); await sleep(150); await pj.click('#mSel #askOui'); await idle();
+        await pj.click(row('autre') + ' [data-act="rm"]'); await sleep(150);
+        ok(/Seconde confirmation/.test(await pj.textContent('#mSel')) && /autre\.data\.js/.test(await pj.textContent('#mSel')), 'jeu : suppression des fichiers = seconde confirmation distincte, fichiers listés');
+        await pj.click('#mSel #askOui'); await idle();
+        ok(!fs.existsSync(path.join(LA, 'autre.js')) && !fs.existsSync(path.join(LA, 'autre.data.js')) && !(await pj.$(row('autre'))), 'jeu : fichiers supprimés après la seconde confirmation');
+        const st = (u, b) => ed(pj, `fetch(${JSON.stringify(u)},{method:${JSON.stringify(b ? 'POST' : 'PUT')},headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(b || {}))}}).then(r=>r.status)`);
+        ok(await st('/api/element/parc/asterix/' + id + '/supprimer', { confirme: id }) === 409 && await ed(pj, `fetch('/api/lieu/parc/asterix',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({lieu:{elements:[{id:'absent',nom:'x'}]}})}).then(r=>r.status)`) === 422,
+          'jeu : serveur : fichiers d\'une attraction du jeu non supprimables ; registre sans <el>.js refusé');
+        // Modifier puis retour « Jeu » ; le jeu lit les horaires de lieu.js (avec registre)
+        await pj.click(row(id) + ' [data-act="edit"]'); await pj.waitForFunction(() => window.ED && window.ED.ready, null, { timeout: 40000 });
+        ok(/site=parc\/asterix\/zeus|site=parc%2Fasterix/.test(await ed(pj, 'location.search')) && !(await pj.isVisible('#jeuScr')) && await ed(pj, `ED.E('T_CLOSE')`) === 1230, 'jeu : Modifier ouvre l\'éditeur de l\'attraction ; le jeu lit lieu.js avec registre (fermeture 20:30)');
+        await pj.click('#bJeu'); await pj.waitForSelector(row(id)); ok(await pj.isVisible('#jeuScr') && !(await pj.isVisible('#stage')), 'jeu : bouton « Jeu » : retour à l\'écran du jeu');
+        // nouvelle attraction hors de toute carte : recherche par nom (Nominatim simulé) -> tronçon -> relation type=site ; téléchargée par identifiant, emprise et origine déduites
+        await pj.click('[data-new="parc/asterix"]'); await sleep(100);
+        await pj.fill('#fNear', 'grand huit'); await pj.click('#fFind'); await pj.waitForSelector('#fRels input[value="9001"]', { timeout: 10000 });
+        ok(LOGF.some(u => /^\/search\?/.test(u)) && LOGF.includes('/api/0.6/way/9101/relations.json'), 'jeu : recherche par nom : Nominatim puis relations du tronçon trouvé (type=site)');
+        await pj.click('#fRels input[value="9001"]'); await pj.click('#fGet'); await pj.waitForFunction(() => window.ED.ficheView && window.ED.ficheView.view && window.ED.ficheView.view.token, null, { timeout: 60000 });
+        const v1 = await ed(pj, 'ED.ficheView'), nw = await pj.inputValue('#fNew');
+        ok(nw === 'grand-huit-d-essai' && JSON.stringify(v1.spec.track_ways) === '[9101,9102,9103,9104]' && Math.abs(v1.spec.origin[0] - lat0) < .001 && Math.abs(v1.spec.origin[1] - lon0) < .001 && LOGF.includes('/api/0.6/relation/9001/full.json'),
+          'jeu : relation hors zone téléchargée, identifiant proposé d\'après son nom OSM, origine au centre du circuit (' + v1.spec.origin.join(', ') + ')');
+        ok(await ed(pj, `document.getElementById('fWrite').disabled`), 'jeu : enregistrement bloqué tant que le profil n\'est pas confirmé');
+        await pj.check('#fConf'); await pj.click('#fWrite'); await pj.waitForFunction(() => window.ED.ficheWritten, null, { timeout: 20000 });
+        ok(fs.existsSync(path.join(TMP, 'tools', 'specs', nw + '.json')) && fs.existsSync(path.join(LA, nw + '.data.js')) && !fs.existsSync(path.join(LA, nw + '.js')), 'jeu : fiche tools/specs/' + nw + '.json et données ' + nw + '.data.js écrites');
+        await pj.click('#fClose'); await pj.waitForSelector(row(nw)); ok(/en préparation/.test(await pj.textContent(row(nw))) && !(await pj.$(row(nw) + ' [data-act="add"]')) && lieuF().elements.length === 1, 'jeu : nouvelle attraction « en préparation » (sans <el>.js), pas au registre');
+        // par identifiant collé (adresse OSM) ; identifiant déjà pris refusé
+        await pj.click('[data-new="parc/asterix"]'); await pj.fill('#fNew', id); await pj.fill('#fId', 'https://www.openstreetmap.org/relation/9001'); await pj.click('#fGet');
+        await pj.waitForFunction(() => /déjà pris/.test(document.getElementById('fMsg').textContent), null, { timeout: 30000 }); ok(true, 'jeu : relation donnée par son adresse OSM ; identifiant d\'une attraction existante refusé');
+        await pj.click('#fClose');
+        // nouveau lieu : parc lu dans OSM (way), lieu.js avec nom, emprise, registre vide ; puis attraction importée dedans par identifiant
+        await pj.fill('#nlRef', 'way/9500'); await pj.click('#nlFind'); await pj.waitForFunction(() => document.getElementById('nlNom') && document.getElementById('nlNom').value === 'Parc d\'Essai', null, { timeout: 10000 });
+        ok(await pj.inputValue('#nlId') === 'parc-d-essai' && /Emprise : 20\./.test(await pj.textContent('#nlBox')), 'jeu : nouveau lieu : nom et emprise lus dans OSM (way du parc), identifiant proposé');
+        await pj.click('#nlGo'); await pj.waitForSelector('[data-new="parc/parc-d-essai"]', { timeout: 10000 });
+        const LP = S.parseLieu(fs.readFileSync(path.join(TMP, 'lieux', 'parc', 'parc-d-essai', 'lieu.js'), 'utf8'));
+        ok(LP.nom === 'Parc d\'Essai' && Array.isArray(LP.elements) && !LP.elements.length && LP.bbox.length === 4 && LP.bbox[0] < lon0 && LP.bbox[2] > lon0, 'jeu : lieux/parc/parc-d-essai/lieu.js créé (nom, emprise, registre vide)');
+        ok(await ed(pj, `fetch('/api/lieu-nouveau',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'parc',id:'parc-d-essai',lieu:{nom:'x'}})}).then(r=>r.status)`) === 409
+          && await ed(pj, `fetch('/api/lieu-nouveau',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'zzz',id:'b',lieu:{nom:'x'}})}).then(r=>r.status)`) === 422, 'jeu : lieu existant ou type inconnu refusés');
+        await pj.click('[data-new="parc/parc-d-essai"]'); await pj.fill('#fNew', 'huit'); await pj.fill('#fId', '9001'); await pj.click('#fGet');
+        await pj.waitForFunction(() => window.ED.ficheView && /parc-d-essai\/huit/.test(window.ED.ficheView.view.file || ''), null, { timeout: 60000 });
+        await pj.check('#fConf'); await ed(pj, 'ED.ficheWritten=null'); await pj.click('#fWrite'); await pj.waitForFunction(() => window.ED.ficheWritten, null, { timeout: 20000 });
+        ok(fs.existsSync(path.join(TMP, 'lieux', 'parc', 'parc-d-essai', 'huit.data.js')) && fs.existsSync(path.join(TMP, 'tools', 'specs', 'huit.json')), 'jeu : attraction importée dans le nouveau parc (huit.data.js, fiche)');
+        await pj.click('#fClose');
+        ok(!LOGF.some(u => /bbox=/.test(u) && !/^\/api\/0\.6\/map\.json\?bbox=20\./.test(u)), 'jeu : zones téléchargées = celles de la relation (aucune carte affichée)');
+        await pj.close();
+      } finally { si.kill('SIGTERM'); fk.close(); await sleep(200); fs.rmSync(TMP, { recursive: true, force: true }); }
+      ok(!errors.length, 'jeu : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
+      console.log(id + ' (écran Jeu) :\n  ' + out.join('\n  '));
     }
     // ── décors images (GAME.decors, propriétaire 03/12) : fichier SVG simulé choisi, copié dans img/decors/ du dépôt de jeu, posé au clic, glissé, redimensionné (proportions),
     //    tourné, hauteur choisie (ombre), fichiers refusés, validation du serveur, sauvegarde ; jeu.html (file://) : image chargée par Image(), dessinée, ombre calculée. Tout est rendu à la fin.

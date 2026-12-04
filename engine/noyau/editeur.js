@@ -1,6 +1,6 @@
 'use strict';
 /* Sections de l'éditeur communes à tous les types (docs/ARCHITECTURE.md D9, D14, osmrides#53) : « Exploitation » (GAME.site : objectif, postes de maintenance, caméras ; chaque
-   réglage garde la valeur de SITE tant qu'on n'y touche pas, bouton « Origine ») et « Lieu » (horaires d'ouverture : lieux/<type>/<lieu>/lieu.js, commun à toutes les attractions du lieu).
+   réglage garde la valeur de SITE tant qu'on n'y touche pas, bouton « Origine »), « Décors images ». Les horaires du lieu sont dans l'écran « Jeu » (editor/jeu.js).
    Chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
 (function () {
   let X = null; const S = window.T2ZSchema, $ = id => document.getElementById(id), E = s => X.E(s), esc = s => X.esc(s), NL = () => S.NL;
@@ -12,7 +12,7 @@
   function exploitationHTML() {
     const h = [], goal = eff(['goal'], 400), T = E('({open:T_OPEN,close:T_CLOSE})');
     h.push('<h3>Objectif</h3>', fld(['goal'], 'Passagers par plage d\'ouverture', num(['goal'], goal, 10, NL().goal[0], NL().goal[1]), base(['goal']) !== undefined ? base(['goal']) : '400 (défaut du moteur)'),
-      `<p class="note">Sert au bilan (« excellente exploitation » au-delà de l'objectif par heure sur la plage ${Math.floor(T.open / 60)} h à ${Math.floor(T.close / 60)} h ; les horaires se règlent dans la section « Lieu »). Bornes ${NL().goal[0]} à ${NL().goal[1]} (ESTIMÉES).</p>`);
+      `<p class="note">Sert au bilan (« excellente exploitation » au-delà de l'objectif par heure sur la plage ${Math.floor(T.open / 60)} h à ${Math.floor(T.close / 60)} h ; les horaires du lieu se règlent dans l\'écran « Jeu », réglages généraux). Bornes ${NL().goal[0]} à ${NL().goal[1]} (ESTIMÉES).</p>`);
     h.push('<h3>Postes de maintenance</h3>');
     let jobs = []; try { jobs = E('Object.keys(JOBS)'); } catch (e) { }
     if (!jobs.length) h.push('<p class="note">Aucun travail de maintenance déclaré par ce type d\'attraction.</p>');
@@ -49,31 +49,7 @@
     panel(x) { X = x; try { $('explBox').innerHTML = exploitationHTML(); bindExploitation(); } catch (e) { $('explBox').innerHTML = '<p class="err">Section « Exploitation » illisible : ' + String(e.message).replace(/</g, '&lt;') + '</p>'; console.error(e); } },
     contexte(x) { X = x; const c = {}; try { c.jobs = E('Object.keys(JOBS)'); } catch (e) { } return c; } });
 
-  // ── Lieu : horaires d'ouverture, communs à toutes les attractions du lieu (lieux/<type>/<lieu>/lieu.js) ──
-  let lieu = null, lieuSite = '', msg = '';
-  const hm = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : NaN; };
-  const lieuId = () => X.site().split('/').slice(0, 2).join('/');
-  async function loadLieu() { const id = lieuId(); if (lieuSite === id && lieu) return; lieuSite = id; lieu = null; try { lieu = await X.api('/api/lieu/' + id); } catch (e) { lieu = { error: 'lecture impossible' }; } msg = ''; render(); }
-  function render() {
-    const B = $('lieuBox'); if (!B) return; const id = lieuId(), H = (lieu && lieu.lieu && lieu.lieu.hours) || null, d = E('({open:T_OPEN,close:T_CLOSE})'), t = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-    const open = H ? H.open : t(d.open), close = H ? H.close : t(d.close), ok = hm(close) - hm(open) >= S.LIEU_MIN;
-    B.innerHTML = `<p class="note warn">Ce réglage vaut pour <b>tout le lieu « ${esc(id)} »</b> : toutes ses attractions ouvrent et ferment aux mêmes heures. Il s'écrit dans <code>lieux/${esc(id)}/lieu.js</code>, pas dans le <code>game.js</code> de l'attraction : « Enregistrer » ci-dessous est distinct du bouton Enregistrer du haut.</p>
-      <div class="fld${H ? ' mod' : ''}"><span>Ouverture</span><input id="hOpen" type="time" value="${open}"><span>Fermeture</span><input id="hClose" type="time" value="${close}"><span class="orig">origine : 10:00 à 19:00 (défaut du moteur)</span></div>
-      <p class="note${ok ? '' : ' err'}">${ok ? 'L\'horloge du jeu tourne de l\'ouverture à la fermeture puis repart à l\'ouverture ; elle règle aussi les salaires, la courbe d\'affluence et le bilan.' : 'Ouverture de ' + (S.LIEU_MIN / 60) + ' h au moins (ESTIMÉ).'} ${lieu && lieu.error ? '<span class="err">' + esc(lieu.error) + '</span>' : ''}</p>
-      <div class="row"><button id="bLieuSave" class="go" ${ok ? '' : 'disabled'}>Enregistrer les horaires du lieu</button><button id="bLieuRev" ${H ? '' : 'disabled'}>Origine (retirer le réglage)</button></div><p class="note" id="lieuMsg">${esc(msg)}</p>`;
-    const chg = () => { const o = $('hOpen').value, c = $('hClose').value; lieu = Object.assign({}, lieu, { lieu: { hours: { open: o, close: c } } }); const okk = hm(c) - hm(o) >= S.LIEU_MIN; $('bLieuSave').disabled = !okk; };
-    $('hOpen').onchange = $('hClose').onchange = chg;
-    $('bLieuSave').onclick = () => save({ hours: { open: $('hOpen').value, close: $('hClose').value } });
-    $('bLieuRev').onclick = () => save({});
-  }
-  async function save(L) {
-    const id = lieuId(); try {
-      const r = await fetch('/api/lieu/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lieu: L }) }).then(x => x.json());
-      if (r.errors) { msg = 'Refusé : ' + r.errors.join(' ; '); render(); return; }
-      lieu = r; msg = 'Enregistré : ' + r.written + ' (toutes les attractions du lieu). Recharger le jeu pour voir les nouveaux horaires.'; render(); X.reloadPreview();
-    } catch (e) { msg = 'Écriture impossible : ' + e.message; render(); }
-  }
-  T2ZEditeur.section({ id: 'secLieu', titre: 'Lieu', avant: 'secLook', box: 'lieuBox', panel(x) { X = x; if (lieuSite !== lieuId()) loadLieu(); else render(); } });
+  // Horaires du lieu (lieux/<type>/<lieu>/lieu.js) : réglage général, écran « Jeu » de l'éditeur (editor/jeu.js), plus dans l'éditeur d'une attraction.
 
   // ── Décors images (propriétaire 03/12) : GAME.decors=[{id, src, x, z, w, h, angle, haut, rang?}] (editor/schema.js, dessin et ombre : engine/noyau/decor.js). WYSIWYG seul :
   // ajouter (fichier SVG / PNG choisi, copié dans img/decors/ du dépôt de jeu par le serveur, POST /api/decors), poser par un clic sur la carte, glisser (déplacer), coins
