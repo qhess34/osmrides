@@ -99,6 +99,7 @@ const BLD_H=(k,f)=>numOf(f,'height')||(numOf(f,'building:levels')||0)*3||f&&f.bh
 const OSM_COL={grey:'#8a8f96',gray:'#8a8f96',darkgrey:'#5f6368',darkgray:'#5f6368',lightgrey:'#b4b6b4',lightgray:'#b4b6b4',silver:'#a9adb0',white:'#d8d6d0',black:'#3c3c3a',
   red:'#9a4a3c',brown:'#7a5a44',maroon:'#6e3d33',orange:'#b0694a',beige:'#c8b996',tan:'#b9a27a',yellow:'#c2a85a',green:'#5f7458',blue:'#56687a'};
 const colOf=v=>{if(!v)return null;v=String(v).split(';')[0].trim().toLowerCase();if(/^#[0-9a-f]{6}$/.test(v))return v;if(/^#[0-9a-f]{3}$/.test(v))return '#'+[1,2,3].map(i=>v[i]+v[i]).join('');return OSM_COL[v.replace(/[\s_-]/g,'')]||null;};
+const colsOf=v=>v?String(v).split(';').map(colOf).filter(Boolean):[]; // valeur multiple « white;red » : toutes les couleurs lisibles, dans l'ordre
 // roof:material -> teinte sourde (aucune couleur vive) ; valeur multiple : la première ; absente ou inconnue : null. Priorité : roof:colour > roof:material > couleur par défaut.
 const ROOF_MAT={roof_tiles:'#9a5a48',tile:'#9a5a48',tiles:'#9a5a48',clay_tiles:'#9a5a48',concrete_tiles:'#80736b',metal:'#7d8489',metal_sheet:'#7d8489',tin:'#7d8489',steel:'#7d8489',zinc:'#979da0',aluminium:'#a0a5a8',
   copper:'#78897a',slate:'#5d6066',stone:'#85837c',concrete:'#9a9a94',eternit:'#8c8c86',fibre_cement:'#8c8c86',glass:'#7f9aa3',thatch:'#9b8a62',reed:'#9b8a62',grass:'#6a7c55',green:'#6a7c55',gravel:'#8f8a80',

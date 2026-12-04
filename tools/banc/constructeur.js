@@ -41,6 +41,7 @@
      rangs        ordre vertical commun (layer / level) : lift B de niveau 1 (haut), retour D de niveau 2 (bas) ; allée w70 layer 2 en travers du lift ; canal w71 layer 1 croisé par
                   une allée w72 layer 2 et une allée w73 sans niveau (loin de la voie) ; voies voisines OSM.others : une layer 1 en travers du lift, une sans niveau en travers du retour (OSM.othersLv [1, null])
      rangsSansTags  même géométrie que rangs, sans aucun niveau (ni OSM.levels, ni layer, ni OSM.othersLv) : rendu d'avant
+     batBois      bâtiment en bois plat (05/12, Goudurix w1585388393) : herbe landuse=grass x -70..-20, z 140..170 ; w120 (x -60..-48, z 145..153) {building=yes, level=1, roof:shape=flat, roof:material=wood, roof:colour=white;red}, effaçable (SITE.fade) ; w121 identique à côté (x -44..-32), non effaçable
      remise       trois bâtiments OSM building=yes : w40 sur la voie de garage (x 2-9, z 12-22), w41 sans aucune voie (loin au nord-ouest, x -38 à -30), w42 sur une voie décorative OSM.deco immobile (x -30 à -18) ; w43 : voie décorative hors de tout bâtiment
      (garage)     toujours déclaré (le moteur exige SITE.yard) : aiguillage coulissant et une voie
      railsS       aiguillage à deux groupes de rails (yard.rails, osmrides#72) : tronçon droit du circuit seul (en ligne / retiré) et tronçon en S seul (retiré, attente, voie 1)
@@ -161,6 +162,11 @@ function construire(opt) {
     OSM.others.push([[12, 24], [12, 40]], [[30, -42], [30, -30]]);
     if (o.rangs) { OSM.levels = [[66, 92, 1], [178, 195, 2]]; OSM.othersLv = [1, null]; } } // lift s ~66-93 (4 -> 12 m), retour sur D s ~175-196 (4 m)
   if (o.tunnelVoie) OSM.tunnels = o.tunnelVoie;
+  if (o.batBois) {
+    const R = (id, p, t) => OSM.feats.push({ k: 'building=yes', n: null, c: 1, p, id, v: 1, t: Object.assign({ building: 'yes', level: '1', 'roof:shape': 'flat', 'roof:material': 'wood' }, t || {}) });
+    OSM.feats.push({ k: 'landuse=grass', n: null, c: 1, p: rect(-70, 140, -20, 170), id: 'w119', v: 1, t: { landuse: 'grass' } });
+    R('w120', rect(-60, 145, -48, 153), { 'roof:colour': 'white;red' }); R('w121', rect(-44, 145, -32, 153));
+  }
   if (o.solBat) {
     const R = (id, k, c, p, t, x) => OSM.feats.push(Object.assign({ k, n: null, c, p, id, v: 1, t }, x || {}));
     R('w109', 'landuse=grass', 1, rect(-70, 95, -20, 130), { landuse: 'grass' });
@@ -206,6 +212,7 @@ function construire(opt) {
     labels: 'LABELS'
   };
   if (o.solBat) site.fade.push([-54, 105, 9]);
+  if (o.batBois) site.fade.push([-54, 149, 5]);
   if (o.sansVue) delete site.view;
   if (o.passerelle) site.catwalks = { side: o.passerelle && typeof o.passerelle === 'object' ? o.passerelle : { Lift: 1 } }; else site.catwalks = false;
   // garage : toujours déclaré (le moteur exige SITE.yard) ; aiguillage coulissant en aval de la gare, une voie à l'est
