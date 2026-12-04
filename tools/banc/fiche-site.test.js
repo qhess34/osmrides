@@ -17,6 +17,9 @@ function extrait(o) {
   node(2103, -30, -30); way(25, [2103, 2101], { highway: 'footway', oneway: 'yes' });                                                                   // début de file, chaîné avant w21
   node(2201, 40, -20, { entrance: 'exit' }); node(2202, 60, -20); way(22, [2201, 2202], { highway: 'footway', oneway: 'yes' });                         // sortie
   node(2301, 70, -20); node(2302, 70, -25); way(23, [2301, 2302], { highway: 'steps', oneway: 'yes' });                                                  // escalier
+  if (o.ele) { // ele sur la gare (4 nœuds : médiane 10), une montée de 5 m, retour ; o.ele === 'part' : nœuds de la montée sans ele
+    const ev = { 1001: 10, 1002: 10, 1003: 10, 1004: 10, 1008: 13, 1013: 15, 1016: 15, 1020: 12, 1030: 11 }; for (const e of E) if (e.type === 'node' && ev[e.id] != null && !(o.ele === 'part' && ev[e.id] > 11 && e.id > 1010)) e.tags = { ele: String(ev[e.id]).replace('13', '13,0 m') };
+    if (o.ele === 'sansgare') for (const e of E) if (e.type === 'node' && e.id < 1005) delete e.tags; }
   node(3001, 200, 0); node(3002, 210, 0); way(30, [3001, 3002], rc({ 'roller_coaster:track': 'maintenance' }));                                          // voie de garage, hors circuit
   const mem = [10, 11, 12, 13, 20, 21, 25, 22, 23, 30].map(r => ({ type: 'way', ref: r, role: '' }));
   E.push({ type: 'relation', id: 900, version: 1, members: mem, tags: { type: 'site', attraction: 'roller_coaster', name: 'Essai' } });
@@ -35,6 +38,16 @@ ok(B.ok.circuit && B.res.cps.length > 30 && B.res.cps[0].includes('st0') && B.re
 ok(JSON.stringify(I.deduceSpec(extrait({ sens: true })).spec.track_ways) === '[10,13,12,11]', 'le sens du circuit est celui du tronçon de gare dans OSM');
 const R = I.withAnswers(S, { level: 4, profile: [[0, 4]], paths: { exit: 99 }, bbox: [-1, 1, -1, 1] });
 ok(R.level === 4 && R.paths.exit === 99 && R.paths.queue && R.bbox.length === 4 && R.bbox[0] === -1 && R.polys.station === 20, 'réponses de l\'utilisateur prioritaires, le reste de la fiche déduite gardé');
+{ // profil depuis « ele »
+  const P = I.deduceSpec(extrait({ ele: true })).spec, T = I.deduceSpec(extrait({ ele: true })).todo.join('|');
+  ok(P.level === 0 && P.profile[0][0] === 0 && P.profile.some(q => q[1] === 5) && P.profile.some(q => q[1] === 3) && P.profile.every((q, k, a) => !k || q[0] > a[k - 1][0]) && P.flat[1] > P.profile[P.profile.length - 1][0] - 1, 'profil : hauteurs relatives à la gare (médiane ele ; « 13,0 m » lu), abscisses croissantes, circuit fermé, format [s, h]');
+  ok(/ESTIMÉ/.test(T) && !/plat \(niveau 0\)/.test(T), 'nœuds sans ele : profil interpolé signalé ESTIMÉ ; plus de « plat » à confirmer');
+  const Bp = I.build(extrait({ ele: true }), P);
+  ok(Bp.ok.circuit && Math.max(...Bp.res.cps.map(c => c[1])) > 3, 'build lit le profil déduit : la voie monte (hauteurs OSM.cps)');
+  const sg = I.deduceSpec(extrait({ ele: 'sansgare' }));
+  ok(JSON.stringify(sg.spec.profile) === '[[0,0]]' && /aucun sur la gare/.test(sg.todo.join('|')), 'ele sans référence sur la gare : profil plat signalé, rien d\'inventé');
+  ok(JSON.stringify(I.deduceSpec(extrait()).spec.profile) === '[[0,0]]', 'sans ele : profil plat à confirmer comme avant');
+}
 const err = f => { try { f(); return ''; } catch (e) { return e.message; } };
 ok(/plusieurs relations/.test(err(() => I.deduceSpec(extrait({ deux: true })))) && I.deduceSpec(extrait({ deux: true }), { rel: 900 }).site.id === '900', 'deux relations type=site : refus, sauf identifiant donné');
 ok(/circuit fermé/.test(err(() => I.deduceSpec(extrait({ ouvert: true })))), 'circuit ouvert : refus avec explication');
