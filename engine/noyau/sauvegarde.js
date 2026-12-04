@@ -7,7 +7,9 @@
    finMarcheur, restaure, cible}})). Format et clé inchangés depuis 0.0.1. */
 (function(){
   // Les clés localStorage t2z.* et window.t2zSave gardent volontairement l'ancien nom du jeu (T2Z) : sauvegardes des joueurs.
-  const VER=1,KEY=cleSauvegarde(SITE.type,SITE.lieu,SITE.id,MODE);
+  // Clé : cleSauvegarde() du jeu si elle existe (ancien catalogue lieux/index.js, banc), sinon la même forme ici : le catalogue du jeu est désormais fait de données seules (éditeur, écran « Jeu »)
+  const cle=typeof cleSauvegarde==='function'?cleSauvegarde:(t,l,el,m)=>'t2z.save.'+t+'.'+l+'.'+el+'.'+m;
+  const VER=1,KEY=cle(SITE.type,SITE.lieu,SITE.id,MODE);
   const SV=EXTENSIONS.filter(e=>e.sauvegarde).map(e=>e.sauvegarde),HORS=['queue','walkers','job'].concat(...SV.map(o=>o.horsEtat||[])); // sauvegarde des couches ; champs de G copiés à part
   // géométrie (file, et ce que la couche y ajoute : circuit, garage, zones…) : une sauvegarde d'une autre géométrie est ignorée ; ordre des champs fixé par la couche (sauvegardes 0.0.1)
   const sigN={segs:SEGS.length,loops:LOOPS.length,long:Math.round(SEGS.reduce((n,s)=>n+s.len,0))},sig=fournitSv('signature',[sigN.segs,sigN.loops,sigN.long],sigN).join('|');
@@ -85,7 +87,7 @@
   $('bNew').addEventListener('click',()=>{$('mHelp').classList.add('hidden');show(true);});
   $('bNewCancel').addEventListener('click',()=>{show(false);$('mHelp').classList.remove('hidden');});
   for(const [id,m] of [['bNewCareer','career'],['bNewSandbox','sandbox']])$(id).addEventListener('click',()=>{
-    noSave=true;try{localStorage.removeItem(cleSauvegarde(SITE.type,SITE.lieu,SITE.id,m));localStorage.setItem('t2z.mode',m);}catch(e){}
+    noSave=true;try{localStorage.removeItem(cle(SITE.type,SITE.lieu,SITE.id,m));localStorage.setItem('t2z.mode',m);}catch(e){}
     location.href='jeu.html?type='+SITE.type+'&lieu='+SITE.lieu+'&el='+encodeURIComponent(SITE.id)+'&mode='+m;});
   window.t2zSave={save,capture,KEY};
 })();
