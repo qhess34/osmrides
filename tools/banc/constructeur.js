@@ -107,6 +107,7 @@ function construire(opt) {
     poly('w86', 'landuse=commercial', { landuse: 'commercial' }, -40); poly('w94', 'leisure=pitch', { leisure: 'pitch' }, -34); poly('w95', 'amenity=cafe', { amenity: 'cafe' }, -28);
     ligne('w87', 'power=minor_line', { power: 'minor_line' }, -22); ligne('w88', 'boundary=administrative', { boundary: 'administrative' }, -16); poly('w89', 'bridge:support=pier', { 'bridge:support': 'pier' }, -10);
     poly('w90', 'place=islet', { place: 'islet' }, -4); poly('w91', 'attraction=carousel', { attraction: 'carousel' }, 2); ligne('w92', 'level=2', { level: '2' }, 8); poly('w93', 'wall=no', { wall: 'no' }, 14); }
+  if (o.garageChemin) OSM.feats.push({ k: 'highway=service', n: null, c: 0, p: [[5, 8], [5, 16], [5, 24]], id: 'w130', v: 1, t: { highway: 'service' } }); // route OSM posée sur la voie de garage : jamais dessinée (ni route, ni allée)
   if (o.voies) { const V = (id, hw, P, t) => OSM.feats.push({ k: 'highway=' + hw, n: null, c: 0, p: P, id, v: 1, t: Object.assign({ highway: hw }, t) }), ln = z => [[-40, z], [-10, z]];
     V('w120', 'residential', ln(120)); V('w121', 'path', ln(126), { width: '1.8', surface: 'gravel' }); V('w122', 'cycleway', ln(132)); V('w123', 'track', ln(138));
     V('w124', 'service', ln(144), { width: '6', surface: 'asphalt' }); V('w125', 'tertiary', ln(150), { layer: '2' }); V('w126', 'proposed', ln(156));
