@@ -30,6 +30,7 @@
      structureBois  une structure man_made=structure en bois, level 0 (id w40)
      niveauCircuit n  tout le circuit au niveau OSM n (OSM.levels)
      rocherTunnel  un rocher natural=rock qui couvre tout le mini-site (test : un tunnel dessous ne dessine rien : ni galerie, ni portails)
+     solBat       sol des chemins dans un bâtiment (04/12) : herbe landuse=grass x -70..-20, z 95..130 ; bâtiment w110 (x -60..-48, z 100..110, effaçable : SITE.fade) qui abrite un escalier building_passage w111 (cv, level 1, surface asphalt, width 1) et un chemin w112 (width 2, paving_stones) ; bâtiment w113 (x -60..-48, z 115..125, non effaçable ailleurs) sans chemin ; chemin w114 et escalier w115 hors bâtiment (x -40..-30)
      batTunnel    un bâtiment building=yes qui couvre tout le mini-site (test : une galerie dessous n'est pas dessinée)
      tunnelVoie   [[s0, s1]] : OSM.tunnels (tunnel de voie sans galerie) recoupé par les polygones de tunnelPoly
      tunnelPoly   liste de tags (objets) : un polygone man_made=tunnel de 4 m sur le lift par élément, tags fusionnés (layer, material, tunnel:material), sans tunnel de voie (ids w20…)
@@ -159,6 +160,17 @@ function construire(opt) {
     OSM.others.push([[12, 24], [12, 40]], [[30, -42], [30, -30]]);
     if (o.rangs) { OSM.levels = [[66, 92, 1], [178, 195, 2]]; OSM.othersLv = [1, null]; } } // lift s ~66-93 (4 -> 12 m), retour sur D s ~175-196 (4 m)
   if (o.tunnelVoie) OSM.tunnels = o.tunnelVoie;
+  if (o.solBat) {
+    const R = (id, k, c, p, t, x) => OSM.feats.push(Object.assign({ k, n: null, c, p, id, v: 1, t }, x || {}));
+    R('w109', 'landuse=grass', 1, rect(-70, 95, -20, 130), { landuse: 'grass' });
+    R('w110', 'building=yes', 1, rect(-60, 100, -48, 110), { building: 'yes', height: '8' });
+    R('w113', 'building=yes', 1, rect(-60, 115, -48, 125), { building: 'yes', height: '6' });
+    R('w111', 'highway=steps', 0, [[-58, 102], [-50, 108]], { highway: 'steps', tunnel: 'building_passage', level: '1', surface: 'asphalt', width: '1' }, { cv: 1 });
+    R('w112', 'highway=footway', 0, [[-58, 104], [-50, 104]], { highway: 'footway', width: '2', surface: 'paving_stones' });
+    R('w114', 'highway=footway', 0, [[-40, 100], [-30, 100]], { highway: 'footway', width: '2', surface: 'paving_stones' });
+    OSM.stairs = (OSM.stairs || []).concat([{ p: [[-58, 102], [-50, 108]], up: 1, cv: 1, w: 1, id: 'w111', v: 1, t: { surface: 'asphalt', level: '1' } }, { p: [[-40, 104], [-30, 108]], up: 1, w: 1, id: 'w115', v: 1 }]);
+    R('w115', 'highway=steps', 0, [[-40, 104], [-30, 108]], { highway: 'steps' });
+  }
   if (o.batTunnel) OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(-80, -80, 80, 80), id: 'w60', v: 1, t: { building: 'yes' } }); // bâtiment qui couvre tout le mini-site
   if (o.rocherTunnel) OSM.feats.push({ k: 'natural=rock', n: null, c: 1, p: rect(-80, -80, 80, 80), id: 'r61', v: 1, t: { natural: 'rock' } }); // rocher (relation) qui couvre tout le mini-site
   if (o.niveauCircuit) OSM.levels = [[0, 1e5, o.niveauCircuit]]; // tout le circuit au niveau OSM donné (rang de tri)
@@ -191,6 +203,7 @@ function construire(opt) {
     cams: { gare: { label: 'Gare', x: 0, z: -7, s: 14 }, lift: { label: 'Lift', x: 20, z: 32, s: 12 } },
     labels: 'LABELS'
   };
+  if (o.solBat) site.fade.push([-54, 105, 9]);
   if (o.sansVue) delete site.view;
   if (o.passerelle) site.catwalks = { side: o.passerelle && typeof o.passerelle === 'object' ? o.passerelle : { Lift: 1 } }; else site.catwalks = false;
   // garage : toujours déclaré (le moteur exige SITE.yard) ; aiguillage coulissant en aval de la gare, une voie à l'est
