@@ -496,9 +496,9 @@
       $('fMsg').textContent = 'Téléchargement de la relation r' + rel + '…'; const parts = [await fGet('/api/0.6/relation/' + rel + '/full.json')];
       const D0 = ImportOSM.deduceSpec(ImportOSM.mergeElements(parts), { rel }), pl = ImportOSM.plan(D0.spec); let k = 0;
       for (const u of pl.urls) { $('fMsg').textContent = 'Téléchargement de la zone ' + (++k) + '/' + pl.urls.length + '…'; parts.push(await fGet(u)); }
-      fi.rel = rel; fi.els = ImportOSM.mergeElements(parts); fi.pickLL = null; fi.token = null;
+      fi.rel = rel; fi.els = ImportOSM.mergeElements(parts); fi.pickLL = null; fi.token = null; fi.ans = {};
       $('fOrig').innerHTML = fOpt('auto', 'Centre du circuit (proposé)') + (fi.cur && fi.cur.origin ? fOpt('fiche', 'Origine de la fiche actuelle') : ''); $('fPick').hidden = !(fi.cur && fi.cur.origin);
-      $('fProf').innerHTML = fOpt('plat0', 'Plat, niveau 0 (proposé)') + (fi.cur && fi.cur.profile ? fOpt('fiche', 'Profil de la fiche actuelle') : ''); $('fConf').checked = false; $('fQ').hidden = false;
+      $('fProf').innerHTML = fOpt('osm', D0.spec.profile && D0.spec.profile.length > 1 ? 'Profil lu dans OSM (« ele » des nœuds, proposé)' : 'Plat, niveau 0 (proposé)') + (fi.cur && fi.cur.profile ? fOpt('fiche', 'Profil de la fiche actuelle') : ''); $('fConf').checked = false; $('fQ').hidden = false;
       await ficheView();
     } catch (e) { $('fMsg').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; }
     $('fGet').disabled = false;
@@ -506,11 +506,15 @@
   async function ficheView() { // fiche déduite avec les réponses, aperçu avant / après avec lieux/<…>.data.js (même rendu que le réimport)
     $('fWrite').disabled = true; const o = $('fOrig').value, p = $('fProf').value;
     let D; try { D = ImportOSM.deduceSpec(fi.els, { rel: fi.rel, origin: o === 'fiche' ? fi.cur.origin : o === 'carte' ? fi.pickLL : undefined }); } catch (e) { $('fMsg').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
-    const spec = ImportOSM.withAnswers(D.spec, p === 'fiche' ? { level: fi.cur.level, flat: fi.cur.flat, profile: fi.cur.profile } : null); fi.spec = spec;
+    // questions de la déduction (files, garage) : une liste de choix chacune, le premier choix est celui de la fiche proposée
+    const Qs = D.questions || []; let sp = D.spec; for (const q of Qs) { const n = fi.ans[q.id] || 0; if (n > 0) sp = ImportOSM.withAnswers(sp, q.choices[n].answers); }
+    $('fQs').innerHTML = Qs.map(q => `<div class="fld"><span>${esc(q.text)}</span><select data-q="${esc(q.id)}">${q.choices.map((c, i) => `<option value="${i}"${(fi.ans[q.id] || 0) === i ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select></div>`).join('');
+    for (const x of $('fQs').querySelectorAll('select')) x.onchange = () => { fi.ans[x.dataset.q] = +x.value; $('fConf').checked = false; ficheView(); };
+    const spec = ImportOSM.withAnswers(sp, p === 'fiche' ? { level: fi.cur.level, flat: fi.cur.flat, profile: fi.cur.profile } : null); fi.spec = spec;
     const r = await post('/api/import/' + site + '/fiche-apercu', { elements: fi.els, spec }); window.ED.ficheView = { spec, notes: D.notes, todo: D.todo, view: r };
     if (r.error) { $('fMsg').innerHTML = '<span class="err">' + esc(r.error) + '</span>' + (r.warnings ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : ''); return; }
     fi.token = r.token;
-    $('fMsg').innerHTML = D.notes.map(esc).join('<br>') + '<br><span class="warn">' + D.todo.map(esc).join('<br>') + '</span><br>Aperçu des écarts avec <code>' + esc(r.file) + '</code> (+ ajouté, - retiré, ~ modifié) : ' + (r.same ? 'aucun écart.' : 'voir ci-dessous.') + (r.warnings.length ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : '') + '<br>Objets : ' + esc(impCounts(r.before, r.counts));
+    $('fMsg').innerHTML = D.notes.map(esc).join('<br>') + '<br><span class="warn">' + D.todo.concat(D.warnings || []).map(esc).join('<br>') + '</span><br>Aperçu des écarts avec <code>' + esc(r.file) + '</code> (+ ajouté, - retiré, ~ modifié) : ' + (r.same ? 'aucun écart.' : 'voir ci-dessous.') + (r.warnings.length ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : '') + '<br>Objets : ' + esc(impCounts(r.before, r.counts));
     $('fList').innerHTML = impList(r.summary); ficheCanWrite();
   }
   const ficheCanWrite = () => { $('fWrite').disabled = !(fi && fi.token && $('fConf').checked); };

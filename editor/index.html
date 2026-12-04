@@ -121,7 +121,8 @@ input{width:76px;background:#141d33}
     <b>Questions</b>
     <div class="fld"><span>Origine du plan</span><select id="fOrig"></select><button id="fPick" hidden>Pointer sur la carte</button></div>
     <div class="fld"><span>Profil en hauteur</span><select id="fProf"></select></div>
-    <label class="note"><input type="checkbox" id="fConf"> Je confirme le profil choisi (la fiche ne le déduit pas d'OSM tant que les nœuds de voie n'ont pas « ele »)</label>
+    <div id="fQs"></div>
+    <label class="note"><input type="checkbox" id="fConf"> Je confirme le profil et les réponses choisis (sans « ele » sur les nœuds de voie, le profil proposé est plat)</label>
   </div>
   <div id="fList"></div>
   <div class="row" style="justify-content:flex-end"><button id="fClose">Fermer</button><button id="fGet" disabled>Télécharger et déduire</button><button id="fWrite" class="go" disabled>Enregistrer la fiche</button></div>
