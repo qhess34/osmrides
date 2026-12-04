@@ -6,7 +6,7 @@ Fiche de référence (extraite d'`AGENTS.md`, 21/11). Une règle n'est écrite q
 
 ## Décor OSM (`tools/make_site.py`)
 
-Décor OSM (`tools/make_site.py`) : zones piétonnes (`highway=pedestrian` + `area=yes`, `area:highway` piéton seulement (`footway`, `pedestrian`, `path`, `steps`, `living_street`, `cycleway` ; `service` et autres : rien d'importé, ni zone piétonne ni autre objet, 1/12), `place=square`, multipolygones assemblés avec leurs trous) → surfaces praticables partout (rendu sable, `tools/offpath.js`)
+Décor OSM (`tools/make_site.py`) : zones piétonnes (`highway=pedestrian` + `area=yes`, `area:highway` piéton seulement (`footway`, `pedestrian`, `path`, `steps`, `living_street`, `cycleway`) ; les autres valeurs : aires au sol, section « Aires au sol » ci-dessous, `place=square`, multipolygones assemblés avec leurs trous) → surfaces praticables partout (rendu sable, `tools/offpath.js`)
 
 - chemins à l'intérieur → `f.in` (non dessinés)
 - chemins couverts (`tunnel`, `covered`, `indoor`, `layer<0`) → `f.cv` : le bâtiment qui les couvre s'efface au zoom et ils sont redessinés dessous, les visiteurs y passent sous la voie
@@ -23,6 +23,14 @@ Décor OSM (`tools/make_site.py`) : zones piétonnes (`highway=pedestrian` + `ar
 - spec `skip` (clés non exportées, tous modes)
 - `tunnels_ignore` de la spec : tag tunnel OSM ignoré
 - `paths` de la spec : un tronçon ou une liste de tronçons mis bout à bout.
+
+## Aires au sol `area:highway=*` non piétonnes, éléments de jeu (propriétaire 3/12 : « rien d'écarté, améliore l'affichage »)
+
+Règle unique. L'import (`editor/import-osm.js` `add`, `make_site.py` équivalent) ne retire plus ces objets : polygone fermé `area:highway=<valeur>` autre que piéton (`service`, `parking`…) → `f.k = 'area:highway=<valeur>'`, `f.t` avec `surface`, `layer`, `level` ; polygone fermé `playground=*` (ex. `tunnel_tube`) → `f.k = 'playground=<valeur>'`, `f.t` avec `material`, `level`, `layer` ; `building:part=*` → importé (`f.k = 'building:part=<valeur>'`, hauteur et toit en `f.t`). Catégorie de réimport : « Sol, végétation… ».
+
+Dessin (`decor.js`, `LY.aire`, passe après les surfaces `asph`, sous voies, bâtiments et chemins) : aplat teinté par `surface` (`solOf`, `carte.js` : asphalt = texture `TEX.asph`, concrete, paving_stones / sett, gravel / compacted, sand, grass, dirt / ground, wood… teintes sourdes ; absente ou inconnue : gris neutre `#8e8f88` ESTIMÉ) ; `playground` : teinte de `material` par la table commune `ROOF_MAT` (`bamboo` ajouté), puis `surface`, liseré sombre. Ordre vertical : `layer` / `level` > 0 lu par `rangOf` comme les autres surfaces au sol (`UPS`, section « Ordre vertical commun »). **Non praticable** : aucun visiteur, aucune allée, aucun chemin fondu. `building:part` : conservé dans les données, **non dessiné** (le bâtiment parent l'est ; ne compte ni pour les toits ni pour le bâtiment survolé). Micro-test `aires`.
+
+**Autres objets (propriétaire 3/12 : tout importer sauf `demolished:building`)** : `KEYS` contient aussi `attraction`, `power`, `bridge:support`, `place`, `boundary`, `wall`, `level` (dernier : objet à `level` seul, ex. Zeus w1353118258 = ligne ouverte de 15 nœuds `level=2`, membre de la relation du circuit, sans autre tag : trait gris neutre à son niveau) ; `landuse=commercial` n'est plus écarté. Rendu (`autre()`, `decor.js`), teintes sourdes ESTIMÉES : `landuse` / `leisure` / `natural` divers fermés → sol teinté sous les zones piétonnes (`LY.sol`), contour seul au-delà de 15 ha ; `bridge:support` (béton), `place=islet` (herbe), `attraction=*` (emprise), objet fermé sans clé connue (`wall=no`…) → aire grise `#8e8f8c` à liseré (`LY.aire`, après les eaux) ; `power`, `boundary`, `amenity`, `tourism`, ligne ouverte sans clé → trait discret (`LY.trait`) ; `water=*` → plan d'eau. Jamais praticables. `highway`, `railway`, rochers : dessinés ailleurs, non repris ici. `demolished:building` : seul objet écarté exprès. Hors `bbox` : non importé. Micro-test `autres`.
 
 ## Bâtiment survolé par la voie
 
