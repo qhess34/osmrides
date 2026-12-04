@@ -14,7 +14,7 @@
      sortieCourte  allée SITE.paths dont un tronçon de 1,4 m aboutit au palier d'un escalier (OSM.stairs, porte de sortie à moins de 4 m : palier à ce bout) ; le court tronçon reste dessiné
      aires        quatre aires area:highway=* (w80 service asphalt, w81 service gravel, w82 parking sans surface, w83 service sand layer 1 hors de toute voie) une partie de bâtiment building:part (w84, non dessinée) et un tube de jeu playground=tunnel_tube bambou level 3 (w85, x -20 à -14, z 74 à 80), x -40 à -10, z 60 à 70
      autres       objets OSM sans dessin propre (rien d'écarté) : landuse=commercial w86 et leisure=pitch w94 (sols), amenity=cafe w95 (contour), power=minor_line w87 et boundary w88 (lignes), bridge:support=pier w89, place=islet w90, attraction=carousel w91, wall=no w93 (aires), level seul w92 (ligne), x -40 à 0, z 90 à 110
-     acces        trois allées highway=footway de 60 m (x -90 à -30, z 60, 70, 80) : w90 sans tag, w91 access=private, w92 sans tag mais dans une zone landuse=grass access=permissive (z 76 à 84) ; la promenade (FOOT) ne prend que w90
+     acces        cinq allées highway=footway de 60 m (x -90 à -30, z 60, 70, 80, 90, 96) : w90 sans tag, w91 access=private, w92 sans tag mais dans une zone landuse=grass access=private (z 76 à 84), w97 access=permissive (z 90), w98 access=no (z 96) ; la promenade (FOOT) prend w90, w97, w98
      sortieFourche  chemins OSM prolongeant la sortie (fin du trajet en (16 ; -14)) : w93 vers (34 ; -22), w94 vers (30 ; -2), w95 access=private vers (30 ; -30) (jamais suivi) ; sans cette option rien ne prolonge la sortie
      sortieZone   la sortie (fin du trajet en (16 ; -14)) finit au bord d'une zone piétonne highway=pedestrian (x 10 à 30, z -30 à -14) trouée par un bâtiment (x 18-24, z -22 à -17) et coupée par une route highway=service (z -26) ;
                   chemins w97 touchant son bord est vers (44 ; -22) et w98 touchant son bord sud vers (20 ; -40) (derrière la route : inaccessible)
@@ -106,10 +106,10 @@ function construire(opt) {
   if (o.allees) { const A = [[-40, 40], [-20, 40]], B = [[-40, 46], [-20, 46]]; // deux allées OSM : A avec width 1 (OSM.widths), B sans
     for (const [i, P] of [A, B].entries()) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w' + (60 + i), v: 1, t: { highway: 'footway' } });
     OSM.widths = [[1, A]]; }
-  if (o.acces) { // trois allées de 60 m : sans tag, access=private, et sans tag dans une zone access=permissive (propriétaire 03/12 : pas de promenade)
+  if (o.acces) { // allées de 60 m : sans tag, access=private, sans tag dans une zone access=private (pas de promenade), access=permissive et access=no (promenade : propriétaire 04/12)
     const al = (z, id, t) => OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[-90, z], [-30, z]], id, v: 1, t: Object.assign({ highway: 'footway' }, t) });
-    al(60, 'w90', {}); al(70, 'w91', { access: 'private' }); al(80, 'w92', {});
-    OSM.feats.push({ k: 'landuse=grass', n: null, c: 1, p: rect(-100, 76, -20, 84), id: 'w96', v: 1, t: { landuse: 'grass', access: 'permissive' } }); }
+    al(60, 'w90', {}); al(70, 'w91', { access: 'private' }); al(80, 'w92', {}); al(90, 'w97', { access: 'permissive' }); al(96, 'w98', { access: 'no' });
+    OSM.feats.push({ k: 'landuse=grass', n: null, c: 1, p: rect(-100, 76, -20, 84), id: 'w96', v: 1, t: { landuse: 'grass', access: 'private' } }); }
   if (o.sortieFourche) { // la sortie se termine en (16 ; -14) : deux chemins OSM la prolongent, un troisième est privé
     const br = (id, P, t) => OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id, v: 1, t: Object.assign({ highway: 'footway' }, t) });
     br('w93', [[16, -14], [24, -20], [34, -22]], {}); br('w94', [[16, -14], [20, -6], [30, -2]], {}); br('w95', [[16, -14], [22, -24], [30, -30]], { access: 'private' }); }

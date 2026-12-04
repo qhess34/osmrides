@@ -1,11 +1,11 @@
-// Micro-test : chemins des visiteurs lus dans OSM (propriétaire 03/12) : promenade autorisée par défaut, interdite par access=private|no|permissive (sur le chemin ou dans une zone) ;
+// Micro-test : chemins des visiteurs lus dans OSM (propriétaire 03/12) : promenade autorisée par défaut, interdite seulement par access=private (sur le chemin ou dans une zone) ;
 // sortie : après la fin du trajet de sortie, les visiteurs suivent les chemins OSM (aucune clé SITE.exit.tails), jamais un chemin privé ; cadrage par défaut calculé si SITE.view est absent,
 // GAME.site.view prioritaire.
 require('./lib.js').essai('chemins-osm', async ({ ouvrir, ok }) => {
   // promenade
   let page = await ouvrir({ acces: true });
   const f = await page.evaluate(() => ({ n: FOOT.length, z: FOOT.map(f => Math.round(f.P[0][1])).sort((a, b) => a - b) }));
-  ok('promenade : seule l\'allée libre (z 60) est parcourue, ni la privée (z 70) ni celle dans la zone permissive (z 80)', f.z.includes(60) && !f.z.includes(70) && !f.z.includes(80), f);
+  ok('promenade : allées libre (z 60), access=permissive (z 90) et access=no (z 96) parcourues, ni la privée (z 70) ni celle dans la zone privée (z 80)', [60, 90, 96].every(z => f.z.includes(z)) && !f.z.includes(70) && !f.z.includes(80), f);
   await page.close();
   page = await ouvrir({});
   const d = await page.evaluate(() => ({ noStroll: SITE.noStroll, tails: SITE.exit.tails, n: FOOT.length }));
