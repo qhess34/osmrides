@@ -7,9 +7,9 @@ require('./lib.js').essai('remise', async ({ ouvrir, ok }) => {
     G.roofOff = true; for (let i = 0; i < 40; i++) render(1 / 30); ctx.fill = cf;
     return { o, fills: fills.length, hook: [].concat(...appel('voiesHorsCircuit')).length, roofA: roofA }; });
   ok('bâtiment sur la voie de garage : sol béton sourd, toit effaçable', r.o.w40 && r.o.w40.fl === '#8b8c88' && r.o.w40.yd, r.o);
-  ok('bâtiment sans aucune voie : aucun sol', r.o.w41 && r.o.w41.fl === null && !r.o.w41.yd, r.o);
-  ok('bâtiment sur une voie décorative immobile : sol ; voie décorative hors bâtiment : aucun bâtiment, aucun sol de plus', r.o.w42 && r.o.w42.fl === '#8b8c88' && Object.values(r.o).filter(v => v.fl).length === 2, r.o);
-  ok('crochet voiesHorsCircuit : garage + deux voies décoratives ; dalles dessinées toit effacé (2 par image)', r.hook === 3 && r.fills >= 2 && r.roofA < .01, { hook: r.hook, fills: r.fills, roofA: r.roofA });
+  ok('bâtiment sans aucune voie : sol béton aussi (règle de tout bâtiment, 04/12) mais toit jamais effacé (non effaçable : sol jamais dessiné)', r.o.w41 && r.o.w41.fl === '#8b8c88' && !r.o.w41.yd, r.o);
+  ok('bâtiment sur une voie décorative immobile : sol et toit effaçable ; voie décorative hors bâtiment : aucun bâtiment, aucun sol de plus', r.o.w42 && r.o.w42.fl === '#8b8c88' && r.o.w42.yd && Object.values(r.o).filter(v => v.fl).length === 3, r.o);
+  ok('crochet voiesHorsCircuit : garage + deux voies décoratives ; dalles des deux remises dessinées toit effacé, pas celle du bâtiment non effaçable (2 par image, 40 images au plus)', r.hook === 3 && r.fills >= 2 && r.fills <= 80 && r.roofA < .01, { hook: r.hook, fills: r.fills, roofA: r.roofA });
   if (process.env.CAPTURE) { await page.setViewportSize({ width: 360, height: 260 }); await page.evaluate(() => { cam.x = 4; cam.z = 14; cam.s = 14; G.roofOff = true; for (let i = 0; i < 40; i++) render(1 / 30); });
     await page.locator('canvas').first().screenshot({ path: process.env.CAPTURE }); }
   await page.close();
