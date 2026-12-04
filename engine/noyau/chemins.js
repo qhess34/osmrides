@@ -1,15 +1,14 @@
 'use strict';
 /* Chemins des visiteurs lus dans OSM (propriétaire, 03/12, osmrides#53 ; docs/ref/decor.md « Promenade et sortie ») : aucune clé de SITE (ni noStroll, ni exit.tails).
-   - Promenade : autorisée partout où il y a un chemin ; un objet OSM `access=private`, `access=no` ou `access=permissive` l'interdit (le propriétaire : « access=private / permissive :
-     pas de promenade », appliqué tel quel aux trois valeurs) sur le chemin lui-même ou sur un chemin dont le milieu est dans une zone (polygone) ainsi taguée. Le chemin reste dessiné.
+   - Promenade : autorisée partout où il y a un chemin ; seul un objet OSM `access=private` l'interdit (décision du propriétaire, 04/12 : ni `no` ni `permissive`), sur le chemin
+     lui-même ou sur un chemin dont le milieu est dans une zone (polygone) ainsi taguée. Le chemin reste dessiné.
    - Sortie : après la dernière porte du trajet de sortie (SITE.exit.path), les visiteurs suivent les chemins OSM qui la prolongent (graphe des chemins piétons : highway=footway|steps|path|pedestrian
      en ligne, plus SITE.paths) ; à chaque carrefour ils choisissent au hasard une branche (jamais demi-tour), jusqu'à la fin du chemin, la sortie de la carte ou LONG_SORTIE m ; le trajet de sortie lui-même n'est jamais remonté.
    - Zones piétonnes (propriétaire, 04/12) : une zone piétonne (feat highway=pedestrian fermé : area=yes, area:highway piéton, place=square, multipolygone, avec ses trous) est un chemin où l'on marche partout.
      Dans le graphe, tout chemin (ou la fin du trajet de sortie) qui touche son contour (à BORD_ZONE m) est relié à chaque autre chemin qui le touche par le plus court trajet DANS la zone,
      sans traverser un trou, un bâtiment ni une voie routière (sommets rentrants et trous comme relais) : le visiteur arrivé au bord la traverse et repart par l'un d'eux. */
-const SANS_PROMENADE=['private','no','permissive'];
-const sansPromenade=f=>SANS_PROMENADE.includes(tagOf(f,'access'));
-const ZONES_SANS=OSM.feats.filter(f=>f.c&&f.p.length>3&&sansPromenade(f)).map(f=>f.p); // zones taguées access=private|no|permissive
+const sansPromenade=f=>tagOf(f,'access')==='private';
+const ZONES_SANS=OSM.feats.filter(f=>f.c&&f.p.length>3&&sansPromenade(f)).map(f=>f.p); // zones taguées access=private
 const promenadeOk=f=>{if(sansPromenade(f))return false;const m=f.p[f.p.length>>1];return !ZONES_SANS.some(P=>pipXZ(P,m[0],m[1]));};
 const LONG_SORTIE=80,RACCORD_SORTIE=12,FUSION_SORTIE=.6; // longueur suivie après la porte, distance maximale entre la fin du trajet de sortie et un chemin OSM, fusion des nœuds : ESTIMÉS
 const CH_KINDS=/^highway=(footway|steps|path|pedestrian)$/;
