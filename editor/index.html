@@ -53,10 +53,10 @@ input{width:76px;background:#141d33}
 #siteBox h3{margin:10px 0 2px;font-size:12px}
 .trow{display:flex;gap:4px;align-items:center;margin:3px 0}.trow input[type=color]{width:30px;padding:0;height:24px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
-#mSel{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:9;padding:12px}
+#mSel{position:fixed;inset:0;pointer-events:none;z-index:9} /* fenêtre flottante : la carte derrière reste visible et cliquable (changements vus en direct) */
 #mSel[hidden]{display:none}
-#mSel .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(460px,100%);max-height:86vh;overflow:auto;padding:12px 14px;font-size:14px}
-#mSel .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}#mSel h2{flex:1;margin:0;font-size:15px;color:var(--gold)}
+#mSel .box{position:absolute;pointer-events:auto;box-shadow:0 8px 28px #000c;background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(460px,calc(100vw - 24px));max-height:86vh;overflow:auto;padding:12px 14px;font-size:14px}
+#mSel .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:grab;touch-action:none;user-select:none}#mSel .hd.drag{cursor:grabbing}#mSel .hd button{cursor:pointer}#mSel h2{flex:1;margin:0;font-size:15px;color:var(--gold)}
 #mSel button{min-height:40px;padding:6px 12px}#mSel .row{gap:8px}#mSel .note{font-size:13px}
 #selBox>div:first-child>b:first-child{display:none}
 #mSel button[aria-pressed=true]{border-color:var(--gold);background:#4a4a2a}
@@ -127,8 +127,8 @@ input{width:76px;background:#141d33}
   <div id="fList"></div>
   <div class="row" style="justify-content:flex-end"><button id="fClose">Fermer</button><button id="fGet" disabled>Télécharger et déduire</button><button id="fWrite" class="go" disabled>Enregistrer la fiche</button></div>
 </div></div>
-<div id="mSel" role="dialog" aria-modal="true" aria-labelledby="mSelT" hidden><div class="box">
-  <div class="hd"><h2 id="mSelT">Sélection</h2><button id="mSelX">Fermer</button></div>
+<div id="mSel" role="dialog" aria-modal="false" aria-labelledby="mSelT" hidden><div class="box">
+  <div class="hd"><h2 id="mSelT" title="Glisser pour déplacer la fenêtre ; double-clic : la recentrer">Sélection</h2><button id="mSelX">Fermer</button></div>
   <div id="selBox"></div>
 </div></div>
 <script src="schema.js"></script>
