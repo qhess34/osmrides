@@ -15,12 +15,19 @@ const cen=pts=>{let x=0,z=0;for(const p of pts){x+=p[0];z+=p[1];}return [x/pts.l
 // Voies des attractions voisines (OSM.others) : un tronçon qui suit une voie de garage du site (au moins la moitié de ses points à moins de 1,5 m, ESTIMÉ) EST cette voie
 // (Zeus : voie de maintenance OSM 938337765 / 938337766) : il n'est pas redessiné en gris par-dessus le garage et ses trains (issue #43, propriétaire 20/11).
 const onYard=P=>vrai('surVoieDeGarage',P.p||P); // couche du type
-const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],aire:[],sol:[],trait:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],pier:[],exc:[],str:[]},trees=[],FOOT=[],PLACES=[];
+const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],aire:[],sol:[],trait:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],pier:[],exc:[],str:[],attO:[]},trees=[],FOOT=[],PLACES=[];
 // Objets OSM sans dessin propre (propriétaire 3/12 : rien d'écarté, rendu sobre) : surface de sol teintée (landuse, leisure ; LY.sol, sous les zones piétonnes), aire (attraction, pilier, îlot, sans clé connue ;
 // LY.aire, après les eaux), contour discret ou ligne (boundary, power, amenity, tourism, grands polygones, lignes sans clé ; LY.trait). Teintes sourdes ESTIMÉES ; gris neutre sans information.
 const SOL_LAND={commercial:'#b3ad9f',retail:'#b3ad9f',residential:'#aaa699',industrial:'#9d9c96',farmland:'#b4ad86',orchard:'#8f9a6a',vineyard:'#8f9a6a',cemetery:'#8d9879',recreation_ground:'#7f9468',village_green:'#7f9468',brownfield:'#9a8e78'},
   SOL_LEIS={park:'#7f9468',garden:'#7f9468',common:'#7f9468',pitch:'#9c9a82',sports_centre:'#9c9a82',track:'#9c9a82',playground:'#a89c82',swimming_pool:'#6f8c98'},SOL_GRAND=150000; // m² : au-delà, contour seul
 const aireM2=P=>{let a=0;for(let i=0;i<P.length;i++){const q=P[i],r=P[(i+1)%P.length];a+=q[0]*r[1]-r[0]*q[1];}return Math.abs(a)/2;};
+// attraction=* (propriétaire 04/12, types-osm.js) : polygone fermé de type connu, ou nœud (disque de rayon T.r, ESTIMÉ ; type inconnu : 2 m), rangé dans LY.aire (mêmes passes, même rang) avec
+// p.att = {T, g (rectangle orienté), o (paramètres : height OSM)} ; ombre d'un mât seulement avec height OSM. Rend faux pour une emprise de type inconnu (liseré d'avant) ou une ligne.
+function attDessin(f,p,val,c){const T=attType(val),node=f.p.length===1;if(!node&&!(c&&T))return false;
+  let P=f.p,q=p;if(node){const r=T?T.r:2;P=[];for(let i=0;i<=24;i++)P.push([f.p[0][0]+Math.cos(i*Math.PI/12)*r,f.p[0][1]+Math.sin(i*Math.PI/12)*r]);q=mkPath(P,true);q.rk=p.rk;q.pts=P;q.cl=true;}
+  q.ed=1;q.sc=T?T.sol:'#a9a596';const g=attRect(P);
+  if(T&&g){const h=numOf(f,'height');q.att={T,g,o:{hw:g.hw,hh:g.hh,r:Math.min(g.hw,g.hh),h}};if(T.ombre&&h>0)LY.attO.push({x:g.cx,z:g.cz,h,r:Math.min(g.hw,g.hh)});}
+  LY.aire.push(q);return true;}
 function autre(k,f,p,c){const v=k.split('=')[0],val=k.slice(v.length+1);
   const trait=(col,w)=>LY.trait.push({p,col,w});
   if(v==='highway'||v==='railway'||/^natural=(rock|stone)$/.test(k))return; // chemins, voies et quais : dessinés ailleurs ; rochers : par le type
@@ -28,6 +35,7 @@ function autre(k,f,p,c){const v=k.split('=')[0],val=k.slice(v.length+1);
   if(v==='natural'&&c){p.sc={sand:'#c6b48f',beach:'#c6b48f',grassland:'#6a7c55',heath:'#7f8a62',scree:'#85837c',mud:'#7a6a55',wetland:'#6f8670'}[val]||'#8e8f8c';return LY.sol.push(p);}
   if(v==='power')return trait('rgba(70,70,66,.7)',.25);
   if(v==='boundary')return trait('rgba(90,86,78,.35)',.2);
+  if(v==='attraction'&&attDessin(f,p,val,c))return; // type connu (types-osm.js) ou nœud : rendu par type ; polygone de type inconnu : emprise à liseré (plus bas)
   if(!c)return trait('rgba(110,110,106,.6)',.3); // ligne sans clé connue (level seul…) : trait gris neutre ESTIMÉ à son niveau
   if(v==='landuse'||v==='leisure'){if(aireM2(f.p)>SOL_GRAND)return trait('rgba(90,86,78,.3)',.2);p.sc=(v==='landuse'?SOL_LAND:SOL_LEIS)[val]||'#a5a38f';return LY.sol.push(p);}
   if(v==='amenity'||v==='tourism'||v==='place'&&val!=='islet')return trait('rgba(90,86,78,.35)',.2);
@@ -43,6 +51,10 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
   // la file, à ceux qui en sortent et au personnel ; les promeneurs n'y vont jamais : toute allée OSM qui se confond avec la file (à moins de 1,6 m de son axe) est coupée là.
   const QAX=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1).map(P=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}return {P,x0:x0-2,x1:x1+2,z0:z0-2,z1:z1+2};});
   const onQ=(x,z)=>QAX.some(o=>x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<1.6);
+  // voie qui se confond avec la file ou la sortie (80 % de ses sommets à moins de 1,6 m d'un axe : file, liaison, chemins OSM.paths, trajet de sortie) : non redessinée (le moteur la dessine déjà)
+  const AXP=Object.values(OSM.paths||{}).concat((SITE.exit&&SITE.exit.path&&SITE.exit.path.length>1)?[SITE.exit.path]:[]).filter(P=>P&&P.length>1),
+    OSMWID=new Map((OSM.widths||[]).filter(w=>w[2]).map(w=>[w[2],w[0]])); // width OSM par identifiant (OSM.widths, make_site)
+  const surLaFile=P=>P.filter(q=>onQ(q[0],q[1])||AXP.some(A=>dPl(q[0],q[1],A)<1.6)).length>=P.length*.8;
   const stroll=pts=>{let run=[];const flush=()=>{if(run.length>1)stroll0(run);run=[];};for(let a=0;a+1<pts.length;a++){const A=pts[a],B=pts[a+1],n=Math.max(1,Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.5));for(let k=0;k<=n;k++){if(a&&!k)continue;const q=[A[0]+(B[0]-A[0])*k/n,A[1]+(B[1]-A[1])*k/n];if(inSt(q[0],q[1])||onQ(q[0],q[1]))flush();else run.push(q);}}flush();}; // les promeneurs ne traversent jamais la gare (voie, quais) ni la file
   // chemins couverts OSM (f.cv : tunnel, covered, indoor, layer<0, tools/make_site.py) : le bâtiment qui les recouvre s'efface au zoom, comme la gare
   COV.push(...OSM.feats.filter(f=>f.cv).map(f=>f.p));COVLV.push(...OSM.feats.filter(f=>f.cv).map(f=>f.lv||0)); // COVLV : niveau OSM (f.lv < 0 : souterrain)
@@ -87,7 +99,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     else if(k==='highway=footway'||k==='highway=pedestrian'||k==='highway=steps'){
       if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br)addFoot(c?[p]:cutStairs(f.p).map(q=>mkPath(q)),c?[f.p]:cutStairs(f.p),p.rk); // escaliers (drawSteps) et passerelles (drawBridge) dessinés à part // f.in : chemin fondu dans une zone piétonne (non dessiné, les promeneurs le suivent encore)
       if(k==='highway=footway'&&!c&&promenadeOk(f))stroll(f.p);} // promenade par défaut ; interdite par access=private seulement (chemins.js)
-    else if(k==='highway=service'||k==='highway=unclassified'||k==='highway=track')LY.road.push(p);
+    else if(k.startsWith('highway=')){if(!f.br&&!f.in&&!surLaFile(f.p)){const S=voieStyle(k.slice(8),OSMWID.get(f.id)||numOf(f,'width'),tagOf(f,'surface'));p.vw=S.w;p.vc=S.c;p.vm=S.m;LY.road.push(p);}} // autres highway (path, cycleway, service, track, residential…) : par type (types-osm.js) ; passerelle (f.br) : drawBridge ; ni file ni sortie (déjà des allées)
     else if(k==='barrier=hedge'||k==='natural=tree_row')LY.hedge.push(p);
     else if(k==='man_made=tunnel'){if(!tunnelP){tunnelP=1;tunnelC=cen(f.p);}} // polygone man_made=tunnel : seulement l'étiquette (le premier) ; couverture le long de la voie (TPOLY, drawTunnel, issue #42)
     else if(k.startsWith('building'))addBld(f.p,{ // rf, rc : forme et couleur du toit lues dans OSM (f.t, issue #68) ; mh : min_height (sans effet en vue aérienne)
@@ -584,13 +596,15 @@ const UPC=['sol','footA','lawn','forest','dirt','asph','aire','water','canal','p
 const OTH=(OSM.others||[]).map((P,i)=>({P:P.p||P,r:rangOf(Array.isArray(OSM.othersLv)?OSM.othersLv[i]:null)})).filter(o=>!onYard(o.P));
 const OTHG=[...new Set(OTH.map(o=>o.r))].sort((a,b)=>a-b).map(r=>({r,ps:OTH.filter(o=>o.r===r).map(o=>mkPath(o.P))}));
 const drawOthers=ps=>{ctx.strokeStyle='#3d4148';ctx.lineWidth=1.5;for(const p of ps)ctx.stroke(p);ctx.strokeStyle='#9299a3';ctx.lineWidth=.8;for(const p of ps)ctx.stroke(p);};
+const roadEdge=p=>{const w=p.vw||4.4;ctx.strokeStyle=p.vc?'rgba(70,58,42,.4)':'#6f7176';ctx.lineWidth=w+w*.15+.35;ctx.stroke(p);}, // bordure puis surface (deux passes pour que les carrefours se fondent) ; marquage après
+  roadFill=p=>{const w=p.vw||4.4;ctx.strokeStyle=p.vc||TEX.asph;ctx.lineWidth=w;ctx.stroke(p);if(p.vm)voieMarque(ctx,p,p.vm,w);};
 const SURF={footA:p=>{ctx.fillStyle=TEX.sand;ctx.fill(p);},lawn:p=>{ctx.fillStyle=TEX.lawn;ctx.fill(p);},forest:f=>{ctx.fillStyle=TEX.wood;ctx.fill(f.p);},dirt:p=>{ctx.fillStyle=TEX.dirt;ctx.fill(p);},
-  asph:p=>{ctx.fillStyle=TEX.asph;ctx.fill(p);},sol:p=>{ctx.fillStyle=p.sc;ctx.fill(p);},aire:p=>{ctx.fillStyle=p.sc||TEX.asph;ctx.fill(p);if(p.ed){ctx.strokeStyle='rgba(40,32,20,.55)';lw(.12,.8);ctx.stroke(p);}},water:p=>{ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;ctx.stroke(p);ctx.fill(p);},canal:p=>{ctx.strokeStyle=TEX.water;ctx.lineWidth=5;ctx.stroke(p);},
-  pier:p=>{ctx.fillStyle='#9a7b55';ctx.fill(p);},road:p=>{ctx.strokeStyle='#6f7176';ctx.lineWidth=5.2;ctx.stroke(p);ctx.strokeStyle=TEX.asph;ctx.lineWidth=4.4;ctx.stroke(p);},
+  asph:p=>{ctx.fillStyle=TEX.asph;ctx.fill(p);},sol:p=>{ctx.fillStyle=p.sc;ctx.fill(p);},aire:p=>{ctx.fillStyle=p.sc||TEX.asph;ctx.fill(p);if(p.att)drawAtt(ctx,p);if(p.ed){ctx.strokeStyle='rgba(40,32,20,.55)';lw(.12,.8);ctx.stroke(p);}},water:p=>{ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;ctx.stroke(p);ctx.fill(p);},canal:p=>{ctx.strokeStyle=TEX.water;ctx.lineWidth=5;ctx.stroke(p);},
+  pier:p=>{ctx.fillStyle='#9a7b55';ctx.fill(p);},road:p=>{roadEdge(p);roadFill(p);},
   foot:p=>{const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap='round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');ctx.stroke(p);ctx.restore();}else ctx.stroke(p);ctx.strokeStyle=TEX.sand;ctx.lineWidth=w;ctx.stroke(p);},
   hedge:p=>{ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;ctx.stroke(p);}};
 const UPS=(()=>{const U=[],dn=P=>{const o=[];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};
-  for(const c of UPC)for(const e of LY[c]){if(!(e.rk>0))continue;const P=e.pts||[],cl=e.cl&&P.length>3,d=UPD[c]||0,lo=fournit('rangMinSous',null,P,cl,d);
+  for(const c of UPC)for(const e of LY[c]){if(!(e.rk>0))continue;const P=e.pts||[],cl=e.cl&&P.length>3,d=c==='road'&&e.vw?e.vw/2:UPD[c]||0,lo=fournit('rangMinSous',null,P,cl,d);
     const on=Q=>dn(Q).some(q=>cl?pipXZ(P,q[0],q[1]):dPl(q[0],q[1],P)<d+.8);
     const it=lo!=null&&lo<e.rk||OTH.some(o=>o.r<e.rk&&on(o.P));
     if(!it&&e.cl)continue; // zone fermée (zone piétonne, pelouse, bois, eau…) sans voie dessous : passe d'avant, rang ignoré entre surfaces au sol (choix réservé au propriétaire, journal 1/12)
@@ -637,7 +651,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   drawFloors(); // sol des remises OSM qui abritent une voie hors circuit (b.fl) : sous les rails, visible toit effacé
   appel('dessin','sol',D); // sol propre au type (terre battue sous une charpente en bois…)
   for(const o of LY.str)if(!strAbove(o))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail, au-dessus du sol propre au type (une structure remplace le sol)
-  ctx.strokeStyle='#6f7176';ctx.lineWidth=5.2;for(const p of LY.road)if(!p.up)ctx.stroke(p);ctx.strokeStyle=TEX.asph;ctx.lineWidth=4.4;for(const p of LY.road)if(!p.up)ctx.stroke(p);
+  {const R=LY.road.filter(p=>!p.up);for(const p of R)roadEdge(p);for(const p of R)roadFill(p);}
   // bordures des allées et de la file : seulement hors des zones piétonnes (propriétaire, lot 4 : pas de trait noir à la jonction allée / zone piétonne)
   const pedClip=()=>{if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');return true;}return false;};
   {const k=pedClip();ctx.strokeStyle='#a89a78';for(const[w,p]of footGroups()){ctx.lineWidth=w+.6;ctx.stroke(p);}if(k)ctx.restore();}ctx.strokeStyle=TEX.sand;for(const[w,p]of footGroups()){ctx.lineWidth=w;ctx.stroke(p);}
@@ -656,6 +670,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
     ctx.fillStyle=`rgba(12,28,14,${.3*dry})`;
     for(const t of trees)if(vis(t.x-t.r,t.x+t.r*3,t.z-t.r,t.z+t.r*3)){ctx.beginPath();ctx.ellipse(t.x+t.r*1.25,t.z+t.r*.95,t.r*1.05,t.r*.9,.6,0,7);ctx.fill();}
     for(const b of LY.bld){ctx.save();ctx.translate(b.h*SHX,b.h*SHZ);ctx.globalAlpha=bldA(b);ctx.fill(b.p);ctx.restore();}
+    for(const a of LY.attO)ombreAtt(ctx,a,dry); // ombre d'un mât (tour de chute, height OSM)
     for(const r of ROCKS){ctx.save();ctx.translate(r.h*SHX*.6,r.h*SHZ*.6);ctx.globalAlpha=r.cov?.2+.8*hideA:1;ctx.fill(r.pa);ctx.restore();} // ombre du rocher (relief arrondi : ombre plus courte)
     for(const b of BRIDGES){ctx.save();ctx.translate(b.h*SHX,b.h*SHZ);ctx.strokeStyle=`rgba(12,28,14,${.3*dry})`;ctx.lineWidth=b.w;ctx.stroke(b.deck);ctx.restore();}
     ctx.strokeStyle=`rgba(12,28,14,${.26*dry})`;
