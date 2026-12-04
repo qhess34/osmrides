@@ -357,7 +357,7 @@ function backPath(v,evac){ // sortie à contre-sens par la file. Abandon : uniqu
 }
 // trajet à rebours depuis le bout de la file jusqu'à l'entrée (évacuation des places d'attente, couche du type)
 function queueTail(){const st=STAGES[STAGES.length-1];if(!st)return [];const e=st.seg||(st.fork.on?st.fork.loop:st.fork.short);return backPath({mode:'q',e,r:0,x:e.P[e.P.length-1][0],z:e.P[e.P.length-1][1]},true);}
-function exitPath(pre){const X=SITE.exit,t=X.tails[Math.floor(Math.random()*X.tails.length)];return pre.concat(P3(X.path,.35).slice(X.door?1:0),P3(t,.7));} // pre : trajet jusqu'à la porte (alightWalk) ; X.path commence à la porte
+function exitPath(pre){const X=SITE.exit;return pre.concat(P3(X.path,.35).slice(X.door?1:0),P3(suiteSortie(X.path[X.path.length-1]),.7));} // pre : trajet jusqu'à la porte (alightWalk) ; X.path commence à la porte ; la suite suit les chemins OSM (chemins.js)
 function walker(pts,ci,done,sp,emo,kind){G.walkers.push({kind,pts,i:1,x:pts[0][0],y:pts[0][1],z:pts[0][2],ci,done,sp:sp||2.6,ph:rnd(0,6)});if(emo)emote(emo,pts[0]);}
 function moveAlong(k,dt){
   let st=k.sp*dt*stepK(k.x,k.z);

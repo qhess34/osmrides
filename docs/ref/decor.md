@@ -45,8 +45,17 @@ Format d'import (à produire par `tools/make_site.py` des jeux) : chaque objet d
 
 - clés lues : `height`, `min_height`, `building:levels`, `roof:shape`, `roof:orientation`, `roof:height`, `roof:angle`, `roof:levels`, `roof:direction`, `roof:material`, `roof:colour` (bâtiments ; l'import de l'éditeur, `TKEYS`, les transporte, un jeu dont `make_site.py` est plus ancien doit être réimporté pour les trois dernières) ; `layer`, `level`, `material` (tous objets, dont `man_made=tunnel`, `man_made=excavation`, `man_made=structure`, plans d'eau, chemins). Lecture : `tagOf`, `numOf`, `lvOf`, `colOf` (`engine/noyau/carte.js`).
 - objets à exporter avec `t` : bâtiments (`building=*`), `man_made=tunnel|excavation|structure`, et tout objet portant `layer` / `level`.
+- `access` (tous objets : chemins et zones, `TKEYS` de l'import de l'éditeur ; **`tools/make_site.py` d'un jeu : ajouter `if 'access' in t: f['t'] = {**f.get('t', {}), 'access': t['access']}` avant `feats.append(f)`**, sinon réimporter par l'éditeur) : voir « Promenade et sortie des visiteurs ».
 - zones `railway=platform` (quai de la gare, `quai.md`) : dans `OSM.feats` (`k`, `c`, `p`), `t` facultatif.
 - les anciennes clés restent lues : `f.bh` (hauteur), `f.lv` (niveau < 0 d'un chemin).
+
+## Promenade et sortie des visiteurs (propriétaire 03/12, osmrides#53 ; `engine/noyau/chemins.js`)
+
+Aucune clé de `SITE` : `SITE.noStroll` et `SITE.exit.tails` n'existent plus (ignorés s'ils sont encore écrits).
+
+- **Promenade** (`decor.js`, `promenadeOk`) : par défaut **autorisée partout où il y a un chemin** (`highway=footway` ouvert, hors gare et file). Un objet OSM tagué `access=private`, `access=no` ou `access=permissive` l'interdit : sur le chemin lui-même, ou sur un chemin dont le sommet du milieu est dans une zone (polygone fermé) ainsi taguée. Le propriétaire a dit « `access=private` / `permissive` : pas de promenade » ; appliqué **tel quel aux trois valeurs** (`permissive` signifie pourtant « toléré » dans OSM : à confirmer). Le chemin reste dessiné ; les chemins de `SITE.paths` (écrits à la main) se parcourent toujours. L'import de l'éditeur transporte `access` dans `f.t` (`TKEYS`).
+- **Sortie** (`personnes.js`, `exitPath` ; `chemins.js`, `suiteSortie`) : après le dernier point de `SITE.exit.path` (porte `entrance=exit` et chemin qui la prolonge, écrit à la main), les visiteurs suivent les chemins OSM : graphe des `highway=footway|steps|path|pedestrian` ouverts (en ligne) et de `SITE.paths`, sommets à moins de 0,6 m fusionnés (un nœud OSM commun). Départ : le nœud de la fin du trajet s'il se prolonge par un chemin autre que le trajet de sortie lui-même (jamais remonté) ; sinon le nœud le plus proche à moins de **12 m** (raccord non cartographié dans OSM, ESTIMÉ) ; sinon le trajet s'arrête là. À chaque carrefour : une branche au hasard (jamais demi-tour), jusqu'à la fin du chemin, la sortie des limites de la carte ou **80 m** (ESTIMÉ) ; pas de suite sur un chemin `access` interdit. Les visiteurs restent sur les chemins (écart de 0,7 m comme avant), par les barrières ouvertes, sans se superposer.
+- **Ce qu'OSM doit porter** : le chemin de la porte `entrance=exit` jusqu'à un chemin du réseau piéton (sinon raccord ESTIMÉ de 12 m au plus). Une zone piétonne (`highway=pedestrian` fermé) n'est pas un chemin : un trajet qui s'y arrête s'arrête.
 
 ## Sol des remises (voies hors circuit dans un bâtiment, propriétaire 1/12)
 

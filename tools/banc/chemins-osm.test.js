@@ -1,0 +1,39 @@
+// Micro-test : chemins des visiteurs lus dans OSM (propriétaire 03/12) : promenade autorisée par défaut, interdite par access=private|no|permissive (sur le chemin ou dans une zone) ;
+// sortie : après la fin du trajet de sortie, les visiteurs suivent les chemins OSM (aucune clé SITE.exit.tails), jamais un chemin privé ; cadrage par défaut calculé si SITE.view est absent,
+// GAME.site.view prioritaire.
+require('./lib.js').essai('chemins-osm', async ({ ouvrir, ok }) => {
+  // promenade
+  let page = await ouvrir({ acces: true });
+  const f = await page.evaluate(() => ({ n: FOOT.length, z: FOOT.map(f => Math.round(f.P[0][1])).sort((a, b) => a - b) }));
+  ok('promenade : seule l\'allée libre (z 60) est parcourue, ni la privée (z 70) ni celle dans la zone permissive (z 80)', f.z.includes(60) && !f.z.includes(70) && !f.z.includes(80), f);
+  await page.close();
+  page = await ouvrir({});
+  const d = await page.evaluate(() => ({ noStroll: SITE.noStroll, tails: SITE.exit.tails, n: FOOT.length }));
+  ok('SITE sans clé noStroll ni exit.tails', d.noStroll === undefined && d.tails === undefined, d);
+  // sortie sans chemin OSM : le trajet s'arrête à sa fin
+  const s0 = await page.evaluate(() => { const e = SITE.exit.path[SITE.exit.path.length - 1]; return { n: suiteSortie(e).length, fin: e }; });
+  ok('aucun chemin OSM au bout de la sortie : pas de suite', s0.n === 0, s0);
+  await page.close();
+  // sortie avec fourche
+  page = await ouvrir({ sortieFourche: true });
+  const s = await page.evaluate(() => {
+    const e = SITE.exit.path[SITE.exit.path.length - 1], fins = new Set(); let privé = 0, hors = 0;
+    for (let i = 0; i < 300; i++) { const L = suiteSortie(e); fins.add(L[L.length - 1].join(',')); for (const q of L) { if (q[0] === 22 && q[1] === -24 || q[0] === 30 && q[1] === -30) privé++; if (Math.abs(q[0] - 16) > 20 || q[1] > 0 || q[1] < -30) hors++; } }
+    const p = exitPath([[0, 0, 0], [1, 0, 0]]), fin = p[p.length - 1];
+    return { fins: [...fins], privé, hors, nPre: p.length, fin: [Math.round(fin[0]), Math.round(fin[2])] };
+  });
+  ok('à la fourche : les deux chemins ouverts sont suivis jusqu\'au bout (34 ; -22) et (30 ; -2)', s.fins.includes('34,-22') && s.fins.includes('30,-2') && s.fins.length === 2, s);
+  ok('jamais le chemin access=private', s.privé === 0, s);
+  ok('exitPath : le trajet se prolonge sur le chemin OSM (arrive près d\'un des deux bouts)', s.nPre > 5 && (Math.hypot(s.fin[0] - 34, s.fin[1] + 22) < 3 || Math.hypot(s.fin[0] - 30, s.fin[1] + 2) < 3), s);
+  await page.close();
+  // cadrage
+  page = await ouvrir({ sansVue: true });
+  const v = await page.evaluate(() => ({ V: JSON.parse(JSON.stringify(VIEW)), cam: [cam.x, cam.z] , e: vueEmprise() }));
+  ok('SITE.view absent : cadrage et limites calculés (emprise de l\'attraction)', v.V.w > 80 && v.V.bounds[0] < -40 && v.V.bounds[1] > 80 && JSON.stringify(v.V) === JSON.stringify(v.e) && v.cam[0] === v.V.x, v);
+  await page.close();
+  const G = { site: { view: { x: 5, z: 6, w: 150, h: 120, bounds: [-100, 100, -90, 90] } } };
+  page = await ouvrir({}, { draft: G });
+  const g = await page.evaluate(() => ({ V: JSON.parse(JSON.stringify(VIEW)), cam: [Math.round(cam.x), Math.round(cam.z)], base: SITE_BASE.view }));
+  ok('GAME.site.view prioritaire sur SITE.view (cadrage et limites), origine gardée', g.V.x === 5 && g.V.w === 150 && g.V.bounds[1] === 100 && g.cam[0] === 5 && g.cam[1] === 6 && g.base.w === 110, g);
+  await page.close();
+});
