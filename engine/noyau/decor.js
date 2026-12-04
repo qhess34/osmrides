@@ -82,7 +82,8 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     for(const g of SEGS)add(g.P);add((QS.link||[]).concat([ENTRY0]));
     for(const q of [].concat(...appel('pointsAbri')))SHP.push(q);} // quais (couche du type)
   OSM.feats.forEach((f,i)=>{
-    const k=f.k,c=f.c&&f.p.length>3,p=mkPath(f.p,c);if(c&&f.h)for(const h of f.h)p.addPath(mkPath(h,true));
+    const k=f.k,c=f.c&&f.p.length>3,CL=c&&!f.h&&/^(building:part|man_made=pier|bridge:support|attraction)/.test(k)?cercleLisse(f.p):null,p=CL?mkCercle(CL):mkPath(f.p,c); // petit polygone quasi circulaire (colonne, pilier) : vrai cercle lisse (parties.js)
+    if(c&&f.h)for(const h of f.h)p.addPath(mkPath(h,true));
     p.rk=rangOf(lvOf(f));p.pts=f.p;p.cl=c; // rang (layer / level > 0, ordre vertical commun : rangOf, carte.js), tracé et fermeture : surfaces de rang > 0 (UPS, plus bas) // anneaux intérieurs (lac dans une place…) : orientation opposée, trou
     if(f.n&&!seen.has(f.n)&&!k.startsWith('highway')){seen.add(f.n);const m=cen(f.p);PLACES.push([f.n.replace(/ \(\d+\)/,''),m[0],m[1],f.id?'osm:'+f.id:'p'+(PLACES.length+1)]);} // noms OSM : étiquettes par défaut (centroïde), MASQUÉES sur la carte (etiquettes.js)
     if(k==='natural=water'||k==='landuse=reservoir'){if(c){LY.water.push(p);WATERPTS.push(f.p);}}
