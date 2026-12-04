@@ -330,11 +330,22 @@
      la même fenêtre centrée, qui ne contient que des actions (WYSIWYG : aucune valeur à saisir ; on règle en glissant sur la carte). Échap, « Fermer » ou un clic
      hors de la fenêtre la ferment ; la sélection reste (poignées sur la carte). Contenu : selHTML() (#selBox), boutons liés par bindSel() et selBind(X) des sections. */
   let mOpen = false, mRet = null;
-  function modalSync() { const m = $('mSel'); if (!sel) mOpen = false; m.hidden = !mOpen; if (mOpen) { const b = $('selBox').querySelector('b'); $('mSelT').textContent = b ? b.textContent : 'Sélection'; } }
+  function modalSync() { const m = $('mSel'); if (!sel) mOpen = false; m.hidden = !mOpen; if (mOpen) { const b = $('selBox').querySelector('b'); $('mSelT').textContent = b ? b.textContent : 'Sélection'; mPlace(); } }
   function openSel() { if (!sel) return; if (!mOpen) mRet = document.activeElement; mOpen = true; panelLite(); const f = $('selBox').querySelector('button:not(:disabled),input,select') || $('mSelX'); try { f.focus(); } catch (e) { } }
   function closeSel() { if (!mOpen) return; mOpen = false; $('mSel').hidden = true; try { if (mRet && mRet.focus && mRet !== document.body) mRet.focus(); } catch (e) { } mRet = null; }
   $('mSelX').onclick = closeSel;
-  $('mSel').addEventListener('pointerdown', e => { if (e.target === $('mSel')) closeSel(); });
+  // Fenêtre flottante (propriétaire 04/12 : « pouvoir déplacer les modales ») : glissée par sa barre de titre (souris et tactile, pointeurs), gardée dans la fenêtre du navigateur,
+  // dernière position gardée tant que la page reste ouverte (aucun stockage) ; double-clic sur la barre = recentrée. Hors de la fenêtre, la carte reste cliquable (elle ne ferme plus).
+  let mPos = null;
+  function mPlace() { const m = $('mSel'), b = m.querySelector('.box'); if (m.hidden || !b) return; const w = b.offsetWidth, h = b.offsetHeight, p = mPos || { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2 };
+    b.style.left = clamp(p.x, 0, Math.max(0, innerWidth - w)) + 'px'; b.style.top = clamp(p.y, 0, Math.max(0, innerHeight - h)) + 'px'; }
+  { const hd = $('mSel').querySelector('.hd'); let mg = null;
+    hd.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('button')) return; const r = $('mSel').querySelector('.box').getBoundingClientRect(); mg = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top }; try { hd.setPointerCapture(e.pointerId); } catch (x) { } hd.classList.add('drag'); e.preventDefault(); });
+    hd.addEventListener('pointermove', e => { if (!mg || e.pointerId !== mg.id) return; mPos = { x: e.clientX - mg.dx, y: e.clientY - mg.dy }; mPlace(); const b = $('mSel').querySelector('.box'); mPos = { x: parseFloat(b.style.left), y: parseFloat(b.style.top) }; });
+    const fin = e => { if (!mg || e.pointerId !== mg.id) return; mg = null; hd.classList.remove('drag'); };
+    hd.addEventListener('pointerup', fin); hd.addEventListener('pointercancel', fin);
+    hd.addEventListener('dblclick', e => { if (e.target.closest('button')) return; mPos = null; mPlace(); }); }
+  window.addEventListener('resize', mPlace);
   document.addEventListener('keydown', e => { if (!mOpen) return; if (e.key === 'Escape') { e.preventDefault(); closeSel(); return; }
     if (e.key === 'Tab') { const F = [...$('mSel').querySelectorAll('button:not(:disabled),input,select')]; if (!F.length) return; const a = F[0], z = F[F.length - 1];
       if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } else if (!$('mSel').contains(document.activeElement)) { e.preventDefault(); a.focus(); } } });
