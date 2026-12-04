@@ -49,7 +49,7 @@ const chunkH=new Float32Array(N+1),chunkR=new Float32Array(N+1),chunks=[],dirtP=
 // La gare, les toits effaçables (SITE.fade) et les bâtiments qui couvrent un chemin couvert gardent leur comportement.
 const ROOFB=(()=>{ // BLD_H : engine/noyau/carte.js
   const near=(m,q)=>q&&Math.hypot(m[0]-q[0],m[1]-q[1])<q[2],cv=(OSM.feats||[]).filter(f=>f.cv).map(f=>f.p),clr=INV?3.2:.4,hw=DECKW/2;
-  const cand=(OSM.feats||[]).filter(f=>f.k.startsWith('building')&&f.c&&f.p.length>3).map(f=>({p:f.p,h:BLD_H(f.k,f),r:rangOf(lvOf(f))})).concat((SITE.buildings||[]).map(b=>({p:b.p,h:b.h||7,r:0})));
+  const cand=(OSM.feats||[]).filter(f=>/^building(=|$)/.test(f.k)&&f.c&&f.p.length>3).map(f=>({p:f.p,h:BLD_H(f.k,f),r:rangOf(lvOf(f))})).concat((SITE.buildings||[]).map(b=>({p:b.p,h:b.h||7,r:0})));
   return cand.filter(b=>{const m=[0,0];for(const q of b.p){m[0]+=q[0]/b.p.length;m[1]+=q[1]/b.p.length;}if(near(m,SITE.stationAt)||(SITE.fade||[]).some(q=>near(m,q))||cv.some(P=>P.some(q=>pipXZ(b.p,q[0],q[1]))))return false;
     let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of b.p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}b.bb=[x0,x1,z0,z1];
     let hit=0;for(let i=0;i<N;i++){const f=TR[i],q=f.p;if(q.x<x0-hw||q.x>x1+hw||q.z<z0-hw||q.z>z1+hw)continue;

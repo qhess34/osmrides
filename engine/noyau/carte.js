@@ -98,7 +98,10 @@ const colOf=v=>{if(!v)return null;v=String(v).split(';')[0].trim().toLowerCase()
 // roof:material -> teinte sourde (aucune couleur vive) ; valeur multiple : la première ; absente ou inconnue : null. Priorité : roof:colour > roof:material > couleur par défaut.
 const ROOF_MAT={roof_tiles:'#9a5a48',tile:'#9a5a48',tiles:'#9a5a48',clay_tiles:'#9a5a48',concrete_tiles:'#80736b',metal:'#7d8489',metal_sheet:'#7d8489',tin:'#7d8489',steel:'#7d8489',zinc:'#979da0',aluminium:'#a0a5a8',
   copper:'#78897a',slate:'#5d6066',stone:'#85837c',concrete:'#9a9a94',eternit:'#8c8c86',fibre_cement:'#8c8c86',glass:'#7f9aa3',thatch:'#9b8a62',reed:'#9b8a62',grass:'#6a7c55',green:'#6a7c55',gravel:'#8f8a80',
-  asphalt:'#4e4f50',tar_paper:'#4e4f50',roofing_felt:'#4e4f50',wood:'#7a6248',wood_shingle:'#7a6248',plastic:'#8d9094',membrane:'#8d9094',brick:'#8a6558',iron:'#6f7478',plaster:'#a29e92'}; // table de matières commune (toits, galeries de tunnel : brick, iron, plaster ajoutés pour man_made=tunnel)
+  bamboo:'#8f8156',asphalt:'#4e4f50',tar_paper:'#4e4f50',roofing_felt:'#4e4f50',wood:'#7a6248',wood_shingle:'#7a6248',plastic:'#8d9094',membrane:'#8d9094',brick:'#8a6558',iron:'#6f7478',plaster:'#a29e92'}; // table de matières commune (toits, galeries de tunnel : brick, iron, plaster ajoutés pour man_made=tunnel)
+// surface (sol des aires area:highway=*, OSM) -> teinte sourde ; asphalt : null (texture TEX.asph) ; absente ou inconnue : gris neutre ESTIMÉ ; valeur multiple : la première
+const SOL_SURF={asphalt:null,concrete:'#a3a29c',paving_stones:'#8f8577',sett:'#8f8577',cobblestone:'#8f8577',gravel:'#a39b8a',fine_gravel:'#a39b8a',compacted:'#a39b8a',pebblestone:'#a39b8a',sand:'#c6b48f',grass:'#6a7c55',dirt:'#86705a',ground:'#86705a',earth:'#86705a',mud:'#7a6a55',unpaved:'#98896f',wood:'#8a6c4c',metal:'#7d8489',rock:'#85837c',paved:'#8e8f8c'},SOL_DEF='#8e8f8c';
+const solOf=v=>{v=v?String(v).split(';')[0].trim().toLowerCase():'';return v in SOL_SURF?SOL_SURF[v]:SOL_DEF;};
 const matOf=v=>v?ROOF_MAT[String(v).split(';')[0].trim().toLowerCase()]||null:null;
 // roof:direction : degrés (0 = nord, sens horaire) ou N, NE, E… -> vecteur [x est, z sud] de la descente de la pente ; absent ou illisible : null
 const DIR8={N:0,NNE:22.5,NE:45,ENE:67.5,E:90,ESE:112.5,SE:135,SSE:157.5,S:180,SSW:202.5,SW:225,WSW:247.5,W:270,WNW:292.5,NW:315,NNW:337.5};

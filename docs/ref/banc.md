@@ -34,6 +34,8 @@ Options du constructeur (toutes fausses par défaut) : `pont: 'deux'` (pont à d
 | `tunnel-poly` | polygone `man_made=tunnel` sans tunnel de voie : `ground` par défaut, `roof` si layer > 0, matière (`material`, `tunnel:material`) -> teinte ; option `tunnelPoly` | #68, #63 |
 | `allees` | largeur du sable des allées : `width` OSM + 0,4 m, sinon 3,2 m ; option `allees` (deux allées, l'une avec `OSM.widths`) ; capture `docs/img/banc-allees.jpg` | 1/12 |
 | `sortie-courte` | un court tronçon d'allée (< 2 m) qui aboutit au palier d'un escalier reste dessiné (Goudurix, way 1580112210) ; option `sortieCourte` | 3/12 |
+| `aires` | aires `area:highway=*` non piétonnes (service, parking) : teinte selon `surface`, gris neutre sans surface, `layer` lu (rang), tube `playground=tunnel_tube` bambou `level 3`, `building:part` conservé non dessiné ; option `aires` | 3/12 |
+| `autres` | objets OSM sans dessin propre : sols (landuse, leisure), aires (pilier, îlot, attraction, wall), traits (amenity, power, boundary, level seul) ; option `autres` | 3/12 |
 | `niveaux` | tranchées, voie de niveau -1 (`PROF_AFF`), structures `man_made=structure` lues et dessinées ; rien sans objet OSM | #68 |
 | `remise` | sol intérieur des remises (`voiesHorsCircuit`, `b.fl`) : bâtiment sur la voie de garage ou une voie décorative = dalle ; sans voie, voie hors bâtiment, rail mobile sur structure = aucun sol ; option `remise` ; `CAPTURE=<png>` | 1/12 |
 | `bois` | gabarit réel de la voie en bois (propriétaire 1/12) : rails à 1 m, lit 1,4 m, travée 3 m mesurés sur `strip()` ; l'acier garde le sien |
