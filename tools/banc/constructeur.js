@@ -16,6 +16,8 @@
      autres       objets OSM sans dessin propre (rien d'écarté) : landuse=commercial w86 et leisure=pitch w94 (sols), amenity=cafe w95 (contour), power=minor_line w87 et boundary w88 (lignes), bridge:support=pier w89, place=islet w90, attraction=carousel w91, wall=no w93 (aires), level seul w92 (ligne), x -40 à 0, z 90 à 110
      acces        trois allées highway=footway de 60 m (x -90 à -30, z 60, 70, 80) : w90 sans tag, w91 access=private, w92 sans tag mais dans une zone landuse=grass access=permissive (z 76 à 84) ; la promenade (FOOT) ne prend que w90
      sortieFourche  chemins OSM prolongeant la sortie (fin du trajet en (16 ; -14)) : w93 vers (34 ; -22), w94 vers (30 ; -2), w95 access=private vers (30 ; -30) (jamais suivi) ; sans cette option rien ne prolonge la sortie
+     sortieZone   la sortie (fin du trajet en (16 ; -14)) finit au bord d'une zone piétonne highway=pedestrian (x 10 à 30, z -30 à -14) trouée par un bâtiment (x 18-24, z -22 à -17) et coupée par une route highway=service (z -26) ;
+                  chemins w97 touchant son bord est vers (44 ; -22) et w98 touchant son bord sud vers (20 ; -40) (derrière la route : inaccessible)
      sansVue      SITE.view absent : cadrage et limites calculés par le moteur (emprise de l'attraction)
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
      salle        salle de contrôle (building=yes w81 + OSM.ctl) chevauchée par un grand bâtiment à toit à pans (w80, listé après) ; 'sansCtl' = sans OSM.ctl
@@ -111,6 +113,12 @@ function construire(opt) {
   if (o.sortieFourche) { // la sortie se termine en (16 ; -14) : deux chemins OSM la prolongent, un troisième est privé
     const br = (id, P, t) => OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id, v: 1, t: Object.assign({ highway: 'footway' }, t) });
     br('w93', [[16, -14], [24, -20], [34, -22]], {}); br('w94', [[16, -14], [20, -6], [30, -2]], {}); br('w95', [[16, -14], [22, -24], [30, -30]], { access: 'private' }); }
+  if (o.sortieZone) {
+    OSM.feats.push({ k: 'highway=pedestrian', n: null, c: 1, p: rect(10, -30, 30, -14), h: [rect(18, -22, 24, -17)], id: 'w96z', v: 1, t: { highway: 'pedestrian', area: 'yes' } },
+      { k: 'building=yes', n: null, c: 1, p: rect(18, -22, 24, -17), id: 'w96b', v: 1, t: { building: 'yes' } },
+      { k: 'highway=service', n: null, c: 0, p: [[8, -26], [32, -26]], id: 'w96r', v: 1, t: { highway: 'service' } },
+      { k: 'highway=footway', n: null, c: 0, p: [[30, -22], [44, -22]], id: 'w97', v: 1, t: { highway: 'footway' } },
+      { k: 'highway=footway', n: null, c: 0, p: [[20, -30], [20, -40]], id: 'w98', v: 1, t: { highway: 'footway' } }); }
   if (o.structureGarage != null) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(3, 10, 8, 16), id: 'w34', v: 1, t: { man_made: 'structure', material: 'steel', level: String(o.structureGarage) } });
   if (o.yardLv != null) OSM.yardLv = o.yardLv;
   if (o.noms) o.noms.forEach(([n, r, id], i) => OSM.feats.push({ k: 'building=yes', n, c: 1, p: rect(...r), id: id || 'w' + (80 + i), v: 1, t: { building: 'yes', height: '4' } })); // objets OSM nommés (étiquettes, etiquettes.test.js)
