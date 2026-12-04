@@ -136,7 +136,7 @@
   const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', levels: 'circuit', yardLv: 'circuit', others: 'circuit', othersLv: 'circuit', deco: 'circuit',
     polys: 'batiments', ctl: 'batiments', paths: 'chemins', stairs: 'chemins', widths: 'chemins', doors: 'chemins', barriers: 'chemins', trees: 'decor', pois: 'decor', attrs: 'tags' };
   const SRCCAT = { track: 'circuit', others: 'circuit', paths: 'chemins', polys: 'batiments', trees: 'decor' };
-  const TKEYS = ['height', 'min_height', 'building:levels', 'roof:shape', 'roof:orientation', 'roof:height', 'roof:angle', 'roof:colour', 'roof:direction', 'roof:levels', 'roof:material', 'layer', 'level', 'material', 'tunnel:material', 'floor:material', 'surface'];
+  const TKEYS = ['height', 'min_height', 'building:levels', 'roof:shape', 'roof:orientation', 'roof:height', 'roof:angle', 'roof:colour', 'roof:direction', 'roof:levels', 'roof:material', 'layer', 'level', 'material', 'tunnel:material', 'floor:material', 'surface', 'access'];
 
   // ── Construction (tools/make_site.py, même ordre et mêmes règles ; commentaires d'origine résumés) ──
   function build(input, specIn, opt) {
@@ -418,7 +418,7 @@
       if (kind.startsWith('building') && bheight(t)) f.bh = bheight(t);
       if (hw && !closed && t.bridge != null && t.bridge !== 'no' && !iscov(t)) { f.br = BigInt(Math.max(1, Math.trunc(lay(t)))); if (wnum(t)) f.w = wnum(t); }
       if (closed && holes) { const h = holes.filter(q => q.length > 3 && inside(q[0], pp)).map(q => area(q) * area(pp) < 0 ? q : q.slice().reverse()); if (h.length) f.h = h; }
-      if (kind.startsWith('building') || kind.startsWith('area:highway=') || /^man_made=(tunnel|excavation|structure)$/.test(kind) || 'layer' in t || 'level' in t) { const g = {}; for (const k of TKEYS) if (k in t) g[k] = t[k]; if (Object.keys(g).length) f.t = g; }
+      if (kind.startsWith('building') || kind.startsWith('area:highway=') || /^man_made=(tunnel|excavation|structure)$/.test(kind) || 'layer' in t || 'level' in t || 'access' in t) { const g = {}; for (const k of TKEYS) if (k in t) g[k] = t[k]; if (Object.keys(g).length) f.t = g; }
       feats.push(f);
     }
     for (const [wid, w] of WAY) {

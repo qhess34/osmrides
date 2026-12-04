@@ -529,6 +529,37 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         // caméra : ajout au cadrage courant
         const nc = await ed(pn, `ED.E('Object.keys(CAMS).length')`); await pn.click('#bCamAdd'); await rdn();
         ok(await ed(pn, `ED.E('Object.keys(CAMS).length')`) === nc + 1 && await ed(pn, `Object.keys(ED.draft().site.cams).length`) === 1, 'lot 1 : caméra ajoutée (cadrage courant)');
+        // cadrage (osmrides#53, GAME.site.view) : rectangles sur la carte, déplacés et dimensionnés à la souris, emprise de l'attraction, Origine ; première modification = valeurs de SITE reprises
+        {
+          const V0 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('VIEW'))`)), B0 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('SITE_BASE.view||null'))`));
+          ok(await pn.isVisible('#cadrageBox') && await pn.isDisabled('#bVueRev') && !(await ed(pn, `(ED.draft().site||{}).view`)), `cadrage ${id} : section affichée, origine (SITE.view), rien d'écrit`);
+          await pn.click('#bVueSel'); await sleep(200);
+          ok(await ed(pn, `ED.sel()&&ED.sel().t==='secCadrage'`), `cadrage ${id} : « Régler sur la carte » sélectionne le cadrage (rectangles sur la carte)`);
+          const s1 = await ed(pn, `ED.E('cam.s')`), c0 = await ed(pn, `JSON.stringify(ED.toScr(${V0.x},${V0.z}))`).then(JSON.parse);
+          await drag(pn, c0, [c0[0] + 40, c0[1] + 30]); await rdn();
+          const g1 = await ed(pn, `JSON.stringify(ED.draft().site.view)`).then(JSON.parse), V1 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('VIEW'))`));
+          ok(g1 && Math.abs(g1.x - (V0.x + 40 / s1)) < 1.5 && Math.abs(g1.z - (V0.z + 30 / s1)) < 1.5 && g1.w === V0.w && g1.h === V0.h && JSON.stringify(g1.bounds) === JSON.stringify(V0.bounds) && V1.x === g1.x,
+            `cadrage ${id} : glisser le rectangle déplace le cadrage (x, z), valeurs de SITE reprises (w, h, limites), appliqué`);
+          ok(await ed(pn, `ED.sel()&&ED.sel().t==='secCadrage'`), `cadrage ${id} : sélection gardée après le rechargement`);
+          const co = await ed(pn, `JSON.stringify(ED.toScr(${g1.x + g1.w / 2},${g1.z + g1.h / 2}))`).then(JSON.parse);
+          await drag(pn, co, [co[0] + 60, co[1] + 45]); await rdn();
+          const g2 = await ed(pn, `JSON.stringify(ED.draft().site.view)`).then(JSON.parse);
+          ok(Math.abs(g2.w - (g1.w + 60 / s1)) < 1.5 && Math.abs(g2.h - (g1.h + 45 / s1)) < 1.5 && Math.abs((g2.x - g2.w / 2) - (g1.x - g1.w / 2)) < .5, `cadrage ${id} : glisser un coin dimensionne le cadrage (coin opposé fixe)`);
+          const cb = await ed(pn, `JSON.stringify(ED.toScr(${g2.bounds[1]},${g2.bounds[3]}))`).then(JSON.parse);
+          await drag(pn, cb, [cb[0] + 30, cb[1] + 30]); await rdn();
+          const g3 = await ed(pn, `JSON.stringify(ED.draft().site.view)`).then(JSON.parse);
+          ok(g3.bounds[1] > g2.bounds[1] + 10 && g3.bounds[3] > g2.bounds[3] + 10 && g3.bounds[0] === g2.bounds[0] && g3.w === g2.w, `cadrage ${id} : glisser un coin des limites les agrandit`);
+          await pn.click('#bVueEmp'); await rdn();
+          const em = JSON.parse(await ed(pn, `JSON.stringify(ED.E('vueEmprise()'))`)), g4 = await ed(pn, `JSON.stringify(ED.draft().site.view)`).then(JSON.parse);
+          ok(JSON.stringify(g4) === JSON.stringify(S.normalize({ site: { view: em } }).site.view) && g4.w > 60, `cadrage ${id} : « Emprise de l'attraction » écrit le calcul du moteur (${g4.w} x ${g4.h} m)`);
+          await pn.click('#bVueRev'); await rdn();
+          const V5 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('VIEW'))`));
+          ok(!(await ed(pn, `(ED.draft().site||{}).view`)) && JSON.stringify(V5) === JSON.stringify(V0), `cadrage ${id} : Origine retire GAME.site.view, SITE.view appliqué`);
+          const bad = S.validate({ site: { view: { x: 0, z: 0, w: 5, h: 100, bounds: [-10, 10, -10, 10] } } }), bad2 = S.validate({ site: { view: { x: 50, z: 0, w: 100, h: 100, bounds: [-10, 10, -10, 10] } } }), good = S.validate({ site: { view: { x: 0, z: 0, w: 100, h: 100, bounds: [-100, 100, -100, 100] } } });
+          ok(bad.errors.length && bad2.errors.length && !good.errors.length && S.validate({ site: { view: { x: 0 } } }).errors.length, 'cadrage : schéma (taille hors bornes, centre hors limites, objet incomplet refusés)');
+          if (!B0) ok(V0.w > 0, `cadrage ${id} : SITE.view absent, emprise calculée par le moteur`);
+          await pn.keyboard.press('Escape');
+        }
         // freins de bloc par zone
         if (nb) {
           await pn.fill('#siteBox input[data-p="zones.B1.launch"]', '9'); await pn.dispatchEvent('#siteBox input[data-p="zones.B1.launch"]', 'change'); await rdn();

@@ -28,6 +28,7 @@ function fusionSite(cles){cles.forEach(k=>{if(typeof SITE!=='undefined'&&SITE[k]
   if(GM.site&&typeof GM.site==='object'&&typeof SITE!=='undefined'){const mg=(a,b)=>{for(const k of Object.keys(b)){const v=b[k];if(v&&typeof v==='object'&&!Array.isArray(v)&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k]))mg(a[k],v);else a[k]=JSON.parse(JSON.stringify(v));}};
     cles.forEach(k=>{if(k in GM.site){const v=GM.site[k];if(v&&typeof v==='object'&&!Array.isArray(v)&&SITE[k]&&typeof SITE[k]==='object'&&!Array.isArray(SITE[k]))mg(SITE[k],v);else SITE[k]=JSON.parse(JSON.stringify(v));}});}}
 fusionSite(['goal','cams','text','strike','jobsites']); // réglages communs à tous les types (editor : engine/noyau/schema.js) : objectif, caméras, textes d'orage et de bilan, éclair, postes de maintenance
+fusionSite(['view']); // cadrage de départ et limites de la carte (GAME.site.view, section « Cadrage » : engine/noyau/schema-vue.js, editeur-vue.js)
 class V3{
   constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}
   set(x,y,z){this.x=x;this.y=y;this.z=z;return this;}
