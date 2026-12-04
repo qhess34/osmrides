@@ -3,11 +3,21 @@
    Volume vu de dessus à son emplacement OSM, de min_height (défaut 0) à height (sinon building:levels × 2,5 m ESTIMÉ, sinon 3 m ESTIMÉ) : sommet teinté, arêtes éclairées / ombrées
    comme les bâtiments (lumière du nord-ouest), toit roof:* s'il est donné (roofGeom, drawPans), ombre portée balayée de min_height à height (un poteau projette une ombre attachée).
    Teinte lue dans OSM seulement : building:colour > colour > roof:colour, puis building:material > material > roof:material (table commune ROOF_MAT, matOf) ;
+   un part quasi circulaire de moins de 3 m (cercleLisse) est dessiné en vrai cercle lisse (centre = centroïde, rayon = moyenne), arêtes, ombre et hauteur gardées ;
    sans tag : petit part rond (polygone quasi circulaire de 1,2 m de diamètre au plus) = poteau en bois sourd ESTIMÉ, sinon gris neutre ESTIMÉ. Rien n'est déplacé ni ajouté.
    Parent = bâtiment OSM dont l'emprise contient le part (centre et sommets) : le part est dessiné juste avant le toit du parent, donc caché par lui et visible quand il s'efface
    (bldA : zoom fort, « Toits ») ; sans ombre au soleil (il est à l'ombre du toit) ; un part qui coïncide avec son parent (90 % de son aire ou plus) n'est pas dessiné (pas de doublon).
    Sans parent : dessiné avant les toits, avec son ombre. Ordre entre parts : rang commun (layer, sinon level > 0 : rangOf), puis hauteur. Chargé avant decor.js. */
 const PART_BOIS='#6b5541',PART_GRIS='#8e8f8c',PART_ROND=1.2,PART_H=3; // teintes, diamètre maximal d'un poteau rond, hauteur sans tag : ESTIMÉS
+// Petit polygone quasi circulaire (colonne, poteau, pilier ; propriétaire 04/12, colonnes de Zeus « bien rondes sur OSM ») : 8 sommets au moins, écart de chaque rayon à la moyenne < 15 %, emprise < 3 m
+// (CERCLE_*, ESTIMÉS) -> {x, z, r} (centre = centroïde des sommets, rayon = moyenne), sinon null ; mkCercle = vrai cercle lisse (Path2D), polyCercle = même cercle en 48 sommets fermés (arêtes, ombre).
+const CERCLE_N=8,CERCLE_ECART=.15,CERCLE_EMPRISE=3;
+function cercleLisse(P){const Q=P.length>1&&P[0][0]===P[P.length-1][0]&&P[0][1]===P[P.length-1][1]?P.slice(0,-1):P;if(Q.length<CERCLE_N)return null;
+  let x=0,z=0,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of Q){x+=q[0];z+=q[1];x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}
+  if(Math.max(x1-x0,z1-z0)>=CERCLE_EMPRISE)return null;x/=Q.length;z/=Q.length;const R=Q.map(q=>Math.hypot(q[0]-x,q[1]-z)),r=R.reduce((a,b)=>a+b)/R.length;
+  return r>0&&R.every(v=>Math.abs(v-r)<CERCLE_ECART*r)?{x,z,r}:null;}
+function mkCercle(C){const p=new Path2D;p.arc(C.x,C.z,C.r,0,2*Math.PI);p.closePath();return p;}
+function polyCercle(C){const P=[];for(let i=0;i<48;i++){const a=2*Math.PI*i/48;P.push([C.x+C.r*Math.cos(a),C.z+C.r*Math.sin(a)]);}P.push(P[0]);return P;}
 // part rond : 8 sommets au moins, rayons au centre réguliers (min ≥ 0,8 × max), diamètre ≤ PART_ROND
 function partRond(P){const Q=P.length>1&&P[0][0]===P[P.length-1][0]&&P[0][1]===P[P.length-1][1]?P.slice(0,-1):P;if(Q.length<8)return false;
   let x=0,z=0;for(const q of Q){x+=q[0];z+=q[1];}x/=Q.length;z/=Q.length;const R=Q.map(q=>Math.hypot(q[0]-x,q[1]-z)),mx=Math.max(...R);return 2*mx<=PART_ROND&&Math.min(...R)>=.8*mx;}
@@ -18,7 +28,7 @@ function partOSM(f){for(const k of ['building:colour','colour','roof:colour']){c
 function partOmbre(P,a,b){const o=new Path2D,poly=Q=>{let s=0;for(let i=0;i<Q.length;i++){const p=Q[i],q=Q[(i+1)%Q.length];s+=p[0]*q[1]-q[0]*p[1];}if(s<0)Q=Q.slice().reverse();Q.forEach((q,i)=>i?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1]));o.closePath();};
   const t=(q,h)=>[q[0]+h*SHX,q[1]+h*SHZ];poly(P.map(q=>t(q,a)));poly(P.map(q=>t(q,b)));for(let i=1;i<P.length;i++)poly([t(P[i-1],a),t(P[i],a),t(P[i],b),t(P[i-1],b)]);return o;}
 // construit un part (appelé par decor.js pour chaque building:part fermé)
-function partie(f,p){const P=f.p,mh=numOf(f,'min_height')||0,lv=numOf(f,'building:levels'),hd=numOf(f,'height'),h=Math.max(mh,hd||(lv?mh+lv*2.5:mh+PART_H)),O=partOSM(f),rond=partRond(P);
+function partie(f,p){const C=cercleLisse(f.p),P=C?polyCercle(C):f.p,mh=numOf(f,'min_height')||0,lv=numOf(f,'building:levels'),hd=numOf(f,'height'),h=Math.max(mh,hd||(lv?mh+lv*2.5:mh+PART_H)),O=partOSM(f),rond=partRond(f.p);
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}
   const lit=new Path2D,dark=new Path2D;let ar=0;for(let j=0;j<P.length-1;j++)ar+=P[j][0]*P[j+1][1]-P[j+1][0]*P[j][1];
   for(let j=0;j<P.length-1;j++){const a=P[j],b=P[j+1],sg=ar>0?1:-1,nx=(b[1]-a[1])*sg,nz=-(b[0]-a[0])*sg,pp=nx*-.8+nz*-.6>0?lit:dark;pp.moveTo(a[0],a[1]);pp.lineTo(b[0],b[1]);}
