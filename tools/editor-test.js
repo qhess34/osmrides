@@ -25,12 +25,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
 
 let srv = null;
-async function startServer() {
-  srv = spawn(process.execPath, [path.join(LIB, 'editor/server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), T2Z_ROOT: ROOT }), stdio: ['ignore', 'pipe', 'inherit'] });
-  for (let i = 0; i < 100; i++) { try { const r = await fetch(BASE + '/api/sites'); if (r.ok) return; } catch (e) { } await sleep(50); }
-  throw new Error('serveur injoignable');
+// Serveur de l'éditeur lancé par le test : prêt seulement quand CE processus écoute (ligne « Éditeur OSMrides : http:// » sur sa sortie) ; port 8791 déjà pris (autre test lancé
+// en même temps, serveur d'un bloc précédent pas encore arrêté) = échec immédiat et clair, jamais un test qui parle au serveur d'un autre puis le perd en cours de route (dépassement de délai).
+function lancer(env, stderr = 'inherit') {
+  const p = spawn(process.execPath, [path.join(LIB, 'editor/server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), T2Z_ROOT: ROOT }, env), stdio: ['ignore', 'pipe', stderr] });
+  p.pret = new Promise((ok, ko) => { let out = ''; const t = setTimeout(() => ko(new Error('serveur injoignable (port ' + PORT + ')')), 15000);
+    p.stdout.on('data', c => { out += c; if (/Éditeur OSMrides : http:\/\//.test(out)) { clearTimeout(t); ok(); } });
+    p.once('exit', c => { clearTimeout(t); ko(new Error('serveur arrêté au démarrage (code ' + c + ') : port ' + PORT + ' déjà utilisé ? un seul tools/editor-test.js à la fois')); }); });
+  p.pret.catch(() => { });
+  return p;
 }
-async function stopServer() { if (!srv) return; const p = new Promise(r => srv.once('exit', r)); srv.kill('SIGTERM'); await p; srv = null; }
+async function arreter(p) { if (!p || p.exitCode !== null || p.signalCode) return; const e = new Promise(r => p.once('exit', r)); p.kill('SIGTERM'); await e; }
+async function startServer() { srv = lancer({}); await srv.pret; }
+async function stopServer() { if (!srv) return; await arreter(srv); srv = null; }
 
 async function drag(page, from, to) {
   await page.mouse.move(from[0], from[1]); await page.mouse.down();
@@ -152,7 +159,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       await page.click('#gList .it[data-key="b1"]'); await sleep(120); await page.click('#bDelGate'); await sleep(100);
       ok(!(await ed(page, `!!ED.draft().barriers`)) && (await ed(page, `ED.gates().length`)) === 0, 'barrière supprimée (clé retirée de GAME)');
       // ajouter : bouton puis clic sur l'allée (milieu du premier tronçon de la file)
-      const addOn = async (P) => { await page.click('#bAddGate'); await sleep(60); await ed(page, `(()=>{const c=ED.E('cam');c.x=${P[0]};c.z=${P[1]};c.s=18;})()`); await sleep(150);
+      const addOn = async (P) => { await page.click('#bAddGate'); await sleep(60); await ed(page, `(()=>{ED.E('cam.g=null;cam.follow=-1;cam.key="";0');const c=ED.E('cam');c.x=${P[0]};c.z=${P[1]};c.s=18;})()`); await sleep(150);
         const q = await ed(page, `ED.toScr(${P[0]},${P[1]})`); await page.mouse.click(q[0], q[1]); await sleep(150); };
       const M1 = await ed(page, `(()=>{const S=ED.E('SEG_IN'),d=Math.min(S.len*.5,12);let i=1;while(i<S.P.length-1&&S.C[i]<d)i++;const a=S.P[i-1],b=S.P[i],k=(d-S.C[i-1])/(S.C[i]-S.C[i-1]);return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];})()`);
       await addOn(M1);
@@ -587,7 +594,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await pn.click('#bSelRoom').catch(() => { }); await sleep(200);
         { const rp = await ed(pn, `ED.E('roomPos()')`), r = await ed(pn, `ED.rooms()[0]`);
           if (rp && rp.beacon && r) { const t = r.angle * Math.PI / 180, wpt = l => [r.x + l[0] * Math.cos(t) - l[1] * Math.sin(t), r.z + l[0] * Math.sin(t) + l[1] * Math.cos(t)];
-            await ed(pn, `(()=>{const c=ED.E('cam');c.x=${r.x};c.z=${r.z};c.s=40;})()`); await sleep(150);
+            await ed(pn, `(()=>{ED.E('cam.g=null;cam.follow=-1;cam.key="";0');const c=ED.E('cam');c.x=${r.x};c.z=${r.z};c.s=40;})()`); await sleep(150);
             const a = await ed(pn, `ED.toScr(${wpt(rp.beacon).join(',')})`), b = await ed(pn, `ED.toScr(${wpt([rp.beacon[0] - .2, rp.beacon[1]]).join(',')})`);
             await drag(pn, a, b); await sleep(200);
             ok(Math.abs((await ed(pn, `ED.E('roomPos().beacon')`))[0] - (rp.beacon[0] - .2)) < .05 && Array.isArray(await ed(pn, `ED.draft().controlRooms[0].beacon`)) && !(await pn.$('#mSel input[type=number]')), 'lot 1 : gyrophare glissé sur la carte (GAME.controlRooms[0].beacon)'); } }
@@ -689,7 +696,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const L0 = await ed(pn, `ED.etiq.list()`), osm = L0.filter(e => e.src === 'osm');
         ok(L0.length > 0 && osm.every(e => e.hide) && L0.every(e => !e.mod) && /^osm:[wrn]\d+$/.test((osm[0] || { k: 'osm:w1' }).k), `étiquettes ${id} : ${osm.length} nom(s) OSM masqués par défaut, ${L0.length - osm.length} d'origine (SITE.labels), aucune réglée`);
         const e0 = L0.find(e => e.src === 'osm') || L0[0], k = e0.k;
-        await ed(pn, `ED.E('cam').s=4;0`); await ed(pn, `ED.E('cam').x=${e0.x};0`); await ed(pn, `ED.E('cam').z=${e0.z};0`); await sleep(300);
+        // vue libre (cam.key vide) : sinon tout redimensionnement du cadre (refit) ramène la vue d'ensemble, échelle comprise, et le clic ou le glisser tombe à côté (échec intermittent)
+        await ed(pn, `(()=>{ED.E('cam.g=null;cam.follow=-1;cam.key="";0');const c=ED.E('cam');c.s=4;c.x=${e0.x};c.z=${e0.z};})()`); await sleep(300);
         const at = async () => { const q = await ed(pn, `ED.toScr(${(await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}')`)).x},${(await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}')`)).z})`); return [q[0], q[1] - 4]; };
         let q = await at(); await pn.mouse.click(q[0], q[1]); await sleep(200); // clic sur l'étiquette : fenêtre modale
         ok(await ed(pn, `ED.modal()`) && await pn.isVisible('#mSel #eHide') && !(await pn.$('#mSel input[type=number]')) && (await pn.textContent('#mSel #eHide')) === (e0.hide ? 'Afficher' : 'Masquer'), `étiquettes ${id} : clic sur l'étiquette « ${e0.t} » = fenêtre modale (texte libre, afficher / masquer, aucune valeur chiffrée)`);
@@ -774,9 +782,9 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         if (u.pathname === '/api/0.6/map.json') { r.writeHead(200, h); return r.end(JSON.stringify({ version: '0.6', elements: E })); } r.writeHead(404, h); r.end('{}'); });
       await new Promise(r => fk.listen(FPI, '127.0.0.1', r));
       const cf = path.join(require('os').tmpdir(), 'import-osm-test-' + process.pid + '.json'); fs.writeFileSync(cf, JSON.stringify({ api: 'http://127.0.0.1:' + FPI }));
-      const si = spawn(process.execPath, [path.join(LIB, 'editor/server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), T2Z_ROOT: ROOT, OSM_CONFIG: cf }), stdio: ['ignore', 'pipe', 'inherit'] });
+      const si = lancer({ OSM_CONFIG: cf });
       try {
-        for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/api/sites')).ok) break; } catch (e) { } await sleep(50); }
+        await si.pret;
         const pi = await browser.newPage({ viewport: { width: 1200, height: 760 } });
         pi.on('pageerror', e => errors.push('import: ' + String(e.message || e)));
         await pi.goto(BASE + '/editor/'); await pi.waitForSelector(`#jeuBox .el[data-e="${id}"]`, { timeout: 20000 }); // écran « Jeu » : réimport par attraction
@@ -798,7 +806,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         ok(gare && D(gare.v) === String(sv + 1) && D(gare.bh) === '9.0', 'import : gare réécrite depuis OSM (version ' + (sv + 1) + ', hauteur 9 m)');
         ok(chk && chk.ok && chk.cps === O.cps.length, 'import : le jeu se recharge avec le fichier écrit (' + (chk && chk.cps) + ' points de voie, ' + (chk && chk.feats) + ' objets)');
         await pi.close();
-      } finally { si.kill('SIGTERM'); fk.close(); fs.writeFileSync(dp, had); try { fs.unlinkSync(cf); } catch (e) { } await sleep(200); }
+      } finally { await arreter(si); fk.close(); fs.writeFileSync(dp, had); try { fs.unlinkSync(cf); } catch (e) { } }
       ok(fs.readFileSync(dp, 'utf8') === had, 'import : ' + id + '.data.js rendu à l\'identique');
       ok(!errors.length, 'import : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
       console.log(id + ' (import OSM) :\n  ' + out.join('\n  '));
@@ -817,9 +825,9 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       E.push({ type: 'relation', id: 9001, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })), tags: { type: 'site', name: 'Essai' } });
       const spec = IMP.deduceSpec(IMP.mergeElements([E]), { rel: 9001 }).spec, U = BASE + '/api/import/parc/asterix/zeus/';
       const post = async (a, b) => { const r = await fetch(U + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { code: r.status, j: await r.json() }; };
-      const si = spawn(process.execPath, [path.join(LIB, 'editor/server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), T2Z_ROOT: R }), stdio: ['ignore', 'pipe', 'pipe'] }); let log = ''; si.stderr.on('data', c => log += c);
+      const si = lancer({ T2Z_ROOT: R }, 'pipe'); let log = ''; si.stderr.on('data', c => log += c);
       try {
-        for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/api/sites')).ok) break; } catch (e) { } await sleep(50); }
+        await si.pret;
         const a = await post('fiche-apercu', { spec, elements: E }); ok(a.code === 200 && a.j.token, 'serveur : aperçu de la fiche calculé');
         const w1 = await post('fiche-ecrire', { token: a.j.token });
         ok(w1.code === 500 && /^Écriture impossible : tools\/specs\/zeus\.json/.test(w1.j.error), 'serveur : écriture impossible = HTTP 500 et message clair (« ' + (w1.j.error || w1.code) + ' »)');
@@ -829,7 +837,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         fs.unlinkSync(SPD); const w2 = await post('fiche-ecrire', { token: a2.j.token });
         ok(w2.code === 200 && w2.j.written === 'tools/specs/zeus.json' && JSON.parse(fs.readFileSync(path.join(SPD, 'zeus.json'), 'utf8')).start_way === spec.start_way, 'serveur : dossier rétabli, fiche écrite');
         ok(si.exitCode === null && !/Error: EEXIST/.test(log), 'serveur : processus jamais arrêté');
-      } finally { si.kill('SIGTERM'); await sleep(200); fs.rmSync(R, { recursive: true, force: true }); }
+      } finally { await arreter(si); fs.rmSync(R, { recursive: true, force: true }); }
       console.log('serveur (écriture impossible) :\n  ' + out.join('\n  '));
     }
     // ── écran « Jeu » (docs/ref/editeur-general.md) : dépôt de jeu SIMULÉ dans un dossier temporaire (copie de jeu.html, lieux/index.js et d'une attraction de JEU) et FAUX serveurs OSM
@@ -863,10 +871,10 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         r.end('{}'); });
       await new Promise(r => fk.listen(FPI, '127.0.0.1', r));
       const cf = path.join(TMP, 'osm.local.json'); fs.writeFileSync(cf, JSON.stringify({ api: 'http://127.0.0.1:' + FPI, nominatim: 'http://127.0.0.1:' + FPI }));
-      const si = spawn(process.execPath, [path.join(LIB, 'editor/server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), T2Z_ROOT: TMP, OSM_CONFIG: cf }), stdio: ['ignore', 'pipe', 'inherit'] });
+      const si = lancer({ T2Z_ROOT: TMP, OSM_CONFIG: cf });
       const lieuF = () => S.parseLieu(fs.readFileSync(path.join(LA, 'lieu.js'), 'utf8')), catF = () => S.parseCat(fs.readFileSync(CATF, 'utf8')), regF = () => catF().lieux.find(l => l.id === 'asterix').elements;
       try {
-        for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/api/sites')).ok) break; } catch (e) { } await sleep(50); }
+        await si.pret;
         const pj = await browser.newPage({ viewport: { width: 1200, height: 800 } });
         pj.on('pageerror', e => errors.push('jeu: ' + String(e.message || e)));
         const row = e => `#jeuBox .el[data-e="${e}"]`, idle = () => sleep(400);
@@ -952,7 +960,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         ok(t1 === 'Choisir un lieu' && l1.length === 2 && /Lieu d'essai/.test(l1[0]) && t2 === 'Choisir une attraction' && l2.join() === 'jeu.html?type=parc&lieu=asterix&el=' + id + '&mode=sandbox,jeu.html?type=parc&lieu=asterix&el=' + nw + '&mode=sandbox'
           && await pc.evaluate(() => CH.retour() && document.getElementById('t').textContent === 'Choisir un lieu'), 'jeu : écran de choix modèle : lieux du catalogue, puis attractions dans l\'ordre du registre, retour au choix du lieu');
         await pc.close();
-      } finally { si.kill('SIGTERM'); fk.close(); await sleep(200); fs.rmSync(TMP, { recursive: true, force: true }); }
+      } finally { await arreter(si); fk.close(); fs.rmSync(TMP, { recursive: true, force: true }); }
       ok(!errors.length, 'jeu : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
       console.log(id + ' (écran Jeu) :\n  ' + out.join('\n  '));
     }
@@ -1074,7 +1082,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         ok(F.zones.length >= 1 && F.zones.every((z, i) => z.name === 'Frein ' + (i + 1) && z.id === 'B' + (i + 1) && z.pts.length > 2) && F.gare.name === 'Gare' && F.gare.pts.length > 2,
           `freins ${id} : zones ${F.zones.map(z => z.name).join(', ')} et gare dessinées sur la carte (aucune « finale »)`);
         ok(await pn.locator('#freinsBox [data-fsel]').count() === F.zones.length + 1 && !/[Ff]rein final|avant gare/.test(await pn.textContent('body')), `freins ${id} : un bouton par zone et la gare dans la section, aucun texte « frein final »`);
-        const at = async (P, f = .5) => { const q = P[Math.min(P.length - 1, Math.round((P.length - 1) * f))]; await ed(pn, `(()=>{const c=ED.E('cam');c.g=null;c.follow=-1;c.x=${q[0]};c.z=${q[1]};c.s=10;})()`); await sleep(250); return ed(pn, `ED.toScr(${q[0]},${q[1]})`); };
+        const at = async (P, f = .5) => { const q = P[Math.min(P.length - 1, Math.round((P.length - 1) * f))]; await ed(pn, `(()=>{const c=ED.E('cam');c.g=null;c.follow=-1;c.key='';c.x=${q[0]};c.z=${q[1]};c.s=10;})()`); await sleep(250); return ed(pn, `ED.toScr(${q[0]},${q[1]})`); };
         const esc = async () => { await pn.keyboard.press('Escape'); await sleep(80); };
         const setR = async (k, v) => { await pn.evaluate(([k, v]) => { const el = document.querySelector('#mSel [data-fr="' + k + '"]'); el.value = v; el.dispatchEvent(new Event('change')); }, [k, v]); await rdn(); };
         for (const z of F.zones) { // clic sur chaque zone : fenêtre au nom de la zone, mêmes réglages partout

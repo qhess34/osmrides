@@ -271,5 +271,7 @@ const server = http.createServer(async (req, res) => {
 process.on('unhandledRejection', e => console.error(new Date().toISOString(), 'promesse rejetée :', e && e.stack || e));
 process.on('uncaughtException', e => console.error(new Date().toISOString(), 'exception :', e && e.stack || e));
 server.on('clientError', (e, sock) => { try { sock.destroy(); } catch (_) { } });
+// Port déjà pris (autre éditeur, autre test) : message clair et arrêt, jamais un processus vivant qui n'écoute pas (uncaughtException ci-dessus garderait le processus).
+server.on('error', e => { console.error('Éditeur OSMrides : écoute impossible sur 127.0.0.1:' + PORT + ' (' + (e.code === 'EADDRINUSE' ? 'port déjà utilisé par un autre programme' : e.code || e.message) + ').'); process.exit(1); });
 server.listen(PORT, HOST, () => console.log('Éditeur OSMrides : http://127.0.0.1:' + PORT + '/ (dépôt de jeu ' + ROOT + ', éditeur et moteur ' + LIB + ')'));
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => process.exit(0)));
