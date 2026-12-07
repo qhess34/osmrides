@@ -61,7 +61,7 @@
     const L = lieuOf(lid); if (L.lieu.error) { msg[lid] = '<span class="err">lieu.js illisible : rien écrit.</span>'; return render(); }
     const o = L.lieu.lieu || {}, n = {}; for (const k of S.LIEU_KEYS) if (k in o) n[k] = JSON.parse(JSON.stringify(o[k]));
     fn(n); if (n.hours === null) delete n.hours;
-    const r = await put('/api/lieu/' + lid, { lieu: n }); if (!garder) msg[lid] = lieuMsg(r);
+    const r = await put('/api/lieu/' + lid, { lieu: n }); if (!garder) msg[lid] = lieuMsg(r); if (!r.errors && T.lieuChange) T.lieuChange(lid, n); // horaires appliqués au jeu gardé, sans le recharger
     await show(); return !r.errors;
   }
   // écriture du registre : catalogue lieux/index.js entier (types, lieux, attractions) ; validé par le serveur (validateCat : <el>.js présent, identifiants uniques dans le jeu)
@@ -158,6 +158,7 @@
     const r = await post('/api/import/' + site + '/write', { token: imp.token, cats: impCats() });
     ED().importWritten = r;
     if (!r.written) { $('iMsg').innerHTML = '<span class="err">' + esc(r.error || 'rien à écrire') + '</span>'; return; }
+    if (T.perime) T.perime(site); // données OSM réécrites : le jeu gardé de cette attraction sera rechargé à sa prochaine ouverture
     $('iMsg').innerHTML = 'Écrit : <code>' + esc(r.written) + '</code>. Rien n\'est envoyé à Git : relire, puis committer soi-même. Vérification : chargement du jeu…'; $('iList').innerHTML = '';
     ED().importCheck = null; const c = await checkJeu(site); ED().importCheck = c ? Object.assign({ ok: true }, c) : { ok: false };
     $('iMsg').innerHTML += c ? ` <span class="ok">le jeu se charge (${c.cps} points de voie, ${c.feats} objets du décor).</span>` + (r.warnings.length ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : '') : ' <span class="err">le jeu ne s\'est pas chargé avec ces données.</span>';

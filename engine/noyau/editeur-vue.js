@@ -2,7 +2,7 @@
 /* Section « Cadrage » de l'éditeur (osmrides#53, propriétaire 03/12 : « à personnaliser dans l'éditeur en WYSIWYG ») : cadrage de départ (rectangle vert, GAME.site.view {x, z, w, h}) et limites de
    la carte (rectangle ambre, GAME.site.view.bounds) posés sur la carte ; glisser le cadrage pour le déplacer, un coin pour le dimensionner ; glisser un coin des limites. Aucune valeur à saisir.
    Boutons : « Régler sur la carte » (affiche les rectangles), « Emprise de l'attraction » (calcul du moteur, marges ESTIMÉES), « Origine » (retire le réglage, retour à SITE.view).
-   Le réglage s'écrit au lâcher (rechargement de l'aperçu) ; la première modification reprend les valeurs actuelles (SITE.view) dans GAME.site.view, objet complet.
+   Le réglage s'écrit au lâcher (appliqué à chaud ; limites agrandies : reconstruction discrète) ; la première modification reprend les valeurs actuelles (SITE.view) dans GAME.site.view, objet complet.
    Chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
 (function () {
   let X = null, drag0 = null, tmp = null, lastHit = null, keep = false;
@@ -33,7 +33,7 @@
     $('bVueRev').onclick = () => { keep = on(); X.siteChange(s => X.delSite(s, ['view'])); };
   }
   T2ZEditeur.section({ id: 'secCadrage', titre: 'Cadrage', avant: 'secLook', box: 'cadrageBox',
-    panel(x) { X = x; if (keep && !X.getSel()) { keep = false; X.setSel({ t: 'secCadrage' }); }
+    panel(x) { X = x; if (keep) { keep = false; if (!X.getSel()) X.setSel({ t: 'secCadrage' }); } // sélection rendue après une reconstruction (limites agrandies) ; à chaud, elle n'a pas bougé
       try { $('cadrageBox').innerHTML = infoHTML(); bind(); } catch (e) { $('cadrageBox').innerHTML = '<p class="err">Section « Cadrage » illisible : ' + String(e.message).replace(/</g, '&lt;') + '</p>'; console.error(e); } },
     selHTML(x) { X = x; return '<div><b>Cadrage de départ et limites</b></div><div class="note">Rectangle vert : cadrage de départ ; rectangle ambre : limites de la carte. Glisser sur la carte ; « Terminer » dans la section « Cadrage » libère la carte.</div>'; },
     hit(p, tol, x) { X = x; if (!on()) return null; const v = V(), cs = cornersV(v), bs = cornersB(v.bounds); let h = null;
@@ -49,7 +49,7 @@
       else { const i = +m[1]; if (i === 0 || i === 3) v.bounds[0] = Math.min(p[0], v0.x, B[1] - MIN); else v.bounds[1] = Math.max(p[0], v0.x, B[0] + MIN);
         if (i < 2) v.bounds[2] = Math.min(p[1], v0.z, B[3] - MIN); else v.bounds[3] = Math.max(p[1], v0.z, B[2] + MIN); }
       tmp = v; },
-    end(d, x) { X = x; const v = tmp; tmp = null; drag0 = null; if (!v) return; keep = true; X.setSite(['view'], round(v)); }, // écrit au lâcher (l'aperçu se recharge)
+    end(d, x) { X = x; const v = tmp; tmp = null; drag0 = null; if (!v) return; keep = true; X.setSite(['view'], round(v)); }, // écrit au lâcher (aperçu mis à jour)
     tap(d, x) { X = x; tmp = null; drag0 = null; return false; },
     draw(P, oc, x) { X = x; if (!on()) return; const v = V(), cs = cornersV(v).map(q => P(q[0], q[1])), bs = cornersB(v.bounds).map(q => P(q[0], q[1]));
       const poly = (L, fill, stroke, dash, w) => { oc.setLineDash(dash); oc.lineWidth = w; oc.strokeStyle = stroke; oc.beginPath(); L.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.closePath(); if (fill) { oc.fillStyle = fill; oc.fill(); } oc.stroke(); oc.setLineDash([]); };
