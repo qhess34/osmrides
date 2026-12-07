@@ -695,16 +695,18 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await pn.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(700);
         const L0 = await ed(pn, `ED.etiq.list()`), osm = L0.filter(e => e.src === 'osm');
         ok(L0.length > 0 && osm.every(e => e.hide) && L0.every(e => !e.mod) && /^osm:[wrn]\d+$/.test((osm[0] || { k: 'osm:w1' }).k), `étiquettes ${id} : ${osm.length} nom(s) OSM masqués par défaut, ${L0.length - osm.length} d'origine (SITE.labels), aucune réglée`);
-        const e0 = L0.find(e => e.src === 'osm') || L0[0], k = e0.k;
+        // étiquette la plus isolée (distance à la plus proche des autres) : un clic sur une étiquette recouverte par une autre ouvrait la fenêtre de l'autre, d'où « labels[k] » indéfini plus bas
+        const iso = e => Math.min(...L0.filter(o => o !== e).map(o => Math.hypot(o.x - e.x, (o.z - e.z) * 3)), 1e9);
+        const e0 = (osm.length ? osm : L0).reduce((b, e) => iso(e) > iso(b) ? e : b), k = e0.k;
         // vue libre (cam.key vide) : sinon tout redimensionnement du cadre (refit) ramène la vue d'ensemble, échelle comprise, et le clic ou le glisser tombe à côté (échec intermittent)
         await ed(pn, `(()=>{ED.E('cam.g=null;cam.follow=-1;cam.key="";0');const c=ED.E('cam');c.s=4;c.x=${e0.x};c.z=${e0.z};})()`); await sleep(300);
         const at = async () => { const q = await ed(pn, `ED.toScr(${(await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}')`)).x},${(await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}')`)).z})`); return [q[0], q[1] - 4]; };
         let q = await at(); await pn.mouse.click(q[0], q[1]); await sleep(200); // clic sur l'étiquette : fenêtre modale
-        ok(await ed(pn, `ED.modal()`) && await pn.isVisible('#mSel #eHide') && !(await pn.$('#mSel input[type=number]')) && (await pn.textContent('#mSel #eHide')) === (e0.hide ? 'Afficher' : 'Masquer'), `étiquettes ${id} : clic sur l'étiquette « ${e0.t} » = fenêtre modale (texte libre, afficher / masquer, aucune valeur chiffrée)`);
+        ok(await ed(pn, `ED.sel()&&ED.sel().k`) === k && await ed(pn, `ED.modal()`) && await pn.isVisible('#mSel #eHide') && !(await pn.$('#mSel input[type=number]')) && (await pn.textContent('#mSel #eHide')) === (e0.hide ? 'Afficher' : 'Masquer'), `étiquettes ${id} : clic sur l'étiquette « ${e0.t} » = fenêtre modale (texte libre, afficher / masquer, aucune valeur chiffrée)`);
         await pn.click('#mSel #eHide'); await sleep(150);
         ok(await ed(pn, `ED.draft().labels&&ED.draft().labels['${k}']&&ED.draft().labels['${k}'].hide`) === !e0.hide, `étiquettes ${id} : afficher / masquer écrit dans GAME.labels`);
         await pn.fill('#mSel #eText', 'Nom édité'); await pn.dispatchEvent('#mSel #eText', 'change'); await sleep(150);
-        ok(await ed(pn, `ED.draft().labels['${k}'].t`) === 'Nom édité' && (await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}').t`)) === 'Nom édité', `étiquettes ${id} : texte libre appliqué à chaud`);
+        ok(await ed(pn, `((ED.draft().labels||{})['${k}']||{}).t`) === 'Nom édité' && (await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}').t`)) === 'Nom édité', `étiquettes ${id} : texte libre appliqué à chaud`);
         await pn.keyboard.press('Escape'); await sleep(100);
         q = await at(); await drag(pn, q, [q[0] + 40, q[1] + 30]); // glisser = replacer
         const ml = await ed(pn, `ED.draft().labels['${k}']`), dx = ml && ml.x - e0.x, dz = ml && ml.z - e0.z;
