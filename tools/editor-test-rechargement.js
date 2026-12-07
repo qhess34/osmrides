@@ -23,7 +23,7 @@ module.exports = async function rechargement(T) {
     // horaires du lieu : écran « Jeu » (jeu gardé caché), ouverture changée, retour à l'attraction : jeu gardé, horaires appliqués
     await p.click('#bJeu'); await p.waitForSelector('section.lieu[data-l="parc/asterix"] select[data-h="open"]');
     await change('section.lieu[data-l="parc/asterix"] select[data-h="open"]', '09:00'); await p.waitForFunction(() => /Enregistré/.test(document.getElementById('jeuBox').textContent), null, { timeout: 10000 });
-    await p.click(`.el[data-l="parc/asterix"][data-e="${id}"] button[data-act="edit"]`); await rdn();
+    await p.click(`.carte[data-l="parc/asterix"][data-e="${id}"] button[data-act="edit"]`); await rdn();
     ok(await vivant() && (await ed(p, `ED.E('T_OPEN')`)) === 540, 'rechargement : horaires du lieu (ouverture 9:00) : écran « Jeu » puis retour, jeu gardé, horloge du jeu à 9:00 sans recharger');
 
     // étiquette

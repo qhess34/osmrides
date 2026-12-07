@@ -19,7 +19,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
-const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -57,6 +57,9 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
   ok(await ed(pn, `ED.modal()`) && await pn.isVisible('#mSel #bRAdd'), `rails ${id} : rail choisi dans le panneau, fenêtre modale (actions)`); await esc();
   { // passerelle de service d'un rail mobile (GAME.site.yard.catwalks) : écrite, relue par le moteur (CATW.yard), retour à aucune
     await ed(pn, `ED.rails.sel('${R.master}')`); await ed(pn, `ED.openSel()`);
+    if (await ed(pn, `ED.E('SITE.kind')`) === 'wood') { // voie en bois : jamais de passerelle de service (bois-sans-passerelle) ; choix « sans objet », rien de dessiné
+      ok(!(await pn.$('#mSel [data-rcw]')) && /sans objet/.test(await pn.textContent('#mSel')) && await ed(pn, `ED.E('CATW.yard.length')`) === 0, `rails ${id} : voie en bois : passerelle du rail « sans objet », aucune dessinée`); await esc();
+    } else {
     ok(await pn.isVisible('#mSel [data-rcw="both"]') && (await pn.$$('#mSel [data-rcw]')).length === 4 && await pn.getAttribute('#mSel [data-rcw="none"]', 'aria-pressed') === 'true', `rails ${id} : choix de passerelle du rail (Aucune / Gauche / Droite / Les deux), aucune au départ`);
     await pn.click('#mSel [data-rcw="both"]'); await rdn();
     const cw1 = await ed(pn, `ED.draft().site.yard.catwalks`), n1 = await ed(pn, `ED.E('CATW.yard.length')`);
@@ -65,6 +68,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     ok((await ed(pn, `ED.draft().site.yard.catwalks`))[R.master] === 'left' && await ed(pn, `ED.E('CATW.yard.length')`) > 0, `rails ${id} : passerelle à gauche`);
     await pn.click('#mSel [data-rcw="none"]'); await rdn();
     ok(!(await ed(pn, `(ED.draft().site||{}).yard&&ED.draft().site.yard.catwalks`)) && await ed(pn, `ED.E('CATW.yard.length')`) === 0, `rails ${id} : retour à aucune (clé retirée, plus rien de dessiné)`); await esc();
+    }
   }
   const c0 = R.rails[0], ac = await scr(c0, c0.d);
   await pn.mouse.click(ac[0], ac[1]); await sleep(250);
@@ -737,7 +741,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       console.log(id + ' (étiquettes) :\n  ' + out.join('\n  '));
     }
     // ── rails mobiles (osmrides#64) : GAME.site.yard.rails, positions réglées sur la carte ; champs chiffrés du pont (0.6.0) retirés, tolérés à la lecture ──
-    for (const id of ONLY ? [] : ['oziris', 'hourra', 'zeus']) {
+    for (const id of !ONLY || ONLY === 'rails' ? ['oziris', 'hourra', 'zeus'] : []) {
       const out = [], errors = [];
       const ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
       if (!fs.existsSync(path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.js'))) continue;
@@ -789,8 +793,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await si.pret;
         const pi = await browser.newPage({ viewport: { width: 1200, height: 760 } });
         pi.on('pageerror', e => errors.push('import: ' + String(e.message || e)));
-        await pi.goto(BASE + '/editor/'); await pi.waitForSelector(`#jeuBox .el[data-e="${id}"]`, { timeout: 20000 }); // écran « Jeu » : réimport par attraction
-        await pi.click(`#jeuBox .el[data-e="${id}"] [data-act="imp"]`); await pi.waitForSelector('#iCats input', { timeout: 10000 });
+        await pi.goto(BASE + '/editor/'); await pi.waitForSelector(`#jeuBox .carte[data-e="${id}"]`, { timeout: 20000 }); // écran « Jeu » : réimport par attraction
+        await pi.click(`#jeuBox .carte[data-e="${id}"] [data-act="imp"]`); await pi.waitForSelector('#iCats input', { timeout: 10000 });
         ok(await ed(pi, `document.querySelectorAll('#iCats input:checked').length`) === 7 && /127\.0\.0\.1:18793/.test(await ed(pi, `document.getElementById('iMsg').textContent`)), 'import : fenêtre ouverte, 7 catégories cochées, serveur OSM de la configuration');
         await pi.click('#iGet'); await pi.waitForFunction(() => window.ED.importView, null, { timeout: 60000 });
         const v1 = await ed(pi, 'ED.importView');
