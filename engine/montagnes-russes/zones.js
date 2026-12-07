@@ -34,7 +34,7 @@ if(LBK&&YZ!=='St'&&YD.a<TLEN+1)console.warn('SITE.yard.back : a = '+YD.a+' m, mo
    est libre, comme une zone suivie d'un canton) ; hold = temps d'arrêt (s, au moins 1 s, défaut d'avant). Sans ces clés rien ne change. */
 const ZRG=z=>{const Z=ZONES.find(o=>o.id===z)||{},tr=Z.trim&&+Z.trim.v||0,la=+Z.launch||0,st=Z.stop!==false;return {tr,la:la&&tr?Math.min(la,tr):la,stop:st,hold:Math.max(1,st&&+Z.hold||0)};};
 const ZFR=ZRG(ZF),ZPR=ZRG(ZP);
-const BDRV=BLK.map((_,i)=>!!(ZONES.find(o=>o.id==='B'+(i+1))||{}).drive),VPROP=PH.vmin;
+const BDRV=BLK.map((_,i)=>!!(ZONES.find(o=>o.id==='B'+(i+1))||{}).drive);let VPROP=PH.vmin; // let : physique réglée à chaud (chaud.js)
 // S_PRE : arrêt avant le chariot du pont droit (aucun rail en ligne, ZF serrée, rail occupé) = fin de la zone ZF lue dans OSM (repère fin) si elle est avant le pont.
 const S_PRE=TAG.fin!=null&&TAG.fin<R0-.4&&TAG.fin>S_BRK?TAG.fin:R0-.4;
 const DEV_HOLD=HOLD_Z?BI(HOLD_Z):-1,devHoldAt=i=>devHoldIn('B'+(i+1)); // frein de bloc qui retient le train avant l'appareil (engine/voies/garage.js HOLD_Z)

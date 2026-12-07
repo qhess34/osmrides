@@ -133,7 +133,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
   for(const q of OSM.trees)if(!nearTrack(q[0],q[1],6))trees.push(Object.assign({x:q[0],z:q[1],r:rnd(3,4.5)},col()));
   trees.sort((a,b)=>a.r-b.r);
 })();
-const stationP=mkPath(SITE.stationPoly,true),queueAllP=new Path2D;
+const stationP=mkPath(SITE.stationPoly,true);let queueAllP=new Path2D; // let : file redessinée à chaud (reFile, plus bas)
 // extérieur des zones piétonnes (grand rectangle + zones, règle evenodd : les trous des zones comptent comme extérieur) : masque des bordures d'allées
 const PEDOUT=LY.footA.length?(()=>{const p=new Path2D;p.rect(VIEW.bounds[0]-500,VIEW.bounds[2]-500,VIEW.bounds[1]-VIEW.bounds[0]+1000,VIEW.bounds[3]-VIEW.bounds[2]+1000);for(const a of LY.footA)p.addPath(a);return p;})():null;
 for(const sg of SEGS)sg.P.forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
@@ -173,7 +173,8 @@ const FORKP=LOOPS.flatMap(l=>[l.loop.P[0],l.loop.P[l.loop.P.length-1],l.short.P[
 // Chemins de file d'OSM (OSM.attrs role queue, tracé p) : un sol par chemin (GAME.look.ways, issue #45) ; tronçon dessiné rattaché au chemin le plus proche (QWAYS, qWayAt), '' sinon (prolongement d'entrée).
 const QWAYS=(typeof OSM!=='undefined'&&Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='queue'&&Array.isArray(a.p)&&a.p.length>1),
   qWayAt=(x,z)=>{let b='',bd=1.5;for(const a of QWAYS){const d=dPl(x,z,a.p);if(d<bd){bd=d;b=a.id;}}return b;};
-let QWS=[];const QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[],QMIDS=[],QW_MAX=2.2,QW_MIN=.9,QWP=(()=>{const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1),S=[];
+let QWS=[],QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[];const QMIDS=[],QW_MAX=2.2,QW_MIN=.9; // let : recalculés par reFile
+function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1),S=[];
   L0.forEach((P,pi)=>{for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/.5));for(let k=i>1?1:0;k<=n;k++)S.push({x:a[0]+(b[0]-a[0])*k/n,z:a[1]+(b[1]-a[1])*k/n,tx:(b[0]-a[0])/(l||1),tz:(b[1]-a[1])/(l||1),pi,w:QW_MAX});}});
   const G=new Map,key=(x,z)=>Math.floor(x/3)+','+Math.floor(z/3);for(const q of S){const k=key(q.x,q.z);if(!G.has(k))G.set(k,[]);G.get(k).push(q);}
   S.forEach((q,k)=>q.k=k);
@@ -209,7 +210,8 @@ let QWS=[];const QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=
     for(const q of S)if(q.mid&&GS.some(g=>Math.hypot(q.mid[0]-g.h[0],q.mid[1]-g.h[1])<.6||dSeg(q.mid,g.h,g.a)<.35||dSeg(q.mid,g.h,g.b)<.35))q.mid=null;}
   for(const q of S)q.cv=COV.some(P=>onPl(q,P,.3)); // tronçon couvert (le long du chemin couvert, pas en travers : onPl) : dessiné seulement avec le couloir (gare masquée) ; garde-corps : buildRails (après les escaliers)
   const by=new Map;for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(a.pi!==b.pi||a.cv&&b.cv)continue;const w=Math.round(Math.min(a.w,b.w)*10)/10,id=qWayAt((a.x+b.x)/2,(a.z+b.z)/2),k=w+'|'+id;if(!by.has(k))by.set(k,[w,new Path2D,id]);const P=by.get(k)[1];P.moveTo(a.x,a.z);P.lineTo(b.x,b.z);}
-  return [...by.values()].sort((a,b)=>b[0]-a[0]);})(); // [largeur, tracé, id du chemin OSM]
+  return [...by.values()].sort((a,b)=>b[0]-a[0]);} // [largeur, tracé, id du chemin OSM]
+let QWP=qwpCalc();
 const JOBSITE=SITE.jobsites;
 const HAIR=['#2a1d14','#4a3322','#6b4a2a','#c9a35a','#8a8a8a','#111','#a0522d'];
 const emos=[];function emote(){}
@@ -362,7 +364,7 @@ const inMouth=(x,z)=>MOUTHS.some(m=>x>m.x0&&x<m.x1&&z>m.z0&&z<m.z1&&dPl(x,z,m.P)
 // côtés dans la gare ou une zone piétonne, clôture partagée QRAIL entre allées collées, prolongement qrailEnd, rien sur une autre allée, un palier, un escalier, une fin d'escalier),
 // calculées entre allées du MÊME niveau (une allée souterraine ignore les allées de surface au-dessus d'elle, et inversement) ; tracées à part (QUG, QUGP) et dessinées
 // seulement avec le couloir souterrain, c'est-à-dire gare masquée (drawWorld, 1 - hideA). Autres allées couvertes (q.cv, non souterraines) : pas de délimitation QSIDE, comme avant.
-const QR_GAP=1,QRUNS=[],QUG=new Path2D,QUGP=[];
+const QR_GAP=1,QRUNS=[];let QUG=new Path2D,QUGP=[];
 // Bout d'une clôture de séparation QRAIL là où les deux allées collées se séparent (propriétaire, OzIris, 2026-11-18 : « il manque le garde-corps ici ») : si son bout
 // donne sur le sol commun des deux allées (les deux allées continuent en se touchant, coin d'un virage), la clôture est prolongée sur la ligne à égale distance des deux
 // allées jusqu'à ce qu'elles ne se recouvrent plus (bordures, au plus 3 m ; sinon rien), au lieu de s'arrêter dans le vide. Pas près d'une fourche (passage), d'un palier, d'un escalier, d'une travée, d'une barrière.
@@ -414,6 +416,12 @@ function buildRails(){const S=QWS;if(!S.length)return;
       if(R&&md!==mode)out();mode=md;(R||(R=[])).push([x,z]);}
     out();}}
 buildRails();
+/* File redessinée à chaud (éditeur, GAME.queueEntry : engine/noyau/applique.js) : axe, largeurs dessinées (QWP, QWS), garde-corps et clôtures (buildRails) recalculés depuis SEGS et QS.link,
+   comme au chargement. Restent ceux du chargement (rechargement complet pour les mettre à jour) : allées du décor coupées le long de la file, abris, largeur des passerelles et couloirs couverts. */
+function reFile(){queueAllP=new Path2D;for(const sg of SEGS)sg.P.forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
+  (QS.link||[]).concat([ENTRY0]).forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
+  QSIDE=new Path2D;QSIDEP=[];QSIDE0=new Path2D;QSIDEP0=[];QSIDE2=new Path2D;QSIDEP2=[];QRAIL=new Path2D;QRAILP=[];QUG=new Path2D;QUGP=[];QMIDS.length=0;QRUNS.length=0;
+  QWP=qwpCalc();buildRails();}
 function drawMouths(st){if(!MOUTHS.length||hideA<=.5)return;ctx.save();ctx.globalAlpha=Math.min(1,(hideA-.5)*2);ctx.lineCap='butt';
   for(const m of MOUTHS){if(!!m.inSt!==!!st)continue;const gr=ctx.createLinearGradient(m.g[0],m.g[1],m.g[2],m.g[3]);gr.addColorStop(0,'#141311');gr.addColorStop(.35,'#3a362f');gr.addColorStop(1,'#8a8275'); // trémie : sombre en bas
     ctx.strokeStyle='#2e2a24';ctx.lineWidth=m.w+.3;ctx.stroke(m.base); // murs de la trémie
