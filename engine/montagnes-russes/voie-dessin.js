@@ -6,7 +6,7 @@ const TRO=Object.assign({lo:[150,156,164],hi:[198,204,210],edge:'#4a4f57',deck:'
 // Couleurs par SITE.track = {spine, rail, support} (défaut : teintes acier sourdes).
 // Coaster acier assis à rails tubulaires (SITE.kind 'steel') : deux rails tubulaires de roulement reliés par des entretoises, supports tubulaires en
 // A au-dessus de 1,5 m (jambes écartées avec la hauteur), train posé sur la voie. Couleurs par SITE.track = {spine, rail, support}.
-const TKC=Object.assign(STL?{spine:'#a88a2e',rail:'#c9a83c',support:'#8c3a2b'}:{spine:'#4a5d72',rail:'#2e3640',support:'#8c8577'},SITE.track),SUPW=2.3,WOODY=!BOB&&!INV&&!STL;
+const TKC_DEF=STL?{spine:'#a88a2e',rail:'#c9a83c',support:'#8c3a2b'}:{spine:'#4a5d72',rail:'#2e3640',support:'#8c8577'},TKC=Object.assign({},TKC_DEF,SITE.track),SUPW=2.3,WOODY=!BOB&&!INV&&!STL;
 // Gabarit réel d'une montagne russe en bois (propriétaire 1/12, valeurs réelles, pas ESTIMÉES) : travée 3 m, lit des rails (traverses) 1,4 m, écartement des rails 1 m.
 // Tout ce qui en dépend (traverses, rails, garde-corps, ombre, voies de garage et pont transbordeur, qui passent par strip) le dérive ; steel, inverted et bob ont leurs constantes propres.
 const WOOD_GAUGE=1.0,WOOD_BED=1.4,WOOD_DECK=3.0;
