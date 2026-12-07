@@ -26,12 +26,15 @@
     const s1 = s0 && (L.find(s => s.id === s0) || L.find(s => s.id.split('/')[2] === s0)); // ?site=parc/asterix/zeus (ou zeus seul)
     if (s1) open(s1.id); else showJeu();
   }
-  function showJeu() {
-    ready = false; window.ED.ready = false; sel = null; closeSel(); site = ''; fr.src = 'about:blank'; document.body.classList.add('jeu'); $('jeuScr').hidden = false;
+  function showJeu() { // le jeu de l'attraction reste chargé (caché) : y revenir ne le recharge pas (garde), sauf données changées sur le disque (perime : réimport, modifications abandonnées)
+    garde = site && ready && !perime ? site : ''; perime = false;
+    ready = false; window.ED.ready = false; sel = null; closeSel(); site = ''; if (!garde) fr.src = 'about:blank'; document.body.classList.add('jeu'); $('jeuScr').hidden = false;
     history.replaceState(null, '', location.pathname); if (window.T2ZJeu) window.T2ZJeu.show();
   }
   async function open(id) {
     document.body.classList.remove('jeu'); $('jeuScr').hidden = true; closeSel();
+    if (id === garde && !perime) { garde = ''; site = id; history.replaceState(null, '', '?site=' + id); ready = true; window.ED.ready = true; panel(); return; } // même attraction : jeu gardé, rien rechargé
+    garde = ''; perime = false;
     ready = false; sel = null; wsel = '*'; adding = null; picking = null; site = id; $('elNom').textContent = id; setName(''); siteUndo = null; keep = null; sideTop = 0;
     history.replaceState(null, '', '?site=' + id);
     orig = await api('/api/game/' + id);
@@ -40,16 +43,18 @@
   }
   fr.addEventListener('load', () => {
     if (!site) return; // écran « Jeu » : cadre vide
+    nCharge++; // chargements du cadre (tests : une modification à chaud n'en ajoute aucun)
     W = fr.contentWindow; E = s => W.eval(s);
     const t0 = Date.now(), wait = () => {
       let ok = false; try { ok = E("typeof gateList==='function'&&typeof ctlRooms==='function'&&typeof reBoard==='function'&&typeof cam==='object'"); } catch (e) { }
-      if (!ok) { if (Date.now() - t0 < 20000) return setTimeout(wait, 60); $('valBox').innerHTML = '<span class="err">Le jeu ne s\'est pas chargé' + (siteUndo ? ' avec ces paramètres de l\'attraction (par exemple pas de place au garage pour tous les trains).</span> <button id="bUndoSite">Annuler la dernière modification</button>' : '.</span>'); if (siteUndo && $('bUndoSite')) $('bUndoSite').onclick = () => { setName('t2z-draft:' + siteUndo); siteUndo = null; fr.src = jeuUrl(site); }; return; }
+      if (!ok) { if (Date.now() - t0 < 20000) return setTimeout(wait, 60); $('valBox').innerHTML = '<span class="err">Le jeu ne s\'est pas chargé' + (siteUndo ? ' avec ces paramètres de l\'attraction (par exemple pas de place au garage pour tous les trains).</span> <button id="bUndoSite">Annuler la dernière modification</button>' : '.</span>'); if (siteUndo && $('bUndoSite')) $('bUndoSite').onclick = () => { setName('t2z-draft:' + siteUndo); siteUndo = null; fr.src = jeuUrl(site); }; voileFin(); return; }
       const st = W.document.createElement('style'); // seulement la carte : pupitre, en-tête, journal masqués
       st.textContent = 'header,#side,#log,#tabs,#fsBar,#hint,#cams{display:none!important}#view{min-height:0!important}';
       W.document.head.appendChild(st); W.dispatchEvent(new W.Event('resize'));
       E("act('speed',0);synOn=false"); // simulation figée : seul le dessin tourne ; synoptique masqué (choix du joueur non modifié)
       if (keep) { const k = keep; keep = null; E('cam.g=null;cam.follow=-1;cam.key="";0'); const c = E('cam'); c.x = k.x; c.z = k.z; c.s = k.s; } // rechargement du jeu en cadre (GAME.site) : la vue de l'éditeur est gardée (issue #32)
-      hook(); ready = true; if (reSel) { sel = reSel; reSel = null; } panel(); $('side').scrollTop = sideTop; window.ED.ready = true;
+      try { reprise = W.t2zReprise || null; } catch (e) { reprise = null; } // état de partie repris après une reconstruction (engine/noyau/sauvegarde.js)
+      hook(); ready = true; panel(); if (!sel && reSel) { sel = reSel; panel(); } reSel = null; if (reOpen && sel) openSel(); reOpen = false; /* sélection rendue par sa section (keep) d'abord, sinon celle d'avant */ $('side').scrollTop = sideTop; window.ED.ready = true; voileFin();
     };
     wait();
   });
@@ -72,7 +77,7 @@
   // fin de la file à raccorder (issue #24) : boardViaEnd() du moteur ; aimant : un sommet glissé ou créé se colle au point de fin de file (ou à un bord de l'allée au bout
   // de la file) à moins de SNAP_PX pixels écran, sauf Alt maintenue. SNAP_PX = 11 px (demande du propriétaire : 10-12 px).
   // entrée de la file (issue #39) : GAME.queueEntry={len, ang} ; queueEntry() du moteur donne le début du chemin de file OSM (o), le bout (end), le calcul et la longueur
-  // réellement retenue (ramenée sur une surface praticable). Le moteur ne la lit qu'au chargement : un réglage recharge le jeu en cadre (comme GAME.site).
+  // réellement retenue (ramenée sur une surface praticable). Appliquée à chaud (applyGame : entrée recalculée, file redessinée), sauf SITE.queue.gateAtMouth (reconstruction).
   const qe = () => E('queueEntry()'), qeEd = () => !!(GM().queueEntry && typeof GM().queueEntry === 'object');
   const qeEnd = (Q, v) => { const t = rad(v.ang); return [Q.o[0] + Math.cos(t) * v.len, Q.o[1] + Math.sin(t) * v.len]; };
   function setQe(len, ang, now) { const Q = qe(); GM().queueEntry = { len: R2(clamp(len, 0, Q.max)), ang: R1(((ang % 360) + 540) % 360 - 180) }; if (now) { reSel = { t: 'qe' }; reloadPreview(); } }
@@ -246,11 +251,34 @@
   requestAnimationFrame(draw);
 
   // ── paramètres de l'attraction (lot 3, D9) : GAME.site = surcharges partielles de SITE (liste blanche, editor/schema.js) ──
-  // Le moteur fusionne GAME.site dans SITE au chargement (engine/core.js) : toute modification recharge le jeu en cadre ; le brouillon complet (barrières, salle, zone…)
+  // Toute modification passe par reloadPreview() = apercu() (plus bas) : à chaud si le moteur le peut (applyGame), sinon reconstruction discrète ; le brouillon complet (barrières, salle, zone…)
   // voyage dans window.name du cadre (`t2z-draft:<JSON>`, lu seulement avec `?editeur=`), donc rien de non enregistré n'est perdu.
-  let siteUndo = null, rt = 0, keep = null, sideTop = 0, reSel = null; // reSel : sélection rendue après le rechargement du cadre (entrée de la file)
+  let siteUndo = null, rt = 0, keep = null, sideTop = 0, reSel = null, reOpen = false, nCharge = 0, garde = '', perime = false, reprise = null; // reSel, reOpen : sélection et fenêtre rendues après une reconstruction
   const setName = v => { try { fr.contentWindow.name = v; } catch (e) { } }; // window.name du cadre : survit à la navigation suivante (même origine)
-  const reloadPreview = () => { try { const c = E('cam'); keep = { x: c.x, z: c.z, s: c.s }; } catch (e) { } sideTop = $('side').scrollTop; ready = false; window.ED.ready = false; sel = null; adding = null; clearTimeout(rt); rt = setTimeout(() => { setName('t2z-draft:' + JSON.stringify(draft())); fr.src = jeuUrl(site); }, 120); };
+  /* ── mise à jour de l'aperçu sans recharger (propriétaire 07/12 : « ne pas rafraîchir la page lors des modifications ») ──
+     apercu() : applyGame(GM) du moteur (engine/noyau/applique.js) applique à chaud ce qui a changé dans GAME, sans recréer la partie (trains en place, visiteurs, heure) ; la caméra, le zoom,
+     la sélection et la fenêtre ne bougent pas. Une modification qui exige une reconstruction (géométrie : circuit, profil, garage, rails mobiles, sous-type…) recharge le cadre discrètement
+     (reconstruire) : image figée du jeu par-dessus pendant le chargement (pas de flash blanc), état de partie passé au nouveau jeu (t2zSave.garder : trains à leur abscisse s, sinon
+     en gare avec avertissement), caméra, zoom, sélection, fenêtre et défilement du panneau gardés. */
+  function apercu() {
+    if (!ready) return reconstruire();
+    let r = null; try { r = E("typeof applyGame==='function'?applyGame(GM):null"); } catch (e) { r = null; }
+    window.ED.dernier = r ? { chaud: [...r.chaud], reconstruire: [...r.reconstruire] } : null;
+    if (r && !r.reconstruire.length) { reprise = null; reSel = null; panel(); return; }
+    reconstruire();
+  }
+  function reconstruire() {
+    try { const c = E('cam'); keep = { x: c.x, z: c.z, s: c.s }; } catch (e) { }
+    sideTop = $('side').scrollTop; if (sel && !reSel) reSel = sel; reOpen = mOpen; voile(); ready = false; window.ED.ready = false; sel = null; adding = null; clearTimeout(rt);
+    rt = setTimeout(() => { setName('t2z-draft:' + JSON.stringify(draft())); try { E('t2zSave.garder()'); } catch (e) { } fr.src = jeuUrl(site); }, 120);
+  }
+  const reloadPreview = apercu; // nom gardé (sections des couches : X.reloadPreview)
+  // image figée du jeu (canevas du cadre) posée sur la scène pendant une reconstruction, retirée une fois le jeu rechargé et recadré
+  function voile() { voileFin(); try { const c = E('cv'), r = c.getBoundingClientRect(), st = $('stage').getBoundingClientRect(), v = document.createElement('canvas'), dpr = window.devicePixelRatio || 1;
+    v.id = 'voile'; v.width = Math.round(st.width * dpr); v.height = Math.round(st.height * dpr); v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    const g = v.getContext('2d'); g.fillStyle = W.getComputedStyle(W.document.body).backgroundColor || '#0b1120'; g.fillRect(0, 0, v.width, v.height); g.drawImage(c, r.left * dpr, r.top * dpr, r.width * dpr, r.height * dpr);
+    $('stage').insertBefore(v, ov); } catch (e) { } }
+  function voileFin() { const v = $('voile'); if (v) requestAnimationFrame(() => requestAnimationFrame(() => v.remove())); }
   // ── apparence de la file et du quai (issue #45, D11) : GAME.look = {queue:{col, tex}, plat:{col, tex}, rail, gate} ; le moteur relit GAME.look à chaque image
   // (engine/render.js look()) : appliqué à chaud, sans recharger le cadre. Clé absente = rendu d'origine (TEX.stone, PLAT_COL, garde-corps métal, portillons vert / rouge).
   const TEXN = { concrete: 'béton', asphalt: 'asphalte', sand: 'sable stabilisé', pavers: 'pavés', deck: 'platelage bois' }, RAILN = { metal: 'métal', wood: 'bois', stone: 'pierre (muret)' };
@@ -387,7 +415,7 @@
     if ($('bDelRoom')) $('bDelRoom').onclick = deleteRoom;
     $('areaBox').innerHTML = `<p class="note">${areaEd() ? `Zone éditée (<code>game.js</code>) : ${GM().boardAreas[0].pts.length} sommets. Les visiteurs y attendent derrière les portillons.` : 'Zone calculée (travées et couloir d\'attente, en tirets). La première modification la reprend dans <code>game.js</code>.'} Trait vert : fin de la file (losange plein = point où les visiteurs entrent dans la zone) ; un sommet glissé s'y colle (Alt : sans aimant). La zone se remplit : places des portillons, puis réserve dans tout le polygone.</p><div class="row"><button id="bSelArea">Sélectionner</button><button id="bAreaAuto2" ${areaEd() ? '' : 'disabled'}>Revenir au calcul auto</button></div>`;
     for (const d of SECS) if (d.panel) d.panel(X); // sections des couches (Attraction, travées dans la zone d'attente…)
-    { const Q = qe(), G = GM().queueEntry; $('qeBox').innerHTML = `<p class="note">Prolongement de la file depuis le début du chemin de file OSM vers la zone piétonne ou l'accès : les visiteurs arrivent par là. Poignée : rond bleu sur la carte (trait plein = réglé, tirets = calcul). Le jeu se recharge à chaque réglage ; les barrières posées à la main ne bougent pas.</p>
+    { const Q = qe(), G = GM().queueEntry; $('qeBox').innerHTML = `<p class="note">Prolongement de la file depuis le début du chemin de file OSM vers la zone piétonne ou l'accès : les visiteurs arrivent par là. Poignée : rond bleu sur la carte (trait plein = réglé, tirets = calcul). Appliqué tout de suite dans le jeu, sans le recharger ; les barrières posées à la main ne bougent pas.</p>
       <div class="grid"><span>Longueur (m)</span><span><input id="qeLen" type="number" step="0.1" min="0" max="${Q.max}" value="${(+(G ? G.len : Q.len)).toFixed(1)}"></span><span>Orientation (°)</span><span><input id="qeAng" type="number" step="1" min="-180" max="180" value="${(+(G ? G.ang : Q.ang)).toFixed(1)}"></span></div>
       <p class="note" id="qeInfo">${qeTxt(Q)}</p><div class="row"><button id="bSelQe">Sélectionner</button><button id="bQeAuto" ${qeEd() ? '' : 'disabled'}>Revenir au calcul auto</button></div>`;
       const qch = () => { const l = +$('qeLen').value, a = +$('qeAng').value; if (isFinite(l) && isFinite(a) && l >= 0) setQe(l, a, true); };
@@ -410,6 +438,7 @@
     $('dirty').textContent = dirty ? 'modifications non enregistrées' : 'aucune modification'; $('dirty').classList.toggle('on', dirty);
     $('valBox').innerHTML = (v.errors.length ? '<div class="err">' + v.errors.map(esc).join('<br>') + '</div>' : '<div>Validation : correcte.</div>') + (v.warnings.length ? '<div class="warn">' + v.warnings.map(esc).join('<br>') + '</div>' : '')
       + `<div>${gates().length} barrière(s) de file ; salle : ${Array.isArray(d.controlRooms) ? d.controlRooms.length : 'OSM ou SITE.booth (repli)'} ; zone d'attente : ${d.boardAreas && d.boardAreas.length ? 'éditée (' + d.boardAreas[0].pts.length + ' sommets)' : 'calcul auto'} ; travées : ${d.board ? d.board.depth + ' m' : 'calcul auto'} ; entrée de la file : ${d.queueEntry ? d.queueEntry.len + ' m à ' + d.queueEntry.ang + '°' : 'calcul auto'}.</div>`;
+    if (reprise && reprise.complete === false) $('valBox').innerHTML += '<div class="warn">Géométrie modifiée : trains remis en gare et au garage, file vidée (heure, budget et statistiques repris).</div>';
     window.ED.dirty = dirty;
   }
 
@@ -467,9 +496,9 @@
   $('bDiff').onclick = showDiff; $('bSave').onclick = save; $('bCancel').onclick = () => $('modal').classList.remove('on');
   $('bReload').onclick = () => { if (!window.ED.dirty || confirm('Abandonner les modifications ?')) open(site); };
   $('bMig').onclick = () => { migrate(); sel = { t: 'room' }; panel(); };
-  $('bJeu').onclick = () => { if (site && window.ED.dirty && !confirm('Abandonner les modifications ?')) return; showJeu(); };
+  $('bJeu').onclick = () => { if (site && window.ED.dirty) { if (!confirm('Abandonner les modifications ?')) return; perime = true; } showJeu(); };
 
-  // ── GAME.site (D9) : aides communes aux sections des couches (noyau, types). Valeur égale à celle de SITE_BASE (origine) : surcharge retirée ; objets vides retirés ; aperçu rechargé ──
+  // ── GAME.site (D9) : aides communes aux sections des couches (noyau, types). Valeur égale à celle de SITE_BASE (origine) : surcharge retirée ; objets vides retirés ; aperçu mis à jour (apercu) ──
   const pth = (o, p) => p.reduce((a, k) => a == null ? undefined : a[k], o), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   function prune(o) { for (const k of Object.keys(o)) { const v = o[k]; if (v && typeof v === 'object' && !Array.isArray(v)) { prune(v); if (!Object.keys(v).length) delete o[k]; } } }
   function siteChange(fn) { siteUndo = JSON.stringify(draft()); const M = GM(); if (!M.site) M.site = {}; fn(M.site); prune(M.site); if (!Object.keys(M.site).length) delete M.site; reloadPreview(); }
@@ -479,8 +508,11 @@
   // Outils passés aux sections des couches : cadre du jeu, brouillon, panneau, rechargement, sélection
   const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () => site, draft, panel, panelLite, reloadPreview, focus, pth, same, siteChange, setSite, delSite, prune: M => { if (M.site) { prune(M.site); if (!Object.keys(M.site).length) delete M.site; } }, pick: cb => { picking = cb; try { E('cv').style.cursor = 'crosshair'; } catch (e) { } }, getSel: () => sel, setSel: v => { sel = v; }, openSel: () => openSel(), closeSel: () => closeSel(), modalOn: () => mOpen, setUndo: v => { siteUndo = v; } };
   // Accès pour les tests (tools/editor-test.js) : rien de plus que ce que fait l'interface.
-  window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, openSel: () => openSel(), closeSel: () => closeSel() };
-  window.T2ZEd = { open: id => open(id), showJeu, ask, api, esc, jeuUrl, modal: () => mOpen };
+  window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, openSel: () => openSel(), closeSel: () => closeSel() };
+  window.T2ZEd = { open: id => open(id), showJeu, ask, api, esc, jeuUrl, modal: () => mOpen,
+    // écran « Jeu » (editor/jeu.js) : horaires du lieu écrits (appliqués à chaud au jeu gardé du même lieu) ; fichiers d'une attraction réécrits (réimport : jeu gardé périmé)
+    lieuChange: (lid, L) => { const id = site || garde; if (!id || id.split('/').slice(0, 2).join('/') !== lid) return; try { E('applyGame(GM,' + JSON.stringify({ lieu: L || {} }) + ')'); } catch (e) { } },
+    perime: id => { if (id === garde || id === site) perime = true; } };
   // couches du moteur servies par editor/server.js (GET /api/couches) : schéma (sections de GAME) puis panneau, avant l'ouverture d'une attraction
   (async () => { let C = []; try { C = await api('/api/couches'); } catch (e) { }
     for (const c of C) for (const f of c.fichiers) await new Promise(ok => { const sc = document.createElement('script'); sc.src = '/engine/' + c.nom + '/' + f; sc.onload = sc.onerror = ok; document.head.appendChild(sc); });
