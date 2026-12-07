@@ -32,7 +32,7 @@ const LIEUX = [{ "type": "parc", "id": "<lieu>", "nom": "<nom du lieu>", "elemen
   { "id": "<el>", "nom": "<name de la relation OSM>", "rel": 123, "resume": "<facultatif>", "img": "img/accueil/<el>.jpg" } ] }];
 ```
 
-- Ordre de `LIEUX` et de `elements` = ordre de l'écran de choix ; `id` = nom des fichiers `lieux/<type>/<lieu>/<el>.*`, unique dans tout le jeu (fiches `tools/specs/<el>.json` communes), avec son `<el>.js` ; `nom` 80 caractères ; `rel` = relation OSM `type=site` ; `resume` (120 caractères) et `img` (vignette `img/….jpg|png|webp` du dépôt de jeu) : facultatifs, sans équivalent OSM, écrits à la main aujourd'hui (l'éditeur les garde).
+- Ordre de `LIEUX` et de `elements` = ordre de l'écran de choix ; `id` = nom des fichiers `lieux/<type>/<lieu>/<el>.*`, unique dans tout le jeu (fiches `<el>.fiche.json` / `tools/specs/<el>.json` communes), avec son `<el>.js` ; `nom` 80 caractères ; `rel` = relation OSM `type=site` ; `resume` (120 caractères) et `img` (vignette `img/….jpg|png|webp` du dépôt de jeu) : facultatifs, sans équivalent OSM, écrits à la main aujourd'hui (l'éditeur les garde).
 - Lecture : JSON strict ou littéral JS simple (clés sans guillemets, apostrophes), sans `eval`. Un catalogue qui contient encore du code (fonctions, migration de sauvegardes) est **lu mais jamais réécrit** : l'écran « Jeu » l'indique et tout ajout, retrait ou ordre est refusé avec la raison.
 - `lieu.js` ne garde que `{rel?, bbox?, hours?}` (`validateLieu`) ; le moteur n'en lit que `hours`.
 - Clé de sauvegarde : le moteur la forme lui-même (`t2z.save.<type>.<lieu>.<el>.<mode>`, `engine/noyau/sauvegarde.js`) si le jeu ne définit plus `cleSauvegarde` ; micro-test `sauvegarde-cle`.
