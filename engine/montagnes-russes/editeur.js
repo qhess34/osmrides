@@ -71,7 +71,7 @@
     // gare (arrêt, profondeurs du quai) et zones de freinage (vitesses, arrêt, moteurs, passerelle) : section « Freins et gare », fenêtre au clic sur la carte (#57 point 4)
     h.push('<h3>Gare et zones de freinage</h3><p class="note">Réglées dans la section « Freins et gare » : cliquer la gare ou une zone de freinage sur la carte (contour orange).</p>');
     // passerelles de service (dessin.js, CATW) : par zone (lift, zones de freinage), GAME.site.catwalks.side[<zone>] ; absent = automatique
-    { const ids = []; let lift = false; try { lift = E('S_LIFT1>S_LIFT0'); } catch (e) { } if (lift) ids.push('Lift'); // zones de freinage : dans leur fenêtre (section « Freins et gare »)
+    { const ids = []; let lift = false; try { lift = E('S_LIFT1>S_LIFT0'); } catch (e) { } if (lift && kind !== 'wood') ids.push('Lift'); // voie en bois : jamais de passerelle de service (la travée de 3 m en fait office), rien à proposer // zones de freinage : dans leur fenêtre (section « Freins et gare »)
       if (ids.length) {
         const CWO = [['auto', 'Automatique'], ['none', 'Aucune'], ['left', 'Gauche'], ['right', 'Droite'], ['both', 'Les deux']], nrm = v => v === 1 ? 'right' : v === -1 ? 'left' : v == null ? 'auto' : v;
         h.push('<h3>Passerelles de service</h3>');
@@ -188,7 +188,7 @@
       choix('stop', 'Arrêt obligatoire', [[true, 'Oui'], [false, 'Non']], c('stop'), m('stop'), 'origine : ' + (o('stop') ? 'oui' : 'non') + ' ; non : le train ne s\'arrête que si la section suivante est occupée'),
       rng('hold', 'Temps d\'arrêt', c('hold'), SL.zoneHold[0], SL.zoneHold[1], 1, v => fr1(v) + ' s', 'origine : ' + fr1(o('hold')) + ' s ; avec l\'arrêt obligatoire seulement', m('hold'), !c('stop')),
       choix('drive', 'Moteurs (pneus, roues de propulsion)', [[true, 'Oui'], [false, 'Non', z.raccord ? 'Zone de raccordement du garage : ses moteurs conduisent les trains vers l\'appareil' : '']], c('drive'), m('drive'), 'origine : ' + (o('drive') ? 'oui' : 'non') + ' ; sans moteurs, pas de bouton AVANCER au pupitre'),
-      choix('cw', 'Passerelle de service', CWO, cwCur(z.id), pth(GM().site || {}, ['catwalks', 'side', z.id]) !== undefined, 'côtés vus dans le sens de marche ; automatique : le côté le plus dégagé'),
+      SKIND() === 'wood' ? `<div class="fld" style="display:block"><div>Passerelle de service</div><div class="orig">sans objet : une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office)</div></div>` : choix('cw', 'Passerelle de service', CWO, cwCur(z.id), pth(GM().site || {}, ['catwalks', 'side', z.id]) !== undefined, 'côtés vus dans le sens de marche ; automatique : le côté le plus dégagé'),
       `<div class="row"><button id="bFRev" ${any ? '' : 'disabled'} title="Revenir aux réglages d'origine de cette zone">Origine</button></div>`];
     return h.join('');
   }
