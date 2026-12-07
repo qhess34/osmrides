@@ -63,7 +63,7 @@ const CW=SITE.car.w||1.24,INL=!!SITE.car.inline;
    Voie en bois (WOODY, kind 'wood') : jamais de passerelle de service, ni de zone ni de rail mobile, quel que soit SITE.catwalks (la travée de 3 m, WOOD_DECK, en fait déjà office ; propriétaire 07/12).
    SITE.catwalks=false : aucune passerelle (Zeus). Largeur W = 0,8 m, écart à la voie, paliers, tours : ESTIMÉS (aucun relevé). Ouvrages OSM (passerelle, escalier)
    déjà le long d'une zone : utilisés à la place (la zone n'est pas doublée). Itinéraire : décor seulement (pas encore suivi par les techniciens ni par une évacuation de train). */
-const CATW=(function(){
+function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
   const C=SITE.catwalks; // false : aucune passerelle de zone (Zeus) ; les passerelles des rails mobiles (SITE.yard.catwalks) ne dépendent que de leur propre choix
   const cf=C||{},W=cf.w||.8,EL=cf.minH!=null?cf.minH:.8,FS=cf.side||{},walks=[],towers=[];
   /* Coaster inversé (issue #20, propriétaire : « la passerelle en galvanisé est à remplacer par un sol en galvanisé sur toute la largeur ») : au lieu d'une passerelle
@@ -147,7 +147,8 @@ const CATW=(function(){
       for(const f of G){const d=md(f.s!=null?f.s:f.k*DS);P.push(at(f,sd,d));Q.push(at(f,sd,d+WW/2));R.push(at(f,sd,d-WW/2));ys+=f.y;}
       const yw=Math.max(0,ys/G.length-(FL?HANG:0)),k0=G[0].k!=null?Math.floor((G[0].k+G[G.length-1].k)/2):0,hh=ref?ref.h:chunkH[((k0%N)+N)%N],rr=ref?ref.r:chunkR[((k0%N)+N)%N];
       yard.push({h:FL?yw-.01:hh-.01,r:rr,y:yw,w:WW,fl:FL,c:mkPath(P),o:mkPath(Q),n:mkPath(R),Q,Rn:R,tr:[],ld:[],yd:id});}}
-  return {walks,towers,W,yard};})();
+  return {walks,towers,W,yard};}
+const CATW=catwCalc();
 const CW_GR='#5d605d',CW_RL='#a9aba5',CW_EDGE='#34373b'; // acier galvanisé terni (couleurs sourdes)
 const polyP=P=>{ctx.beginPath();P.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();};
 function drawCatwalkYd(g){const k=g.yd?railShift(g.yd):0;if(!k){drawCatwalk(g);return;}ctx.save();ctx.translate(SW0.vx*k,SW0.vz*k);drawCatwalk(g);ctx.restore();} // passerelle d'un rail mobile : solidaire, même décalage que le rail

@@ -67,9 +67,20 @@
     $('mBil').classList.add('hidden'); // ancienne fenêtre de fin de jour (day_modal) ignorée
     if(!noSave){const once=()=>{sfx.init();removeEventListener('pointerdown',once);removeEventListener('keydown',once);};addEventListener('pointerdown',once);addEventListener('keydown',once);}
   }
+  /* Reconstruction par l'éditeur (cadre ?editeur=, editor/editor.js) : l'ancien jeu passe son état (garder(), sessionStorage, même onglet) au jeu reconstruit, qui le reprend en
+     priorité. Même géométrie (signature) : tout est repris (trains à leur abscisse s, visiteurs, barrières, argent, heure). Géométrie changée (circuit, file, garage…) : seuls l'heure,
+     l'argent, la satisfaction, les statistiques, l'affluence et l'entrée ouverte sont repris ; trains remis en gare et au garage, file vidée (t2zReprise.complete faux : avertissement de l'éditeur). */
+  const CLE_REP='t2z.reprise.'+KEY,EDIT=/[?&]editeur=/.test(location.search);
+  const garder=()=>{try{sessionStorage.setItem(CLE_REP,JSON.stringify(capture()));return true;}catch(e){return false;}};
+  const reprise=()=>{if(!EDIT)return null;try{const r=sessionStorage.getItem(CLE_REP);sessionStorage.removeItem(CLE_REP);return r;}catch(e){return null;}};
+  function partiel(d){for(const k of ['time','played','wage','money','sat','stats','crowd','patL','open'])if(d.g[k]!==undefined)G[k]=JSON.parse(JSON.stringify(d.g[k]));
+    if(!(G.time>=T_OPEN&&G.time<T_CLOSE))G.time=T_OPEN;$('crowd').value=Math.round(G.crowd*100);$('crowd').dispatchEvent(new Event('input'));$('patL').value=G.patL;$('patL').dispatchEvent(new Event('input'));
+    window.t2zReprise={complete:false};log('Géométrie de l\'attraction modifiée : heure, budget et statistiques repris ; trains remis en gare et au garage, file vidée.','warn');ui();}
   function load(){
-    const raw=rd();if(!raw)return;
+    const rep=reprise(),raw=rep||rd();if(!raw)return;
     let d;try{d=JSON.parse(raw);}catch(e){d=null;}
+    if(rep&&d&&d.g&&d.site===SITE.id&&d.mode===MODE&&d.sig!==sig){partiel(d);return;}
+    if(rep&&d&&d.sig===sig)window.t2zReprise={complete:true};
     if(!d||d.v!==VER||d.site!==SITE.id||d.mode!==MODE||d.sig!==sig){
       console.log('Sauvegarde ignorée (version ou géométrie de l\'attraction différente) : '+KEY);del();return;}
     try{restore(d);ui();render(0);log('Partie reprise : '+fmtTime(G.time)+'.','good');}
@@ -89,5 +100,5 @@
   for(const [id,m] of [['bNewCareer','career'],['bNewSandbox','sandbox']])$(id).addEventListener('click',()=>{
     noSave=true;try{localStorage.removeItem(cle(SITE.type,SITE.lieu,SITE.id,m));localStorage.setItem('t2z.mode',m);}catch(e){}
     location.href='jeu.html?type='+SITE.type+'&lieu='+SITE.lieu+'&el='+encodeURIComponent(SITE.id)+'&mode='+m;});
-  window.t2zSave={save,capture,KEY};
+  window.t2zSave={save,capture,KEY,garder};
 })();

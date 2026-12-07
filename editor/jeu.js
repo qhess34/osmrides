@@ -108,6 +108,7 @@
     fn(n); if (n.hours === null) delete n.hours;
     let r; try { r = await put('/api/lieu/' + lid, { lieu: n }); } catch (e) { r = { errors: [e.message] }; }
     if (!garder) msg[lid] = r.errors && r.errors.some(x => /Écriture impossible/.test(x)) ? errLine(r.errors[0]) : lieuMsg(r);
+    if (!r.errors && T.lieuChange) T.lieuChange(lid, n); // horaires appliqués au jeu gardé, sans le recharger
     await show(); return !r.errors;
   }
   // écriture du registre : catalogue lieux/index.js entier (types, lieux, attractions) ; validé par le serveur (validateCat : <el>.js présent, identifiants uniques dans le jeu)
@@ -280,6 +281,7 @@
     const r = await post('/api/import/' + site + '/write', { token: imp.token, cats: impCats() });
     ED().importWritten = r;
     if (!r.written) { $('iMsg').innerHTML = r.error ? errLine(r.error) : 'Rien à écrire.'; return; }
+    if (T.perime) T.perime(site); // données OSM réécrites : le jeu gardé de cette attraction sera rechargé à sa prochaine ouverture
     $('iMsg').innerHTML = 'Données mises à jour. Vérification : chargement du jeu…'; $('iList').innerHTML = '';
     ED().importCheck = null; const c = await checkJeu(site); ED().importCheck = c ? Object.assign({ ok: true }, c) : { ok: false };
     $('iMsg').innerHTML += c ? ` <span class="ok">Le jeu se charge.</span>` + (r.warnings.length ? '<br><span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : '') : ' <span class="err">Le jeu ne se charge plus avec ces données : relancez la mise à jour en décochant ce qui pose problème.</span>';

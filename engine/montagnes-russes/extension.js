@@ -8,5 +8,5 @@
 extension({nom:'montagnes-russes',
   surcharges:['kind','car','trains','track','trough','phys','lap','stopBack','maxRun','zones','yard','plat','dropAfter','loadSide','catwalks'], // GAME.site (docs/ARCHITECTURE.md D9), fusionnées ici, avant tout calcul de la couche ; preBrake, holdBack (anciennes clés) : ignorées
   voies:{cantonnement:true}, // un train n'entre dans un canton que s'il est libre (engine/voies/cantons.js)
-  fichiers:{modele:['train','quai'],reseau:['zones','etat','exploitation'],interface:['pupitre'],carte:['voie-dessin'],decor:['dessin']},
+  fichiers:{modele:['train','quai'],reseau:['zones','etat','exploitation'],interface:['pupitre'],carte:['voie-dessin'],decor:['dessin','chaud']},
   textes:{bilanCorrect:'Exploitation correcte. Un second train et moins de pannes feraient mieux.',bilanDifficile:'Exploitation difficile. Ouvrez l\'entrée et sortez le second train.'}});

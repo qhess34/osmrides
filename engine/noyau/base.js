@@ -23,8 +23,8 @@ const vrai=(nom,...a)=>appel(nom,...a).some(Boolean); // une couche au moins ré
 function fournit(nom,def,...a){for(const e of EXTENSIONS)if(typeof e[nom]==='function'){const v=e[nom](...a);if(v!==undefined)return v;}return def;} // première réponse, sinon def
 // GAME.site (docs/ARCHITECTURE.md D9) : surcharges partielles de SITE, liste blanche déclarée par chaque couche (extension({surcharges})), fusionnées à son inscription,
 // avant tout calcul de la couche (objets fusionnés en profondeur, tableaux remplacés). Clé hors liste : ignorée (l'éditeur la refuse, editor/schema.js).
-const SITE_BASE={}; // valeurs d'origine de SITE (affichées par l'éditeur)
-function fusionSite(cles){cles.forEach(k=>{if(typeof SITE!=='undefined'&&SITE[k]!==undefined)SITE_BASE[k]=JSON.parse(JSON.stringify(SITE[k]));});
+const SITE_BASE={},SURCHARGES=new Set(); // valeurs d'origine de SITE (affichées par l'éditeur) ; clés surchargeables (liste blanche de toutes les couches, relue à chaud : applique.js)
+function fusionSite(cles){cles.forEach(k=>SURCHARGES.add(k));cles.forEach(k=>{if(typeof SITE!=='undefined'&&SITE[k]!==undefined)SITE_BASE[k]=JSON.parse(JSON.stringify(SITE[k]));});
   if(GM.site&&typeof GM.site==='object'&&typeof SITE!=='undefined'){const mg=(a,b)=>{for(const k of Object.keys(b)){const v=b[k];if(v&&typeof v==='object'&&!Array.isArray(v)&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k]))mg(a[k],v);else a[k]=JSON.parse(JSON.stringify(v));}};
     cles.forEach(k=>{if(k in GM.site){const v=GM.site[k];if(v&&typeof v==='object'&&!Array.isArray(v)&&SITE[k]&&typeof SITE[k]==='object'&&!Array.isArray(SITE[k]))mg(SITE[k],v);else SITE[k]=JSON.parse(JSON.stringify(v));}});}}
 fusionSite(['goal','cams','text','strike','jobsites']); // réglages communs à tous les types (editor : engine/noyau/schema.js) : objectif, caméras, textes d'orage et de bilan, éclair, postes de maintenance
@@ -47,7 +47,8 @@ const PAL=['#8a3d3d','#b59a62','#5c7f68','#4a6790','#75658e','#a8848a','#d6d3cc'
 const C_GREY=PAL.length,C_TECH=PAL.length+1; PAL.push('#6f6f6f','#d9772b');
 /* Horaires d'ouverture du lieu (LIEU.hours {open, close}, 'hh:mm', lieux/<type>/<lieu>/lieu.js chargé par engine/moteur.js ; propriétaire, osmrides#53) : l'horloge du jeu tourne de T_OPEN à T_CLOSE (minutes),
    puis repart à T_OPEN. Défaut 10:00 à 19:00 ; ouverture d'au moins 2 h (ESTIMÉ), sinon défaut. */
-const [T_OPEN,T_CLOSE]=(()=>{const h=typeof LIEU!=='undefined'&&LIEU&&LIEU.hours||{},p=v=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(v));return m&&+m[1]<24&&+m[2]<60?+m[1]*60+ +m[2]:NaN;},o=p(h.open),c=p(h.close);return o>=0&&c<=1439&&c-o>=120?[o,c]:[600,1140];})();
+const horaires=L=>{const h=L&&L.hours||{},p=v=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(v));return m&&+m[1]<24&&+m[2]<60?+m[1]*60+ +m[2]:NaN;},o=p(h.open),c=p(h.close);return o>=0&&c<=1439&&c-o>=120?[o,c]:[600,1140];};
+let [T_OPEN,T_CLOSE]=horaires(typeof LIEU!=='undefined'&&LIEU); // let : horaires réglés à chaud par l'éditeur (applyGame, engine/noyau/applique.js)
 /* Mode de jeu : carrière (budget, météo, pannes) ou bac à sable (?mode=sandbox, ou choix mémorisé t2z.mode) : ni budget, ni météo, ni pannes. */
 const MODE=(()=>{const m=/[?&]mode=([a-z]+)/.exec(location.search);if(m)return m[1]==='sandbox'?'sandbox':'career';try{return localStorage.getItem('t2z.mode')==='sandbox'?'sandbox':'career';}catch(e){return 'career';}})();
 const G={sandbox:MODE==='sandbox',time:T_OPEN,played:0,wage:0,speed:1,money:3000,sat:75,open:false,

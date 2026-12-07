@@ -1184,6 +1184,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       ok(!errors.length, 'freins : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
       console.log(id + ' (freins et gare) :\n  ' + out.join('\n  '));
     }
+    // ── éditeur sans rechargement (propriétaire 07/12) : --seulement=rechargement ; bloc dans tools/editor-test-rechargement.js
+    if (!ONLY || ONLY === 'rechargement') fail += await require('./editor-test-rechargement.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep });
   } finally {
     await browser.close(); await stopServer();
     if (lieuBak != null) fs.writeFileSync(LIEU_F, lieuBak); else try { fs.unlinkSync(LIEU_F); } catch (e) { } // lieu.js d'origine rendu (ou celui du test retiré)

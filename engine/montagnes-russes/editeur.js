@@ -105,13 +105,9 @@
       siteChange(s => { if (same0) delSite(s, p); else { s.catwalks = s.catwalks || {}; s.catwalks.side = s.catwalks.side || {}; s.catwalks.side[id] = v; } }); });
     for (const el of B.querySelectorAll('[data-rev]')) el.onclick = () => { const p = el.dataset.rev.split('.'); siteChange(s => delSite(s, p)); };
     const trains = () => JSON.parse(JSON.stringify(E('SITE.trains')));
-    const putTrains = (A, force) => { // couleurs, noms, usure : appliqués à chaud au jeu en cadre ; nombre de trains ou voie de garage : jeu en cadre rechargé (vue gardée)
-      const cur = trains(), hot = A.length === cur.length && A.every((t, i) => (t.lane || null) === (cur[i].lane || null));
+    const putTrains = (A, force) => { // couleurs, noms, usure : appliqués à chaud par le moteur (chaud.js) ; nombre de trains ou voie de garage : reconstruction discrète (état et vue gardés)
       const kept = force || (GM().site && GM().site.trains !== undefined); // déjà écrits dans le fichier : gardés même égaux à SITE (retrait = bouton « Origine »)
-      if (!hot) return siteChange(s => { if (!kept && same(A, SB().trains)) delete s.trains; else s.trains = A; });
-      X.setUndo(JSON.stringify(draft())); const M = GM(); if (!M.site) M.site = {}; if (!kept && same(A, SB().trains)) delete M.site.trains; else M.site.trains = A; prune(M);
-      E('SITE.trains=' + JSON.stringify(A) + ';SITE.trains.forEach((c,i)=>{const t=trains[i];if(t){t.name=c.name;t.col=c.col;t.col2=c.col2;t.wear=c.wear;}});0');
-      panel(); };
+      siteChange(s => { if (!kept && same(A, SB().trains)) delete s.trains; else s.trains = A; }); };
     for (const el of B.querySelectorAll('.trow [data-tf]')) el.addEventListener('change', () => { const A = trains(), i = +el.closest('.trow').dataset.i, f = el.dataset.tf; let v = el.value;
       if (f === 'wear') v = clamp(+v || 0, 0, 100); else if (f === 'lane') { if (v === '') { delete A[i].lane; return putTrains(A); } v = Math.round(+v); }
       A[i][f] = v; putTrains(A); });
