@@ -7,13 +7,14 @@
    - décors images (GAME.decors) : POST /api/decors {name, data (base64)} copie un .svg / .png vérifié (editor/schema.js decorFile) dans img/decors/ du dépôt de jeu ;
    - n'écrit QUE lieux/<type>/<lieu>/<el>.game.js (liste blanche : un lieux/<type>/<lieu>/<el>.js existant) et lieux/<type>/<lieu>/lieu.js (GET/PUT /api/lieu/<type>/<lieu>, horaires du lieu) et le catalogue
      lieux/index.js (PUT /api/catalogue : lieux, registre des attractions ; données seules), après validation (editor/schema.js) ; aucune opération Git ;
+   - création de bout en bout (editor/creation.js) : POST /api/element/<site>/creer écrit la configuration <el>.js générée ; GET / PUT /api/alertes/<type>/<lieu> : alertes OSM (alertes.json du lieu) ;
    - écran « Jeu » (docs/ref/editeur-general.md) : GET /api/jeu (lieux, registre, fichiers de chaque attraction, version du moteur de jeu.html) ; POST /api/element/<site>/supprimer :
      supprime les fichiers d'une attraction déjà retirée du registre, sur seconde confirmation de l'interface ({confirme: <el>}) ;
    - réimport OSM (docs/ref/import-osm.md) : GET /api/import/<site>/plan, POST /api/import/<site>/preview (objets OSM téléchargés PAR LE NAVIGATEUR, catégories), POST /api/import/<site>/write :
      écrit lieux/<type>/<lieu>/<el>.data.js, seulement sur ce dernier appel (bouton « Écrire » après l'aperçu).
    Variables : PORT (8787), HOST (127.0.0.1 ; 0.0.0.0 dans le conteneur, le port publié reste lié à 127.0.0.1 sur l'hôte), T2Z_ROOT (dépôt de jeu, défaut : ce dépôt). */
 const http = require('http'), fs = require('fs'), path = require('path');
-const S = require('./schema.js'), IMP = require('./import-osm.js');
+const S = require('./schema.js'), IMP = require('./import-osm.js'), CR = require('./creation.js');
 const LIB = path.resolve(__dirname, '..');                    // cette copie d'osmrides : editor/, engine/
 const ROOT = path.resolve(process.env.T2Z_ROOT || LIB);       // dépôt de jeu : jeu.html, lieux/
 const LIEUX = path.join(ROOT, 'lieux');
@@ -165,6 +166,38 @@ async function importRoute(id, act, req, res, nouveau) {
   }
   return send(res, 404, { error: 'inconnu' });
 }
+// Création de bout en bout (osmrides#74, docs/ref/editeur-general.md) : POST /api/element/<site>/creer {kind, kindLu} écrit la configuration <el>.js générée (editor/creation.js)
+// d'après <el>.data.js et la fiche (le navigateur l'ajoute ensuite au catalogue) ; GET / PUT /api/alertes/<type>/<lieu> : alertes OSM du lieu (lieux/<type>/<lieu>/alertes.json).
+const alertesPath = lid => path.join(LIEUX, lid, 'alertes.json');
+function readAlertes(lid) { try { return JSON.parse(fs.readFileSync(alertesPath(lid), 'utf8')); } catch (e) { return {}; } }
+async function creationRoute(sid, lid, req, res) {
+  if (sid) {
+    const [t, l, el] = sid.split('/'); if (req.method !== 'POST') return send(res, 405, { error: 'méthode refusée' });
+    if (!checkLieu(t + '/' + l) || !S.EL_ID.test(el) || S.EL_RES.includes(el)) return send(res, 404, { error: 'attraction inconnue' });
+    const b = await body(req), js = path.join(LIEUX, sid + '.js');
+    if (!CR.KINDS.includes(b.kind)) return send(res, 422, { error: 'type de montagnes russes inconnu' });
+    if (fs.existsSync(js) || siteIds().some(s => s.split('/')[2] === el)) return send(res, 409, { error: 'cette attraction a déjà sa configuration' });
+    if (!fs.existsSync(dataPath(sid))) return send(res, 409, { error: 'données importées absentes : refaire l\'import depuis OSM' });
+    let spec = {}; try { spec = JSON.parse(fs.readFileSync(specPath(sid), 'utf8')); } catch (e) { }
+    let r; try { r = CR.configTexte({ el, nom: spec.site_name || el, kind: b.kind, kindLu: typeof b.kindLu === 'string' ? b.kindLu.slice(0, 120) : null, data: IMP.parseData(fs.readFileSync(dataPath(sid), 'utf8')), spec, date: new Date().toISOString().slice(0, 10) }); }
+    catch (e) { return send(res, 422, { error: 'configuration impossible : ' + e.message }); }
+    ecrire(js, r.text); console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, js));
+    return send(res, 201, { written: 'lieux/' + sid + '.js', nom: spec.site_name || el, rel: Number.isInteger(spec.site_rel) ? spec.site_rel : null, lu: r.lu, estime: r.estime, kind: r.kind });
+  }
+  if (!checkLieu(lid)) return send(res, 404, { error: 'lieu inconnu' });
+  if (req.method === 'GET') return send(res, 200, readAlertes(lid));
+  if (req.method !== 'PUT') return send(res, 405, { error: 'méthode refusée' });
+  const b = await body(req), A = readAlertes(lid), el = b.el;
+  if (!S.EL_ID.test(el || '')) return send(res, 422, { errors: ['attraction attendue'] });
+  const e = A[el] = A[el] || {}; e.ignorees = e.ignorees || {};
+  if (Array.isArray(b.liste)) { e.liste = b.liste; e.verifie = new Date().toISOString().slice(0, 16); }
+  if (b.ignorer && typeof b.ignorer.cle === 'string') e.ignorees[b.ignorer.cle] = String(b.ignorer.motif || '').slice(0, 200);
+  if (typeof b.retablir === 'string') delete e.ignorees[b.retablir];
+  if (!Object.keys(e.ignorees).length) delete e.ignorees;
+  const er = CR.validerAlertes(A); if (er.length) return send(res, 422, { errors: er });
+  ecrire(alertesPath(lid), JSON.stringify(A, null, 1) + '\n'); console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, alertesPath(lid)));
+  return send(res, 200, A);
+}
 const server = http.createServer(async (req, res) => {
   try {
     // Hôte local seulement (contre le rebinding DNS) ; écritures : même origine et JSON (contre les requêtes d'un autre site).
@@ -196,6 +229,7 @@ const server = http.createServer(async (req, res) => {
         const nv = url.searchParams.get('nouveau') === '1' && mi[2].startsWith('fiche-');
         if (nv && !checkNew(mi[1])) return send(res, 409, { error: 'identifiant déjà pris par une attraction, ou lieu inconnu' });
         if (!nv && !checkSite(mi[1])) return send(res, 404, { error: 'attraction inconnue' }); return await importRoute(mi[1], mi[2], req, res, nv); }
+      const mc = /^\/api\/(?:element\/([^/]+\/[^/]+\/[^/]+)\/creer|alertes\/([^/]+\/[^/]+))$/.exec(p); if (mc) return await creationRoute(mc[1], mc[2], req, res); // création de bout en bout, alertes OSM
       if (req.method === 'GET' && p === '/api/jeu') return send(res, 200, Object.assign(jeuView(), { api: importApi(), nominatim: nominatimApi(), types: S.TYPES_LIEU }));
       if (req.method === 'PUT' && p === '/api/catalogue') { const b = await body(req), r = writeCat(b.cat); return send(res, r.errors ? 422 : 200, r); }
       if (req.method === 'POST' && p === '/api/lieu-nouveau') { // nouveau lieu (écran « Jeu ») : entrée du catalogue (nom, registre vide), dossier lieux/<type>/<lieu>/ et son lieu.js (relation, emprise)
