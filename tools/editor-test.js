@@ -848,9 +848,11 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       console.log('serveur (écriture impossible) :\n  ' + out.join('\n  '));
     }
     // ── écran « Jeu » (docs/ref/editeur-general.md) : dépôt de jeu SIMULÉ dans un dossier temporaire (copie de jeu.html, lieux/index.js et d'une attraction de JEU) et FAUX serveurs OSM
-    //    et Nominatim locaux (aucun réseau) : catalogue lieux/index.js avec du code (lu, jamais écrit), puis données seules ; registre (migration depuis lieu.js, ordre, nom = name OSM),
-    //    Supprimer (fenêtre commune, registre seul) puis fichiers (seconde confirmation), horaires, Modifier / Jeu, nouvelle attraction hors de toute carte (identifiant, nom), ajout au jeu,
-    //    nouveau lieu (objet OSM du lieu) puis attraction importée dedans ; écran de choix modèle (tools/jeu/choix.js) à deux lieux ; --seulement=jeu
+    //    et Nominatim locaux (aucun réseau) : catalogue avec du code (lu, jamais écrit), puis données seules ; registre (migration depuis lieu.js, ordre), cartes d'attraction (état en clair),
+    //    Retirer du jeu / Remettre / Supprimer définitivement (confirmations distinctes), horaires, Modifier / Jeu ; assistant « Ajouter une attraction » (1 Trouver par nom, 2 Vérifier :
+    //    aperçu, reconnu, type à choisir, alertes ; 3 Ajouter au jeu) : configuration <el>.js générée, au menu, jouable dans jeu.html ; attraction défectueuse par identifiant (alerte
+    //    bloquante, Ignorer / Ne plus ignorer, Vérifier à nouveau) ; « Terminer l'ajout » d'une attraction importée sans configuration (type lu dans OSM) ; alertes d'une carte mémorisées ;
+    //    nouveau lieu ; écran de choix modèle (tools/jeu/choix.js) ; --seulement=jeu. CAPTURE=<fichier.png> : capture de l'écran à l'étape 2.
     for (const id of (!ONLY || ONLY === 'jeu' ? ['zeus'] : []).filter(e => SITES.includes(e) && fs.existsSync(path.join(ROOT, 'tools', 'specs', e + '.json')))) {
       const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; if (process.env.DBG) console.log((c ? '' : 'FAIL ') + m); };
       const TMP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'jeu-menu-')), LA = path.join(TMP, 'lieux', 'parc', 'asterix'), cp = (a, b) => { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(a, b); };
@@ -860,36 +862,45 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       for (const x of ['.js', '.data.js']) cp(path.join(ROOT, 'lieux', 'parc', 'asterix', id + x), path.join(LA, id + x));
       fs.writeFileSync(path.join(LA, 'lieu.js'), "// écrit à la main\nconst LIEU={hours:{open:'10:00',close:'19:00'}};\n"); // littéral JS (pas JSON) : lu sans eval
       fs.writeFileSync(path.join(LA, 'autre.js'), "const SITE={id:'autre',title:'Autre essai'};\n"); fs.writeFileSync(path.join(LA, 'autre.data.js'), '// essai\n'); // attraction jetable (jamais chargée)
-      // faux OSM : une attraction loin de tout (relation 9001, anneau de 4 tronçons, gare 9110) et un parc (way 9500 leisure=theme_park)
+      // faux OSM : trois attractions loin de tout (circuit de 120 x 40 m : gare, lift, frein ; bâtiment de gare, file entrance=main, sortie entrance=exit), et un parc (way 9500)
+      //   r9001 « Grand Huit d'Essai » : sans type dans OSM ; r9002 « Vol d'Essai » : material=wood ; r9003 « Défectueux » : sans lift (bloquante), file sans oneway (à corriger)
       const lat0 = 10.5, lon0 = 20.5, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ll = q => ({ lat: +(lat0 - q[1] / 111320).toFixed(7), lon: +(lon0 + q[0] / kx).toFixed(7) });
-      const E = []; let nid = 3e12; const nd = q => { E.push(Object.assign({ type: 'node', id: ++nid, version: 1 }, ll(q))); return nid; };
-      const ring = [[-60, -40], [60, -40], [60, 40], [-60, 40]].map(nd), W = [9101, 9102, 9103, 9104];
-      W.forEach((w, k) => E.push({ type: 'way', id: w, version: 1, nodes: [ring[k], ring[(k + 1) % 4]], tags: Object.assign({ roller_coaster: 'track' }, k === 0 ? { 'roller_coaster:track': 'station' } : {}) }));
-      const bq = [[50, -50], [70, -50], [70, -30], [50, -30]].map(nd); bq.push(bq[0]); E.push({ type: 'way', id: 9110, version: 1, nodes: bq, tags: { building: 'yes' } });
-      const REL = { type: 'relation', id: 9001, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })).concat([{ type: 'way', ref: 9110, role: '' }]), tags: { type: 'site', name: 'Grand Huit d\'Essai' } };
-      const pk = [[-300, -300], [300, -300], [300, 300], [-300, 300]].map(nd); pk.push(pk[0]); const PARC = { type: 'way', id: 9500, version: 1, nodes: pk, tags: { leisure: 'theme_park', name: 'Parc d\'Essai' } };
-      const LOGF = [], FPI = 18795, js = o => JSON.stringify(Object.assign({ version: '0.6' }, o)), fk = require('http').createServer((q, r) => { const u = new URL(q.url, 'http://x'); LOGF.push(u.pathname + u.search); r.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' });
-        if (u.pathname === '/api/0.6/map.json') return r.end(js({ elements: E.concat([REL]) }));
-        if (u.pathname === '/api/0.6/relation/9001/full.json') return r.end(js({ elements: E.concat([REL]) }));
-        if (u.pathname === '/api/0.6/relation/9001.json') return r.end(js({ elements: [REL] }));
-        if (u.pathname === '/api/0.6/way/9101/relations.json') return r.end(js({ elements: [REL] }));
-        if (u.pathname === '/api/0.6/way/9500/full.json') return r.end(js({ elements: E.filter(e => pk.includes(e.id)).concat([PARC]) }));
-        if (u.pathname === '/search') return r.end(JSON.stringify(/huit/i.test(u.searchParams.get('q')) ? [{ osm_type: 'way', osm_id: 9101, display_name: 'Grand Huit d\'Essai' }] : /parc/i.test(u.searchParams.get('q')) ? [{ osm_type: 'way', osm_id: 9500, display_name: 'Parc d\'Essai' }] : []));
+      const ATT = {}, attr = (rid, dx, name, o) => { const E = [], b = rid * 1000; let n = 0; const nd = (q, t) => { E.push(Object.assign({ type: 'node', id: b + (++n), version: 1 }, ll([q[0] + dx, q[1]]), t ? { tags: t } : {})); return b + n; };
+        const way = (id, nodes, tags) => { E.push({ type: 'way', id: b + id, version: 1, nodes, tags }); return b + id; };
+        const ring = []; for (let x = 0; x < 120; x += 10) ring.push([x, 0]); for (let z = 0; z < 40; z += 10) ring.push([120, z]); for (let x = 120; x > 0; x -= 10) ring.push([x, 40]); for (let z = 40; z > 0; z -= 10) ring.push([0, z]);
+        const ids = ring.map(q => nd(q)); ids.push(ids[0]); const cut = [0, 3, 12, 28, ids.length - 1], role = ['station', o.nolift ? null : 'lift_hill', null, 'brake_run'], W = [];
+        for (let i = 0; i < 4; i++) W.push(way(10 + i, ids.slice(cut[i], cut[i + 1] + 1), Object.assign({ roller_coaster: 'track' }, role[i] ? { 'roller_coaster:track': role[i] } : {}, o.wood ? { material: 'wood' } : {})));
+        const g = [[-5, -8], [30, -8], [30, 8], [-5, 8]].map(q => nd(q)); g.push(g[0]); W.push(way(20, g, { building: 'yes', height: '6' }));
+        const q1 = nd([-30, -20]), q2 = nd([-10, -20], { entrance: 'main' }); W.push(way(21, [q1, q2], Object.assign({ highway: 'footway' }, o.noOneway ? {} : { oneway: 'yes' })));
+        const x1 = nd([40, -20], { entrance: 'exit' }), x2 = nd([60, -20]); W.push(way(22, [x1, x2], { highway: 'footway', oneway: 'yes' }));
+        const R = { type: 'relation', id: rid, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })), tags: { type: 'site', name } }; E.push(R); ATT[rid] = { E, R, st: b + 10, w: W }; };
+      attr(9001, 0, 'Grand Huit d\'Essai', {}); attr(9002, 400, 'Vol d\'Essai', { wood: true }); attr(9003, 800, 'Défectueux', { nolift: true, noOneway: true });
+      const nid = 3e12, pk = [[-300, -300], [300, -300], [300, 300], [-300, 300]].map((q, i) => Object.assign({ type: 'node', id: nid + i, version: 1 }, ll(q))), PARC = { type: 'way', id: 9500, version: 1, nodes: pk.map(e => e.id).concat([nid]), tags: { leisure: 'theme_park', name: 'Parc d\'Essai' } };
+      const all = () => Object.values(ATT).flatMap(a => a.E);
+      const LOGF = [], FPI = 18795, js = o => JSON.stringify(Object.assign({ version: '0.6' }, o)), fk = require('http').createServer((q, r) => { const u = new URL(q.url, 'http://x'); LOGF.push(u.pathname + u.search); r.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }); let m;
+        if (u.pathname === '/api/0.6/map.json') return r.end(js({ elements: all() }));
+        if ((m = /^\/api\/0\.6\/relation\/(\d+)\/full\.json$/.exec(u.pathname)) && ATT[m[1]]) return r.end(js({ elements: ATT[m[1]].E }));
+        if ((m = /^\/api\/0\.6\/relation\/(\d+)\.json$/.exec(u.pathname)) && ATT[m[1]]) return r.end(js({ elements: [ATT[m[1]].R] }));
+        if (u.pathname === '/api/0.6/way/' + ATT[9001].st + '/relations.json') return r.end(js({ elements: [ATT[9001].R] }));
+        if (u.pathname === '/api/0.6/way/9500/full.json') return r.end(js({ elements: pk.concat([PARC]) }));
+        if (u.pathname === '/search') return r.end(JSON.stringify(/huit/i.test(u.searchParams.get('q')) ? [{ osm_type: 'way', osm_id: ATT[9001].st, display_name: 'Grand Huit d\'Essai' }] : /parc/i.test(u.searchParams.get('q')) ? [{ osm_type: 'way', osm_id: 9500, display_name: 'Parc d\'Essai' }] : []));
         r.end('{}'); });
       await new Promise(r => fk.listen(FPI, '127.0.0.1', r));
       const cf = path.join(TMP, 'osm.local.json'); fs.writeFileSync(cf, JSON.stringify({ api: 'http://127.0.0.1:' + FPI, nominatim: 'http://127.0.0.1:' + FPI }));
       const si = lancer({ T2Z_ROOT: TMP, OSM_CONFIG: cf });
       const lieuF = () => S.parseLieu(fs.readFileSync(path.join(LA, 'lieu.js'), 'utf8')), catF = () => S.parseCat(fs.readFileSync(CATF, 'utf8')), regF = () => catF().lieux.find(l => l.id === 'asterix').elements;
+      const MOTJ = '&moteur=' + path.relative(TMP, path.join(LIB, 'engine')) + '/';
       try {
         await si.pret;
         const pj = await browser.newPage({ viewport: { width: 1200, height: 800 } });
         pj.on('pageerror', e => errors.push('jeu: ' + String(e.message || e)));
-        const row = e => `#jeuBox .el[data-e="${e}"]`, idle = () => sleep(400);
+        const row = e => `#jeuBox .carte[data-e="${e}"]`, idle = () => sleep(400), txt = s => pj.textContent(s);
         await pj.goto(BASE + '/editor/'); await pj.waitForSelector(row(id), { timeout: 20000 });
-        ok(await pj.isVisible('#jeuScr') && !(await pj.isVisible('#stage')) && /0\.\d+\.\d+|non lu/.test(await pj.textContent('#jeuBox')), 'jeu : écran « Jeu » à l\'ouverture, version du moteur affichée');
-        ok(/contient encore du code/.test(await pj.textContent('#jeuBox')) && await pj.textContent(row(id) + ' [data-nom]') === 'Z' && /hors du jeu/.test(await pj.textContent(row('autre'))), 'jeu : catalogue avec du code : registre lu (Z), avertissement, « autre » hors du jeu');
+        ok(await pj.isVisible('#jeuScr') && !(await pj.isVisible('#stage')) && /0\.\d+\.\d+|non lue/.test(await txt('#jeuBox')), 'jeu : écran « Jeu » à l\'ouverture, version du moteur dans Détails');
+        ok(/contient encore du programme/.test(await txt('#jeuBox')) && await txt(row(id) + ' [data-nom]') === 'Z' && /Dans le jeu/.test(await txt(row(id))) && /Hors du jeu/.test(await txt(row('autre'))), 'jeu : catalogue avec du code : registre lu (Z, « Dans le jeu »), avertissement en clair, « autre » « Hors du jeu »');
+        ok(!/\.js\b|\bregistre\b|SITE|type=site/.test(await pj.evaluate(() => { const c = document.getElementById('jeuBox').cloneNode(true); c.querySelectorAll('details').forEach(d => d.remove()); return c.textContent; })), 'jeu : aucun nom de fichier ni mot technique hors des « Détails »');
         const cat0 = fs.readFileSync(CATF, 'utf8'); await pj.click(row('autre') + ' [data-act="add"]'); await idle();
-        ok(fs.readFileSync(CATF, 'utf8') === cat0 && /Refusé.*contient du code/.test(await pj.textContent('section.lieu [data-msg]')), 'jeu : catalogue avec du code jamais réécrit (refus expliqué)');
+        ok(fs.readFileSync(CATF, 'utf8') === cat0 && /ne peut pas être modifié ici/.test(await txt('section.lieu [data-msg]')), 'jeu : catalogue avec du code jamais réécrit (refus expliqué en une phrase)');
         // horaires : choix (aucune valeur à saisir), écrits dans lieu.js (littéral JS d'origine lu sans perte)
         await pj.selectOption('section.lieu [data-h="close"]', '20:30'); await idle();
         let L = lieuF(); ok(L.hours.open === '10:00' && L.hours.close === '20:30' && !('elements' in L), 'jeu : horaires choisis écrits dans lieu.js (rien d\'autre)');
@@ -897,74 +908,112 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         fs.writeFileSync(CATF, "const TYPES=[{id:'parc',nom:\"Parcs d'attractions\"}];\nconst LIEUX=[];\n");
         fs.writeFileSync(path.join(LA, 'lieu.js'), S.textLieu(L).replace('const LIEU = {', 'const LIEU = {\n  "nom": "Lieu d\'essai", "elements": [{"id": "autre", "nom": "Autre"}, {"id": "' + id + '", "nom": "Z"}],'));
         await pj.reload(); await pj.waitForSelector(row(id), { timeout: 20000 });
-        ok(/version précédente/.test(await pj.textContent('#jeuBox')) && (await pj.$$eval('#jeuBox .el:not(.hors)', a => a.map(x => x.dataset.e))).join() === 'autre,' + id, 'jeu : registre de lieu.js (version précédente) repris tel quel');
+        ok((await pj.$$eval('#jeuBox .carte.c-jeu', a => a.map(x => x.dataset.e))).join() === 'autre,' + id, 'jeu : registre de lieu.js (version précédente) repris tel quel');
         await pj.click(row(id) + ' [data-act="up"]'); await idle(); L = lieuF();
-        ok(regF().map(e => e.id).join() === id + ',autre' && catF().lieux[0].nom === 'Lieu d\'essai' && catF().code === '' && !('elements' in L) && !('nom' in L) && L.hours.close === '20:30', 'jeu : registre écrit dans le catalogue (ordre changé, nom du lieu repris), retiré de lieu.js (horaires gardés)');
-        ok(!(await pj.$(row(id) + ' input')) && /relation OSM inconnue/.test(await pj.textContent(row(id))) && !(await pj.$(row(id) + ' [data-act="osm"]')), 'jeu : nom du menu non saisissable ; relation OSM inconnue pour une fiche sans relation');
-        // Supprimer : fenêtre commune, Annuler ne change rien ; confirmer retire du registre, aucun fichier supprimé
+        ok(regF().map(e => e.id).join() === id + ',autre' && catF().lieux[0].nom === 'Lieu d\'essai' && catF().code === '' && !('elements' in L) && !('nom' in L) && L.hours.close === '20:30', 'jeu : « Plus haut » : registre écrit dans le catalogue (ordre changé, nom du lieu repris), retiré de lieu.js (horaires gardés)');
+        // Retirer du jeu : fenêtre commune, Annuler ne change rien ; confirmer retire du menu, rien n'est effacé ; Remettre ; Supprimer définitivement (seconde action distincte)
         await pj.click(row('autre') + ' [data-act="del"]'); await sleep(150);
-        ok(await ed(pj, `!document.getElementById('mSel').hidden`) && /Aucun fichier n'est supprimé/.test(await pj.textContent('#mSel')), 'jeu : Supprimer = confirmation dans la fenêtre modale commune');
-        await pj.click('#mSel #askNon'); await idle(); ok(regF().length === 2 && await ed(pj, `document.getElementById('mSel').hidden`), 'jeu : Annuler : registre inchangé');
+        ok(await ed(pj, `!document.getElementById('mSel').hidden`) && /rien n'est effacé/.test(await txt('#mSel')), 'jeu : Retirer du jeu = confirmation expliquée dans la fenêtre commune');
+        await pj.click('#mSel #askNon'); await idle(); ok(regF().length === 2, 'jeu : Annuler : menu inchangé');
         await pj.click(row('autre') + ' [data-act="del"]'); await sleep(150); await pj.click('#mSel #askOui'); await idle();
-        ok(regF().map(e => e.id).join() === id && fs.existsSync(path.join(LA, 'autre.js')) && /hors du jeu/.test(await pj.textContent(row('autre'))), 'jeu : retirée du registre seulement (fichiers gardés, « hors du jeu »)');
+        ok(regF().map(e => e.id).join() === id && fs.existsSync(path.join(LA, 'autre.js')) && /Hors du jeu/.test(await txt(row('autre'))) && await pj.$(row('autre') + ' [data-act="rm"]'), 'jeu : retirée du menu seulement (fichiers gardés, « Hors du jeu », « Supprimer définitivement » proposé)');
         await pj.click(row('autre') + ' [data-act="add"]'); await idle(); ok(regF().map(e => e.id).join() === id + ',autre', 'jeu : « Remettre dans le jeu »');
         await pj.click(row('autre') + ' [data-act="del"]'); await sleep(150); await pj.click('#mSel #askOui'); await idle();
         await pj.click(row('autre') + ' [data-act="rm"]'); await sleep(150);
-        ok(/Seconde confirmation/.test(await pj.textContent('#mSel')) && /autre\.data\.js/.test(await pj.textContent('#mSel')), 'jeu : suppression des fichiers = seconde confirmation distincte, fichiers listés');
+        ok(/effacés de cet ordinateur/.test(await txt('#mSel')) && /autre\.data\.js/.test(await txt('#mSel')), 'jeu : Supprimer définitivement = confirmation distincte, fichiers listés dans Détails');
         await pj.click('#mSel #askOui'); await idle();
-        ok(!fs.existsSync(path.join(LA, 'autre.js')) && !fs.existsSync(path.join(LA, 'autre.data.js')) && !(await pj.$(row('autre'))), 'jeu : fichiers supprimés après la seconde confirmation');
+        ok(!fs.existsSync(path.join(LA, 'autre.js')) && !fs.existsSync(path.join(LA, 'autre.data.js')) && !(await pj.$(row('autre'))), 'jeu : fichiers supprimés après confirmation');
         const st = (u, b, m) => ed(pj, `fetch(${JSON.stringify(u)},{method:${JSON.stringify(m || 'POST')},headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(b || {}))}}).then(r=>r.status)`);
         const C0 = catF(), bad = JSON.parse(JSON.stringify({ types: C0.types, lieux: C0.lieux })); bad.lieux[0].elements.push({ id: 'absent', nom: 'x' });
-        ok(await st('/api/element/parc/asterix/' + id + '/supprimer', { confirme: id }) === 409 && await st('/api/catalogue', { cat: bad }, 'PUT') === 422 && await st('/api/lieu/parc/asterix', { lieu: { elements: [] } }, 'PUT') === 422,
-          'jeu : serveur : fichiers d\'une attraction du jeu non supprimables ; registre sans <el>.js refusé ; plus de registre dans lieu.js');
-        // Modifier puis retour « Jeu » ; le jeu lit les horaires de lieu.js, catalogue de données seules (clé de sauvegarde du moteur)
+        ok(await st('/api/element/parc/asterix/' + id + '/supprimer', { confirme: id }) === 409 && await st('/api/catalogue', { cat: bad }, 'PUT') === 422 && await st('/api/lieu/parc/asterix', { lieu: { elements: [] } }, 'PUT') === 422
+          && await st('/api/element/parc/asterix/' + id + '/creer', { kind: 'steel' }) === 409 && await st('/api/element/parc/asterix/rien/creer', { kind: 'steel' }) === 409 && await st('/api/element/parc/asterix/rien/creer', { kind: 'x' }) === 422
+          && await st('/api/alertes/parc/asterix', { el: 'x', liste: [{ cle: 'a', grav: 'pire', quoi: '', faire: '' }] }, 'PUT') === 422,
+          'jeu : serveur : fichiers d\'une attraction du jeu non supprimables ; registre sans <el>.js refusé ; configuration déjà là, sans données ou type inconnu refusée ; alerte invalide refusée');
+        // Modifier puis retour « Jeu »
         await pj.click(row(id) + ' [data-act="edit"]'); await pj.waitForFunction(() => window.ED && window.ED.ready, null, { timeout: 40000 });
         ok(/site=parc\/asterix\/zeus|site=parc%2Fasterix/.test(await ed(pj, 'location.search')) && !(await pj.isVisible('#jeuScr')) && await ed(pj, `ED.E('T_CLOSE')`) === 1230, 'jeu : Modifier ouvre l\'éditeur de l\'attraction ; le jeu se charge avec le catalogue de données seules (fermeture 20:30)');
         await pj.click('#bJeu'); await pj.waitForSelector(row(id)); ok(await pj.isVisible('#jeuScr') && !(await pj.isVisible('#stage')), 'jeu : bouton « Jeu » : retour à l\'écran du jeu');
-        // nouvelle attraction hors de toute carte : recherche par nom (Nominatim simulé) -> tronçon -> relation type=site ; téléchargée par identifiant, emprise et origine déduites
-        await pj.click('[data-new="parc/asterix"]'); await sleep(100);
-        await pj.fill('#fNear', 'grand huit'); await pj.click('#fFind'); await pj.waitForSelector('#fRels input[value="9001"]', { timeout: 10000 });
-        ok(LOGF.some(u => /^\/search\?/.test(u)) && LOGF.includes('/api/0.6/way/9101/relations.json'), 'jeu : recherche par nom : Nominatim puis relations du tronçon trouvé (type=site)');
-        await pj.click('#fRels input[value="9001"]'); await pj.click('#fGet'); await pj.waitForFunction(() => window.ED.ficheView && window.ED.ficheView.view && window.ED.ficheView.view.token, null, { timeout: 60000 });
-        const v1 = await ed(pj, 'ED.ficheView'), nw = await pj.inputValue('#fNew');
-        ok(nw === 'grand-huit-d-essai' && JSON.stringify(v1.spec.track_ways) === '[9101,9102,9103,9104]' && Math.abs(v1.spec.origin[0] - lat0) < .001 && Math.abs(v1.spec.origin[1] - lon0) < .001 && LOGF.includes('/api/0.6/relation/9001/full.json'),
-          'jeu : relation hors zone téléchargée, identifiant proposé d\'après son nom OSM, origine au centre du circuit (' + v1.spec.origin.join(', ') + ')');
-        ok(await ed(pj, `document.getElementById('fWrite').disabled`), 'jeu : enregistrement bloqué tant que le profil n\'est pas confirmé');
-        await pj.check('#fConf'); await pj.click('#fWrite'); await pj.waitForFunction(() => window.ED.ficheWritten, null, { timeout: 20000 });
-        const SP = path.join(LA, nw + '.fiche.json');
-        ok(fs.existsSync(SP) && JSON.parse(fs.readFileSync(SP, 'utf8')).site_rel === 9001 && fs.existsSync(path.join(LA, nw + '.data.js')) && !fs.existsSync(path.join(LA, nw + '.js')), 'jeu : fiche (avec sa relation r9001) et données ' + nw + '.data.js écrites');
-        await pj.click('#fClose'); await pj.waitForSelector(row(nw)); ok(/en préparation/.test(await pj.textContent(row(nw))) && !(await pj.$(row(nw) + ' [data-act="add"]')) && regF().length === 1, 'jeu : nouvelle attraction « en préparation » (sans <el>.js), pas au registre');
-        // configuration <el>.js écrite (à la main aujourd'hui) : ajoutée au jeu sous le name OSM de sa relation ; nom relu dans OSM
-        fs.writeFileSync(path.join(LA, nw + '.js'), "const SITE={id:'" + nw + "',title:'Titre du code'};\n"); await pj.reload(); await pj.waitForSelector(row(nw) + ' [data-act="add"]');
-        await pj.click(row(nw) + ' [data-act="add"]'); await idle(); let en = regF().find(e => e.id === nw);
-        ok(en && en.nom === 'Grand Huit d\'Essai' && en.rel === 9001 && /OSM r9001/.test(await pj.textContent(row(nw))), 'jeu : ajoutée au jeu, nom = name OSM de la relation (pas SITE.title)');
-        REL.tags.name = 'Grand Huit Renommé'; await pj.click(row(nw) + ' [data-act="osm"]'); await idle(); en = regF().find(e => e.id === nw);
-        ok(en.nom === 'Grand Huit Renommé' && LOGF.includes('/api/0.6/relation/9001.json'), 'jeu : « Relire le nom dans OSM » : nom suivi dans OSM');
-        // par identifiant collé (adresse OSM) ; identifiant déjà pris refusé
-        await pj.click('[data-new="parc/asterix"]'); await pj.fill('#fNew', id); await pj.fill('#fId', 'https://www.openstreetmap.org/relation/9001'); await pj.click('#fGet');
-        await pj.waitForFunction(() => /déjà pris/.test(document.getElementById('fMsg').textContent), null, { timeout: 30000 }); ok(true, 'jeu : relation donnée par son adresse OSM ; identifiant d\'une attraction existante refusé');
-        await pj.click('#fClose');
-        // nouveau lieu : parc lu dans OSM (way) : entrée du catalogue (nom, registre vide) et lieu.js (emprise) ; puis attraction importée dedans par identifiant
-        await pj.fill('#nlRef', 'way/9500'); await pj.click('#nlFind'); await pj.waitForFunction(() => document.getElementById('nlNom') && document.getElementById('nlNom').value === 'Parc d\'Essai', null, { timeout: 10000 });
-        ok(await pj.inputValue('#nlId') === 'parc-d-essai' && /Emprise : 20\./.test(await pj.textContent('#nlBox')), 'jeu : nouveau lieu : nom et emprise lus dans OSM (way du parc), identifiant proposé');
+        // ── assistant : 1 Trouver (nom -> Nominatim -> tronçon -> attraction OSM), 2 Vérifier, 3 Ajouter au jeu ──
+        await pj.click('[data-new="parc/asterix"]'); await pj.waitForSelector('[data-assist] #aQ');
+        ok(/1 Trouver dans OSM/.test(await txt('[data-assist] ol.etapes li.cur')), 'assistant : étape 1 « Trouver dans OSM » affichée, étapes numérotées');
+        await pj.fill('#aQ', 'grand huit'); await pj.click('[data-a="chercher"]'); await pj.waitForSelector('[data-rel="9001"]', { timeout: 10000 });
+        ok(LOGF.some(u => /^\/search\?/.test(u)) && LOGF.includes('/api/0.6/way/' + ATT[9001].st + '/relations.json'), 'assistant : recherche par nom : Nominatim puis attractions OSM du tronçon trouvé');
+        await pj.click('[data-rel="9001"]'); await pj.waitForSelector('#aAp', { timeout: 30000 });
+        await pj.waitForFunction(() => window.ED.ficheView && window.ED.ficheView.view && (window.ED.ficheView.view.token || window.ED.ficheView.view.error), null, { timeout: 30000 });
+        const A1 = await ed(pj, 'ED.assistR'), t2 = await txt('[data-assist]');
+        ok(/2 Vérifier/.test(await txt('[data-assist] ol.etapes li.cur')) && /Circuit trouvé : 4 tronçon/.test(t2) && /Gare trouvée/.test(t2) && /File d'attente trouvée/.test(t2) && /Sortie trouvée/.test(t2) && /Lift trouvé/.test(t2) && A1.T.kind === null,
+          'assistant : étape 2 : reconnu en phrases simples (circuit, gare, file, sortie, lift) ; type absent d\'OSM');
+        ok(await pj.$$eval('[data-assist] button.type', b => b.length) === 4 && await pj.isDisabled('[data-a="suite"]') && /choisissez le type/.test(t2), 'assistant : type à choisir parmi 4 dessins ; « Continuer » bloqué tant qu\'il manque');
+        ok(A1.al.some(a => a.cle.startsWith('ele:') && a.grav === 'info') && !A1.al.some(a => a.grav === 'bloq') && /À corriger dans OSM/.test(t2) && await pj.$('[data-assist] .alerte a[href^="https://www.openstreetmap.org/relation/9001"]'), 'assistant : alertes OSM (hauteurs absentes : info), lien « ouvrir dans OSM »');
+        const px = () => ed(pj, `(()=>{const g=document.getElementById('aAv').getContext('2d').getImageData(0,0,300,200).data;let n=0;for(let i=0;i<g.length;i+=4)if(g[i]>200&&g[i+1]>140&&g[i+1]<170&&g[i+2]<100)n++;return n;})()`);
+        const h0 = await px(); await pj.click('[data-assist] .alerte [data-hl]'); await sleep(100); const h1 = await px();
+        ok(h0 === 0 && h1 > 20, 'assistant : « Voir sur la carte » : objet de l\'alerte en surbrillance sur l\'aperçu (' + h1 + ' px)');
+        await pj.click('[data-assist] button.type[data-akind="steel"]'); await pj.waitForFunction(() => !document.querySelector('[data-a="suite"]').disabled, null, { timeout: 30000 });
+        if (process.env.CAPTURE) { await pj.evaluate(() => { document.body.style.zoom = .62; scrollTo(0, 0); }); await pj.locator('section.lieu').screenshot({ path: process.env.CAPTURE, type: 'jpeg', quality: 72 }); await pj.evaluate(() => { document.body.style.zoom = ''; }); } // capture : liste + assistant à l'étape 2
+        await pj.click('[data-a="suite"]'); ok(/3 Ajouter au jeu/.test(await txt('[data-assist] ol.etapes li.cur')) && await pj.$$eval('[data-assist] button.go', b => b.length) === 1, 'assistant : étape 3 : un seul bouton principal « Ajouter au jeu »');
+        await pj.click('[data-a="ajouter"]'); await pj.waitForFunction(() => window.ED.cree, null, { timeout: 30000 });
+        const nw = 'grand-huit-d-essai', JS = path.join(LA, nw + '.js'); await pj.waitForSelector(row(nw));
+        let en = regF().find(e => e.id === nw), sjs = fs.existsSync(JS) ? fs.readFileSync(JS, 'utf8') : '';
+        ok(en && en.nom === 'Grand Huit d\'Essai' && en.rel === 9001 && regF()[regF().length - 1].id === nw && /Dans le jeu/.test(await txt(row(nw))) && /est dans le jeu/.test(await txt('[data-assist]')),
+          'assistant : ajoutée en dernier au menu, nom = nom OSM, carte « Dans le jeu »');
+        ok(/const SITE=/.test(sjs) && /"kind": "steel"/.test(sjs) && /OSM\.paths\.queue/.test(sjs) && /OSM\.polys\.station/.test(sjs) && /ESTIMÉ/.test(sjs) && fs.existsSync(path.join(LA, nw + '.fiche.json')) && !fs.existsSync(path.join(TMP, 'tools', 'specs', nw + '.json')) && fs.existsSync(path.join(LA, nw + '.data.js')),
+          'assistant : configuration ' + nw + '.js générée (type choisi, file et gare relues dans OSM, défauts signalés ESTIMÉ), fiche ' + nw + '.fiche.json (dossier du lieu, plus tools/specs/) et données écrites');
+        const jl = await browser.newPage({ viewport: { width: 900, height: 600 } }), je = []; jl.on('pageerror', e => je.push(String(e.message || e)));
+        await jl.goto('file://' + TMP + '/jeu.html?type=parc&lieu=asterix&el=' + nw + '&mode=sandbox' + MOTJ);
+        let jok = false; try { await jl.waitForFunction(() => window.G && typeof act === 'function' && typeof render === 'function' && OSM.cps.length > 30, null, { timeout: 30000 }); await sleep(1500); jok = true; } catch (e) { }
+        ok(jok && !je.length && await jl.evaluate(() => SITE.kind === 'steel' && trains.length === 1), 'assistant : jeu.html?…&el=' + nw + ' se charge sans erreur de page (un train, type acier)' + (je.length ? ' : ' + je.slice(0, 2).join(' | ') : '')); await jl.close();
+        const AF = () => JSON.parse(fs.readFileSync(path.join(LA, 'alertes.json'), 'utf8'));
+        ok(AF()[nw] && AF()[nw].liste.some(a => a.cle.startsWith('ele:')) && /OSM : rien à corriger|info/.test(await txt(row(nw) + ' .al')), 'jeu : alertes de l\'attraction mémorisées dans le lieu, résumé sur sa carte');
+        // alertes d'une carte : Ignorer (motif choisi) écrit dans alertes.json, Ne plus ignorer
+        await pj.click('[data-a="fermer"]'); await pj.click(row(nw) + ' [data-act="al"]'); await pj.waitForSelector(row(nw) + ' .alerte [data-ign]');
+        await pj.click(row(nw) + ' .alerte [data-ign]'); await pj.click(row(nw) + ' .alerte [data-motif="Voulu ainsi"]'); await idle();
+        const k1 = Object.keys(AF()[nw].ignorees || {})[0];
+        ok(k1 && AF()[nw].ignorees[k1] === 'Voulu ainsi' && /Ignorée \(Voulu ainsi\)/.test(await txt(row(nw))), 'jeu : carte : alerte ignorée avec son motif, mémorisée dans le lieu');
+        await pj.click(row(nw) + ' .alerte [data-ret]'); await idle(); ok(!AF()[nw].ignorees, 'jeu : carte : « Ne plus ignorer »');
+        // attraction défectueuse par identifiant : bloquante (pas de lift), Ignorer / Ne plus ignorer, Vérifier à nouveau après correction dans OSM
+        await pj.click('[data-new="parc/asterix"]'); await pj.fill('#aQ', '9003'); await pj.click('[data-a="chercher"]'); await pj.waitForSelector('#aAp', { timeout: 30000 });
+        await pj.waitForFunction(() => window.ED.ficheView && /defectueux/.test(window.ED.ficheView.view.file || ''), null, { timeout: 30000 });
+        const A3 = await ed(pj, 'ED.assistR'), bq = A3.al.find(a => a.grav === 'bloq');
+        ok(bq && /lift/.test(bq.cle) && A3.al.some(a => a.cle.startsWith('oneway:') && a.grav === 'corr' && a.objet.type === 'way') && /Bloquante/.test(await txt('[data-assist]')), 'assistant : attraction défectueuse : « Bloquante » (aucun lift), « À corriger » (file sans sens unique, objet way)');
+        await pj.click('[data-assist] button.type[data-akind="steel"]'); await sleep(300);
+        ok(await pj.isDisabled('[data-a="suite"]') && /bloquante/.test(await txt('[data-assist]')), 'assistant : « Continuer » bloqué par l\'alerte bloquante, raison affichée');
+        const bsel = '[data-assist] .alerte[data-cle="' + bq.cle + '"]';
+        await pj.click(bsel + ' [data-ign]'); await pj.click(bsel + ' [data-motif="À corriger plus tard"]'); await pj.waitForFunction(() => !document.querySelector('[data-a="suite"]').disabled, null, { timeout: 30000 });
+        ok(/Ignorée/.test(await txt(bsel)), 'assistant : bloquante ignorée explicitement : « Continuer » possible');
+        await pj.click(bsel + ' [data-ret]'); await sleep(200); ok(await pj.isDisabled('[data-a="suite"]'), 'assistant : « Ne plus ignorer » : de nouveau bloqué');
+        ATT[9003].E.find(e => e.type === 'way' && e.id === 9003011).tags['roller_coaster:track'] = 'lift_hill'; // corrigé dans OSM
+        await ed(pj, 'ED.assistR=null'); await pj.click('[data-assist] [data-act="verif"]'); await pj.waitForFunction(() => window.ED.assistR, null, { timeout: 30000 });
+        ok(!(await ed(pj, 'ED.assistR')).al.some(a => a.grav === 'bloq'), 'assistant : « Vérifier à nouveau » relit OSM : l\'alerte bloquante a disparu');
+        await pj.click('[data-a="fermer"]');
+        // « Terminer l'ajout » : données et fiche importées sans configuration (cas d'une importation d'avant cet écran), type lu dans OSM (material=wood)
+        fs.copyFileSync(path.join(LA, nw + '.data.js'), path.join(LA, 'vol.data.js')); fs.mkdirSync(path.join(TMP, 'tools', 'specs'), { recursive: true }); fs.writeFileSync(path.join(TMP, 'tools', 'specs', 'vol.json'), JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(path.join(LA, nw + '.fiche.json'), 'utf8')), { site_rel: 9002, site_name: 'Vol d\'Essai' })));
+        await pj.reload(); await pj.waitForSelector(row('vol'));
+        ok(/À terminer/.test(await txt(row('vol'))) && await pj.$(row('vol') + ' [data-act="fin"]'), 'jeu : attraction importée sans configuration : « À terminer », bouton « Terminer l\'ajout »');
+        await pj.click(row('vol') + ' [data-act="fin"]'); await pj.waitForSelector(row('vol') + ' [data-tgo]:not([disabled])', { timeout: 20000 });
+        ok(/Type lu dans OSM : Bois \(material=wood/.test(await txt(row('vol'))), 'jeu : Terminer l\'ajout : type lu dans OSM (material=wood des tronçons)');
+        await pj.click(row('vol') + ' [data-tgo]'); await pj.waitForFunction(() => window.ED.termine, null, { timeout: 30000 }); await pj.waitForSelector(row('vol') + '.c-jeu');
+        en = regF().find(e => e.id === 'vol');
+        ok(en && en.nom === 'Vol d\'Essai' && en.rel === 9002 && /"kind": "wood"/.test(fs.readFileSync(path.join(LA, 'vol.js'), 'utf8')) && /Dans le jeu/.test(await txt(row('vol'))), 'jeu : « Terminer l\'ajout » : configuration générée (bois), ajoutée au menu (fiche lue à l\'ancien emplacement tools/specs/vol.json), « Dans le jeu »');
+        // attraction créée en bois : aucune passerelle de service (ni zone, ni tour, ni rail mobile), quel que soit SITE.catwalks (branche bois-sans-passerelle)
+        const jw = await browser.newPage({ viewport: { width: 900, height: 600 } }), jwe = []; jw.on('pageerror', e => jwe.push(String(e.message || e)));
+        await jw.goto('file://' + TMP + '/jeu.html?type=parc&lieu=asterix&el=vol&mode=sandbox' + MOTJ);
+        let cw = null; try { await jw.waitForFunction(() => window.G && typeof CATW === 'object' && OSM.cps.length > 30, null, { timeout: 30000 }); cw = await jw.evaluate(() => ({ bois: WOODY, n: CATW.walks.length + CATW.towers.length + CATW.yard.length })); } catch (e) { }
+        ok(cw && cw.bois && cw.n === 0 && !jwe.length, 'jeu : attraction créée en bois : aucune passerelle de service (' + JSON.stringify(cw) + (jwe.length ? ' ; ' + jwe[0] : '') + ')'); await jw.close();
+        // nouveau lieu : parc lu dans OSM (way) : entrée du catalogue (nom, registre vide) et lieu.js (emprise)
+        await pj.click('#nlDet summary'); await pj.fill('#nlRef', 'way/9500'); await pj.click('#nlFind'); await pj.waitForFunction(() => document.getElementById('nlNom') && document.getElementById('nlNom').value === 'Parc d\'Essai', null, { timeout: 10000 });
+        ok(await pj.inputValue('#nlId') === 'parc-d-essai' && /Emprise : 20\./.test(await txt('#nlBox')), 'jeu : nouveau lieu : nom et emprise lus dans OSM (way du parc), identifiant proposé');
         await pj.click('#nlGo'); await pj.waitForSelector('[data-new="parc/parc-d-essai"]', { timeout: 10000 });
         const LP = S.parseLieu(fs.readFileSync(path.join(TMP, 'lieux', 'parc', 'parc-d-essai', 'lieu.js'), 'utf8')), CP = catF().lieux.find(l => l.id === 'parc-d-essai');
         ok(CP && CP.nom === 'Parc d\'Essai' && Array.isArray(CP.elements) && !CP.elements.length && LP.bbox.length === 4 && LP.bbox[0] < lon0 && LP.bbox[2] > lon0 && !('nom' in LP), 'jeu : lieu ajouté au catalogue (nom, registre vide) et lieux/parc/parc-d-essai/lieu.js créé (emprise)');
         ok(await st('/api/lieu-nouveau', { type: 'parc', id: 'parc-d-essai', nom: 'x' }) === 409 && await st('/api/lieu-nouveau', { type: 'zzz', id: 'b', nom: 'x' }) === 422, 'jeu : lieu existant ou type inconnu refusés');
-        await pj.click('[data-new="parc/parc-d-essai"]'); await pj.fill('#fNew', 'huit'); await pj.fill('#fId', '9001'); await pj.click('#fGet');
-        await pj.waitForFunction(() => window.ED.ficheView && /parc-d-essai\/huit/.test(window.ED.ficheView.view.file || ''), null, { timeout: 60000 });
-        await pj.check('#fConf'); await ed(pj, 'ED.ficheWritten=null'); await pj.click('#fWrite'); await pj.waitForFunction(() => window.ED.ficheWritten, null, { timeout: 20000 });
-        ok(fs.existsSync(path.join(TMP, 'lieux', 'parc', 'parc-d-essai', 'huit.data.js')) && fs.existsSync(path.join(TMP, 'lieux', 'parc', 'parc-d-essai', 'huit.fiche.json')), 'jeu : attraction importée dans le nouveau parc (huit.data.js, fiche)');
-        await pj.click('#fClose');
-        ok(!LOGF.some(u => /bbox=/.test(u) && !/^\/api\/0\.6\/map\.json\?bbox=20\./.test(u)), 'jeu : zones téléchargées = celles de la relation (aucune carte affichée)');
         await pj.close();
         // écran de choix modèle (tools/jeu/choix.js) sur ce catalogue : deux lieux -> choisir un lieu, puis ses attractions dans l'ordre du registre
         cp(path.join(LIB, 'tools', 'jeu', 'choix.js'), path.join(TMP, 'choix.js'));
         fs.writeFileSync(path.join(TMP, 'choix-essai.html'), '<!doctype html><meta charset="utf-8"><h2 id="t"></h2><div id="b"></div><script src="lieux/index.js"></script><script src="choix.js"></script><script>window.CH=choixJeu({boite:document.getElementById("b"),titre:document.getElementById("t"),mode:()=>"sandbox"});CH.dessiner();</script>');
         const pc = await browser.newPage(); pc.on('pageerror', e => errors.push('choix: ' + String(e.message || e))); await pc.goto(BASE + '/choix-essai.html');
         const t1 = await pc.textContent('#t'), l1 = await pc.$$eval('#b a', a => a.map(x => x.textContent));
-        await pc.click('#b a:first-child'); const t2 = await pc.textContent('#t'), l2 = await pc.$$eval('#b a', a => a.map(x => x.getAttribute('href')));
-        ok(t1 === 'Choisir un lieu' && l1.length === 2 && /Lieu d'essai/.test(l1[0]) && t2 === 'Choisir une attraction' && l2.join() === 'jeu.html?type=parc&lieu=asterix&el=' + id + '&mode=sandbox,jeu.html?type=parc&lieu=asterix&el=' + nw + '&mode=sandbox'
+        await pc.click('#b a:first-child'); const tt2 = await pc.textContent('#t'), l2 = await pc.$$eval('#b a', a => a.map(x => x.getAttribute('href')));
+        ok(t1 === 'Choisir un lieu' && l1.length === 2 && /Lieu d'essai/.test(l1[0]) && tt2 === 'Choisir une attraction' && l2.join() === [id, nw, 'vol'].map(e => 'jeu.html?type=parc&lieu=asterix&el=' + e + '&mode=sandbox').join()
           && await pc.evaluate(() => CH.retour() && document.getElementById('t').textContent === 'Choisir un lieu'), 'jeu : écran de choix modèle : lieux du catalogue, puis attractions dans l\'ordre du registre, retour au choix du lieu');
         await pc.close();
       } finally { await arreter(si); fk.close(); fs.rmSync(TMP, { recursive: true, force: true }); }
