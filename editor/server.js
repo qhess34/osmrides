@@ -19,7 +19,7 @@ const ROOT = path.resolve(process.env.T2Z_ROOT || LIB);       // dépôt de jeu 
 const LIEUX = path.join(ROOT, 'lieux');
 const PORT = +process.env.PORT || 8787, HOST = process.env.HOST || '127.0.0.1';
 // Envoi vers OSM (issue #46, D12) : editor/osm-sync.js ; configuration locale non versionnée editor/osm.local.json (OSM_CONFIG).
-const OSM = require('./osm-sync.js')({ configPath: process.env.OSM_CONFIG || path.join(__dirname, 'osm.local.json'), port: PORT, root: ROOT });
+const OSM = require('./osm-sync.js')({ configPath: process.env.OSM_CONFIG || path.join(__dirname, 'osm.local.json'), port: PORT, root: ROOT, fiche: id => specPath(id) });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.md': 'text/plain; charset=utf-8' };
 const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'X-Frame-Options': 'SAMEORIGIN' };
@@ -38,12 +38,21 @@ function send(res, code, body, type) {
   res.writeHead(code, Object.assign({ 'Content-Type': type || 'application/json; charset=utf-8' }, SEC));
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
+// Dossier existant le plus proche d'un chemin (celui dont les droits décident d'une écriture) ; chemin relatif au dépôt de jeu, séparateur « / ».
+const existant = d => { while (d.length > ROOT.length && !fs.existsSync(d)) d = path.dirname(d); return d; };
+const relDir = d => path.relative(ROOT, existant(d)).split(path.sep).join('/') || '.';
+// Message d'un dossier non écrivable : quoi faire (cause habituelle sous Docker : dossier hôte créé par root, ou conteneur non recréé après un changement de compose.yaml).
+const msgDossier = d => 'le dossier ' + relDir(d) + ' n\'est pas écrivable par l\'éditeur (Docker : vérifier le montage dans compose.yaml et le propriétaire du dossier : `sudo chown -R $(id -u):$(id -g) ' + relDir(d) + '` puis `docker compose up -d --force-recreate`)';
 // Écriture atomique d'un fichier du dépôt de jeu ; toute erreur du système de fichiers devient une erreur HTTP 500 en français (jamais une exception qui arrête le serveur).
 function ecrire(f, data) {
   const tmp = f + '.tmp-' + process.pid;
   try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(tmp, data, { mode: 0o644 }); fs.renameSync(tmp, f); }
-  catch (e) { try { fs.unlinkSync(tmp); } catch (_) { } const err = new Error('Écriture impossible : ' + path.relative(ROOT, f) + ' (' + (/^(EROFS|EACCES|EPERM)$/.test(e.code) ? 'dossier en lecture seule ou sans droit d\'écriture ?' : e.code || e.message) + ')'); err.status = 500; throw err; }
+  catch (e) { try { fs.unlinkSync(tmp); } catch (_) { } const err = new Error('Écriture impossible : ' + path.relative(ROOT, f).split(path.sep).join('/') + ' : ' + (/^(EROFS|EACCES|EPERM)$/.test(e.code) ? msgDossier(path.dirname(f)) : e.code || e.message)); err.status = 500; throw err; }
 }
+// Dossiers que l'éditeur écrit : lieux/ (catalogue), lieux/<type>/<lieu>/ (game.js, data.js, fiche d'import, lieu.js), img/decors/ (décors images). Essai d'écriture réel (fichier jeté), au démarrage et à chaque lecture de l'écran « Jeu ».
+const dossiersEcriture = () => [LIEUX].concat(dirs(LIEUX).flatMap(t => dirs(path.join(LIEUX, t)).map(l => path.join(LIEUX, t, l))), [path.join(ROOT, 'img', 'decors')]);
+function essaiEcriture(d) { const t = path.join(existant(d), '.essai-ecriture-' + process.pid); try { fs.writeFileSync(t, ''); fs.unlinkSync(t); return true; } catch (e) { try { fs.unlinkSync(t); } catch (_) { } return false; } }
+const avertissements = () => dossiersEcriture().filter(d => !essaiEcriture(d)).map(d => ({ dossier: relDir(d), message: msgDossier(d) }));
 function readGame(id) {
   const p = gamePath(id);
   if (!fs.existsSync(p)) return { exists: false, game: null, text: '' };
@@ -94,18 +103,20 @@ function writeCat(C) { // { errors } ou { written }
 // Écran « Jeu » (docs/ref/editeur-general.md) : chaque lieu, son lieu.js (horaires, registre `elements`), les fichiers de chaque attraction (<el>.js écrit à la main, .data.js, .game.js,
 // fiche tools/specs/<el>.json) et SITE.title lu dans <el>.js (nom proposé à l'ajout au registre) ; version du moteur = MOTEUR de jeu.html (même lecture que tools/jeu/compose.yaml).
 const lieuIds = () => dirs(LIEUX).flatMap(t => dirs(path.join(LIEUX, t)).map(l => t + '/' + l)).sort();
-const elFiles = id => { const [t, l, el] = id.split('/'), d = path.join(LIEUX, t, l); return [path.join(d, el + '.js'), path.join(d, el + '.data.js'), path.join(d, el + '.game.js'), path.join(ROOT, 'tools', 'specs', el + '.json')]; };
+// Fiche d'import : lieux/<type>/<lieu>/<el>.fiche.json (écrite là : dossier déjà écrit par l'éditeur) ; tools/specs/<el>.json (ancien emplacement) reste lu s'il existe, la nouvelle fiche prime.
+const ficheNouvelle = id => path.join(LIEUX, id + '.fiche.json'), ficheAncienne = id => path.join(ROOT, 'tools', 'specs', id.split('/')[2] + '.json');
+const elFiles = id => { const [t, l, el] = id.split('/'), d = path.join(LIEUX, t, l); return [path.join(d, el + '.js'), path.join(d, el + '.data.js'), path.join(d, el + '.game.js'), ficheNouvelle(id), ficheAncienne(id)]; };
 function jeuView() {
   let moteur = null; try { const m = /const\s+MOTEUR\s*=\s*'([^']{1,40})'/.exec(fs.readFileSync(path.join(ROOT, 'jeu.html'), 'utf8')); moteur = m ? m[1] : null; } catch (e) { }
   return { moteur, lieux: lieuIds().map(id => {
-    const ids = [...new Set(fs.readdirSync(path.join(LIEUX, id)).map(f => /^([a-z0-9-]{1,40})(\.data)?\.js$/.exec(f)).filter(m => m && !S.EL_RES.includes(m[1])).map(m => m[1]))].sort();
-    return { id, lieu: readLieu(id), els: ids.map(el => { const [js, data, game, spec] = elFiles(id + '/' + el).map(f => fs.existsSync(f)); let title = null;
+    const ids = [...new Set(fs.readdirSync(path.join(LIEUX, id)).map(f => /^([a-z0-9-]{1,40})(\.data\.js|\.js|\.fiche\.json)$/.exec(f)).filter(m => m && !S.EL_RES.includes(m[1])).map(m => m[1]))].sort();
+    return { id, lieu: readLieu(id), els: ids.map(el => { const [js, data, game, fn, fa] = elFiles(id + '/' + el).map(f => fs.existsSync(f)), spec = fn || fa, specs = [fn && 'lieux/' + id + '/' + el + '.fiche.json', fa && 'tools/specs/' + el + '.json'].filter(Boolean); let title = null;
       if (js) { const m = /\btitle\s*:\s*(['"])([^'"\n]{1,80})\1/.exec(fs.readFileSync(path.join(LIEUX, id, el + '.js'), 'utf8')); if (m) title = m[2]; }
-      let rel = null, relNom = null; if (spec) { try { const f = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'specs', el + '.json'), 'utf8')); if (Number.isInteger(f.site_rel)) { rel = f.site_rel; relNom = typeof f.site_name === 'string' ? f.site_name : null; } } catch (e) { } }
-      return { id: el, js, data, game, spec, title, rel, relNom }; }) }; }), catalogue: readCat() };
+      let rel = null, relNom = null; if (spec) { try { const f = JSON.parse(fs.readFileSync(specPath(id + '/' + el), 'utf8')); if (Number.isInteger(f.site_rel)) { rel = f.site_rel; relNom = typeof f.site_name === 'string' ? f.site_name : null; } } catch (e) { } }
+      return { id: el, js, data, game, spec, specs, title, rel, relNom }; }) }; }), catalogue: readCat(), avertissements: avertissements() };
 }
-// Réimport OSM (docs/ref/import-osm.md) : fiche tools/specs/<el>.json du dépôt de jeu ; le navigateur télécharge (le serveur n'a pas forcément de DNS), le serveur calcule et écrit.
-const specPath = id => path.join(ROOT, 'tools', 'specs', id.split('/')[2] + '.json'), dataPath = id => path.join(LIEUX, id + '.data.js');
+// Réimport OSM (docs/ref/import-osm.md) : fiche lieux/<type>/<lieu>/<el>.fiche.json (ou tools/specs/<el>.json, ancien emplacement) ; le navigateur télécharge (le serveur n'a pas forcément de DNS), le serveur calcule et écrit.
+const specPath = id => fs.existsSync(ficheNouvelle(id)) || !fs.existsSync(ficheAncienne(id)) ? ficheNouvelle(id) : ficheAncienne(id), dataPath = id => path.join(LIEUX, id + '.data.js');
 const importApi = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(process.env.OSM_CONFIG || path.join(__dirname, 'osm.local.json'), 'utf8')); } catch (e) { } return String(c.api || 'https://api.openstreetmap.org').replace(/\/+$/, ''); };
 // Recherche par nom (nouvelle attraction, nouveau lieu) : service Nominatim, faite par le navigateur ; `nominatim` de editor/osm.local.json (défaut : service public d'OSM)
 const nominatimApi = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(process.env.OSM_CONFIG || path.join(__dirname, 'osm.local.json'), 'utf8')); } catch (e) { } return String(c.nominatim || 'https://nominatim.openstreetmap.org').replace(/\/+$/, ''); };
@@ -116,7 +127,7 @@ function importView(id, imp, cats) {
   return { cur, after, view: { token: imp.token, file: 'lieux/' + id + '.data.js', exists: !!cur, same: cur === after, circuit: imp.B.ok.circuit, warnings: imp.B.warnings, summary: IMP.summary(cur, res), counts: IMP.counts(res), before } };
 }
 // Fiche d'import déduite de la relation type=site (osmrides#54, docs/ref/import-osm.md) : le navigateur télécharge la relation et la zone, déduit la fiche (ImportOSM.deduceSpec) ;
-// ici : contexte (origine et profil de la fiche actuelle), aperçu avant / après avec la fiche proposée, enregistrement de tools/specs/<el>.json (seul fichier écrit, sur demande).
+// ici : contexte (origine et profil de la fiche actuelle), aperçu avant / après avec la fiche proposée, enregistrement de lieux/<type>/<lieu>/<el>.fiche.json (seul fichier écrit avec <el>.data.js, sur demande).
 const FICHES = new Map(); // site -> { token, spec, B }
 const ficheOk = f => f && typeof f === 'object' && !Array.isArray(f) && Array.isArray(f.track_ways) && f.track_ways.length > 0 && f.track_ways.every(w => Number.isInteger(w) && w > 0) && Number.isInteger(f.start_way)
   && Array.isArray(f.origin) && f.origin.length === 2 && f.origin.every(v => typeof v === 'number' && isFinite(v)) && Array.isArray(f.bbox) && f.bbox.length === 4 && f.bbox.every(v => typeof v === 'number' && isFinite(v));
@@ -125,7 +136,7 @@ const checkNew = id => typeof id === 'string' && /^[a-z0-9-]{1,40}\/[a-z0-9-]{1,
   && !siteIds().some(s => s.split('/')[2] === id.split('/')[2]);
 async function ficheRoute(id, act, req, res, nouveau) {
   const has = fs.existsSync(specPath(id)); let cur = null; try { cur = has ? JSON.parse(fs.readFileSync(specPath(id), 'utf8')) : null; } catch (e) { }
-  const file = 'tools/specs/' + id.split('/')[2] + '.json';
+  const file = 'lieux/' + id + '.fiche.json';
   if (act === 'fiche-contexte' && req.method === 'GET') return send(res, 200, { api: importApi(), file, exists: has, current: cur && { origin: cur.origin, level: cur.level, flat: cur.flat, profile: cur.profile } });
   if (req.method !== 'POST') return send(res, 405, { error: 'méthode refusée' });
   const b = await body(req, 80e6);
@@ -138,8 +149,8 @@ async function ficheRoute(id, act, req, res, nouveau) {
   }
   const imp = FICHES.get(id);
   if (!imp || b.token !== imp.token) return send(res, 409, { error: 'aperçu à refaire' });
-  ecrire(specPath(id), JSON.stringify(imp.spec, null, 1) + '\n'); // seul fichier écrit
-  console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, specPath(id)));
+  ecrire(ficheNouvelle(id), JSON.stringify(imp.spec, null, 1) + '\n'); // la nouvelle fiche prime sur tools/specs/<el>.json
+  console.log(new Date().toISOString(), 'écrit', file);
   if (!nouveau) return send(res, 200, { written: file });
   const v = importView(id, imp, null); ecrire(dataPath(id), v.after);
   console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, dataPath(id)));
@@ -147,7 +158,7 @@ async function ficheRoute(id, act, req, res, nouveau) {
 }
 async function importRoute(id, act, req, res, nouveau) {
   if (act.startsWith('fiche-')) return ficheRoute(id, act, req, res, nouveau);
-  if (!fs.existsSync(specPath(id))) return send(res, 404, { error: 'fiche d\'import absente : tools/specs/' + id.split('/')[2] + '.json (dépôt de jeu)' });
+  if (!fs.existsSync(specPath(id))) return send(res, 404, { error: 'fiche d\'import absente : lieux/' + id + '.fiche.json ou tools/specs/' + id.split('/')[2] + '.json (dépôt de jeu)' });
   const specText = fs.readFileSync(specPath(id), 'utf8'), spec = JSON.parse(specText);
   if (act === 'plan' && req.method === 'GET') return send(res, 200, { api: importApi(), plan: IMP.plan(spec), spec: { track_ways: spec.track_ways, paths: spec.paths, polys: spec.polys, drop_ways: spec.drop_ways }, cats: IMP.CATS, file: 'lieux/' + id + '.data.js' });
   if (req.method !== 'POST') return send(res, 405, { error: 'méthode refusée' });
@@ -190,7 +201,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { src: 'img/decors/' + nom });
       }
       const mo = /^\/api\/osm\/send\/([^/]+\/[^/]+\/[^/]+)$/.exec(p);
-      if (mo && req.method === 'POST') { if (!checkSite(mo[1])) return send(res, 404, { error: 'attraction inconnue' }); const r = await OSM.send(mo[1].split('/')[2], await body(req)); /* tools/specs/<el>.json */ return send(res, r.code, r.body); }
+      if (mo && req.method === 'POST') { if (!checkSite(mo[1])) return send(res, 404, { error: 'attraction inconnue' }); const r = await OSM.send(mo[1], await body(req)); /* fiche d'import */ return send(res, r.code, r.body); }
       const mi = /^\/api\/import\/([^/]+\/[^/]+\/[^/]+)\/(plan|preview|write|fiche-contexte|fiche-apercu|fiche-ecrire)$/.exec(p);
       if (mi) { // ?nouveau=1 : fiche d'une NOUVELLE attraction (écran « Jeu ») : identifiant libre exigé, jamais la fiche d'une attraction existante
         const nv = url.searchParams.get('nouveau') === '1' && mi[2].startsWith('fiche-');
@@ -273,5 +284,6 @@ process.on('uncaughtException', e => console.error(new Date().toISOString(), 'ex
 server.on('clientError', (e, sock) => { try { sock.destroy(); } catch (_) { } });
 // Port déjà pris (autre éditeur, autre test) : message clair et arrêt, jamais un processus vivant qui n'écoute pas (uncaughtException ci-dessus garderait le processus).
 server.on('error', e => { console.error('Éditeur OSMrides : écoute impossible sur 127.0.0.1:' + PORT + ' (' + (e.code === 'EADDRINUSE' ? 'port déjà utilisé par un autre programme' : e.code || e.message) + ').'); process.exit(1); });
-server.listen(PORT, HOST, () => console.log('Éditeur OSMrides : http://127.0.0.1:' + PORT + '/ (dépôt de jeu ' + ROOT + ', éditeur et moteur ' + LIB + ')'));
+server.listen(PORT, HOST, () => { console.log('Éditeur OSMrides : http://127.0.0.1:' + PORT + '/ (dépôt de jeu ' + ROOT + ', éditeur et moteur ' + LIB + ')');
+  for (const a of avertissements()) console.warn('ATTENTION : ' + a.message + ' ; rien ne pourra y être écrit tant que ce n\'est pas corrigé (écran « Jeu » : bandeau).'); });
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => process.exit(0)));

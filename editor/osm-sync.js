@@ -89,12 +89,12 @@ module.exports = function (opts) {
     return { status: r.status, text: await r.text() };
   }
 
-  async function send(siteId, b) {
+  async function send(siteId, b) { // siteId = <type>/<lieu>/<el>
     const c = cfg(); if (!c) return { code: 400, body: { ok: false, errors: ['envoi non configuré (editor/osm.local.json)'] } };
     if (!tok) return { code: 401, body: { ok: false, errors: ['non connecté à OSM : utiliser « Se connecter à OSM »'] } };
     const k = check(b); if (k.errors.length) return { code: 422, body: { ok: false, errors: k.errors } };
     let origin = null;
-    if (k.creates.length) { try { origin = JSON.parse(fs.readFileSync(path.join(root, 'tools', 'specs', siteId + '.json'), 'utf8')).origin; } catch (e) { /* ci-dessous */ } if (!Array.isArray(origin)) return { code: 422, body: { ok: false, errors: ['origine de l\'attraction introuvable (tools/specs/' + siteId + '.json)'] } }; }
+    if (k.creates.length) { try { origin = JSON.parse(fs.readFileSync((opts.fiche ? opts.fiche(siteId) : path.join(root, 'tools', 'specs', siteId.split('/')[2] + '.json')), 'utf8')).origin; } catch (e) { /* ci-dessous */ } if (!Array.isArray(origin)) return { code: 422, body: { ok: false, errors: ['origine de l\'attraction introuvable (fiche d\'import ' + siteId + '.fiche.json)'] } }; }
     // 1. relecture fraîche et contrôle de version : refus (rien n'est ouvert) si un objet a changé depuis l'import
     const fresh = new Map(), conflicts = [];
     for (const m of k.mods) {

@@ -5,7 +5,9 @@
 # Version de l'éditeur = celle du moteur du jeu (const MOTEUR='…' dans jeu.html), téléchargée depuis GitHub à chaque démarrage ;
 # autre version pour essai : OSMRIDES=0.0.2 docker compose up -d (ou main).
 # Dépôt monté en lecture seule, sauf les dossiers que l'éditeur écrit : lieux/ (lieux/<type>/<lieu>/<el>.game.js, lieu.js, .data.js), img/decors/ (décors images)
-# et tools/specs/ (fiches d'import <el>.json). Un dossier écrit par l'éditeur absent de cette liste = « Écriture impossible » (erreur 500). Port lié à 127.0.0.1.
+# et tools/specs/ (anciennes fiches d'import <el>.json, encore lues ; les nouvelles sont écrites dans lieux/<type>/<lieu>/<el>.fiche.json).
+# Un dossier écrit par l'éditeur absent de cette liste, ou non écrivable par T2Z_UID, = « Écriture impossible » (erreur 500, avec la marche à suivre) et bandeau dans l'écran « Jeu » :
+# dossier hôte créé par Docker sous root -> sudo chown -R $(id -u):$(id -g) <dossier> puis docker compose up -d --force-recreate (aussi après tout changement de ce fichier). Port lié à 127.0.0.1.
 # Envoi vers OSM (facultatif) : osm.local.json à la racine du dépôt (jamais commité : .gitignore), voir editor/README.md d'osmrides.
 services:
   editeur:
@@ -39,7 +41,7 @@ services:
       - type: bind
         source: ./lieux
         target: /depot/lieux
-      - type: bind           # fiches d'import tools/specs/<el>.json (fiche d'import, nouvelle attraction depuis OSM : écran « Jeu »)
+      - type: bind           # anciennes fiches d'import tools/specs/<el>.json (lecture ; plus écrites)
         source: ./tools/specs
         target: /depot/tools/specs
         bind:

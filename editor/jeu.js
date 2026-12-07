@@ -23,6 +23,7 @@
   function render() {
     const h = [`<h2 style="color:var(--gold);margin:0 0 4px">Jeu</h2><p class="note">Moteur du jeu : <b>${esc(J.moteur || 'non lu')}</b> (<code>MOTEUR</code> de <code>jeu.html</code> : version du moteur et de l'éditeur, changée à l'adoption d'une version). Rien n'est envoyé à Git : relire puis committer soi-même.</p>`];
     const K = J.catalogue || {};
+    for (const w of J.avertissements || []) h.push(`<p class="err" role="alert" data-avert><b>Écriture impossible dans <code>${esc(w.dossier)}</code>.</b> ${esc(w.message)}. Tant que ce n'est pas corrigé, rien ne peut y être enregistré (réglages, fiche d'import, données OSM).</p>`);
     if (K.error) h.push(`<p class="err">${CAT} illisible (${esc(K.error)}) : registre en lecture seule.</p>`);
     else if (K.code) h.push(`<p class="warn">${CAT} contient encore du code (<code>${esc(K.code.split('\n')[0].slice(0, 90))}…</code>) : l'éditeur le lit mais ne l'écrit pas. Côté jeu : ne garder dans ce fichier que <code>const TYPES</code> et <code>const LIEUX</code> (modèle <code>tools/jeu/choix.js</code>, docs/ref/editeur-general.md).</p>`);
     for (const L of J.lieux) h.push(lieuHTML(L));
@@ -101,7 +102,7 @@
       return writeReg(lid, A => { const i = A.findIndex(x => x.id === id); if (i >= 0) A.splice(i, 1); });
     }
     if (a === 'rm') {
-      const f = L.els.find(x => x.id === id), fl = [f.js && 'lieux/' + lid + '/' + id + '.js', f.data && 'lieux/' + lid + '/' + id + '.data.js', f.game && 'lieux/' + lid + '/' + id + '.game.js', f.spec && 'tools/specs/' + id + '.json'].filter(Boolean);
+      const f = L.els.find(x => x.id === id), fl = [f.js && 'lieux/' + lid + '/' + id + '.js', f.data && 'lieux/' + lid + '/' + id + '.data.js', f.game && 'lieux/' + lid + '/' + id + '.game.js'].concat(f.specs || []).filter(Boolean);
       if (!await T.ask('Supprimer les fichiers de « ' + id + ' » ?', `Seconde confirmation, distincte du retrait du jeu : les fichiers suivants sont <b>effacés du disque</b> :<br><code>${fl.map(esc).join('<br>')}</code><br>Fichiers déjà commités : <code>git restore ${fl.map(esc).join(' ')}</code> les rend tant que la suppression n'est pas commitée. Fichiers jamais commités : perdus.`, 'Supprimer les fichiers')) return;
       const r = await post('/api/element/' + lid + '/' + id + '/supprimer', { confirme: id });
       msg[lid] = r.deleted ? 'Supprimés : <code>' + r.deleted.map(esc).join(', ') + '</code>. Pour revenir (fichiers commités) : <code>git restore ' + r.deleted.map(esc).join(' ') + '</code>.' : '<span class="err">' + esc(r.error) + '</span>';
@@ -175,7 +176,7 @@
   async function nominatim(q) { const r = await getJson(J.nominatim, '/search?format=json&limit=8&q=' + encodeURIComponent(q)); return r.filter(x => /^(node|way|relation)$/.test(x.osm_type)).map(x => ({ type: x.osm_type, id: +x.osm_id, name: x.display_name })); }
 
   // ── nouvelle attraction depuis la relation OSM type=site (osmrides#54) : relation désignée (identifiant, adresse, nom, point), téléchargée, emprise déduite de la relation (plan de la
-  //    fiche déduite : zone /map en tuiles de 0,01 degré), origine = centre du circuit ; questions en choix ; aperçu ; écrit tools/specs/<el>.json et lieux/<lieu>/<el>.data.js sur demande ──
+  //    fiche déduite : zone /map en tuiles de 0,01 degré), origine = centre du circuit ; questions en choix ; aperçu ; écrit lieux/<lieu>/<el>.fiche.json et lieux/<lieu>/<el>.data.js sur demande ──
   let fi = null; // { lid, rel, els, token, ans, spec }
   const fOpt = (v, l) => `<option value="${v}">${esc(l)}</option>`;
   function showFiche(lid) {
