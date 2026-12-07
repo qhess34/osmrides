@@ -27,8 +27,8 @@ const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
 let srv = null;
 // Serveur de l'éditeur lancé par le test : prêt seulement quand CE processus écoute (ligne « Éditeur OSMrides : http:// » sur sa sortie) ; port 8791 déjà pris (autre test lancé
 // en même temps, serveur d'un bloc précédent pas encore arrêté) = échec immédiat et clair, jamais un test qui parle au serveur d'un autre puis le perd en cours de route (dépassement de délai).
-function lancer(env, stderr = 'inherit') {
-  const p = spawn(process.execPath, [path.join(LIB, 'editor/server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), T2Z_ROOT: ROOT }, env), stdio: ['ignore', 'pipe', stderr] });
+function lancer(env, stderr = 'inherit', opts = {}) {
+  const p = spawn(process.execPath, [path.join(LIB, 'editor/server.js')], Object.assign({ env: Object.assign({}, process.env, { PORT: String(PORT), T2Z_ROOT: ROOT }, env), stdio: ['ignore', 'pipe', stderr] }, opts));
   p.pret = new Promise((ok, ko) => { let out = ''; const t = setTimeout(() => ko(new Error('serveur injoignable (port ' + PORT + ')')), 15000);
     p.stdout.on('data', c => { out += c; if (/Éditeur OSMrides : http:\/\//.test(out)) { clearTimeout(t); ok(); } });
     p.once('exit', c => { clearTimeout(t); ko(new Error('serveur arrêté au démarrage (code ' + c + ') : port ' + PORT + ' déjà utilisé ? un seul tools/editor-test.js à la fois')); }); });
@@ -812,12 +812,13 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       console.log(id + ' (import OSM) :\n  ' + out.join('\n  '));
     }
     // ── robustesse du serveur (propriétaire 04/12 : « ERR_CONNECTION_RESET » puis « REFUSED » à l'écriture de la fiche, dépôt monté en lecture seule dans Docker) : une écriture impossible
-    //    (tools/specs/ remplacé par un fichier : en root chmod ne bloque rien) répond 500 avec un message clair, le serveur reste vivant ; puis, le dossier rétabli, la fiche est écrite.
+    //    (dossier du lieu non écrivable : en root chmod ne bloque rien, le serveur est alors lancé sous l'utilisateur nobody) répond 500 avec un message qui dit quoi faire, le serveur reste vivant,
+    //    avertit au démarrage et par GET /api/jeu (bandeau) ; puis, le dossier rétabli, la fiche est écrite dans lieux/<type>/<lieu>/<el>.fiche.json (07/12).
     //    Dépôt de jeu jetable (copie de zeus.js seulement) : le vrai dépôt n'est pas touché.
     if (!ONLY || ONLY === 'serveur') {
       const out = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
-      const R = fs.mkdtempSync(path.join(require('os').tmpdir(), 'jeu-ro-')), D = path.join(R, 'lieux', 'parc', 'asterix'), SPD = path.join(R, 'tools', 'specs');
-      fs.mkdirSync(D, { recursive: true }); fs.mkdirSync(path.join(R, 'tools')); fs.copyFileSync(path.join(ROOT, 'lieux', 'parc', 'asterix', 'zeus.js'), path.join(D, 'zeus.js')); fs.writeFileSync(SPD, 'pas un dossier');
+      const R = fs.mkdtempSync(path.join(require('os').tmpdir(), 'jeu-ro-')), D = path.join(R, 'lieux', 'parc', 'asterix'), root = process.getuid && process.getuid() === 0, ouvert = m => { for (const d of [R, path.join(R, 'lieux'), path.join(R, 'lieux', 'parc'), D]) fs.chmodSync(d, m); };
+      fs.mkdirSync(D, { recursive: true }); fs.copyFileSync(path.join(ROOT, 'lieux', 'parc', 'asterix', 'zeus.js'), path.join(D, 'zeus.js')); ouvert(0o555);
       const IMP = require(path.join(LIB, 'editor/import-osm.js')), lat = 49.13136, lon = 2.573495, kx = 111320 * Math.cos(lat * Math.PI / 180), E = []; let nid = 2e12;
       const nd = q => { E.push({ type: 'node', id: ++nid, version: 1, lat: +(lat - q[1] / 111320).toFixed(7), lon: +(lon + q[0] / kx).toFixed(7) }); return nid; };
       const ring = [[-60, -40], [60, -40], [60, 40], [-60, 40]].map(nd), W = [9101, 9102, 9103, 9104];
@@ -825,19 +826,25 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       E.push({ type: 'relation', id: 9001, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })), tags: { type: 'site', name: 'Essai' } });
       const spec = IMP.deduceSpec(IMP.mergeElements([E]), { rel: 9001 }).spec, U = BASE + '/api/import/parc/asterix/zeus/';
       const post = async (a, b) => { const r = await fetch(U + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { code: r.status, j: await r.json() }; };
-      const si = lancer({ T2Z_ROOT: R }, 'pipe'); let log = ''; si.stderr.on('data', c => log += c);
+      const si = lancer({ T2Z_ROOT: R }, 'pipe', root ? { uid: 65534, gid: 65534 } : {}); let log = ''; si.stderr.on('data', c => log += c);
       try {
         await si.pret;
+        await sleep(300); ok(/ATTENTION : le dossier lieux\/parc\/asterix n'est pas écrivable par l'éditeur/.test(log), 'serveur : avertissement au démarrage dans la console (« ' + log.split('\n')[0].slice(0, 90) + '… »)');
+        const jv = await (await fetch(BASE + '/api/jeu')).json();
+        ok(Array.isArray(jv.avertissements) && jv.avertissements.some(w => w.dossier === 'lieux/parc/asterix' && /chown -R .* lieux\/parc\/asterix` puis `docker compose up -d --force-recreate`/.test(w.message)), 'serveur : GET /api/jeu donne l\'avertissement (bandeau de l\'écran « Jeu »)');
         const a = await post('fiche-apercu', { spec, elements: E }); ok(a.code === 200 && a.j.token, 'serveur : aperçu de la fiche calculé');
         const w1 = await post('fiche-ecrire', { token: a.j.token });
-        ok(w1.code === 500 && /^Écriture impossible : tools\/specs\/zeus\.json/.test(w1.j.error), 'serveur : écriture impossible = HTTP 500 et message clair (« ' + (w1.j.error || w1.code) + ' »)');
+        ok(w1.code === 500 && /^Écriture impossible : lieux\/parc\/asterix\/zeus\.fiche\.json : le dossier lieux\/parc\/asterix n'est pas écrivable par l'éditeur \(Docker : vérifier le montage dans compose\.yaml et le propriétaire du dossier : `sudo chown -R \$\(id -u\):\$\(id -g\) lieux\/parc\/asterix` puis `docker compose up -d --force-recreate`\)$/.test(w1.j.error), 'serveur : écriture impossible = HTTP 500 et marche à suivre (« ' + (w1.j.error || w1.code) + ' »)');
         const a2 = await post('fiche-apercu', { spec, elements: E }); ok(a2.code === 200 && a2.j.token, 'serveur : toujours vivant après l\'échec (aperçu refait)');
         const bad = await post('fiche-apercu', { spec: { track_ways: [] }, elements: [] }); ok(bad.code === 422, 'serveur : fiche incomplète refusée (422), serveur vivant');
         const pj = await fetch(U + 'fiche-ecrire', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{pas du json' }); ok(pj.status === 400, 'serveur : corps invalide refusé (400)');
-        fs.unlinkSync(SPD); const w2 = await post('fiche-ecrire', { token: a2.j.token });
-        ok(w2.code === 200 && w2.j.written === 'tools/specs/zeus.json' && JSON.parse(fs.readFileSync(path.join(SPD, 'zeus.json'), 'utf8')).start_way === spec.start_way, 'serveur : dossier rétabli, fiche écrite');
+        ouvert(0o777); const w2 = await post('fiche-ecrire', { token: a2.j.token });
+        ok(w2.code === 200 && w2.j.written === 'lieux/parc/asterix/zeus.fiche.json' && JSON.parse(fs.readFileSync(path.join(D, 'zeus.fiche.json'), 'utf8')).start_way === spec.start_way, 'serveur : dossier rétabli, fiche écrite dans lieux/parc/asterix/zeus.fiche.json');
+        const jv2 = await (await fetch(BASE + '/api/jeu')).json(); ok(!jv2.avertissements.some(w => w.dossier === 'lieux/parc/asterix') && jv2.lieux[0].els[0].spec && jv2.lieux[0].els[0].specs[0] === 'lieux/parc/asterix/zeus.fiche.json', 'serveur : avertissement levé, fiche reconnue par l\'écran « Jeu »');
+        fs.mkdirSync(path.join(R, 'tools', 'specs'), { recursive: true }); fs.writeFileSync(path.join(R, 'tools', 'specs', 'zeus.json'), JSON.stringify(Object.assign({}, spec, { start_way: 1 })));
+        const jv3 = await (await fetch(BASE + '/api/jeu')).json(); ok(jv3.lieux[0].els[0].specs.length === 2 && (await post('fiche-apercu', { spec, elements: E })).code === 200, 'serveur : l\'ancienne fiche tools/specs/<el>.json est encore reconnue (la nouvelle prime)');
         ok(si.exitCode === null && !/Error: EEXIST/.test(log), 'serveur : processus jamais arrêté');
-      } finally { await arreter(si); fs.rmSync(R, { recursive: true, force: true }); }
+      } finally { await arreter(si); ouvert(0o777); fs.rmSync(R, { recursive: true, force: true }); }
       console.log('serveur (écriture impossible) :\n  ' + out.join('\n  '));
     }
     // ── écran « Jeu » (docs/ref/editeur-general.md) : dépôt de jeu SIMULÉ dans un dossier temporaire (copie de jeu.html, lieux/index.js et d'une attraction de JEU) et FAUX serveurs OSM
@@ -924,7 +931,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           'jeu : relation hors zone téléchargée, identifiant proposé d\'après son nom OSM, origine au centre du circuit (' + v1.spec.origin.join(', ') + ')');
         ok(await ed(pj, `document.getElementById('fWrite').disabled`), 'jeu : enregistrement bloqué tant que le profil n\'est pas confirmé');
         await pj.check('#fConf'); await pj.click('#fWrite'); await pj.waitForFunction(() => window.ED.ficheWritten, null, { timeout: 20000 });
-        const SP = path.join(TMP, 'tools', 'specs', nw + '.json');
+        const SP = path.join(LA, nw + '.fiche.json');
         ok(fs.existsSync(SP) && JSON.parse(fs.readFileSync(SP, 'utf8')).site_rel === 9001 && fs.existsSync(path.join(LA, nw + '.data.js')) && !fs.existsSync(path.join(LA, nw + '.js')), 'jeu : fiche (avec sa relation r9001) et données ' + nw + '.data.js écrites');
         await pj.click('#fClose'); await pj.waitForSelector(row(nw)); ok(/en préparation/.test(await pj.textContent(row(nw))) && !(await pj.$(row(nw) + ' [data-act="add"]')) && regF().length === 1, 'jeu : nouvelle attraction « en préparation » (sans <el>.js), pas au registre');
         // configuration <el>.js écrite (à la main aujourd'hui) : ajoutée au jeu sous le name OSM de sa relation ; nom relu dans OSM
@@ -947,7 +954,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await pj.click('[data-new="parc/parc-d-essai"]'); await pj.fill('#fNew', 'huit'); await pj.fill('#fId', '9001'); await pj.click('#fGet');
         await pj.waitForFunction(() => window.ED.ficheView && /parc-d-essai\/huit/.test(window.ED.ficheView.view.file || ''), null, { timeout: 60000 });
         await pj.check('#fConf'); await ed(pj, 'ED.ficheWritten=null'); await pj.click('#fWrite'); await pj.waitForFunction(() => window.ED.ficheWritten, null, { timeout: 20000 });
-        ok(fs.existsSync(path.join(TMP, 'lieux', 'parc', 'parc-d-essai', 'huit.data.js')) && fs.existsSync(path.join(TMP, 'tools', 'specs', 'huit.json')), 'jeu : attraction importée dans le nouveau parc (huit.data.js, fiche)');
+        ok(fs.existsSync(path.join(TMP, 'lieux', 'parc', 'parc-d-essai', 'huit.data.js')) && fs.existsSync(path.join(TMP, 'lieux', 'parc', 'parc-d-essai', 'huit.fiche.json')), 'jeu : attraction importée dans le nouveau parc (huit.data.js, fiche)');
         await pj.click('#fClose');
         ok(!LOGF.some(u => /bbox=/.test(u) && !/^\/api\/0\.6\/map\.json\?bbox=20\./.test(u)), 'jeu : zones téléchargées = celles de la relation (aucune carte affichée)');
         await pj.close();
