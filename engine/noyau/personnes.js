@@ -165,7 +165,11 @@ const QMOUTH_MAX=QS.mouthMax!=null?QS.mouthMax:.2; // part maximale de la profon
 // (1,2 m par défaut, ESTIMÉ) ou à moins de 1,5 m de l'entrée calculée, et hors bâtiment (QE_CLAMP). Les accès (SITE.approach) sont prolongés jusqu'au bout ; gateAtMouth
 // s'applique ensuite comme avant. Les barrières posées à la main (GAME.barriers) ne bougent pas. queueEntry() : valeurs pour l'éditeur.
 const QE_MAX=30; // longueur maximale (m), même borne que editor/schema.js
-const QENTRY=(()=>{const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,C=(QS.link||[]).concat([ENTRY0]),p0=QS.parts[0]&&QS.parts[0].pts||[];
+// état du calcul automatique (après queueMouth) : point de départ de chaque calcul de l'entrée réglée, au chargement et à chaud (reQueueEntry, éditeur)
+const QE_AUTO={link:(QS.link||[]).slice(),lead:(QS.lead||[]).slice(),app:SITE.approach.map(A=>A.pts.slice()),mouthAt:QS.mouthAt,mouthCut:QS.mouthCut};
+function qeCalc(){QS.link=QE_AUTO.link.slice();QS.lead=QE_AUTO.lead.slice();SITE.approach.forEach((A,i)=>A.pts=QE_AUTO.app[i].slice());
+  if(QE_AUTO.mouthAt)QS.mouthAt=QE_AUTO.mouthAt;else delete QS.mouthAt;if(QE_AUTO.mouthCut)QS.mouthCut=QE_AUTO.mouthCut;else delete QS.mouthCut;
+  const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,C=(QS.link||[]).concat([ENTRY0]),p0=QS.parts[0]&&QS.parts[0].pts||[];
   let len=0;for(let i=1;i<C.length;i++)len+=Math.hypot(C[i][0]-C[i-1][0],C[i][1]-C[i-1][1]);
   let ang;if(len>.05)ang=Math.atan2(C[0][1]-ENTRY0[1],C[0][0]-ENTRY0[0]);else{const q=p0.find(q=>Math.hypot(q[0]-ENTRY0[0],q[1]-ENTRY0[1])>.5)||p0[1]||[ENTRY0[0]-1,ENTRY0[1]];ang=Math.atan2(ENTRY0[1]-q[1],ENTRY0[0]-q[0]);}
   const calc={len:r2(len),ang:r1(ang*180/Math.PI)},o=GM.queueEntry,base={o:ENTRY0.slice(),calc,max:QE_MAX};
@@ -184,7 +188,10 @@ const QENTRY=(()=>{const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,C
   const conOk=M=>apps(M).every(P=>{const a=P[P.length-2],b=P[P.length-1];if(!a)return true;const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.25);for(let i=1;i<n;i++)if(!walk([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]))return false;return true;});
   while(d>.05&&!conOk(at(d)))d=Math.max(0,d-.2);
   const M=at(d);QS.link=d>.05?[M]:[];QS.lead=[];QS.mouthAt=M;apps(M).forEach((P,i)=>SITE.approach[i].pts=P); // accès jusqu'au bout de l'entrée
-  return Object.assign(base,{game:true,len:r2(d),ang:r1(+o.ang),want:r2(want),end:M.slice(),clamped:d<want-.05});})();
+  return Object.assign(base,{game:true,len:r2(d),ang:r1(+o.ang),want:r2(want),end:M.slice(),clamped:d<want-.05});}
+let QENTRY=qeCalc();
+// GAME.queueEntry à chaud (éditeur, engine/noyau/applique.js) : entrée recalculée, accès prolongés ; faux avec SITE.queue.gateAtMouth (la barrière d'entrée suit la bouche : la file elle-même change, rechargement)
+function reQueueEntry(){if(QS.gateAtMouth)return false;QENTRY=qeCalc();return true;}
 const queueEntry=()=>Object.assign({},QENTRY,{o:QENTRY.o.slice(),end:QENTRY.end.slice(),calc:Object.assign({},QENTRY.calc)});
 // Barrière d'entrée au bout du prolongement (SITE.queue.gateAtMouth, propriétaire, issue #9, Zeus : barrière devant la statue) : AJUSTEMENT du jeu, pas OSM.
 // Le raccord dans la zone piétonne devient le début de la file : la barrière d'entrée (nœud OSM ou QS.gate) est déplacée à la bouche du couloir (QS.mouthAt).
