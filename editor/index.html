@@ -36,10 +36,10 @@ input{width:76px;background:#141d33}
 .warn{color:var(--warn)}.err{color:#ff8a8d}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
-#modal.on,#modalOsm.on,#modalImp.on,#modalFiche.on,#modalErr.on{display:flex}
-#modalOsm,#modalImp,#modalFiche,#modalErr{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
-#modalOsm .box,#modalImp .box,#modalFiche .box,#modalErr .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;padding:12px}
-#iCats label,#fRels label{display:block;font-size:12px;padding:2px 0}#fQ .fld{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:12px}#iList details,#fList details{font-size:12px;border-bottom:1px solid var(--line);padding:2px 0}#iList details>div,#fList details>div{max-height:180px;overflow:auto;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace}#iList .a,#fList .a{color:#9ff0bf}#iList .r,#fList .r{color:#ffb3b5}#iList .c,#fList .c{color:var(--dim)}
+#modal.on,#modalOsm.on,#modalImp.on,#modalErr.on{display:flex}
+#modalOsm,#modalImp,#modalErr{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
+#modalOsm .box,#modalImp .box,#modalErr .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;padding:12px}
+#iCats label{display:block;font-size:12px;padding:2px 0}#iList details{font-size:12px;border-bottom:1px solid var(--line);padding:2px 0}#iList details>div{max-height:180px;overflow:auto;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace}#iList .a{color:#9ff0bf}#iList .r{color:#ffb3b5}#iList .c{color:var(--dim)}
 #jeuScr{flex:1;overflow:auto;padding:12px}#jeuScr[hidden]{display:none}#jeuBox{max-width:860px;margin:0 auto}#jeuBox h3{margin:10px 0 4px;font-size:12px}
 .el{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:5px 6px;border-bottom:1px solid var(--line)}.el .k{flex:1;min-width:180px}.el input[type=text]{width:220px}.el.hors{opacity:.8}
 body.jeu header .att{display:none}body.jeu main{display:none}
@@ -64,13 +64,28 @@ body.jeu header .att{display:none}body.jeu main{display:none}
 #selBox>div:first-child>b:first-child{display:none}
 #mSel button[aria-pressed=true]{border-color:var(--gold);background:#4a4a2a}
 .cols div{background:#0b1120;border-radius:6px;padding:6px;font-size:12px}
+/* écran « Jeu » (editor/jeu.js) : cartes d'attraction, assistant en étapes, alertes OSM ; couleurs sourdes */
+.jhead h2{color:var(--gold);margin:0 0 4px}#jeuBox a{color:#a9bde6}.lieu .fld{max-width:440px}details.det{font-size:11.5px;color:var(--dim);margin:3px 0}details.det summary{cursor:pointer;color:var(--dim)}
+.cartes{display:flex;flex-direction:column;gap:6px}.carte{display:grid;grid-template-columns:120px 1fr;gap:4px 10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#1b2640}
+.carte .vign{width:120px;height:80px;border-radius:5px;object-fit:cover;background:#1b2742}.carte .ci{min-width:0}.carte .ci>b{font-size:14px}.carte .alertes{grid-column:1/3}
+.carte.c-todo{border-color:#6b5a3a}.carte.c-hors{opacity:.85;border-style:dashed}
+.etat{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;margin-left:6px;background:#26324f;color:var(--dim)}.e-jeu{color:#a8cfb6;background:#22382e}.e-todo{color:#e0c48f;background:#3a3222}
+.al{font-size:12px;color:var(--dim);margin-top:3px}button.lien{background:none;border:0;color:#a9bde6;text-decoration:underline;padding:0 2px}.ordre{margin-left:auto;display:flex;gap:4px}.ordre button{font-size:11.5px;padding:2px 6px}
+.assist{border:1px solid #47598a;border-radius:8px;padding:10px;margin:8px 0;background:#1a2440}.ahd{display:flex;align-items:center;gap:8px}.ahd h3{flex:1;margin:0;font-size:14px;color:var(--gold)}
+ol.etapes{display:flex;gap:6px;list-style:none;padding:0;margin:8px 0}ol.etapes li{flex:1;padding:5px 8px;border-radius:6px;background:#202d4b;color:var(--dim);font-size:12.5px}ol.etapes li.cur{background:#34466f;color:var(--txt);outline:1px solid #8fa4c4}ol.etapes li.fait{color:#a8cfb6}
+.aide{font-size:12.5px;margin:4px 0 8px}.assist input[type=text]{width:auto}button.choix{display:block;width:100%;text-align:left;margin:3px 0}
+.apercu{display:flex;gap:8px;flex-wrap:wrap}.apercu figure{margin:0}.apercu canvas{border-radius:6px;display:block}.apercu figcaption{font-size:11.5px;color:var(--dim)}
+ul.reconnu{margin:6px 0;padding-left:18px;font-size:12.5px}ul.reconnu li.ok{color:#a8cfb6}
+.types{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}button.type{display:flex;flex-direction:column;align-items:center;gap:2px;width:104px;padding:6px 4px;background:#202d4b}button.type.sel{outline:2px solid var(--gold);background:#2d3454}button.type span{font-size:12px}
+.alertes h4,.assist h4{margin:8px 0 4px;font-size:12.5px}.alerte{border-left:3px solid #6b7a99;padding:4px 8px;margin:4px 0;font-size:12.5px;background:#1d2945}.alerte.g-bloq{border-color:#b0585b}.alerte.g-corr{border-color:#b8934f}.alerte.ign{opacity:.6}
+.alerte .grav{font-size:11px;padding:0 5px;border-radius:4px;border:1px solid currentColor;color:var(--dim)}.g-bloq .grav{color:#d99a9c}.g-corr .grav{color:#d6b27a}.alerte .row{margin-top:3px}.alerte .row button{font-size:11.5px;padding:2px 7px}
 </style>
 </head>
 <body>
 <div id="app">
 <header>
   <h1>Éditeur OSMrides</h1>
-  <button id="bJeu" title="Écran « Jeu » : attractions du jeu (modifier, réimporter depuis OSM, retirer, nouvelle attraction) et réglages généraux">Jeu</button>
+  <button id="bJeu" title="Écran « Jeu » : vos attractions, en ajouter une depuis OSM, horaires du lieu">Jeu</button>
   <b id="elNom" class="att"></b>
   <span id="file" class="note att"></span>
   <span class="sp"></span>
@@ -114,27 +129,11 @@ body.jeu header .att{display:none}body.jeu main{display:none}
   <div class="row" style="justify-content:flex-end"><button id="oLogin" hidden>Se connecter à OSM</button><button id="oClose">Fermer</button><button id="oSend" class="go" disabled>Envoyer</button></div>
 </div></div>
 <div id="modalImp"><div class="box">
-  <h2 style="margin:0 0 6px;color:var(--gold);font-size:14px">Réimporter depuis OpenStreetMap — <span id="iSite"></span></h2>
+  <h2 style="margin:0 0 6px;color:var(--gold);font-size:14px">Mettre à jour depuis OSM — <span id="iSite"></span></h2>
   <div id="iMsg" class="note"></div>
   <div id="iCats"></div>
   <div id="iList"></div>
   <div class="row" style="justify-content:flex-end"><button id="iClose">Fermer</button><button id="iGet">Télécharger depuis OSM</button><button id="iWrite" class="go" disabled>Écrire</button></div>
-</div></div>
-<div id="modalFiche"><div class="box">
-  <h2 style="margin:0 0 6px;color:var(--gold);font-size:14px">Nouvelle attraction depuis la relation OSM type=site — <span id="fSite"></span></h2>
-  <div id="fMsg" class="note"></div>
-  <div class="row"><label class="note">Identifiant de l'attraction (nom des fichiers : a-z, 0-9, -) <input id="fNew" type="text" size="18" maxlength="40" autocomplete="off" spellcheck="false"></label></div>
-  <div class="row"><label class="note">Chercher : nom, adresse openstreetmap.org (objet ou <code>#map=…</code>) <input id="fNear" type="text" size="30" autocomplete="off"></label><button id="fFind">Chercher</button><label class="note">ou relation (identifiant ou adresse) <input id="fId" type="text" size="14" autocomplete="off"></label></div>
-  <div id="fRels"></div>
-  <div id="fQ" hidden>
-    <b>Questions</b>
-    <div class="fld"><span>Origine du plan</span><select id="fOrig"></select></div>
-    <div class="fld"><span>Profil en hauteur</span><select id="fProf"></select></div>
-    <div id="fQs"></div>
-    <label class="note"><input type="checkbox" id="fConf"> Je confirme le profil et les réponses choisis (sans « ele » sur les nœuds de voie, le profil proposé est plat)</label>
-  </div>
-  <div id="fList"></div>
-  <div class="row" style="justify-content:flex-end"><button id="fClose">Fermer</button><button id="fGet" disabled>Télécharger et déduire</button><button id="fWrite" class="go" disabled>Enregistrer la fiche et les données</button></div>
 </div></div>
 <div id="mSel" role="dialog" aria-modal="false" aria-labelledby="mSelT" hidden><div class="box">
   <div class="hd"><h2 id="mSelT" title="Glisser pour déplacer la fenêtre ; double-clic : la recentrer">Sélection</h2><button id="mSelX">Fermer</button></div>
@@ -143,6 +142,7 @@ body.jeu header .att{display:none}body.jeu main{display:none}
 <script src="schema.js"></script>
 <script src="import-osm.js"></script>
 <script src="editor.js"></script>
+<script src="creation.js"></script>
 <script src="jeu.js"></script>
 </body>
 </html>
