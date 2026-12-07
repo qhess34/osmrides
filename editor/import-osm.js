@@ -1,6 +1,6 @@
 'use strict';
 /* Import OSM d'un élément (osmrides#54, #57 point 7 ; docs/ref/import-osm.md) : portage en JavaScript, sans dépendance, de tools/make_site.py des jeux.
-   Même entrée (extrait OSM : JSON de l'API 0.6 ou XML .osm ; fiche d'import tools/specs/<el>.json du dépôt de jeu), même sortie octet pour octet
+   Même entrée (extrait OSM : JSON de l'API 0.6 ou XML .osm ; fiche d'import <el>.fiche.json du dépôt de jeu), même sortie octet pour octet
    (lieux/<type>/<lieu>/<el>.data.js, `const OSM={…}`), plus les tags transportés `f.t` et `OSM.levels` (docs/ref/decor.md, voie.md).
    Réimport sélectif par catégorie (merge) : ce qui n'est pas choisi reste tel quel dans le fichier, au caractère près.
    Partagé par le serveur de l'éditeur (Node, require), les tests (Node) et l'interface (navigateur, window.ImportOSM : plan de téléchargement).

@@ -60,6 +60,7 @@ const CW=SITE.car.w||1.24,INL=!!SITE.car.inline;
    un rail mobile (rail A / rail B, aiguillage) n'ont jamais de passerelle de zone, quel que soit le choix : la leur se règle par rail (SITE.yard.catwalks, plus bas).
    Zone de freinage AU SOL (hors gare) : passerelle au niveau de la voie, sans tour, sur le plus long tronçon libre (ni quai, ni gare,
    ni file, ni autre voie), 3 m au moins (issue #7, complément) ; SITE.catwalks.ground:false pour s'en passer.
+   Voie en bois (WOODY, kind 'wood') : jamais de passerelle de service, ni de zone ni de rail mobile, quel que soit SITE.catwalks (la travée de 3 m, WOOD_DECK, en fait déjà office ; propriétaire 07/12).
    SITE.catwalks=false : aucune passerelle (Zeus). Largeur W = 0,8 m, écart à la voie, paliers, tours : ESTIMÉS (aucun relevé). Ouvrages OSM (passerelle, escalier)
    déjà le long d'une zone : utilisés à la place (la zone n'est pas doublée). Itinéraire : décor seulement (pas encore suivi par les techniciens ni par une évacuation de train). */
 const CATW=(function(){
@@ -83,7 +84,7 @@ const CATW=(function(){
      aucune passerelle au sol dans l'espace balayé (fosse et dalle du pont droit, couloir de coulissement de l'aiguillage). La zone garde le plus long tronçon fixe. */
   const DA=SW_A-.6,DB=SW_B+.6,onDev=s=>(((s-DA)%L)+L)%L<=DB-DA; // espace balayé : SWP / inSweep (plus haut, partagés avec les poteaux)
   const at=(f,sd,d)=>[f.x+f.nx*sd*d,f.z+f.nz*sd*d],md=s=>FL?0:half(s)+W/2,ed=s=>FL?FW/2:half(s)+W; // axe et bord extérieur du plancher / de la passerelle
-  const zones=C===false?[]:[{id:'Lift',a:S_LIFT0,b:S_LIFT1,lift:1}].concat(BLK.map((b,i)=>({id:'B'+(i+1),a:Math.min(BZ0[i],b-TLEN),b:b+.5})),
+  const zones=C===false||WOODY?[]:[{id:'Lift',a:S_LIFT0,b:S_LIFT1,lift:1}].concat(BLK.map((b,i)=>({id:'B'+(i+1),a:Math.min(BZ0[i],b-TLEN),b:b+.5})),
     TAG.brk!=null?[{id:ZF,a:S_BRK,b:S_HOLD+.5}]:[],PSB?[{id:ZP,a:Math.min(PSB_A,S_PSB-TLEN),b:S_PSB+.5}]:[]);
   const lift=zones[0];
   const norm=v=>v===1||v==='right'?1:v===-1||v==='left'?-1:v==='both'||v==='none'?v:null; // choix explicite (éditeur) : droite / gauche / les deux / aucune ; sinon automatique
@@ -134,7 +135,7 @@ const CATW=(function(){
      (plancher pleine largeur sous la voie d'un coaster inversé), mais construite au repos du rail et DÉCALÉE à chaque image comme lui (railShift(id), engine/voies/appareil.js : chariot devC(), rail du circuit
      escamotable raC()) ; même ordre de profondeur et même ombre que le tronçon du rail. Décor seulement : ni techniciens ni visiteurs. */
   const yard=[],YC=YD&&YD.catwalks&&typeof YD.catwalks==='object'?YD.catwalks:{},railOK=id=>LANES.length&&(TRAV?id==='circuit'||(id==='garage'&&!SG):(id==='circuit'||id==='garage')&&YD.device==='switch'&&!LBK&&!ROT); // mêmes rails que railsEd()
-  for(const id of ['circuit','garage']){const v=YC[id];if(!(v==='left'||v==='right'||v==='both')||!railOK(id))continue;
+  for(const id of ['circuit','garage']){const v=YC[id];if(WOODY||!(v==='left'||v==='right'||v==='both')||!railOK(id))continue;
     const sds=FL||v==='both'?(FL?[1]:[1,-1]):[v==='right'?1:-1];
     let F=[],ref=null;
     if(id==='circuit'){const iA=Math.round(SW_A/DS),iB=Math.round(SW_B/DS);for(let i=iA;i<=iB;i++){const f=fr(i);f.k=i;F.push(f);}}

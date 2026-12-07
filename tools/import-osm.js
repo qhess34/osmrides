@@ -4,7 +4,7 @@
 //   node tools/import-osm.js <extrait.osm|.json>[,<autre>…] <fiche.json> <sortie.data.js> [--actuel=<fichier.data.js>] [--cats=circuit,batiments,…] [--sans-nouveaux] [--log]
 //   node tools/import-osm.js <extrait.osm|.json>[,<autre>…] <sortie.data.js> --site[=<id relation>] [--reponses=<fiche partielle.json>] [--ecrire-fiche=<fiche.json>] [...mêmes options]
 // --site : fiche déduite de la relation type=site de l'extrait (extrait de /relation/<id>/full.json + zone) ; --reponses : clés confirmées par l'utilisateur (profile, tags, keep…), prioritaires ;
-// --ecrire-fiche : écrit la fiche finale (déduite + réponses), à garder dans tools/specs/.
+// --ecrire-fiche : écrit la fiche finale (déduite + réponses), à garder dans lieux/<type>/<lieu>/<el>.fiche.json (ancien emplacement : tools/specs/<el>.json, encore lu par l'éditeur).
 // --actuel : fichier actuel (réimport sélectif : ce qui n'est pas choisi en est repris tel quel ; aperçu des écarts) ; --cats : catégories (défaut : toutes) ;
 // --sans-nouveaux : sans f.t ni OSM.levels (comparaison avec un fichier de tools/make_site.py) ; --log : journal du calcul.
 const fs = require('fs'), I = require('../editor/import-osm.js');
