@@ -12,7 +12,8 @@ const SP=.42,QS=SITE.queue;
 const QPW=.34,QD=.4;var QHW_OK=0;
 // BARRIÈRES DE FILE (propriétaire, issue #37, décision du 20/11, toutes les attractions ; remplace les barrières déduites des issues #12 / #17 / #34) :
 //  - AUCUNE barrière automatique : chacune est posée à la main dans l'éditeur (GAME.barriers, clé 'b<n>' : {x, z, ang, len, open?, sw?}) : poteau-pivot (x, z), vantail
-//    fermé de len m dans la direction ang (degrés, atan2(dz, dx)), ouvert rabattu à 90° (sw = 1 ou -1 : sens de rotation) ; open = état au début de la partie (absent : fermée) ;
+//    fermé de len m dans la direction ang (degrés, atan2(dz, dx)), ouvert rabattu à 90° (sw = 1 ou -1 : sens de rotation) ou, avec oa (degrés, propriétaire 08/12 : poignée de rotation
+//    de l'éditeur), dans la direction oa (le vantail tourne par le plus court arc de ang à oa) ; open = état au début de la partie (absent : fermée) ;
 //  - chaque barrière s'ouvre et se ferme SEULE au clic sur la carte (toggleBar) : plus de barrières liées, plus de bascule de fourche ;
 //  - une barrière fermée BLOQUE tous ceux qui essaient de la franchir : visiteur de la file arrêté 0,3 m avant le point où son allée croise le vantail (e.bx, reBars),
 //    arrivant (qWalk) et visiteur évacué (marcheur 'evac', propriétaire 20/11 : le joueur doit l'ouvrir lui-même) arrêtés devant le vantail ; les abandons passent ;
@@ -206,14 +207,14 @@ QS.parts.forEach((p,si)=>{
 const BARS=[],okNum=v=>typeof v==='number'&&isFinite(v);
 function barSpecs(B){B=B||{};const out=[],used=new Set(Object.keys(B).filter(k=>/^b\d+$/.test(k)));let n=0;const nk=()=>{do n++;while(used.has('b'+n));used.add('b'+n);return 'b'+n;};
   for(const key of Object.keys(B).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))){const o=B[key];if(!o||typeof o!=='object'||!okNum(o.x)||!okNum(o.z))continue;
-    if(/^b\d+$/.test(key)){if(okNum(o.ang)&&okNum(o.len)&&o.len>0)out.push({key,x:o.x,z:o.z,ang:o.ang,len:o.len,open:o.open===true,sw:o.sw===-1?-1:1});continue;}
+    if(/^b\d+$/.test(key)){if(okNum(o.ang)&&okNum(o.len)&&o.len>0)out.push(Object.assign({key,x:o.x,z:o.z,ang:o.ang,len:o.len,open:o.open===true,sw:o.sw===-1?-1:1},okNum(o.oa)?{oa:o.oa}:{}));continue;}
     if(o.off===true||!o.a||!o.b||![o.a.ang,o.a.len,o.b.ang].every(okNum))continue; // ancienne surcharge, suppression ou ajout : barrière indépendante à la même position
     const d=((o.b.ang-o.a.ang)%360+540)%360-180;out.push({key:nk(),from:key,x:o.x,z:o.z,ang:o.a.ang,len:o.a.len,open:key==='entry'||/:loop\d/.test(key),sw:d<0?-1:1});}
   return out;}
 // u (0..1) sur p→q du croisement avec r→s, sinon null
 const segX=(p,q,r,s)=>{const dx=q[0]-p[0],dz=q[1]-p[1],ex=s[0]-r[0],ez=s[1]-r[1],den=dx*ez-dz*ex;if(Math.abs(den)<1e-9)return null;const u=((r[0]-p[0])*ez-(r[1]-p[1])*ex)/den,v=((r[0]-p[0])*dz-(r[1]-p[1])*dx)/den;return u>=0&&u<=1&&v>=0&&v<=1?u:null;};
 function reBars(){const old=new Map(BARS.map(b=>[b.key,b]));BARS.length=0;for(const e of SEGS)e.bx=[];
-  for(const s of barSpecs(GM.barriers)){const t=s.ang*Math.PI/180,u=t+s.sw*Math.PI/2,c=Math.cos(t),n=Math.sin(t),o=old.get(s.key);
+  for(const s of barSpecs(GM.barriers)){const t=s.ang*Math.PI/180,u=s.oa!=null?s.oa*Math.PI/180:t+s.sw*Math.PI/2,c=Math.cos(t),n=Math.sin(t),o=old.get(s.key);
     const b=Object.assign(s,{open0:s.open,h:[s.x,s.z],a:[s.x+c*s.len,s.z+n*s.len],b:[s.x+Math.cos(u)*s.len,s.z+Math.sin(u)*s.len],w:s.len,H:[s.x-c*.1,s.z-n*.1],A:[s.x+c*(s.len+.1),s.z+n*(s.len+.1)],H2:[s.x+c*Math.min(.3,s.len*.2),s.z+n*Math.min(.3,s.len*.2)]});
     if(o&&o.open0===s.open){b.open=o.open;b.t=o.t;}else b.t=b.open?0:1; // état de jeu gardé tant que l'état initial ne change pas (éditeur)
     BARS.push(b);for(const e of SEGS)for(let i=1;i<e.P.length;i++){const k=segX(e.P[i-1],e.P[i],b.H,b.A);if(k!=null)e.bx.push({b,d:e.C[i-1]+k*(e.C[i]-e.C[i-1])});}}

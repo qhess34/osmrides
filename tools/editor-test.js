@@ -19,7 +19,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
-const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails, rechargement, modales, hauteurs : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -245,23 +245,23 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       const ra = await ed(page, `ED.rooms()[0]`);
       ok(Math.abs(ra.angle - rw.angle) > 20, `salle tournée (${rw.angle}° -> ${ra.angle}°)`);
       // ── profondeur des travées d'attente (GAME.board, issue #27) : calcul affiché, poignée glissée, valeur saisie, bornes, retour au calcul, réglée de nouveau (écrite) ──
-      const D0 = await ed(page, `ED.depth()`), dTxt = async () => +(await page.inputValue('#depth'));
-      ok(!D0.game && D0.depth === D0.calc && await page.isDisabled('#bDepthAuto') && Math.abs(await dTxt() - D0.calc) < .01, `travées : calcul affiché (${D0.calc} m, ${D0.rows} rang(s))`);
+      const D0 = await ed(page, `ED.depth()`);
+      ok(!D0.game && D0.depth === D0.calc && !(await page.$('#side #depth')), `travées : calcul, plus de champ chiffré dans le panneau (08/12) (${D0.calc} m, ${D0.rows} rang(s))`);
       const dH = d => [D0.u.o[0] + D0.u.r[0] * d, D0.u.o[1] + D0.u.r[1] * d];
       const DL = Math.min(1.5, Math.max(.25, D0.max - D0.depth)); // quai court (Goudurix, 3,9 m) : la borne haute dépend du quai (osmrides#53)
       await ed(page, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${dH(D0.depth)[0]};cam.z=${dH(D0.depth)[1]};cam.s=22;0')`); await sleep(100);
       await drag(page, await ed(page, `ED.toScr(${dH(D0.depth).join(',')})`), await ed(page, `ED.toScr(${dH(D0.depth + DL).join(',')})`));
       let D1 = await ed(page, `ED.depth()`);
       ok(D1.game && Math.abs(D1.depth - Math.min(D0.max, D0.depth + DL)) < .15 && (await ed(page, `ED.draft().board.depth`)) === D1.depth && D1.rows >= D0.rows && await ed(page, `ED.sel().t==='depth'`), `travées : poignée glissée (${D0.depth} -> ${D1.depth} m, ${D1.rows} rangs)`);
-      const setD = async v => { await page.fill('#depth', String(v)); await page.$eval('#depth', e => e.dispatchEvent(new Event('change'))); await sleep(80); return ed(page, `ED.depth()`); };
+      const setD = async v => { await ed(page, `ED.depthPose(${v})`); await sleep(80); return ed(page, `ED.depth()`); }; // poignée posée à v (comme la glisser)
       D1 = await setD(20); ok(D1.depth === D1.max && (await ed(page, `ED.draft().board.depth`)) === D1.max, `travées : borne haute (${D1.depth} m)`);
       D1 = await setD(.1); ok(D1.depth === D1.min && D1.rows === 1, `travées : borne basse, un rang (${D1.depth} m)`);
-      await page.click('#bDepthAuto'); await sleep(80); D1 = await ed(page, `ED.depth()`);
+      await ed(page, `ED.openSel()`); await page.click('#mSel #bDepthAutoM'); await sleep(80); await page.keyboard.press('Escape'); await sleep(60); D1 = await ed(page, `ED.depth()`);
       ok(!(await ed(page, `'board' in ED.draft()`)) && D1.depth === D0.calc && !D1.game, 'travées : retour au calcul auto (clé retirée de GAME)');
       const DT = Math.round(Math.min(D0.max, D0.calc + 1.9) * 100) / 100; D1 = await setD(DT);
       ok(D1.depth === DT && D1.rows === Math.floor((DT - D1.min) / .6 + 1e-6) + 1 && await ed(page, `ED.E('GDEPTH===${DT}&&BWALK>=PGATE+GDEPTH+.5-.31')`), `travées : profondeur saisie ${DT} m, ${D1.rows} rangs (écrite)`);
       // ── zone d'attente du quai (GAME.boardAreas) ──
-      await page.click('#bSelArea'); await sleep(150);
+      await page.click('#bLookQuai'); await sleep(150); await page.click('#mSel #bQArea'); await sleep(150); await page.keyboard.press('Escape'); await sleep(60); // fenêtre du quai, puis zone d'attente
       const A0 = await ed(page, `ED.area()`);
       ok(A0.length >= 3 && !(await ed(page, `ED.areaEd()`)) && await ed(page, `ED.sel().t==='area'`), `zone d'attente calculée affichée (${A0.length} sommets)`);
       const back = await ed(page, `(()=>{const P=ED.area();let i=0,m=-1e9;P.forEach((q,j)=>{const l=ED.E('latA('+q[0]+','+q[1]+')');if(l>m){m=l;i=j;}});const b=ED.E('BAYS[0]');return {i,rx:b.rx,rz:b.rz};})()`);
@@ -310,22 +310,24 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       // ── entrée de la file (GAME.queueEntry, issue #39) : calcul affiché, poignée glissée (rechargement du cadre), champs, bornes, retour au calcul, réglée de nouveau (écrite) ──
       { const rdy = async () => { await sleep(400); await page.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(300); };
         const Q0 = await ed(page, `ED.qe()`);
-        ok(!Q0.game && Q0.len === Q0.calc.len && await page.isDisabled('#bQeAuto') && Math.abs(+(await page.inputValue('#qeLen')) - Q0.calc.len) < .06, `entrée : calcul affiché (${Q0.calc.len} m à ${Q0.calc.ang}°)`);
+        ok(!Q0.game && Q0.len === Q0.calc.len && await page.isDisabled('#bQeAuto') && !(await page.$('#qeLen, #qeAng')), `entrée : calcul, aucune valeur à saisir dans le panneau (propriétaire 08/12) (${Q0.calc.len} m à ${Q0.calc.ang}°)`);
         await ed(page, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${Q0.end[0]};cam.z=${Q0.end[1]};cam.s=18;0')`); await sleep(100);
         const t = (Q0.calc.ang + 25) * Math.PI / 180, L = Math.max(1.5, Q0.calc.len * .8), tg = [Q0.o[0] + Math.cos(t) * L, Q0.o[1] + Math.sin(t) * L];
         await drag(page, await ed(page, `ED.toScr(${Q0.end.join(',')})`), await ed(page, `ED.toScr(${tg.join(',')})`)); await rdy();
         let Q1 = await ed(page, `ED.qe()`), dq = await ed(page, `ED.draft().queueEntry`);
         ok(Q1.game && dq && Math.abs(dq.len - L) < .2 && Math.abs(((dq.ang - Q0.calc.ang - 25) % 360 + 540) % 360 - 180) < 2 && await ed(page, `ED.sel()&&ED.sel().t==='qe'`), `entrée : poignée glissée (${dq && dq.len} m à ${dq && dq.ang}°, retenu ${Q1.len} m)`);
         ok(await ed(page, `ED.E('(QS.link.length?QS.link[0]:ENTRY0).every((v,i)=>Math.abs(v-queueEntry().end[i])<.01)&&SITE.approach.every(a=>{const q=a.pts[a.pts.length-1],e=queueEntry().end;return Math.hypot(q[0]-e[0],q[1]-e[1])<.01;})')`), 'entrée : appliquée par le moteur (raccord et accès jusqu\'au bout)');
-        await page.fill('#qeLen', '40'); await page.$eval('#qeLen', e => e.dispatchEvent(new Event('change'))); await rdy();
+        const qTo = async (len, ang) => { const Qc = await ed(page, `ED.qe()`), a = ang * Math.PI / 180, tq = [Qc.o[0] + Math.cos(a) * len, Qc.o[1] + Math.sin(a) * len]; // glisser la poignée (seule façon de régler l'entrée, 08/12)
+          await ed(page, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${(Qc.o[0] + tq[0]) / 2};cam.z=${(Qc.o[1] + tq[1]) / 2};cam.s=${len > 20 ? 9 : 18};0')`); await sleep(100);
+          await drag(page, await ed(page, `ED.toScr(${Qc.end.join(',')})`), await ed(page, `ED.toScr(${tq.join(',')})`)); await rdy(); };
+        await qTo(40, Q0.calc.ang);
         Q1 = await ed(page, `ED.qe()`); ok((await ed(page, `ED.draft().queueEntry.len`)) === 30 && Q1.len <= 30, `entrée : borne haute 30 m (retenu ${Q1.len} m${Q1.clamped ? ', ramené sur la surface praticable' : ''})`);
         ok(S.validate({ queueEntry: { len: 31, ang: 0 } }).errors.length === 1 && S.validate({ queueEntry: { len: 2, ang: 0, x: 1 } }).errors.length === 1 && !S.validate({ queueEntry: { len: 2, ang: -90 } }).errors.length, 'entrée : validation (bornes, clé inconnue)');
         await page.click('#bQeAuto'); await rdy(); Q1 = await ed(page, `ED.qe()`);
         ok(!(await ed(page, `'queueEntry' in ED.draft()`)) && !Q1.game && JSON.stringify(Q1.end) === JSON.stringify(Q0.end), 'entrée : retour au calcul auto (clé retirée de GAME)');
         const LS = Math.round((Q0.calc.len + 1) * 10) / 10, AS = Math.round(Q0.calc.ang + 10);
-        await page.fill('#qeLen', String(LS)); await page.$eval('#qeLen', e => e.dispatchEvent(new Event('change'))); await rdy();
-        await page.fill('#qeAng', String(AS)); await page.$eval('#qeAng', e => e.dispatchEvent(new Event('change'))); await rdy();
-        dq = await ed(page, `ED.draft().queueEntry`); ok(dq && dq.len === LS && dq.ang === AS && !!(await ed(page, `ED.draft().barriers.b1`)), `entrée : réglée aux champs (${LS} m à ${AS}°, écrite) ; barrières gardées`); }
+        await qTo(LS, AS);
+        dq = await ed(page, `ED.draft().queueEntry`); ok(dq && Math.abs(dq.len - LS) < .2 && Math.abs(((dq.ang - AS) % 360 + 540) % 360 - 180) < 2 && !!(await ed(page, `ED.draft().barriers.b1`)), `entrée : réglée en glissant (${dq && dq.len} m à ${dq && dq.ang}°, écrite) ; barrières gardées`); }
       // ── diff puis sauvegarde ──
       await page.click('#bDiff'); await page.waitForSelector('#diff .a', { timeout: 5000 });
       const nAdd = await page.$$eval('#diff .a', e => e.length);
@@ -427,7 +429,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         ok(!hadSite && await ed(ps, `document.querySelectorAll('#siteBox .fld.mod').length`) === 0, 'attraction : formulaire sans surcharge au départ (valeurs de SITE)');
         // brouillon non enregistré (profondeur des travées) : doit survivre au rechargement du cadre
         const dmax = await ed(ps, `ED.depth().max`), d0 = await ed(ps, `ED.depth().depth`), dnew = Math.round((d0 > 1 ? d0 - 0.2 : d0 + 0.2) * 100) / 100;
-        await ps.fill('#depth', String(dnew)); await ps.dispatchEvent('#depth', 'change'); await sleep(100);
+        await ed(ps, `ED.depthPose(${dnew})`); await sleep(100);
         // couleur du premier train
         await ps.selectOption('.trow[data-i="0"] [data-tf="col"]', '#5a3f6b'); await rdy();
         ok(await ed(ps, `ED.E('SITE.trains[0].col')`) === '#5a3f6b' && await ed(ps, `ED.E('trains[0].col')`) === '#5a3f6b', 'attraction : couleur du train 1 appliquée au jeu en cadre (SITE et train)');
@@ -449,11 +451,11 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await ps.selectOption('.trow[data-i="0"] [data-tf="col"]', '#5a3f6b'); await rdy();
         // hauteurs du circuit (GAME.profile, osmrides#53 lot 2) : origine affichée, profil de départ, point déplacé, ajouté, supprimé, segment droit, bornes, gare gardée, dropAfter, Origine
         { const PF = 'ED.prof', pj = s => ed(ps, s), L0 = await pj(`ED.E('PROF.L0')`), stMid = await pj(`ED.E('(TAG.st0+TAG.st1)/2')`), hSt0 = await pj(`ED.E('hAt((TAG.st0+TAG.st1)/2)')`);
-          ok(!(await pj(`ED.prof.on()`)) && !(await pj(`ED.E('PROF.on')`)) && await pj(`!!document.getElementById('profCv')`) && await pj(`!!document.getElementById('bProfInit')`), 'hauteurs : origine affichée (graphique), aucun profil : jeu inchangé');
+          ok(!(await pj(`ED.prof.on()`)) && !(await pj(`ED.E('PROF.on')`)) && await pj(`!!document.getElementById('bHaut')`), 'hauteurs : origine, aucun profil : jeu inchangé (« Régler les hauteurs » : bloc hauteurs)');
           ok(!(await pj(`'profile' in ED.draft()`)) && Math.abs((await pj(`ED.E('L')`)) - L0) < 1e-6, 'hauteurs : sans GAME.profile, longueur du circuit d\'origine');
-          await ps.click('#bProfInit'); await rdy();
+          await pj(`ED.prof.init()`); await rdy();
           const P1 = await pj(`ED.draft().profile`), dev = await pj(`ED.E('Math.max(...PROF.s0.map((s,i)=>Math.abs(PROF.h(s)-PROF.h0[i])))')`);
-          ok(Array.isArray(P1) && P1.length >= 2 && P1.length <= 60 && await pj(`ED.E('PROF.on')`) && dev < 1, `hauteurs : profil de départ (${P1.length} points) fidèle à l'origine (écart max ${dev.toFixed(2)} m)`);
+          ok(Array.isArray(P1) && P1.length >= 2 && P1.length <= S.PROF.n[1] && await pj(`ED.E('PROF.on')`) && dev < 1, `hauteurs : profil de départ (${P1.length} points) fidèle à l'origine (écart max ${dev.toFixed(2)} m)`);
           ok(Math.abs((await pj(`ED.E('hAt((TAG.st0+TAG.st1)/2)')`)) - hSt0) < .01, 'hauteurs : gare gardée à sa hauteur');
           // sommet abaissé de 4 m (point le plus haut hors zones figées)
           const iTop = P1.reduce((b, q, i) => q[1] > P1[b][1] ? i : b, 0), hTop = P1[iTop][1], sTop = P1[iTop][0], Lb = await pj(`ED.E('L')`), hb = await pj(`ED.E('Math.max(...Array.from({length:Math.floor(L)},(_,i)=>hAt(i)))')`);
@@ -470,7 +472,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           const iA = await pj(`ED.draft().profile.findIndex(q=>q[0]===${sAdd})`);
           ok(await pj(`ED.prof.set(${iA},${sAdd},${(await pj(`ED.draft().profile[${iA}][1]`))},true)`), 'hauteurs : segment droit'); await rdy();
           ok(await pj(`ED.draft().profile[${iA}][2]`) === 'lin' && await pj(`ED.E('PROF.on')`), 'hauteurs : segment droit écrit (lin)');
-          await ps.click('#bPDel'); await rdy();
+          await pj(`ED.prof.del(${iA})`); await rdy();
           ok(await pj(`ED.draft().profile.length`) === Pcur.length && !(await pj(`ED.draft().profile.some(q=>q[0]===${sAdd})`)), 'hauteurs : point supprimé');
           // bornes : hauteur limitée à 80 m par l'éditeur, refusée par le serveur au-delà ; pente d'alerte
           ok(await pj(`ED.prof.set(${iTop},${sTop},500)`), 'hauteurs : valeur saisie hors bornes ramenée à la borne'); await rdy();
@@ -581,12 +583,12 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           ok(await ed(pn, `ED.E('BHOLD[0]')`) === 0, 'lot 1 : Origine du temps d\'arrêt');
         }
         // passerelle de service par zone (lift et freins) : choix écrit dans GAME.site.catwalks.side, appliqué, Origine
-        if (await pn.locator('#siteBox select[data-cw="Lift"]').count()) {
-          await pn.selectOption('#siteBox select[data-cw="Lift"]', 'both'); await rdn();
+        if (await ed(pn, `!!(ED.freins.info()||{}).lift&&ED.E('SITE.kind')!=='wood'`)) { // lift : fenêtre au clic (propriétaire 08/12), plus dans la section « Attraction »
+          await ed(pn, `ED.freins.show('Lift')`); await sleep(200); await pn.click('#mSel [data-fb="cw"][data-v="both"]'); await rdn();
           const nw = await ed(pn, `ED.E("CATW.walks.filter(w=>w.id==='Lift').length")`);
           ok(await ed(pn, `ED.draft().site.catwalks.side.Lift`) === 'both' && await ed(pn, `ED.E('SITE.catwalks.side.Lift')`) === 'both' && (nw === 2 || nw === 0), `lot 1 : passerelle du lift « les deux » écrite et appliquée (${nw} passerelle(s) dessinée(s))`);
-          await pn.click('#siteBox [data-rev="catwalks.side.Lift"]'); await rdn();
-          ok(await ed(pn, `ED.draft().site === undefined || ED.draft().site.catwalks === undefined`) && await pn.locator('#siteBox select[data-cw="Lift"]').inputValue() !== 'both', 'lot 1 : Origine de la passerelle du lift');
+          await ed(pn, `ED.freins.show('Lift')`); await sleep(200); await pn.click('#mSel #bFRev'); await rdn(); await pn.keyboard.press('Escape');
+          ok(await ed(pn, `ED.draft().site === undefined || ED.draft().site.catwalks === undefined`) && !(await pn.locator('#siteBox [data-cw]').count()), 'lot 1 : Origine de la passerelle du lift (fenêtre du lift)');
         }
         // valeurs déduites : affichées, corrigeables
         const dv = JSON.parse(ded); ok(dv.loadSide === 1 || dv.loadSide === -1 || dv.loadSide === null, `lot 1 : valeurs déduites exposées (${ded}, côté ${ls0})`);
@@ -640,28 +642,32 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const pl = await browser.newPage({ viewport: { width: 1200, height: 760 } });
         pl.on('pageerror', e => errors.push('look: ' + String(e.message || e)));
         await pl.goto(BASE + '/editor/?site=' + id); await pl.waitForFunction(() => window.ED && window.ED.ready, null, { timeout: 40000 }); await sleep(500);
-        ok(await ed(pl, `document.querySelectorAll('#lookBox .fld').length`) === 7 && await ed(pl, `document.querySelectorAll('#lookBox .fld.mod').length`) === 0 && await ed(pl, `ED.E('((OSML.queue&&OSML.queue.tex&&OSML.queue.tex!=="concrete")?LK.q!==TEX.stone:LK.q===TEX.stone)&&LK.pf===PLAT_COL&&LK.rail===RAILM[OSML.rail||"metal"]&&LK.gate===null')`), 'apparence : formulaire sans réglage, rendu d\'origine (ou valeurs OSM, issue #46)');
+        // fenêtres « Allée de file » et « Quai » (propriétaire 08/12 : réglages en fenêtre, listes bornées) ; ouvertes par leurs boutons du panneau (comme un clic sur la carte)
+        const openF = async pg => { await pg.keyboard.press('Escape'); await pg.click('#bLookFile'); await sleep(150); }, openQ = async pg => { await pg.keyboard.press('Escape'); await pg.click('#bLookQuai'); await sleep(150); };
+        const nMod = async pg => { await openF(pg); const a = await ed(pg, `document.querySelectorAll('#mSel .fld.mod').length`); await openQ(pg); const b = await ed(pg, `document.querySelectorAll('#mSel .fld.mod').length`); await pg.keyboard.press('Escape'); return a + b; };
+        await openF(pl); const nf = await ed(pl, `document.querySelectorAll('#mSel .fld').length`); await openQ(pl); const nq = await ed(pl, `document.querySelectorAll('#mSel .fld').length`);
+        ok(nf === 3 && nq === 3 && await nMod(pl) === 0 && await ed(pl, `ED.E('((OSML.queue&&OSML.queue.tex&&OSML.queue.tex!=="concrete")?LK.q!==TEX.stone:LK.q===TEX.stone)&&LK.pf===PLAT_COL&&LK.rail===RAILM[OSML.rail||"metal"]&&LK.gate===null')`), 'apparence : fenêtres de la file (3 réglages) et du quai (3), sans réglage, rendu d\'origine (ou valeurs OSM, issue #46)');
         await ed(pl, `ED.E('window.__mk=1')`);
-        const chg = async (sel, v, fill) => { if (fill) { await pl.fill(sel, v); await pl.dispatchEvent(sel, 'change'); } else await pl.selectOption(sel, v); await sleep(250); };
-        await chg('#lookBox select[data-l="ways.*.tex"]', 'deck'); await chg('#lookBox input[data-l="ways.*.col"]', '#7a5c40', 1); // section unique « Sol de la file » (issue #55) : « Tous » écrit chaque chemin et look.queue
+        const chg = async (sel, v) => { await pl.selectOption(sel, v); await sleep(250); };
+        await openF(pl); await chg('#mSel select[data-l="ways.*.tex"]', 'deck'); await chg('#mSel select[data-l="ways.*.col"]', '#7a5c40'); // « Tous » (issue #55) : écrit chaque chemin et look.queue
         ok(await ed(pl, `ED.E('GM.look.queue.tex==="deck"&&GM.look.queue.col==="#7a5c40"&&(QWAYS.length===0||QWAYS.every(a=>GM.look.ways&&GM.look.ways[a.id]&&GM.look.ways[a.id].tex==="deck"))')`), 'apparence : « Tous » (défaut) écrit chaque chemin et look.queue');
-        await chg('#lookBox select[data-l="plat.tex"]', 'pavers'); await chg('#lookBox select[data-l="rail"]', 'stone'); await chg('#lookBox input[data-l="gate"]', '#3c5a78', 1);
+        await chg('#mSel select[data-l="rail"]', 'stone'); await openQ(pl); await chg('#mSel select[data-l="plat.tex"]', 'pavers'); await chg('#mSel select[data-l="gate"]', '#3c5a78');
         const hot = await ed(pl, `ED.E('window.__mk===1&&LK.q!==TEX.stone&&typeof LK.pf==="object"&&!LK.prow&&LK.rail===RAILM.stone&&LK.gate==="#3c5a78"')`);
-        ok(hot && await ed(pl, `document.querySelectorAll('#lookBox .fld.mod').length`) === 5, 'apparence : platelage brun, pavés, pierre, portillons bleus appliqués à chaud (cadre non rechargé)');
-        { // sol par chemin de file (issue #45, 23/11) : choix du chemin dans la liste, texture propre à ce way, Origine
+        ok(hot && await nMod(pl) === 5, 'apparence : platelage brun, pavés, pierre, portillons bleus appliqués à chaud (cadre non rechargé)');
+        { // sol par chemin de file (issue #45, 23/11) : « Ce chemin » dans la fenêtre de l'allée, texture propre à ce way, Origine
           const wid = await ed(pl, `ED.E('QWAYS[0]&&QWAYS[0].id')`);
-          if (wid) { await pl.selectOption('#lookBox select[data-wsel]', wid); await sleep(250); await chg(`#lookBox select[data-l="ways.${wid}.tex"]`, 'pavers');
+          if (wid) { await openF(pl); await pl.click('#mSel [data-lall="0"]'); await sleep(150); await chg(`#mSel select[data-l="ways.${wid}.tex"]`, 'pavers');
             ok(await ed(pl, `ED.E('GM.look.ways&&GM.look.ways["${wid}"].tex==="pavers"&&LK.qw["${wid}"]&&LK.qw["${wid}"]!==TEX.stone')`), 'apparence : sol d\'un chemin de file (' + wid + ') appliqué à chaud');
-            await pl.click(`#lookBox button[data-lrev="ways.${wid}.tex"]`); await sleep(250);
+            await pl.click(`#mSel button[data-lrev="ways.${wid}.tex"]`); await sleep(250);
             ok(await ed(pl, `ED.E('!(GM.look.ways&&GM.look.ways["${wid}"]&&GM.look.ways["${wid}"].tex==="pavers")')`), 'apparence : Origine retire le sol du chemin');
-            await pl.selectOption('#lookBox select[data-wsel]', '*'); await sleep(250); await chg('#lookBox select[data-l="ways.*.tex"]', 'pavers'); // « Tous »
+            await pl.click('#mSel [data-lall="1"]'); await sleep(150); await chg('#mSel select[data-l="ways.*.tex"]', 'pavers'); // « Tous »
             ok(await ed(pl, `ED.E('QWAYS.length>0&&QWAYS.every(a=>GM.look.ways&&GM.look.ways[a.id]&&GM.look.ways[a.id].tex==="pavers")')`), 'apparence : « Tous » applique le sol à chaque chemin de file');
-            await pl.click('#lookBox button[data-lrev="ways.*.tex"]'); await sleep(250);
-            ok(await ed(pl, `ED.E('!Object.values(GM.look.ways||{}).some(w=>w.tex)&&!(GM.look.queue&&GM.look.queue.tex)')`), 'apparence : Origine de « Tous » remet chaque chemin et le sol des allées'); await pl.selectOption('#lookBox select[data-wsel]', '*'); await sleep(250);
-            await chg('#lookBox select[data-l="ways.*.tex"]', 'deck'); await chg('#lookBox input[data-l="ways.*.col"]', '#7a5c40', 1); } }
-        await pl.click('#lookBox [data-lrev="plat.tex"]'); await sleep(250);
+            await pl.click('#mSel button[data-lrev="ways.*.tex"]'); await sleep(250);
+            ok(await ed(pl, `ED.E('!Object.values(GM.look.ways||{}).some(w=>w.tex)&&!(GM.look.queue&&GM.look.queue.tex)')`), 'apparence : Origine de « Tous » remet chaque chemin et le sol des allées');
+            await chg('#mSel select[data-l="ways.*.tex"]', 'deck'); await chg('#mSel select[data-l="ways.*.col"]', '#7a5c40'); } }
+        await openQ(pl); await pl.click('#mSel [data-lrev="plat.tex"]'); await sleep(250);
         ok(await ed(pl, `!('plat' in ED.draft().look)`) && await ed(pl, `ED.E('LK.pf===PLAT_COL&&LK.prow')`), 'apparence : Origine (texture du quai) revient au béton lissé');
-        await chg('#lookBox input[data-l="plat.col"]', '#b8b2a6', 1);
+        await chg('#mSel select[data-l="plat.col"]', '#b8b2a6'); await pl.keyboard.press('Escape');
         const badL = await ed(pl, `fetch('/api/diff/parc/asterix/${id}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:{look:{rail:'gold',queue:{tex:'marble'},plat:{col:'gris'},x:1}}})}).then(r=>r.json()).then(j=>j.ok===false&&j.errors.length===4)`);
         ok(badL === true, 'apparence : serveur refuse matériau, texture, couleur et clé inconnus');
         await pl.click('#bDiff'); await pl.waitForSelector('#diff .a', { timeout: 30000 });
@@ -673,7 +679,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const p4 = await browser.newPage({ viewport: { width: 1200, height: 760 } });
         p4.on('pageerror', e => errors.push('look: ' + String(e.message || e)));
         await p4.goto(BASE + '/editor/?site=' + id); await p4.waitForFunction(() => window.ED && window.ED.ready, null, { timeout: 40000 }); await sleep(300);
-        ok(JSON.stringify(S.normalize(await p4.evaluate(`ED.draft()`))) === JSON.stringify(S.normalize(expL)) && !(await p4.evaluate('ED.dirty')) && await p4.evaluate(`document.querySelectorAll('#lookBox .fld.mod').length`) === 5, 'apparence : relecture identique après redémarrage, 5 champs réglés');
+        ok(JSON.stringify(S.normalize(await p4.evaluate(`ED.draft()`))) === JSON.stringify(S.normalize(expL)) && !(await p4.evaluate('ED.dirty')) && await nMod(p4) === 5, 'apparence : relecture identique après redémarrage, 5 champs réglés');
         await p4.close(); await stopServer();
         const jl = await browser.newPage({ viewport: { width: 1100, height: 760 } });
         jl.on('pageerror', e => errors.push('jeu look: ' + String(e.message || e)));
@@ -1143,7 +1149,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const F = await ed(pn, `ED.freins.info()`), nbk = await ed(pn, `ED.E('BLK.length')`), ZF = await ed(pn, `ED.E('ZF')`), ctx = { blocs: F.zones.length, blk: nbk };
         ok(F.zones.length >= 1 && F.zones.every((z, i) => z.name === 'Frein ' + (i + 1) && z.id === 'B' + (i + 1) && z.pts.length > 2) && F.gare.name === 'Gare' && F.gare.pts.length > 2,
           `freins ${id} : zones ${F.zones.map(z => z.name).join(', ')} et gare dessinées sur la carte (aucune « finale »)`);
-        ok(await pn.locator('#freinsBox [data-fsel]').count() === F.zones.length + 1 && !/[Ff]rein final|avant gare/.test(await pn.textContent('body')), `freins ${id} : un bouton par zone et la gare dans la section, aucun texte « frein final »`);
+        ok(await pn.locator('#freinsBox [data-fsel]').count() === F.zones.length + 1 + (F.lift ? 1 : 0) && !/[Ff]rein final|avant gare/.test(await pn.textContent('body')), `freins ${id} : un bouton par zone, le lift et la gare dans la section, aucun texte « frein final »`);
         const at = async (P, f = .5) => { const q = P[Math.min(P.length - 1, Math.round((P.length - 1) * f))]; await ed(pn, `(()=>{const c=ED.E('cam');c.g=null;c.follow=-1;c.key='';c.x=${q[0]};c.z=${q[1]};c.s=10;})()`); await sleep(250); return ed(pn, `ED.toScr(${q[0]},${q[1]})`); };
         const esc = async () => { await pn.keyboard.press('Escape'); await sleep(80); };
         const setR = async (k, v) => { await pn.evaluate(([k, v]) => { const el = document.querySelector('#mSel [data-fr="' + k + '"]'); el.value = v; el.dispatchEvent(new Event('change')); }, [k, v]); await rdn(); };
@@ -1192,6 +1198,10 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     }
     // ── éditeur sans rechargement (propriétaire 07/12) : --seulement=rechargement ; bloc dans tools/editor-test-rechargement.js
     if (!ONLY || ONLY === 'rechargement') fail += await require('./editor-test-rechargement.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep });
+    // ── fenêtres modales (propriétaire 08/12 : lift, rail mobile, angle des barrières, file et quai en fenêtres) : --seulement=modales ; bloc dans tools/editor-test-modales.js
+    if (!ONLY || ONLY === 'modales') fail += await require('./editor-test-modales.js')({ browser, ROOT, BASE, LIB, lancer, ed, drag, sleep });
+    // ── hauteurs du circuit (propriétaire 08/12, #57 point 5 : points sur la carte, vue de profil zoomable) : --seulement=hauteurs ; bloc dans tools/editor-test-hauteurs.js
+    if (!ONLY || ONLY === 'hauteurs') fail += await require('./editor-test-hauteurs.js')({ browser, ROOT, BASE, lancer, ed, drag, sleep });
   } finally {
     await browser.close(); await stopServer();
     if (lieuBak != null) fs.writeFileSync(LIEU_F, lieuBak); else try { fs.unlinkSync(LIEU_F); } catch (e) { } // lieu.js d'origine rendu (ou celui du test retiré)
