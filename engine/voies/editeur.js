@@ -11,6 +11,15 @@
   const $ = id => document.getElementById(id), esc = s => X.esc(s), R2 = v => Math.round(v * 100) / 100;
   // description du moteur (relue au plus toutes les 0,3 s ; null si l'attraction n'a pas de rail mobile réglable)
   function RD() { const t = Date.now(); if (!cache || t - cacheT > 300) { try { cache = X.E('typeof railsEd==="function"?railsEd():null'); } catch (e) { cache = null; } cacheT = t; } return cache; }
+  // tronçon moving lu dans OSM sans rail mobile réglable (railOSM() du moteur, engine/voies/appareil.js) : cliquable, fenêtre d'explication (propriétaire 08/12)
+  let ocache = null, ocacheT = 0, opan = null;
+  function RO() { const t = Date.now(); if (!ocache || t - ocacheT > 300) { try { ocache = { v: X.E('typeof railOSM==="function"?railOSM():null') }; } catch (e) { ocache = { v: null }; } ocacheT = t; } return ocache.v; }
+  function osmHTML(O) {
+    const fr1 = v => String(v).replace('.', ',');
+    return `<div><b>Rail mobile (lu dans OSM)</b> <span class="tag t-osm">OSM</span></div><p class="note">Tronçon du circuit marqué <code>roller_coaster:track=moving</code> dans OSM, de ${fr1(O.a)} à ${fr1(O.b)} m après le début de la gare (contour orange en tirets).</p>
+      <p class="note">${O.lanes ? 'Le garage de cette attraction n\'est pas un pont transbordeur ni un aiguillage coulissant : ' : 'Aucune voie de garage n\'est reliée à ce rail dans le jeu : '}le jeu ne sait pas déplacer un rail mobile sans voie où l'emmener, il le traite comme une voie fixe. Aucune position n'est donc réglable ici.</p>
+      <p class="note">Pour qu'il devienne un rail mobile réglable (positions, groupe, passerelle) : la voie de garage doit exister dans OSM, reliée à ce rail (<code>roller_coaster:track=storage</code>), et être reprise dans la configuration de l'attraction (pont transbordeur ou aiguillage). Une attraction créée depuis l'écran « Jeu » n'utilise pas encore la voie de garage.</p>`;
+  }
   const reset = () => { cache = null; ghost = null; drag0 = null; snapL = null; moveI = -1; };
   const S0 = () => { const s = X.getSel(); return s && s.t === 'rails' ? s : null; };
   const selId = () => { const s = S0(); if (!s) return null; if (!s.id && lastHit) s.id = lastHit.id; return s.id || null; };
@@ -155,18 +164,22 @@
       if (s && s.pos != null && onPos(s.pos)) return onPos(s.pos); // position choisie : prioritaire (glisser = la redéplacer)
       for (const r of R.rails) if (near(R, r, dOf(r, curPlace(R, r)), p, w)) { lastHit = { p, id: r.id }; return { t: 'rails', id: r.id, m: r.id }; }
       for (let i = 0; i < P.length; i++) if (onPos(i)) return onPos(i); }, // positions dessinées du bloc choisi
-    drag(p, x) { X = x; const R = RD(); if (!R) return; const s = S0(), r = s && railOf(R, s.id); if (!r) return;
+    drag(p, x) { X = x; const R = RD(); if (!R) { const s = S0(); if (s && s.id === 'osm') { if (!opan) { opan = s.p || p; X.E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = X.E('cam'); c.x -= p[0] - opan[0]; c.z -= p[1] - opan[1]; } return; } // rail lu dans OSM : glisser = déplacer la carte
+      const s = S0(), r = s && railOf(R, s.id); if (!r) return;
       const k = mover(R, r);
       if (!drag0) { if (s.pos != null) { moveI = s.pos; ghost = { k, v: positions(R, r.id)[s.pos].place }; } drag0 = { p0: lastHit ? lastHit.p : p, v0: curPlace(R, r) }; }
       const dv = (p[0] - drag0.p0[0]) * R.frame.vx + (p[1] - drag0.p0[1]) * R.frame.vz; let v = k === 'car' ? drag0.v0 + dv : drag0.v0 - dv; // glisser le long du coulissement
       const sn = snapPlace(R, k, v); snapL = sn; if (sn) v = sn.p; ghost = { k, v: R2(v) }; },
-    end(d, x) { X = x; drag0 = null; const R = RD(), s = S0(); if (!R || !s || moveI < 0 || !ghost) return; const i = moveI; moveI = -1; savePos(R, s.id, i, ghost.v); }, // position redéplacée : enregistrée au lâcher
-    tap(d, x, e, prev) { X = x; drag0 = null; const R = RD(); if (!R) return; const was = pick; pick = false; moveI = -1;
+    end(d, x) { X = x; drag0 = null; opan = null; const R = RD(), s = S0(); if (!R || !s || moveI < 0 || !ghost) return; const i = moveI; moveI = -1; savePos(R, s.id, i, ghost.v); }, // position redéplacée : enregistrée au lâcher
+    tap(d, x, e, prev) { X = x; drag0 = null; opan = null; const R = RD(); if (!R) return; const was = pick; pick = false; moveI = -1;
       if (d.pos != null) return; // position cliquée : fenêtre de la position
       if ((was || (e && e.shiftKey)) && prev && prev.t === 'rails' && prev.id && R.lockable) { // rail de plus choisi sur la carte (sélection multiple)
         const D = groups(R), ids = [...new Set((prev.ids || grpOf(D, prev.id).rails).concat(grpOf(D, d.id).rails))];
         X.setSel({ t: 'rails', id: prev.id, ids: ids.every(id => grpOf(D, prev.id).rails.includes(id)) ? undefined : ids }); } },
-    draw(P, oc, x) { X = x; const R = RD(); if (!R) return; const s = S0(), sr = s && railOf(R, s.id), on = new Set(sr ? selIds(R) : []);
+    draw(P, oc, x) { X = x; const R = RD(); if (!R) { const O = RO(); if (!O) return; const on = !!(S0() && S0().id === 'osm'), L = O.pts.map(q => P(q[0], q[1])), sc = X.E('cam').s;
+        oc.setLineDash([6, 4]); oc.strokeStyle = on ? '#f2c14e' : '#d08a3a'; oc.globalAlpha = on ? .85 : .55; oc.lineWidth = Math.max(3, 1.1 * sc) * (on ? 1 : .8); oc.beginPath(); L.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); oc.globalAlpha = 1; oc.setLineDash([]);
+        if (sc > 2.2 || on) tag(oc, mid(L), 'Rail mobile (OSM)', on ? '#f2c14e' : '#e0a060'); return; }
+      const s = S0(), sr = s && railOf(R, s.id), on = new Set(sr ? selIds(R) : []);
       for (const r of R.rails) { const o = on.has(r.id); strip(oc, P, R, r, curPlace(R, r), { col: o ? '#f2c14e' : '#d08a3a', a: o ? .75 : .45, w: o ? 1 : .8 }); } // rails à leur place (contour orange), rails choisis : clair
       const k = sr && mover(R, sr);
       for (const kk of ['car', 'ra']) { const r0 = R.rails.find(r => mover(R, r) === kk); if (!r0) continue; const mine = kk === k && !(s && s.ids && s.ids.length > 1);
@@ -178,11 +191,15 @@
         if (snapL) { const q = mid(L); oc.strokeStyle = '#fff'; oc.lineWidth = 2; oc.beginPath(); oc.arc(q[0], q[1], 11, 0, 7); oc.stroke(); }
         tag(oc, L[L.length - 1], sr.name + (c ? ' — en face : ' + c : ' — non connecté'), c ? '#f2c14e' : '#e8b0a0'); }
       if (pick && sr) tag(oc, mid(strip(oc, P, R, sr, curPlace(R, sr), { col: '#fff', w: .15 })), 'Cliquer un autre rail', '#fff'); },
-    selHTML(x) { X = x; const R = RD(); return R ? modalHTML(R) : ''; },
+    hitBas(p, tol, x) { X = x; if (RD()) return; const O = RO(); if (!O) return; const w = Math.max(tol, 1.2);
+      for (let i = 1; i < O.pts.length; i++) { const a = O.pts[i - 1], b = O.pts[i], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / l2));
+        if (Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w) return { t: 'rails', id: 'osm', m: 'osm', p }; } },
+    selHTML(x) { X = x; const R = RD(); if (R) return modalHTML(R); const O = RO(); return O ? osmHTML(O) : ''; },
     selBind(x) { X = x; const R = RD(); if (R) modalBind(R); },
-    panel(x) { X = x; const B = $('railsBox'); if (!B) return; drag0 = null; cache = null; const R = RD();
+    panel(x) { X = x; const B = $('railsBox'); if (!B) return; drag0 = null; cache = null; ocache = null; const R = RD();
       if (R && keep && !X.getSel()) { const k = keep; keep = null; if (k.sel && railOf(R, k.sel.id)) { X.setSel(k.sel); if (k.open) X.openSel(); } } keep = null;
-      if (!R) { B.innerHTML = '<p class="note">Aucun rail mobile réglable sur cette attraction (pont transbordeur ou aiguillage coulissant).</p>'; return; }
+      if (!R) { const O = RO(); B.innerHTML = '<p class="note">Aucun rail mobile réglable sur cette attraction (pont transbordeur ou aiguillage coulissant).' + (O ? ' Un rail mobile est marqué dans OSM : cliquer le tronçon en tirets orange sur la carte.</p><div class="row"><button id="bROsm">Rail mobile (OSM)</button></div>' : '</p>');
+        if (O) $('bROsm').onclick = () => { const m = O.pts[Math.floor(O.pts.length / 2)]; X.setSel({ t: 'rails', id: 'osm' }); X.focus(m[0], m[1]); X.panel(); X.openSel(); }; return; }
       const sid = selId(), on = new Set(sid ? selIds(R) : []);
       B.innerHTML = `<p class="note">Cliquer un rail mobile sur la carte (contour orange) : ses positions et actions s'ouvrent dans une fenêtre. Rails verrouillés ensemble (un groupe, de 1 à N rails) : ils se déplacent d'un bloc et chaque position vaut pour tout le groupe ; pour former un groupe, choisir les autres rails sur la carte (ou Maj + clic) ; un rail seul garde ses propres positions. Le chariot est dessiné pour couvrir toutes les positions.</p>${pick ? '<p class="note warn">Cliquer un autre rail sur la carte…</p>' : ''}${moveI >= 0 ? '<p class="note warn">Glisser le rail sur la carte : la position est enregistrée au lâcher.</p>' : ''}<div class="row">`
         + R.rails.map(q => `<button data-rsel="${q.id}"${on.has(q.id) ? ' class="go"' : ''}>${esc(q.name)}</button>`).join('') + `<button id="bRRev2" ${R.rec ? '' : 'disabled'} title="Revenir aux positions d'origine">Origine</button></div>`;

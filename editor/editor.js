@@ -35,7 +35,7 @@
     document.body.classList.remove('jeu'); $('jeuScr').hidden = true; closeSel();
     if (id === garde && !perime) { garde = ''; site = id; history.replaceState(null, '', '?site=' + id); ready = true; window.ED.ready = true; panel(); return; } // même attraction : jeu gardé, rien rechargé
     garde = ''; perime = false;
-    ready = false; sel = null; wsel = '*'; adding = null; picking = null; site = id; $('elNom').textContent = id; setName(''); siteUndo = null; keep = null; sideTop = 0;
+    ready = false; sel = null; adding = null; picking = null; site = id; $('elNom').textContent = id; setName(''); siteUndo = null; keep = null; sideTop = 0;
     history.replaceState(null, '', '?site=' + id);
     orig = await api('/api/game/' + id);
     $('file').textContent = 'lieux/' + id + '.game.js : ' + (orig.exists ? (orig.error ? 'ILLISIBLE (' + orig.error + ')' : 'présent') : 'absent (créé à la première sauvegarde)');
@@ -125,7 +125,8 @@
   // ── sélection et poignées ──
   function hit(p) {
     const s = E('cam').s, tol = Math.max(.35, 9 / s);
-    if (sel && sel.t === 'gate') { const g = gates().find(x => x.key === sel.key); if (g && Math.hypot(p[0] - g.g.a[0], p[1] - g.g.a[1]) < tol) return { t: 'gate', key: g.key, m: 'a' }; }
+    if (sel && sel.t === 'gate') { const g = gates().find(x => x.key === sel.key); if (g && Math.hypot(p[0] - g.g.a[0], p[1] - g.g.a[1]) < tol) return { t: 'gate', key: g.key, m: 'a' };
+      if (g && Math.hypot(p[0] - g.g.b[0], p[1] - g.g.b[1]) < tol) return { t: 'gate', key: g.key, m: 'rot' }; } // rond au bout du vantail ouvert : angle d'ouverture (propriétaire 08/12)
     if (sel && sel.t === 'room') { const r = rooms()[0], rp = r && (() => { try { return E('roomPos()'); } catch (e) { return null; } })();
       if (rp) for (const f of ['beacon', 'label']) if (rp[f]) { const q = roomPt(r, rp[f]); if (Math.hypot(p[0] - q[0], p[1] - q[1]) < tol * .8) return { t: 'room', m: f }; } }
     if (sel && sel.t === 'room') { const r = rooms()[0]; if (r) { if (Math.hypot(p[0] - rotH(r)[0], p[1] - rotH(r)[1]) < tol) return { t: 'room', m: 'rot' }; for (let i = 0; i < 4; i++) { const q = roomPt(r, [CORNERS[i][0] * r.w / 2, CORNERS[i][1] * r.d / 2]); if (Math.hypot(p[0] - q[0], p[1] - q[1]) < tol) return { t: 'room', m: 'c' + i }; } } }
@@ -138,8 +139,11 @@
     if (best) return best;
     const r = rooms()[0]; if (r) { const l = toLocal(r, p); if (Math.abs(l[0]) <= r.w / 2 + .2 && Math.abs(l[1]) <= r.d / 2 + .2) return { t: 'room', m: 'move' }; }
     if (pipE(areaPts(), p[0], p[1])) return { t: 'area', m: 'move' };
-    for (const d of SECS) if (d.hitBas) { const h = d.hitBas(p, tol, X); if (h) return h; } // objets étendus des couches, priorité la plus basse (zones de freinage, gare)
-    return null;
+    { const w = pickWay(p, Math.max(1.6, tol * .8)); if (w) return { t: 'file', w }; } // allée de la file : fenêtre « File d'attente » (sol, garde-corps)
+    let hb = null; for (const d of SECS) if (d.hitBas) { hb = d.hitBas(p, tol, X); if (hb) break; } // objets étendus des couches, priorité la plus basse (lift, zones de freinage, gare, rail moving)
+    if (hb && hb.m !== 'gp') return hb; // tronçons de voie (gare comprise) avant le quai
+    if (quaiPolys().some(P => pipE(P, p[0], p[1]))) return { t: 'quai' }; // quai : fenêtre « Quai » (sol, portillons, zone d'attente), avant l'emprise de la gare
+    return hb || null;
   }
   function hook() {
     const cv = E('cv');
@@ -151,7 +155,7 @@
       const h = hit(p); if (!h) return;
       e.stopImmediatePropagation(); e.preventDefault(); cv.setPointerCapture(e.pointerId);
       if (h.t === 'area' && /^m\d/.test(h.m)) { const A = areaOvr(), i = +h.m.slice(1), q = mids(A.pts)[i], sn = snap(q, e.altKey); A.pts.splice(i + 1, 0, sn ? sn.p : [R2(q[0]), R2(q[1])]); h.m = 'v' + (i + 1); snapped = sn; E('reBoard()'); } // milieu d'un bord : nouveau sommet (aimanté)
-      const prev = sel; sel = h.t === 'gate' ? { t: 'gate', key: h.key } : secOf(h.t) ? Object.assign({}, h, { m: undefined }) : h.t === 'qe' ? { t: 'qe' } : h.t === 'area' ? { t: 'area', v: h.m[0] === 'v' ? +h.m.slice(1) : (sel && sel.t === 'area' ? sel.v : undefined) } : { t: 'room' };
+      const prev = sel; sel = h.t === 'gate' ? { t: 'gate', key: h.key } : secOf(h.t) ? Object.assign({}, h, { m: undefined }) : h.t === 'qe' ? { t: 'qe' } : h.t === 'file' ? { t: 'file', w: h.w, all: !!(sel && sel.t === 'file' && sel.all && sel.w === h.w) } : h.t === 'quai' ? { t: 'quai' } : h.t === 'area' ? { t: 'area', v: h.m[0] === 'v' ? +h.m.slice(1) : (sel && sel.t === 'area' ? sel.v : undefined) } : { t: 'room' };
       if (h.t === 'room' && !migrated()) migrate(); // première modification de la salle : reprise de SITE.booth
       const r = h.t === 'room' ? GM().controlRooms[0] : null;
       drag = Object.assign({ p0: p, id: e.pointerId, moved: false, prev, r0: r && Object.assign({}, r) }, h);
@@ -168,8 +172,10 @@
         if (!drag.o0) drag.o0 = JSON.parse(JSON.stringify(ovrOf(g.g)));
         const o = ovrOf(g.g);
         if (drag.m === 'move') { const q = [drag.o0.x + dx, drag.o0.z + dz], sn = barSnap(q, e.altKey); snapped = sn; o.x = sn ? sn.p[0] : R2(q[0]); o.z = sn ? sn.p[1] : R2(q[1]); } // pivot aimanté au bord le plus proche
+        else if (drag.m === 'rot') { snapped = null; o.oa = R1(deg(Math.atan2(p[1] - o.z, p[0] - o.x))); } // rond : direction du vantail ouvert (longueur et angle fermé gardés)
         else { const sn = barSnap(p, e.altKey, [o.x, o.z]), q = sn ? sn.p : p; snapped = sn; o.ang = R1(deg(Math.atan2(p[1] - o.z, p[0] - o.x))); o.len = R2(clamp(Math.hypot(q[0] - o.x, q[1] - o.z), .2, 20)); } // poignée A : orientation (celle du curseur, gardée) et longueur, bout aimanté au bord croisé
         E('reGates()');
+      } else if (drag.t === 'file' || drag.t === 'quai') { if (!drag.pan) { drag.pan = drag.p0; E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = E('cam'); c.x -= p[0] - drag.pan[0]; c.z -= p[1] - drag.pan[1]; return; // glisser depuis une allée ou le quai : déplacer la carte
       } else if (drag.t === 'qe') { const Q = qe(); setQe(Math.hypot(p[0] - Q.o[0], p[1] - Q.o[1]), deg(Math.atan2(p[1] - Q.o[1], p[0] - Q.o[0]))); // aperçu ; appliqué au lâcher (rechargement)
       } else if (secOf(drag.t)) { secOf(drag.t).drag(p, X); // section d'une couche (travées…)
       } else if (drag.t === 'area') {
@@ -187,9 +193,6 @@
       }
       panelLite();
     }, true);
-    let tap = null; // clic simple sur une allée de file (sans barrière ni zone sous le curseur) : choisit le chemin OSM dont on règle le sol (issue #45)
-    W.addEventListener('pointerdown', e => { tap = e.target === cv && e.button <= 0 && !adding && !picking && !hit(pos(e)) ? { x: e.clientX, y: e.clientY } : null; }, true);
-    W.addEventListener('pointerup', e => { if (!tap || drag) { tap = null; return; } const t = tap; tap = null; if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 4) return; const id = pickWay(pos(e)); if (id) { wsel = id; panel(); $('secLook').scrollIntoView({ block: 'nearest' }); } }, true);
     const up = e => { if (!drag) return; e.stopImmediatePropagation(); e.preventDefault(); const d = drag; drag = null; snapped = null; if (d.t === 'qe' && d.moved) { reSel = { t: 'qe' }; reloadPreview(); return; }
       const sc = secOf(d.t);
       if (d.moved) { if (sc && sc.end) sc.end(d, X); panel(); return; }
@@ -207,7 +210,8 @@
     if (!ready) return;
     let segs; try { segs = E('SEGS.map(s=>s.P)'); } catch (e) { return; }
     const P = (x, z) => toScr(x, z);
-    if (wsel && wsel !== '*') for (const a of qways().filter(x => x.id === wsel)) { { oc.strokeStyle = 'rgba(242,193,78,.9)'; oc.lineWidth = 5; oc.lineCap = 'round'; oc.beginPath(); a.p.forEach((q, i) => { const s2 = P(q[0], q[1]); i ? oc.lineTo(s2[0], s2[1]) : oc.moveTo(s2[0], s2[1]); }); oc.stroke(); oc.lineCap = 'butt'; } } // chemin de file choisi (sol par chemin)
+    if (sel && sel.t === 'quai') for (const Q of quaiPolys()) { const L = Q.map(q => P(q[0], q[1])); oc.strokeStyle = '#f2c14e'; oc.lineWidth = 2; oc.setLineDash([6, 4]); oc.beginPath(); L.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.closePath(); oc.stroke(); oc.setLineDash([]); } // quai choisi
+    if (sel && sel.t === 'file') for (const a of qways().filter(x => sel.all || x.id === sel.w)) { { oc.strokeStyle = 'rgba(242,193,78,.9)'; oc.lineWidth = 5; oc.lineCap = 'round'; oc.beginPath(); a.p.forEach((q, i) => { const s2 = P(q[0], q[1]); i ? oc.lineTo(s2[0], s2[1]) : oc.moveTo(s2[0], s2[1]); }); oc.stroke(); oc.lineCap = 'butt'; } } // chemin de file choisi (sol par chemin)
     oc.setLineDash([5, 5]); oc.strokeStyle = 'rgba(255,255,255,.55)'; oc.lineWidth = 1.2; // axe des tronçons de file
     for (const L of segs) { oc.beginPath(); L.forEach((q, i) => { const a = P(q[0], q[1]); i ? oc.lineTo(a[0], a[1]) : oc.moveTo(a[0], a[1]); }); oc.stroke(); }
     oc.setLineDash([]);
@@ -237,6 +241,7 @@
       oc.strokeStyle = col; oc.lineWidth = on ? 3 : 2; oc.beginPath(); oc.moveTo(h[0], h[1]); oc.lineTo(a[0], a[1]); oc.stroke();
       oc.setLineDash([4, 3]); oc.lineWidth = on ? 2 : 1.3; oc.beginPath(); oc.moveTo(h[0], h[1]); oc.lineTo(b[0], b[1]); oc.stroke(); oc.setLineDash([]);
       oc.fillStyle = g.from ? '#8a94a6' : '#4cc38a'; oc.strokeStyle = '#0b1120'; oc.lineWidth = 1.5; oc.beginPath(); oc.arc(h[0], h[1], on ? 6 : 4.5, 0, 7); oc.fill(); oc.stroke();
+      if (on) { oc.strokeStyle = col; oc.fillStyle = '#fff'; oc.lineWidth = 1.5; oc.beginPath(); oc.arc(b[0], b[1], 6, 0, 7); oc.fill(); oc.stroke(); } // rond : angle du vantail ouvert
       if (on) for (const [q, t] of [[a, 'A']]) { oc.fillStyle = '#fff'; oc.fillRect(q[0] - 5, q[1] - 5, 10, 10); oc.strokeRect(q[0] - 5, q[1] - 5, 10, 10); oc.fillStyle = '#fff'; oc.font = '600 11px system-ui'; oc.strokeStyle = '#0b1120'; oc.lineWidth = 3; oc.strokeText(t, q[0] + 8, q[1] - 6); oc.fillText(t, q[0] + 8, q[1] - 6); oc.lineWidth = 1.5; }
     }
     if (snapped && snapped.k === 'bar') { const q = P(snapped.p[0], snapped.p[1]); oc.strokeStyle = '#fff'; oc.lineWidth = 2; oc.beginPath(); oc.arc(q[0], q[1], SNAP_PX, 0, 7); oc.stroke(); } // barrière aimantée à un bord
@@ -286,58 +291,67 @@
     for (const k of ['queue', 'plat']) if (L[k] && !Object.keys(L[k]).length) delete L[k];
     if (L.ways) { for (const id of Object.keys(L.ways)) if (!Object.keys(L.ways[id]).length) delete L.ways[id]; if (!Object.keys(L.ways).length) delete L.ways; }
     if (!Object.keys(L).length) delete M.look; panel(); }
-  // Sol par chemin de file (issue #45, 23/11) : GAME.look.ways = {"w123": {tex, col}} ; chemin choisi dans la liste ou en cliquant une allée sur la carte (wsel = identifiant OSM).
-  let wsel = '*'; // « Tous » par défaut (issue #55)
+  // Sol par chemin de file (issue #45, 23/11) : GAME.look.ways = {"w123": {tex, col}} ; chemin cliqué sur la carte (fenêtre de l'allée), « Tous les chemins » au choix (issue #55).
   const qways = () => { try { return E('QWAYS') || []; } catch (e) { return []; } };
-  function pickWay(p) { let b = null, bd = 1.6; for (const a of qways()) { const d = E('dPl(' + p[0] + ',' + p[1] + ',QWAYS.find(a=>a.id==="' + a.id + '").p)'); if (d < bd) { bd = d; b = a.id; } } return b; }
+  function pickWay(p, w) { let b = null, bd = w || 1.6; for (const a of qways()) { const d = E('dPl(' + p[0] + ',' + p[1] + ',QWAYS.find(a=>a.id==="' + a.id + '").p)'); if (d < bd) { bd = d; b = a.id; } } return b; }
   // Origine des réglages (issue #46, D12) : valeur lue dans OSM (engine/render.js OSML, depuis OSM.attrs) ou valeur du jeu ; étiquette « OSM » (valeur d'OSM, GAME absent ou identique) ou « modifié » (GAME écarte de OSM ou règle une valeur sans équivalent lu).
-  function lookHTML() {
-    const L = GM().look || {}, h = [], fd = E('FLOOR_DEF'), O = E('OSML') || {};
-    const badge = (g, o) => g != null ? (o != null && g === o ? '<span class="tag t-osm">OSM</span>' : '<span class="tag t-mod">modifié</span>') : o != null ? '<span class="tag t-osm">OSM</span>' : '';
-    const fld = (key, label, ctl, orig, mod, g, o) => `<div class="fld${mod ? ' mod' : ''}"><span>${label} ${badge(g, o)}</span>${ctl}<span class="orig">origine : ${esc(orig)}</span><button data-lrev="${key}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine (OSM si elle existe)">Origine</button></div>`;
-    const texSel = (key, cur, first) => `<select data-l="${key}"><option value=""${cur ? '' : ' selected'}>${first}</option>${S.LOOK.tex.map(t => `<option value="${t}"${t === cur ? ' selected' : ''}>${TEXN[t]}</option>`).join('')}</select>`;
-    const q = L.queue || {}, p = L.plat || {}, oq = O.queue || {}, op = O.plat || {};
-    const tx = (o, def) => o.tex ? TEXN[o.tex] + ' (OSM)' : def, cl = (o, def) => o.col ? o.col + ' (OSM)' : def;
-    const pc0 = E('PLAT_COL'), WS = qways(), ow = O.ways || {};
-    h.push('<h3>Sol de la file</h3>'); // une seule section (issue #55) : « Tous » (défaut) écrit chaque chemin ET look.queue (prolongement d'entrée, raccords au quai) ; un chemin choisi garde son réglage propre
-    if (WS.length) {
-      const lab = a => a.id + ' · ' + Math.round(a.l) + ' m · ' + (a.t && a.t.surface ? a.t.surface : 'sans surface');
-      h.push(`<div class="wl" style="margin:4px 0"><span>Chemin</span> <select data-wsel style="max-width:100%"><option value="*"${wsel === '*' ? ' selected' : ''}>Tous (cliquer une allée sur la carte pour un seul chemin)</option>${WS.map(a => `<option value="${a.id}"${a.id === wsel ? ' selected' : ''}>${esc(lab(a))}${(L.ways || {})[a.id] ? ' *' : ''}</option>`).join('')}</select></div>`);
-    }
-    if (wsel === '*' || !WS.length) { // « Tous » : valeur commune écrite sur chaque chemin (renvoyable vers OSM) et sur look.queue (prolongement, raccords)
-      const all = k => { const v = WS.map(a => ((L.ways || {})[a.id] || {})[k]); return WS.length && v.every(x => x === v[0]) && v[0] ? v[0] : (WS.length && v.some(x => x) ? undefined : q[k]); },
-        at = all('tex'), ac = all('col'), mt = !!q.tex || WS.some(a => ((L.ways || {})[a.id] || {}).tex), mc = !!q.col || WS.some(a => ((L.ways || {})[a.id] || {}).col), mixT = at === undefined && mt;
-      h.push(fld('ways.*.tex', 'Texture', texSel('ways.*.tex', at, mixT ? 'valeurs différentes' : tx(oq, 'béton (origine)')), tx(oq, 'béton clair'), mt, at, oq.tex));
-      h.push(fld('ways.*.col', 'Couleur', `<input data-l="ways.*.col" type="color" value="${ac || oq.col || (at || oq.tex ? fd[at || oq.tex] : '#c4c0b6')}">`, cl(oq, 'béton clair #c4c0b6'), mc, ac, oq.col));
-      h.push(`<p class="note">${WS.length ? 'Appliqué aux ' + WS.length + ' chemins de file, au prolongement de l\'entrée et aux raccords du quai ; « Origine » remet tout.' : 'Prolongement de l\'entrée et raccords du quai.'}</p>`); }
-    else { const w = (L.ways || {})[wsel] || {}, o = ow[wsel] || {}, base = { tex: q.tex || oq.tex, col: q.col || oq.col };
-      const wt = (o2, def) => o2.tex ? TEXN[o2.tex] + ' (OSM)' : def, wc = (o2, def) => o2.col ? o2.col + ' (OSM)' : def;
-      h.push(fld('ways.' + wsel + '.tex', 'Texture', texSel('ways.' + wsel + '.tex', w.tex, wt(o, 'comme les allées')), wt(o, 'comme les allées'), !!w.tex, w.tex, o.tex));
-      h.push(fld('ways.' + wsel + '.col', 'Couleur', `<input data-l="ways.${wsel}.col" type="color" value="${w.col || o.col || base.col || (w.tex || o.tex || base.tex ? fd[w.tex || o.tex || base.tex] : '#c4c0b6')}">`, wc(o, 'comme les allées'), !!w.col, w.col, o.col));
+  /* Fenêtres « Allée de file » et « Quai » (propriétaire 08/12 : « passer le max d'éléments du menu de droite en modales ») : clic sur une allée de la file ou sur le quai = fenêtre modale commune ;
+     réglages par listes bornées (aucune valeur à saisir : textures du moteur, teintes sourdes), « Origine » par ligne, appliqués à chaud (le moteur relit GAME.look à chaque image).
+     Toit de la gare : plus réglé ici, lu dans OSM (roof:colour, roof:material ; un GAME.look.roof déjà écrit reste lu par le moteur). */
+  const COLN = { '#bdb8ad': 'béton', '#6f7175': 'asphalte', '#c6b48f': 'sable', '#8f8577': 'pavés', '#8a6c4c': 'bois', '#c4c0b6': 'béton clair', '#7a5c40': 'brun', '#b8b2a6': 'pierre claire', '#a39d92': 'gris chaud', '#5f6166': 'gris foncé', '#4d525a': 'ardoise', '#3c5a78': 'bleu sourd', '#4f6b4a': 'vert sourd', '#8a3b32': 'rouge sourd', '#6e5a3a': 'ocre sombre' };
+  const palette = () => { const o = Object.assign({}, COLN); for (const c of (S.TPAL || [])) if (!o[c[1]]) o[c[1]] = c[0].toLowerCase(); return o; };
+  const badgeL = (g, o) => g != null ? (o != null && g === o ? '<span class="tag t-osm">OSM</span>' : '<span class="tag t-mod">modifié</span>') : o != null ? '<span class="tag t-osm">OSM</span>' : '';
+  const fldL = (key, label, ctl, orig, mod, g, o) => `<div class="fld${mod ? ' mod' : ''}"><span>${label} ${badgeL(g, o)}</span>${ctl}<span class="orig">origine : ${esc(orig)}</span><button data-lrev="${key}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine (OSM si elle existe)">Origine</button></div>`;
+  const texSel = (key, cur, first) => `<select data-l="${key}"><option value=""${cur ? '' : ' selected'}>${first}</option>${S.LOOK.tex.map(t => `<option value="${t}"${t === cur ? ' selected' : ''}>${TEXN[t]}</option>`).join('')}</select>`;
+  const colSel = (key, cur, first) => { const P = palette(); return `<select data-l="${key}"><option value=""${cur ? '' : ' selected'}>${esc(first)}</option>${Object.keys(P).map(c => `<option value="${c}"${c === cur ? ' selected' : ''}>${esc(P[c])}</option>`).join('')}${cur && !P[cur] ? `<option value="${esc(cur)}" selected>autre ${esc(cur)}</option>` : ''}</select>`; };
+  const txL = (o, def) => o.tex ? TEXN[o.tex] + ' (OSM)' : def, clL = (o, def) => o.col ? o.col + ' (OSM)' : def;
+  // allée de file (sel.w : chemin OSM cliqué ; sel.all : tous les chemins) : sol, puis garde-corps et barrières de file (matériau commun)
+  function fileHTML(s) {
+    const L = GM().look || {}, O = E('OSML') || {}, WS = qways(), w0 = WS.find(a => a.id === s.w), all = s.all || !w0, q = L.queue || {}, oq = O.queue || {}, ow = O.ways || {}, h = [];
+    h.push(`<div><b>${w0 ? 'Allée de file ' + esc(w0.id) : 'File d\'attente'}</b>${w0 ? ` <span class="tag">${Math.round(w0.l)} m · ${esc(w0.t && w0.t.surface ? w0.t.surface : 'sans surface')}</span>` : ''}</div>`);
+    if (w0) h.push(`<div class="row" role="group" aria-label="Chemins réglés"><button data-lall="0" aria-pressed="${!all}">Ce chemin</button><button data-lall="1" aria-pressed="${all}">Tous les chemins de la file</button></div>`);
+    h.push('<div class="note"><b>Sol de la file</b></div>');
+    if (all) { // « Tous » : valeur commune écrite sur chaque chemin (renvoyable vers OSM) et sur look.queue (prolongement, raccords)
+      const vAll = k => { const v = WS.map(a => ((L.ways || {})[a.id] || {})[k]); return WS.length && v.every(x => x === v[0]) && v[0] ? v[0] : (WS.length && v.some(x => x) ? undefined : q[k]); },
+        at = vAll('tex'), ac = vAll('col'), mt = !!q.tex || WS.some(a => ((L.ways || {})[a.id] || {}).tex), mc = !!q.col || WS.some(a => ((L.ways || {})[a.id] || {}).col);
+      h.push(fldL('ways.*.tex', 'Texture', texSel('ways.*.tex', at, at === undefined && mt ? 'valeurs différentes' : txL(oq, 'béton (origine)')), txL(oq, 'béton clair'), mt, at, oq.tex));
+      h.push(fldL('ways.*.col', 'Couleur', colSel('ways.*.col', ac, ac === undefined && mc ? 'valeurs différentes' : clL(oq, 'couleur de la texture')), clL(oq, 'béton clair #c4c0b6'), mc, ac, oq.col));
+      h.push(`<p class="note">${WS.length ? 'Appliqué aux ' + WS.length + ' chemins de file, au prolongement de l\'entrée et aux raccords du quai.' : 'Prolongement de l\'entrée et raccords du quai.'}</p>`); }
+    else { const w = (L.ways || {})[w0.id] || {}, o = ow[w0.id] || {};
+      h.push(fldL('ways.' + w0.id + '.tex', 'Texture', texSel('ways.' + w0.id + '.tex', w.tex, txL(o, 'comme les allées')), txL(o, 'comme les allées'), !!w.tex, w.tex, o.tex));
+      h.push(fldL('ways.' + w0.id + '.col', 'Couleur', colSel('ways.' + w0.id + '.col', w.col, clL(o, 'comme les allées')), clL(o, 'comme les allées'), !!w.col, w.col, o.col));
       h.push('<p class="note">Ce chemin seulement ; renvoyé vers OSM sur ce way (surface, colour).</p>'); }
-    h.push('<h3>Sol des quais</h3>');
-    h.push(fld('plat.tex', 'Texture', texSel('plat.tex', p.tex, tx(op, 'béton lissé (origine)')), tx(op, 'béton lissé'), !!p.tex, p.tex, op.tex));
-    h.push(fld('plat.col', 'Couleur', `<input data-l="plat.col" type="color" value="${p.col || op.col || (p.tex || op.tex ? fd[p.tex || op.tex] : pc0)}">`, cl(op, pc0 + (E('SITE.platCol') ? ' (SITE.platCol)' : ' (défaut)')), !!p.col, p.col, op.col));
-    h.push('<h3>Garde-corps et barrières de file</h3>');
     const rdef = O.rail || 'metal';
-    h.push(fld('rail', 'Matériau', `<select data-l="rail">${S.LOOK.rail.map(r => `<option value="${r}"${r === (L.rail || rdef) ? ' selected' : ''}>${RAILN[r]}</option>`).join('')}</select>`, O.rail ? RAILN[O.rail] + ' (OSM)' : 'métal', !!L.rail, L.rail, O.rail));
-    h.push('<h3>Portillons du quai</h3>');
-    h.push(fld('gate', 'Couleur', `<input data-l="gate" type="color" value="${L.gate || '#4d525a'}">`, 'vert ouvert / rouge fermé', !!L.gate, L.gate, null));
-    h.push('<h3>Toit de la gare</h3>');
-    const rf0 = E('SITE.stationRoofCol');
-    h.push(fld('roof', 'Couleur', `<input data-l="roof" type="color" value="${L.roof || O.roof || (/^#[0-9a-f]{6}$/i.test(rf0 || '') ? rf0 : '#a24e38')}">`, O.roof ? O.roof + ' (OSM roof:colour)' : (rf0 ? rf0 + ' (SITE.stationRoofCol)' : 'couleur du bâtiment (OSM)'), !!L.roof, L.roof, O.roof));
-    h.push('<p class="note">Appliqué tout de suite dans le jeu. Textures et couleurs générées par le jeu, teintes ESTIMÉES (pas relevées). Les barrières pivotantes prennent le matériau des garde-corps (pierre : vantail en fer entre piliers de pierre). Portillons de couleur réglée : leur état se lit à l\'angle du vantail et au voyant vert / rouge du poteau. « OSM » : valeur lue dans OpenStreetMap ; « modifié » : écart avec OSM, renvoyable par « Envoyer vers OSM » (jamais automatique). Les portillons n\'ont pas d\'équivalent OSM lu.</p>');
+    h.push('<div class="note"><b>Garde-corps et barrières de file</b></div>', fldL('rail', 'Matériau', `<select data-l="rail">${S.LOOK.rail.map(r => `<option value="${r}"${r === (L.rail || rdef) ? ' selected' : ''}>${RAILN[r]}</option>`).join('')}</select>`, O.rail ? RAILN[O.rail] + ' (OSM)' : 'métal', !!L.rail, L.rail, O.rail));
+    h.push('<p class="note">Toute la file ; les barrières pivotantes prennent ce matériau (pierre : vantail en fer entre piliers de pierre). Appliqué tout de suite dans le jeu ; teintes ESTIMÉES. « OSM » : valeur lue dans OpenStreetMap ; « modifié » : renvoyable par « Envoyer vers OSM ».</p>');
     return h.join('');
   }
-  function bindLook() {
-    const B = $('lookBox');
-    const allW = p => p[0] === 'ways' && p[1] === '*' ? qways().map(a => ['ways', a.id, p[2]]).concat([['queue', p[2]]]) : [p]; // « Tous » : un chemin après l'autre
+  // quai : sol, portillons, zone d'attente et travées (leurs fenêtres)
+  function quaiHTML() {
+    const L = GM().look || {}, O = E('OSML') || {}, p = L.plat || {}, op = O.plat || {}, pc0 = E('PLAT_COL'), h = [];
+    h.push(`<div><b>Quai</b> ${areaEd() ? '<span class="tag t-ovr">zone d\'attente éditée</span>' : ''}</div>`, '<div class="note"><b>Sol des quais</b></div>');
+    h.push(fldL('plat.tex', 'Texture', texSel('plat.tex', p.tex, txL(op, 'béton lissé (origine)')), txL(op, 'béton lissé'), !!p.tex, p.tex, op.tex));
+    h.push(fldL('plat.col', 'Couleur', colSel('plat.col', p.col, clL(op, 'origine')), clL(op, pc0 + (E('SITE.platCol') ? ' (SITE.platCol)' : ' (défaut)')), !!p.col, p.col, op.col));
+    h.push('<div class="note"><b>Portillons du quai</b></div>', fldL('gate', 'Couleur', colSel('gate', L.gate, 'vert ouvert / rouge fermé'), 'vert ouvert / rouge fermé', !!L.gate, L.gate, null));
+    h.push(`<div class="note"><b>Zone d'attente du quai</b> : ${areaEd() ? 'éditée, ' + GM().boardAreas[0].pts.length + ' sommets' : 'calculée (tirets jaunes)'}. Les visiteurs y attendent derrière les portillons ; elle se règle sur la carte (sommets à glisser).</div>`);
+    h.push(`<div class="row"><button id="bQArea">Zone d'attente du quai</button><button id="bQDepth">Travées d'attente</button><button id="bQAreaAuto" ${areaEd() ? '' : 'disabled'}>Revenir au calcul auto</button>${secOf('freins') ? '<button id="bQGare">Gare (arrêt, profondeurs)</button>' : ''}</div>`);
+    h.push('<p class="note">Appliqué tout de suite dans le jeu. Portillons de couleur réglée : leur état se lit à l\'angle du vantail et au voyant du poteau. Toit de la gare : lu dans OSM (<code>roof:colour</code>, <code>roof:material</code> du bâtiment), il se corrige dans OSM.</p>');
+    return h.join('');
+  }
+  function bindLook(B) {
+    const s = sel, allW = p => p[0] === 'ways' && p[1] === '*' ? qways().map(a => ['ways', a.id, p[2]]).concat([['queue', p[2]]]) : [p]; // « Tous » : un chemin après l'autre
     for (const el of B.querySelectorAll('[data-l]')) el.addEventListener('change', () => { const v = el.value;
       lookChange(L => { for (const p of allW(el.dataset.l.split('.'))) { if (p.length === 1) { if (v === '' || (p[0] === 'rail' && v === ((E('OSML') || {}).rail || 'metal'))) delete L[p[0]]; else L[p[0]] = v; return; }
         let o = L; for (const k of p.slice(0, -1)) o = o[k] || (o[k] = {}); if (v === '') delete o[p[p.length - 1]]; else o[p[p.length - 1]] = v; } }); });
     for (const el of B.querySelectorAll('[data-lrev]')) el.onclick = () => lookChange(L => { for (const p of allW(el.dataset.lrev.split('.'))) { let o = L; for (const k of p.slice(0, -1)) { o = o[k]; if (!o) break; } if (o) delete o[p[p.length - 1]]; } });
-    const ws = B.querySelector('[data-wsel]'); if (ws) ws.onchange = () => { wsel = ws.value || '*'; panel(); };
+    for (const el of B.querySelectorAll('[data-lall]')) el.onclick = () => { if (s && s.t === 'file') { s.all = el.dataset.lall === '1'; panelLite(); } };
+    const qa = $('bQArea'); if (qa) qa.onclick = () => { sel = { t: 'area' }; openSel(); };
+    const qd = $('bQDepth'); if (qd) qd.onclick = () => { sel = { t: 'depth' }; openSel(); };
+    const qg = $('bQGare'); if (qg) qg.onclick = () => { sel = { t: 'freins', id: 'St' }; openSel(); };
+    const qr = $('bQAreaAuto'); if (qr) qr.onclick = () => { delete GM().boardAreas; E('reBoard()'); panel(); };
   }
+  // quais (sol du moteur : drawStationFloor) et quai lu dans OSM : polygones cliquables
+  function quaiPolys() { try { const P = E(PLATS), Q = E('QUAI_OSM'); return Q && Q.length > 2 ? P.concat([Q]) : P; } catch (e) { return []; } }
 
   // ── panneau ──
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -348,11 +362,15 @@
       const G = g.g;
       return `<div><b>Barrière ${esc(g.key)}</b> ${g.from ? '<span class="tag t-est">reprise de ' + esc(g.from) + '</span>' : ''}</div><div class="note">Posée à la main ; dans le jeu, elle s'ouvre et se ferme seule au clic. Trait plein : fermée (A), tirets : ouverte. Fermée, elle bloque les visiteurs qui essaient d'y passer (évacuation comprise). Le pivot se colle au bord de l'allée le plus proche, le bout (poignée A) au bord opposé là où il arrive, l'angle choisi étant gardé ; maintenir <b>Alt</b> pour les poser librement.</div>
         <div class="row"><label><input type="checkbox" id="gOpen" ${G.open0 ? 'checked' : ''}> Ouverte au début de la partie</label></div>
-        <div class="row"><button id="gSw" title="Le vantail s'ouvre de l'autre côté">Inverser le sens d'ouverture</button><span class="note">${G.sw === -1 ? 'sens inverse' : 'sens direct'}</span></div>
+        <div class="row"><button id="gSw" title="Le vantail s'ouvre de l'autre côté">Inverser le sens d'ouverture</button><span class="note">${G.oa != null ? 'ouverture réglée' : G.sw === -1 ? 'sens inverse' : 'sens direct'}</span></div>
+        <div class="note"><b>Angle</b> : fermée à ${fr1(nAng(G.ang))}°, ouverte à ${fr1(nAng(gOpenAng(G)))}° (ouverture de ${fr1(Math.abs(dAng(gOpenAng(G), G.ang)))}° ; 0 = est, 90 = sud). Glisser la poignée A pour la position fermée, le rond au bout des tirets pour la position ouverte.</div>
+        <div class="row"><button id="gAlP" title="Fermée en travers de l'allée, ouverte le long de l'allée">Aligner sur le chemin</button><button id="gAlV" title="Fermée parallèle à la voie la plus proche, ouverture à angle droit">Aligner sur la voie</button><button id="gOa" ${G.oa != null ? '' : 'disabled'} title="Ouverture à angle droit (comportement d'origine)">Origine</button></div>
         <div class="row"><button id="bDelGate" class="bad">Supprimer la barrière</button></div>`;
     }
     if (secOf(sel.t)) return secOf(sel.t).selHTML(X);
-    if (sel.t === 'qe') { const Q = qe(); return `<div><b>Entrée de la file</b> ${qeEd() ? '<span class="tag t-ovr">réglée</span>' : '<span class="tag t-est">calcul auto</span>'}</div><div class="note">${qeTxt(Q)} Glisser la poignée (rond bleu) ou saisir les valeurs dans la section « Entrée de la file ».</div>`; }
+    if (sel.t === 'file') return fileHTML(sel);
+    if (sel.t === 'quai') return quaiHTML();
+    if (sel.t === 'qe') { const Q = qe(); return `<div><b>Entrée de la file</b> ${qeEd() ? '<span class="tag t-ovr">réglée</span>' : '<span class="tag t-est">calcul auto</span>'}</div><div class="note">${qeTxt(Q)} Glisser la poignée (rond bleu) sur la carte pour déplacer le point d'entrée.</div><div class="row"><button id="bQeAutoM" ${qeEd() ? '' : 'disabled'}>Revenir au calcul auto</button></div>`; }
     if (sel.t === 'area') {
       const Ps = areaPts(), v = sel.v != null && sel.v < Ps.length ? sel.v : null;
       return `<div><b>Zone d'attente du quai</b> ${areaEd() ? '<span class="tag t-ovr">éditée</span>' : '<span class="tag t-est">calcul auto</span>'}</div><div class="note">${Ps.length} sommets. Glisser un sommet (carré) pour le déplacer, un rond (milieu d'un bord) pour ajouter un sommet, l'intérieur pour tout déplacer. Un sommet se colle (aimant) au point de fin de file (losange vert plein, cercle) ou aux bords de l'allée au bout de la file (losanges creux) ; maintenir <b>Alt</b> pour le poser librement.</div>
@@ -395,17 +413,30 @@
   const fr1 = v => (+v).toFixed(1).replace('.', ','), qeTxt = Q => `Prolongement de ${fr1(Q.len)} m depuis le début du chemin de file OSM, orienté à ${fr1(Q.ang)}° (0 = est, 90 = sud)${Q.game && Q.clamped ? ` ; ${fr1(Q.want)} m demandés, ramenés au bord de la surface praticable (zone piétonne, chemin)` : ''}. Calcul : ${fr1(Q.calc.len)} m à ${fr1(Q.calc.ang)}°.`;
   function bindSel() {
     const go = $('gOpen'); if (go) go.onchange = () => { const o = ovrOf(gates().find(x => x.key === sel.key).g); if (go.checked) o.open = true; else delete o.open; applied(); };
-    const gs = $('gSw'); if (gs) gs.onclick = () => { const g = gates().find(x => x.key === sel.key), o = ovrOf(g.g); if (g.g.sw === -1) delete o.sw; else o.sw = -1; applied(); };
+    const gs = $('gSw'); if (gs) gs.onclick = () => { const g = gates().find(x => x.key === sel.key), o = ovrOf(g.g); if (o.oa != null) o.oa = R1(nAng(2 * o.ang - o.oa)); else if (g.g.sw === -1) delete o.sw; else o.sw = -1; applied(); }; // ouverture réglée : symétrique par rapport à la position fermée
     const dr = $('bDelRoom2'); if (dr) dr.onclick = deleteRoom;
     const brp = $('bRoomPos'); if (brp) brp.onclick = () => { const r = GM().controlRooms[0]; delete r.beacon; delete r.label; panel(); };
     const bd = $('bDelGate'); if (bd) bd.onclick = () => deleteGate(sel.key);
     const bv = $('bDelVtx'); if (bv) bv.onclick = () => delVertex(sel.v);
     const ba = $('bAreaAuto'); if (ba) ba.onclick = revertArea;
+    const bq = $('bQeAutoM'); if (bq) bq.onclick = revertQe;
+    if (sel && (sel.t === 'file' || sel.t === 'quai')) bindLook($('selBox'));
+    const gOne = f => () => { const g = gates().find(x => x.key === sel.key); if (!g) return; const o = ovrOf(g.g); f(o, g.g); applied(); };
+    const gp = $('gAlP'); if (gp) gp.onclick = gOne((o, G) => { const d = nearDir('path', [o.x, o.z]); if (d == null) return; o.ang = R1(nAng(closest(G.ang, [d + 90, d - 90]))); o.oa = R1(nAng(closest(gOpenAng(G), [d, d + 180]))); });
+    const gv = $('gAlV'); if (gv) gv.onclick = gOne((o, G) => { const d = nearDir('track', [o.x, o.z]); if (d == null) return; o.ang = R1(nAng(closest(G.ang, [d, d + 180]))); delete o.oa; });
+    const ga = $('gOa'); if (ga) ga.onclick = gOne(o => { delete o.oa; });
   }
+  // angles des barrières (degrés) : ramené dans ]-180, 180], écart signé, angle ouvert effectif, direction de l'allée de file ou de la voie la plus proche (axe sans sens)
+  const nAng = a => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; }, dAng = (a, b) => nAng(a - b), closest = (a, L) => L.reduce((m, x) => Math.abs(dAng(x, a)) < Math.abs(dAng(m, a)) ? x : m);
+  const gOpenAng = G => G.oa != null ? G.oa : G.ang + (G.sw === -1 ? -90 : 90);
+  function nearDir(k, q) { try { return E(`(()=>{const L=${k === 'path' ? 'SEGS.map(e=>e.P)' : '[OSM.cps.map(c=>[c[0],c[2]])]'},h=[${+q[0]},${+q[1]}];let b=null,bd=1e9;for(const P of L)for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],vx=c[0]-a[0],vz=c[1]-a[1],l2=vx*vx+vz*vz;if(l2<1e-6)continue;const t=Math.max(0,Math.min(1,((h[0]-a[0])*vx+(h[1]-a[1])*vz)/l2)),d=Math.hypot(a[0]+vx*t-h[0],a[1]+vz*t-h[1]);if(d<bd){bd=d;b=Math.atan2(vz,vx)*180/Math.PI;}}return b;})()`); } catch (e) { return null; } }
   function panel() {
     if (!ready) return;
     $('secMig').hidden = migrated() || !(E('!!B0') || E('!!defRoom()'));
-    $('lookBox').innerHTML = lookHTML(); bindLook();
+    { const n = qways().length, L = GM().look || {}; // file et quai : réglages dans leur fenêtre (clic sur la carte) ; ici, le rappel et un accès au clavier
+      $('lookBox').innerHTML = `<p class="note">Cliquer une allée de la file sur la carte : sol de la file, garde-corps et barrières de file. Cliquer le quai : sol des quais, portillons, zone d'attente et travées. Toit de la gare : lu dans OSM.</p><div class="row"><button id="bLookFile">File d'attente${n ? ' (' + n + ' chemins)' : ''}${L.queue || L.ways || L.rail ? ' *' : ''}</button><button id="bLookQuai">Quai${L.plat || L.gate || areaEd() ? ' *' : ''}</button></div>`;
+      $('bLookFile').onclick = () => { const W = qways(), a = W[0]; sel = { t: 'file', w: a && a.id, all: true }; if (a) focus(a.p[Math.floor(a.p.length / 2)][0], a.p[Math.floor(a.p.length / 2)][1]); panel(); openSel(); };
+      $('bLookQuai').onclick = () => { sel = { t: 'quai' }; const Q = quaiPolys()[0]; if (Q) focus(Q.reduce((a, q) => a + q[0], 0) / Q.length, Q.reduce((a, q) => a + q[1], 0) / Q.length); panel(); openSel(); }; }
     panelLite();
     const R = migrated() ? GM().controlRooms : null;
     $('roomBox').innerHTML = !R ? (E('!!defRoom()') ? '<p class="note">Salle actuelle : OSM (<code>OSM.ctl</code>) ou <code>SITE.booth</code> (repli). La première modification la reprend dans <code>game.js</code>.</p><div class="row"><button id="bSelRoom">Sélectionner</button><button id="bDelRoom" class="bad">Supprimer</button></div>' : '<p class="note">Aucune salle.</p><div class="row"><button id="bNewRoom" class="go">Créer la salle de contrôle</button></div>')
@@ -413,16 +444,10 @@
         : '<p class="note">Aucune salle (ni pupitre dessiné, ni gyrophare).</p><div class="row"><button id="bNewRoom" class="go">Créer la salle de contrôle</button></div>';
     if ($('bNewRoom')) $('bNewRoom').onclick = createRoom;
     if ($('bDelRoom')) $('bDelRoom').onclick = deleteRoom;
-    $('areaBox').innerHTML = `<p class="note">${areaEd() ? `Zone éditée (<code>game.js</code>) : ${GM().boardAreas[0].pts.length} sommets. Les visiteurs y attendent derrière les portillons.` : 'Zone calculée (travées et couloir d\'attente, en tirets). La première modification la reprend dans <code>game.js</code>.'} Trait vert : fin de la file (losange plein = point où les visiteurs entrent dans la zone) ; un sommet glissé s'y colle (Alt : sans aimant). La zone se remplit : places des portillons, puis réserve dans tout le polygone.</p><div class="row"><button id="bSelArea">Sélectionner</button><button id="bAreaAuto2" ${areaEd() ? '' : 'disabled'}>Revenir au calcul auto</button></div>`;
     for (const d of SECS) if (d.panel) d.panel(X); // sections des couches (Attraction, travées dans la zone d'attente…)
-    { const Q = qe(), G = GM().queueEntry; $('qeBox').innerHTML = `<p class="note">Prolongement de la file depuis le début du chemin de file OSM vers la zone piétonne ou l'accès : les visiteurs arrivent par là. Poignée : rond bleu sur la carte (trait plein = réglé, tirets = calcul). Appliqué tout de suite dans le jeu, sans le recharger ; les barrières posées à la main ne bougent pas.</p>
-      <div class="grid"><span>Longueur (m)</span><span><input id="qeLen" type="number" step="0.1" min="0" max="${Q.max}" value="${(+(G ? G.len : Q.len)).toFixed(1)}"></span><span>Orientation (°)</span><span><input id="qeAng" type="number" step="1" min="-180" max="180" value="${(+(G ? G.ang : Q.ang)).toFixed(1)}"></span></div>
-      <p class="note" id="qeInfo">${qeTxt(Q)}</p><div class="row"><button id="bSelQe">Sélectionner</button><button id="bQeAuto" ${qeEd() ? '' : 'disabled'}>Revenir au calcul auto</button></div>`;
-      const qch = () => { const l = +$('qeLen').value, a = +$('qeAng').value; if (isFinite(l) && isFinite(a) && l >= 0) setQe(l, a, true); };
-      $('qeLen').onchange = qch; $('qeAng').onchange = qch; $('bQeAuto').onclick = revertQe;
-      $('bSelQe').onclick = () => { sel = { t: 'qe' }; const Q2 = qe(); focus((Q2.o[0] + Q2.end[0]) / 2, (Q2.o[1] + Q2.end[1]) / 2); panel(); }; }
-    $('bSelArea').onclick = () => { sel = { t: 'area' }; const Q = areaPts(); focus(Q.reduce((a, q) => a + q[0], 0) / Q.length, Q.reduce((a, q) => a + q[1], 0) / Q.length); panel(); };
-    $('bAreaAuto2').onclick = revertArea;
+    { $('qeBox').innerHTML = `<p class="note">Sur la carte seulement : glisser le rond bleu pour déplacer le point d'entrée (trait plein = réglé, tirets = calcul). Appliqué tout de suite dans le jeu ; les barrières posées à la main ne bougent pas.</p><div class="row"><button id="bSelQe">Sélectionner</button><button id="bQeAuto" ${qeEd() ? '' : 'disabled'}>Revenir au calcul auto</button></div>`;
+      $('bQeAuto').onclick = revertQe;
+      $('bSelQe').onclick = () => { sel = { t: 'qe' }; const Q2 = qe(); focus((Q2.o[0] + Q2.end[0]) / 2, (Q2.o[1] + Q2.end[1]) / 2); panel(); openSel(); }; }
     if ($('bSelRoom')) $('bSelRoom').onclick = () => { sel = { t: 'room' }; const r = rooms()[0]; focus(r.x, r.z); panel(); };
     const L = gates();
     $('gList').innerHTML = L.length ? L.map(g => `<div class="it${sel && sel.t === 'gate' && sel.key === g.key ? ' sel' : ''}" data-key="${esc(g.key)}"><span class="tag ${g.g.open0 ? 't-entry">ouverte' : 't-fork">fermée'}</span><span class="k" title="${esc(g.from || g.key)}">Barrière ${esc(g.key)}</span>${g.from ? '<span class="tag t-est">reprise</span>' : ''}</div>`).join('') : '<p class="note">Aucune barrière.</p>';
@@ -508,7 +533,7 @@
   // Outils passés aux sections des couches : cadre du jeu, brouillon, panneau, rechargement, sélection
   const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () => site, draft, panel, panelLite, reloadPreview, focus, pth, same, siteChange, setSite, delSite, prune: M => { if (M.site) { prune(M.site); if (!Object.keys(M.site).length) delete M.site; } }, pick: cb => { picking = cb; try { E('cv').style.cursor = 'crosshair'; } catch (e) { } }, getSel: () => sel, setSel: v => { sel = v; }, openSel: () => openSel(), closeSel: () => closeSel(), modalOn: () => mOpen, setUndo: v => { siteUndo = v; } };
   // Accès pour les tests (tools/editor-test.js) : rien de plus que ce que fait l'interface.
-  window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, openSel: () => openSel(), closeSel: () => closeSel() };
+  window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, hit: (x, z) => hit([x, z]), quais: () => quaiPolys(), openSel: () => openSel(), closeSel: () => closeSel() };
   window.T2ZEd = { open: id => open(id), showJeu, ask, api, esc, jeuUrl, modal: () => mOpen,
     // écran « Jeu » (editor/jeu.js) : horaires du lieu écrits (appliqués à chaud au jeu gardé du même lieu) ; fichiers d'une attraction réécrits (réimport : jeu gardé périmé)
     lieuChange: (lid, L) => { const id = site || garde; if (!id || id.split('/').slice(0, 2).join('/') !== lid) return; try { E('applyGame(GM,' + JSON.stringify({ lieu: L || {} }) + ')'); } catch (e) { } },

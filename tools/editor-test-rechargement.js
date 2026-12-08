@@ -53,10 +53,12 @@ module.exports = async function rechargement(T) {
     await p.click('#bAddGate'); const qs = await ed(p, `ED.toScr(${q[0]},${q[1]})`); await p.mouse.click(qs[0], qs[1]); await sleep(200); await esc();
     ok(await vivant() && (await ed(p, `ED.gates()`)).length === g0 + 1 && (await ed(p, `ED.E('BARS.length')`)) === g0 + 1, 'rechargement : barrière ajoutée sur la file, active dans le jeu sans recharger');
 
-    // entrée de la file : longueur saisie
-    const Q0 = await ed(p, `ED.qe()`), L = +Math.min(Q0.max, Q0.calc.len + 1.5).toFixed(1); await change('#qeLen', L);
+    // entrée de la file : poignée glissée (seule façon de la régler, propriétaire 08/12)
+    const Q0 = await ed(p, `ED.qe()`), L = +Math.min(Q0.max, Q0.calc.len + 1.5).toFixed(1), ta = Q0.ang * Math.PI / 180, tq = [Q0.o[0] + Math.cos(ta) * L, Q0.o[1] + Math.sin(ta) * L];
+    await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${(Q0.o[0] + tq[0]) / 2};cam.z=${(Q0.o[1] + tq[1]) / 2};cam.s=16;0')`); await sleep(100);
+    await drag(p, await ed(p, `ED.toScr(${Q0.end.join(',')})`), await ed(p, `ED.toScr(${tq.join(',')})`)); await sleep(300);
     const Q1 = await ed(p, `ED.qe()`);
-    ok(await vivant() && Q1.game && Math.abs(Q1.want - L) < .01 && (await ed(p, `ED.E('QWP.length>0&&QS.mouthAt[0]===queueEntry().end[0]')`)), 'rechargement : entrée de la file réglée (' + L + ' m), recalculée et redessinée sans recharger ' + JSON.stringify([Q1.len, Q1.want]));
+    ok(await vivant() && Q1.game && Math.abs(Q1.want - L) < .2 && (await ed(p, `ED.E('QWP.length>0&&QS.mouthAt[0]===queueEntry().end[0]')`)), 'rechargement : entrée de la file réglée (' + L + ' m), recalculée et redessinée sans recharger ' + JSON.stringify([Q1.len, Q1.want]));
 
     // paramètre de l'attraction : roulement (physique)
     await change('#siteBox [data-p="phys.roll"]', .11);

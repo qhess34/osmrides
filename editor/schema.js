@@ -132,7 +132,7 @@
         o.barriers = {};
         for (const key of Object.keys(g.barriers).sort()) {
           const b = g.barriers[key];
-          if (/^b[0-9]+$/.test(key)) { const q = { x: r2(b.x), z: r2(b.z), ang: r1(b.ang), len: r2(b.len) }; if (b.open === true) q.open = true; if (b.sw === -1) q.sw = -1; o.barriers[key] = q; } // issue #37
+          if (/^b[0-9]+$/.test(key)) { const q = { x: r2(b.x), z: r2(b.z), ang: r1(b.ang), len: r2(b.len) }; if (b.open === true) q.open = true; if (b.sw === -1) q.sw = -1; if (typeof b.oa === 'number') q.oa = r1(b.oa); o.barriers[key] = q; } // issue #37 ; oa : angle du vantail ouvert (propriétaire 08/12)
           else o.barriers[key] = b.off === true ? { off: true } : { x: r2(b.x), z: r2(b.z), a: { ang: r1(b.a.ang), len: r2(b.a.len) }, b: { ang: r1(b.b.ang), len: r2(b.b.len) } }; // ancien format (lu, converti par le moteur)
         }
       } else if (k === 'controlRooms') {
@@ -171,9 +171,10 @@
           const b = B[key], p = 'barriers["' + key + '"]';
           if (!b || typeof b !== 'object' || Array.isArray(b)) { E.push(p + ' : objet attendu'); continue; }
           // issue #37 : barrière indépendante posée à la main, clé 'b<n>' : {x, z, ang, len, open?, sw?} (pivot, angle en degrés de la position fermée, longueur,
-          // ouverte au début de la partie, sens d'ouverture 1 / -1)
+          // ouverte au début de la partie, sens d'ouverture 1 / -1 ; oa : angle en degrés du vantail ouvert, absent = ang + sw x 90, propriétaire 08/12)
           if (/^b[1-9][0-9]{0,3}$/.test(key)) {
-            for (const k of Object.keys(b)) if (!['x', 'z', 'ang', 'len', 'open', 'sw'].includes(k)) E.push(p + ' : clé inconnue ' + k);
+            for (const k of Object.keys(b)) if (!['x', 'z', 'ang', 'len', 'open', 'sw', 'oa'].includes(k)) E.push(p + ' : clé inconnue ' + k);
+            if ('oa' in b && !num(b.oa, -LIM.ang, LIM.ang)) E.push(p + '.oa : degrés, de -720 à 720');
             if (!num(b.x, -LIM.xz, LIM.xz) || !num(b.z, -LIM.xz, LIM.xz)) E.push(p + ' : x, z (m) hors bornes');
             if (!num(b.ang, -LIM.ang, LIM.ang)) E.push(p + '.ang : degrés, de -720 à 720');
             if (!num(b.len, LIM.len[0], LIM.len[1])) E.push(p + '.len : de ' + LIM.len[0] + ' à ' + LIM.len[1] + ' m');
