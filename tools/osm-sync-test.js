@@ -135,7 +135,8 @@ async function ui() {
   const A = real.length; ok(A > 0, 'éditeur : OSM.attrs lu dans le jeu (' + A + ')');
   // réglage : couleur de file (la texture reste celle d'OSM : étiquette « OSM »), toit bleu, quai en platelage
   await page.evaluate(() => { window.ED.E("(GM.look={queue:{col:'#8a8a8a'},plat:{tex:'deck'},roof:'#336699'})"); window.ED.refresh(); });
-  const html = await page.evaluate(() => document.getElementById('lookBox').innerHTML);
+  await page.click('#bLookFile'); await page.waitForTimeout(150); // réglages de la file : fenêtre de l'allée (propriétaire 08/12)
+  const html = await page.evaluate(() => document.getElementById('selBox').innerHTML); await page.keyboard.press('Escape');
   ok(/t-mod">modifié/.test(html) && /t-osm">OSM/.test(html), 'panneau d\'apparence : étiquettes « modifié » et « OSM »');
   await page.click('#bOsm'); await page.waitForSelector('#modalOsm.on');
   ok((await page.textContent('#oMsg')).includes('non connecté'), 'panneau d\'envoi : non connecté');

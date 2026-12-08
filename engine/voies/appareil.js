@@ -84,3 +84,9 @@ function railsEd(){
     car:POS_ORDER.map(p=>({p,id:posId(p),name:String(POSN[p]||posId(p)),c:r2(OFF[p]),conn:conn(p)})),
     ra:RM?[{name:RA_NM[0],d:0,conn:'circuit'},{name:RA_NM[1],d:r2(-RET),conn:null}]:null};
 }
+/* Éditeur (propriétaire 08/12, « je ne peux pas cliquer sur le rail moving ») : tronçon du circuit marqué roller_coaster:track=moving dans OSM (repères tr0 → tr1 de l'import)
+   quand l'attraction n'a pas de rail mobile réglable (railsEd() nul : aucun pont transbordeur ni aiguillage coulissant avec une voie de garage). Le moteur ne déplace pas un rail
+   sans voie où l'emmener : ce tronçon reste une voie fixe ; l'éditeur le montre et l'explique (engine/voies/editeur.js). Lecture seule. */
+function railOSM(){if(railsEd()||TAG.tr0==null||TAG.tr1==null||!(TAG.tr1>TAG.tr0))return null;const f=mkF(),a=TAG.tr0,b=TAG.tr1,n=Math.max(2,Math.ceil(b-a)),P=[];
+  for(let i=0;i<=n;i++){frameAt(a+(b-a)*i/n,f);P.push([+f.p.x.toFixed(2),+f.p.z.toFixed(2)]);}
+  return {a:+a.toFixed(1),b:+b.toFixed(1),pts:P,lanes:LANES.length,device:YD.device||null};}

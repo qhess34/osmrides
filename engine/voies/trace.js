@@ -6,7 +6,7 @@ const TR=[],TAG={}; let L=0,N=0,DS=.5;
 // DU TRACÉ D'ORIGINE (sans GAME.profile) ; interpolation lisse (cubique monotone, sans dépassement, tangente nulle aux sommets) ou linéaire jusqu'au point suivant ('lin'). Le profil REMPLACE les
 // hauteurs d'origine de OSM.cps, sauf la gare (st0 à st1) et les inversions (OSM.inversions : loopings et vrilles dessinés dans les points de contrôle), qui gardent les leurs ; repères, OSM.tunnels
 // et OSM.inversions sont recalés sur la nouvelle abscisse (la voie s'allonge ou se raccourcit avec la pente). Absent ou invalide = hauteurs d'origine, tracé identique. PROF : lu par l'éditeur.
-const PROF={on:false,L0:0,s0:[],h0:[],tag0:{},fix:[],pts:[],tun0:[],inv0:[],h:null}; // h(s) = hauteur effective à l'abscisse d'origine s ; tun0, inv0 : tunnels et inversions à l'abscisse d'origine
+const PROF={on:false,L0:0,s0:[],h0:[],tag0:{},fix:[],pts:[],tun0:[],inv0:[],h:null,se:[],eff:null}; // h(s) = hauteur effective à l'abscisse d'origine s ; tun0, inv0 : tunnels et inversions à l'abscisse d'origine ; se : abscisse effective de chaque point de contrôle, eff(s) : abscisse effective d'une abscisse d'origine (éditeur : points de hauteur sur la carte)
 function profilLisse(P,Lc){ // P triés par s, courbe périodique de longueur Lc : renvoie h(s)
   const k=P.length,X=[],Y=[],LN=[];for(const o of [-1,0,1])for(const q of P){X.push(q[0]+o*Lc);Y.push(q[1]);LN.push(q[2]==='lin');}
   const n=X.length,d=[],M=[];for(let i=0;i<n-1;i++)d.push((Y[i+1]-Y[i])/((X[i+1]-X[i])||1e-9));
@@ -58,6 +58,7 @@ function profilLisse(P,Lc){ // P triés par s, courbe périodique de longueur Lc
     for(const v of (OSM.inversions||[])){v.s0=mp(v.s0);v.s1=mp(v.s1);}
     for(const v of (OSM.elements||[])){v.s0=mp(v.s0);v.s1=mp(v.s1);}
   }
+  PROF.se=sAt.slice();PROF.eff=s=>{const o=PROF.s0,e=PROF.se,m=o.length;s=((s%PROF.L0)+PROF.L0)%PROF.L0;if(s>=o[m-1])return lerp(e[m-1],len,(s-o[m-1])/((PROF.L0-o[m-1])||1));let a=0,b=m-1;while(b-a>1){const k=(a+b)>>1;if(o[k]<=s)a=k;else b=k;}return lerp(e[a],e[b],(s-o[a])/((o[b]-o[a])||1));};
   Object.assign(TAG,tg);
   L=len;N=Math.round(L/.5);DS=L/N;
   const pts=[]; let j=0;

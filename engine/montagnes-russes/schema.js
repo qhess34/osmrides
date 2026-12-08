@@ -199,7 +199,7 @@
   });
   // GAME.profile (osmrides#53 lot 2) : hauteurs du circuit, [[s, h(, 'lin')], …] ; s = abscisse du tracé d'origine (m), h = hauteur de la voie au-dessus de la gare (m, négative en tunnel enterré), 'lin' = segment droit
   // jusqu'au point suivant (sinon courbe lisse). Remplace les hauteurs d'origine hors gare et inversions (engine/voies/trace.js). Bornes ESTIMÉES (sûres pour le moteur, pas des mesures).
-  const PROF = { n: [2, 60], h: [-15, 80], gap: 1, slope: 1 }; // points (nombre), hauteur (m), écart minimal entre deux points (m), pente d'alerte (100 % = 45°)
+  const PROF = { n: [2, 400], h: [-15, 80], gap: 1, slope: 1, pas: 10 }; // pas : écart des points d'édition réguliers (m, ESTIMÉ ; 400 points = 4 km de voie) ; points (nombre), hauteur (m), écart minimal entre deux points (m), pente d'alerte (100 % = 45°)
   S.section({ cle: 'profile',
     normalize: P => P.map(q => { const o = [S.r2(q[0]), S.r2(q[1])]; if (q[2] === 'lin') o.push('lin'); return o; }),
     validate(P, E, W, ctx) {

@@ -99,12 +99,11 @@ ul.reconnu{margin:6px 0;padding-left:18px;font-size:12.5px}ul.reconnu li.ok{colo
   <div id="stage"><iframe id="fr" title="Jeu"></iframe><canvas id="ov"></canvas></div>
   <div id="side">
     <section id="secMig" hidden><h2>Migration</h2><p class="note">Pas de salle de contrôle dans <code>game.js</code> : le jeu utilise <code>SITE.booth</code> (écrit à la main). Reprendre cette salle dans l'éditeur ? (<code>SITE</code> reste inchangé.)</p><div class="row"><button id="bMig" class="go">Reprendre la salle</button></div></section>
-    <section id="secLook"><h2>Apparence de la file et du quai</h2><div id="lookBox"></div></section>
+    <section id="secLook"><h2>File d'attente et quai : cliquer sur la carte</h2><div id="lookBox"></div></section>
     <section><h2>Salle de contrôle</h2><div id="roomBox"></div></section>
     <section><h2>Entrée de la file</h2><div id="qeBox"></div></section>
-    <section><h2>Zone d'attente du quai</h2><div id="areaBox"></div></section>
     <section><h2>Barrières de file</h2><p class="note">Posées à la main (aucune barrière automatique) ; chacune s'ouvre et se ferme seule au clic dans le jeu ; fermée, elle bloque les visiteurs (évacuation comprise). <span class="tag t-fork">fermée</span> / <span class="tag t-entry">ouverte</span> au début de la partie ; <span class="tag t-est">reprise</span> = ancienne barrière convertie.</p><div id="gList" class="list"></div><div id="orph"></div>
-      <div id="secAdd"><p class="note">Ajouter : cliquer le bouton puis l'allée sur la carte (poteau sur la bordure côté clic, vantail en travers de l'allée). Sélectionner une barrière : glisser pour la déplacer, poignée A pour la tourner et régler sa longueur.</p><div class="row"><button id="bAddGate" class="go">Ajouter une barrière</button></div></div></section>
+      <div id="secAdd"><p class="note">Ajouter : cliquer le bouton puis l'allée sur la carte (poteau sur la bordure côté clic, vantail en travers de l'allée). Sélectionner une barrière : glisser pour la déplacer, poignée A pour la tourner et régler sa longueur, rond au bout des tirets pour l'angle d'ouverture.</p><div class="row"><button id="bAddGate" class="go">Ajouter une barrière</button></div></div></section>
     <section><h2>Fichier</h2><div id="valBox" class="note"></div></section>
   </div>
 </main>
