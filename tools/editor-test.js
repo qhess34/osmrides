@@ -19,7 +19,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
-const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails, rechargement, modales : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails, rechargement, modales, hauteurs : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -451,11 +451,11 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await ps.selectOption('.trow[data-i="0"] [data-tf="col"]', '#5a3f6b'); await rdy();
         // hauteurs du circuit (GAME.profile, osmrides#53 lot 2) : origine affichée, profil de départ, point déplacé, ajouté, supprimé, segment droit, bornes, gare gardée, dropAfter, Origine
         { const PF = 'ED.prof', pj = s => ed(ps, s), L0 = await pj(`ED.E('PROF.L0')`), stMid = await pj(`ED.E('(TAG.st0+TAG.st1)/2')`), hSt0 = await pj(`ED.E('hAt((TAG.st0+TAG.st1)/2)')`);
-          ok(!(await pj(`ED.prof.on()`)) && !(await pj(`ED.E('PROF.on')`)) && await pj(`!!document.getElementById('profCv')`) && await pj(`!!document.getElementById('bProfInit')`), 'hauteurs : origine affichée (graphique), aucun profil : jeu inchangé');
+          ok(!(await pj(`ED.prof.on()`)) && !(await pj(`ED.E('PROF.on')`)) && await pj(`!!document.getElementById('bHaut')`), 'hauteurs : origine, aucun profil : jeu inchangé (« Régler les hauteurs » : bloc hauteurs)');
           ok(!(await pj(`'profile' in ED.draft()`)) && Math.abs((await pj(`ED.E('L')`)) - L0) < 1e-6, 'hauteurs : sans GAME.profile, longueur du circuit d\'origine');
-          await ps.click('#bProfInit'); await rdy();
+          await pj(`ED.prof.init()`); await rdy();
           const P1 = await pj(`ED.draft().profile`), dev = await pj(`ED.E('Math.max(...PROF.s0.map((s,i)=>Math.abs(PROF.h(s)-PROF.h0[i])))')`);
-          ok(Array.isArray(P1) && P1.length >= 2 && P1.length <= 60 && await pj(`ED.E('PROF.on')`) && dev < 1, `hauteurs : profil de départ (${P1.length} points) fidèle à l'origine (écart max ${dev.toFixed(2)} m)`);
+          ok(Array.isArray(P1) && P1.length >= 2 && P1.length <= S.PROF.n[1] && await pj(`ED.E('PROF.on')`) && dev < 1, `hauteurs : profil de départ (${P1.length} points) fidèle à l'origine (écart max ${dev.toFixed(2)} m)`);
           ok(Math.abs((await pj(`ED.E('hAt((TAG.st0+TAG.st1)/2)')`)) - hSt0) < .01, 'hauteurs : gare gardée à sa hauteur');
           // sommet abaissé de 4 m (point le plus haut hors zones figées)
           const iTop = P1.reduce((b, q, i) => q[1] > P1[b][1] ? i : b, 0), hTop = P1[iTop][1], sTop = P1[iTop][0], Lb = await pj(`ED.E('L')`), hb = await pj(`ED.E('Math.max(...Array.from({length:Math.floor(L)},(_,i)=>hAt(i)))')`);
@@ -472,7 +472,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           const iA = await pj(`ED.draft().profile.findIndex(q=>q[0]===${sAdd})`);
           ok(await pj(`ED.prof.set(${iA},${sAdd},${(await pj(`ED.draft().profile[${iA}][1]`))},true)`), 'hauteurs : segment droit'); await rdy();
           ok(await pj(`ED.draft().profile[${iA}][2]`) === 'lin' && await pj(`ED.E('PROF.on')`), 'hauteurs : segment droit écrit (lin)');
-          await ps.click('#bPDel'); await rdy();
+          await pj(`ED.prof.del(${iA})`); await rdy();
           ok(await pj(`ED.draft().profile.length`) === Pcur.length && !(await pj(`ED.draft().profile.some(q=>q[0]===${sAdd})`)), 'hauteurs : point supprimé');
           // bornes : hauteur limitée à 80 m par l'éditeur, refusée par le serveur au-delà ; pente d'alerte
           ok(await pj(`ED.prof.set(${iTop},${sTop},500)`), 'hauteurs : valeur saisie hors bornes ramenée à la borne'); await rdy();
@@ -1200,6 +1200,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     if (!ONLY || ONLY === 'rechargement') fail += await require('./editor-test-rechargement.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep });
     // ── fenêtres modales (propriétaire 08/12 : lift, rail mobile, angle des barrières, file et quai en fenêtres) : --seulement=modales ; bloc dans tools/editor-test-modales.js
     if (!ONLY || ONLY === 'modales') fail += await require('./editor-test-modales.js')({ browser, ROOT, BASE, LIB, lancer, ed, drag, sleep });
+    // ── hauteurs du circuit (propriétaire 08/12, #57 point 5 : points sur la carte, vue de profil zoomable) : --seulement=hauteurs ; bloc dans tools/editor-test-hauteurs.js
+    if (!ONLY || ONLY === 'hauteurs') fail += await require('./editor-test-hauteurs.js')({ browser, ROOT, BASE, lancer, ed, drag, sleep });
   } finally {
     await browser.close(); await stopServer();
     if (lieuBak != null) fs.writeFileSync(LIEU_F, lieuBak); else try { fs.unlinkSync(LIEU_F); } catch (e) { } // lieu.js d'origine rendu (ou celui du test retiré)

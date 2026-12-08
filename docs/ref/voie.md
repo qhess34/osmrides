@@ -27,7 +27,7 @@ Voie : `OSM.cps` = points `[x, hauteur, z, dévers, repère…]` (dévers en deg
 - la voie s'allonge ou se raccourcit avec la pente : `TAG`, `OSM.tunnels`, `OSM.inversions`, `OSM.elements` et `SITE.tunnels[].s` sont recalés sur la nouvelle abscisse (`PROF`, lu par l'éditeur : abscisses et hauteurs d'origine, `h(s)` effectif, zones figées)
 - `faisabilite()` (`montagnes-russes/train.js`) : vitesse la plus basse du haut du lift (`S_REL`) au premier frein de bloc, avec l'accélération de `exploitation.js` sans le plancher `PH.vmin`, usure 30 (ESTIMÉE), sans freins de bloc : `bloque` si elle passe sous `PH.vmin`
 - tunnel enterré : la profondeur vient de ce profil (hauteur négative) ; le dessin du tunnel suit la hauteur de la voie
-- éditeur : section « Hauteurs du circuit » (`editor/README.md`, bornes : `editor/schema.js`)
+- éditeur : points sur la carte et vue de profil (`docs/ref/editeur.md` « Hauteurs du circuit », bornes : `engine/montagnes-russes/schema.js` `PROF`, 2 à 400 points) ; `PROF.se` (abscisse effective de chaque point de contrôle) et `PROF.eff(s)` (abscisse effective d'une abscisse d'origine) placent les points sur la voie
 - le Chef parcs peut retirer de `tools/specs/<el>.json` les `profile`, `level`, `flat` qu'il aura repris dans `GAME.profile`, sans obligation (l'import les garde comme hauteurs d'origine)
 
 ## Voies décoratives
