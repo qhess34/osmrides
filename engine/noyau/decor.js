@@ -15,7 +15,7 @@ const cen=pts=>{let x=0,z=0;for(const p of pts){x+=p[0];z+=p[1];}return [x/pts.l
 // Voies des attractions voisines (OSM.others) : un tronçon qui suit une voie de garage du site (au moins la moitié de ses points à moins de 1,5 m, ESTIMÉ) EST cette voie
 // (Zeus : voie de maintenance OSM 938337765 / 938337766) : il n'est pas redessiné en gris par-dessus le garage et ses trains (issue #43, propriétaire 20/11).
 const onYard=P=>vrai('surVoieDeGarage',P.p||P); // couche du type
-const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],aire:[],sol:[],trait:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],part:[],pier:[],exc:[],str:[],attO:[]},trees=[],FOOT=[],PLACES=[];
+const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],aire:[],sol:[],trait:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],part:[],pier:[],exc:[],str:[],attO:[]},trees=[],FOOT=[],PLACES=[],OSMBAR=[]; // OSMBAR : barrières OSM en ligne (fence, handrail, railing, wall), voir « Garde-corps ou barrière OSM » (osmFile)
 // Objets OSM sans dessin propre (propriétaire 3/12 : rien d'écarté, rendu sobre) : surface de sol teintée (landuse, leisure ; LY.sol, sous les zones piétonnes), aire (attraction, pilier, îlot, sans clé connue ;
 // LY.aire, après les eaux), contour discret ou ligne (boundary, power, amenity, tourism, grands polygones, lignes sans clé ; LY.trait). Teintes sourdes ESTIMÉES ; gris neutre sans information.
 const SOL_LAND={commercial:'#b3ad9f',retail:'#b3ad9f',residential:'#aaa699',industrial:'#9d9c96',farmland:'#b4ad86',orchard:'#8f9a6a',vineyard:'#8f9a6a',cemetery:'#8d9879',recreation_ground:'#7f9468',village_green:'#7f9468',brownfield:'#9a8e78'},
@@ -106,6 +106,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
       if(k==='highway=footway'&&!c&&promenadeOk(f))stroll(f.p);} // promenade par défaut ; interdite par access=private seulement (chemins.js)
     else if(k.startsWith('highway=')){if(!f.br&&!f.in&&!surLaFile(f.p)){const S=voieStyle(k.slice(8),OSMWID.get(f.id)||numOf(f,'width'),tagOf(f,'surface'));p.vw=S.w;p.vc=S.c;p.vm=S.m;LY.road.push(p);}} // autres highway (path, cycleway, service, track, residential…) : par type (types-osm.js) ; passerelle (f.br) : drawBridge ; ni file ni sortie (déjà des allées)
     else if(k==='barrier=hedge'||k==='natural=tree_row')LY.hedge.push(p);
+    else if(!c&&/^barrier=(fence|handrail|railing|wall)$/.test(k)&&f.p.length>1){const t={p,col:'rgba(110,110,106,.6)',w:.3};LY.trait.push(t);OSMBAR.push({P:f.p,t,m:tagOf(f,'material'),w:k==='barrier=wall'});} // barrière OSM : trait gris discret, remplacé par une vraie barrière si elle longe la file (osmFile)
     else if(k==='man_made=tunnel'){if(!tunnelP){tunnelP=1;tunnelC=cen(f.p);}} // polygone man_made=tunnel : seulement l'étiquette (le premier) ; couverture le long de la voie (TPOLY, drawTunnel, issue #42)
     else if(k.startsWith('building'))addBld(f.p,{r:lvOf(f), // rf, rc : forme et couleur du toit lues dans OSM (f.t, issue #68) ; mh : min_height (sans effet en vue aérienne)
       col:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rcs:colsOf(tagOf(f,'roof:colour')),toile:/^(fabric|canvas|textile)$/.test(String(tagOf(f,'roof:material')||'').split(';')[0].trim().toLowerCase()),rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),fc:matOf(tagOf(f,'floor:material'))||matOf(tagOf(f,'surface')),mh:numOf(f,'min_height'),ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
@@ -173,7 +174,7 @@ const FORKP=LOOPS.flatMap(l=>[l.loop.P[0],l.loop.P[l.loop.P.length-1],l.short.P[
 // Chemins de file d'OSM (OSM.attrs role queue, tracé p) : un sol par chemin (GAME.look.ways, issue #45) ; tronçon dessiné rattaché au chemin le plus proche (QWAYS, qWayAt), '' sinon (prolongement d'entrée).
 const QWAYS=(typeof OSM!=='undefined'&&Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='queue'&&Array.isArray(a.p)&&a.p.length>1),
   qWayAt=(x,z)=>{let b='',bd=1.5;for(const a of QWAYS){const d=dPl(x,z,a.p);if(d<bd){bd=d;b=a.id;}}return b;};
-let QWS=[],QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[];const QMIDS=[],QW_MAX=2.2,QW_MIN=.9; // let : recalculés par reFile
+let OSMQB=[],QWS=[],QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[];const QMIDS=[],QW_MAX=2.2,QW_MIN=.9; // let : recalculés par reFile
 function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1),S=[];
   L0.forEach((P,pi)=>{for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/.5));for(let k=i>1?1:0;k<=n;k++)S.push({x:a[0]+(b[0]-a[0])*k/n,z:a[1]+(b[1]-a[1])*k/n,tx:(b[0]-a[0])/(l||1),tz:(b[1]-a[1])/(l||1),pi,w:QW_MAX});}});
   const G=new Map,key=(x,z)=>Math.floor(x/3)+','+Math.floor(z/3);for(const q of S){const k=key(q.x,q.z);if(!G.has(k))G.set(k,[]);G.get(k).push(q);}
@@ -381,6 +382,15 @@ function qrailEnd(S,q,m0,m1,dir,blocked){const b=q.bo,rng=(o,k0,sg)=>S.filter(s=
     E.push([nx,nz]);if(G2.m<0)inside=true;else if(inside)return E; // bordures des deux allées atteintes
     l=Math.hypot(nx-x,nz-z)||1;tx=(nx-x)/l;tz=(nz-z)/l;x=nx;z=nz;}
   return [];}
+// Garde-corps ou barrière OSM (propriétaire, 08/12) : une barrière OSM en ligne (`barrier=fence|handrail|railing|wall`) dont tous les points sont à moins de QB_NEAR de l'axe de la file
+// (même critère que l'import, editor/import-osm.js) EST la barrière de la file : dessinée avec sa matière OSM (`material`, sinon GAME.look.rail / OSM / métal) et le moteur ne génère PAS son garde-corps
+// là où elle passe (à moins de QB_SUP). Sans barrière OSM le long de la file : garde-corps du moteur, inchangé. QB_NEAR = 2 m (critère de l'import), QB_SUP = 1,5 m : ESTIMÉS.
+const QB_NEAR=2,QB_SUP=1.5;
+function osmFile(S){OSMQB=[];for(const b of OSMBAR){b.t.off=false;if(!S.length||!b.P.every(q=>S.some(s=>Math.hypot(s.x-q[0],s.z-q[1])<QB_NEAR+.3)))continue;
+    const R=[];for(let i=0;i<b.P.length;i++){const a=b.P[i],c=b.P[i+1];if(!c){R.push(a);break;}const n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/.4));for(let k=0;k<n;k++)R.push([a[0]+(c[0]-a[0])*k/n,a[1]+(c[1]-a[1])*k/n]);}
+    const Pa=new Path2D,Pp=[];R.forEach((m,j)=>{if(j)Pa.lineTo(m[0],m[1]);else Pa.moveTo(m[0],m[1]);if(j%3===0||j===R.length-1)Pp.push(m);});
+    b.t.off=true;OSMQB.push({P:b.P,Pa,Pp,mat:String(b.m||'').split(';')[0].trim().toLowerCase(),w:b.w});}} // matière résolue au dessin (osmRailM) : OSM_RAIL et RAILM sont déclarés plus bas
+function osmRailM(b){const gl=GM.look&&GM.look.rail,v=OSM_RAIL[b.mat]||(b.w?'stone':null);return gl||!v?null:RAILM[v];}
 function buildRails(){const S=QWS;if(!S.length)return;
   const UG=COV.filter((P,i)=>COVD[i].ug),SEG=[];for(const q of S)q.ug=UG.some(P=>onPl(q,P,.3)); // allées souterraines : niveau à part (lot 22)
   for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(a.pi!==b.pi||a.ug!==b.ug)continue;const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1e-9;
@@ -394,7 +404,10 @@ function buildRails(){const S=QWS;if(!S.length)return;
   const polys=LANDS.concat(LANDG.map(L=>L.p)),SDR=STAIRS.filter(o=>o.p.length>1);
   const blocked=(x,z,ug)=>inLand([x,z],0)||polys.some(P=>pipXZ(P,x,z))||inMouth(x,z)||SDR.some(o=>dPl(x,z,o.p)<(o.w||1)/2)||!ug&&( // travées (couche du type) et zone d'attente : niveau du quai seulement
     vrai('horsGardeCorps',x,z)||BAREA&&pipA(BAREA,x,z)); // ni dans la zone d'attente éditée (GAME.boardAreas)
-  const emit=(R,Pa,Pp,every)=>R.forEach((m,j)=>{if(j)Pa.lineTo(m[0],m[1]);else Pa.moveTo(m[0],m[1]);if(j%every===0||j===R.length-1)Pp.push(m);});
+  const emit0=(R,Pa,Pp,every)=>R.forEach((m,j)=>{if(j)Pa.lineTo(m[0],m[1]);else Pa.moveTo(m[0],m[1]);if(j%every===0||j===R.length-1)Pp.push(m);});
+  // une barrière OSM qui longe la file remplace le garde-corps du moteur : les points du garde-corps à moins de QB_SUP d'elle ne sont pas tracés (un seul jeu de barrières)
+  osmFile(S);const supp=(x,z)=>OSMQB.some(b=>dPl(x,z,b.P)<QB_SUP);
+  const emit=(R,Pa,Pp,every)=>{if(!OSMQB.length)return emit0(R,Pa,Pp,every);let run=[];const out=()=>{if(run.length>1)emit0(run,Pa,Pp,every);run=[];};for(const m of R){if(supp(m[0],m[1]))out();else run.push(m);}out();};
   // clôture entre deux allées collées (propriétaire, 2026-11-16) : main courante sur poteaux, tracée à mi-distance des axes ; hors allées souterraines (COVD.ug), paliers, escaliers, travées
   {const runs=[];let r=null;for(let i=0;i<S.length;i++){const q=S[i];if(!q.mid||q.ug!==q.bo.ug||blocked(q.mid[0],q.mid[1],q.ug)){r=null;continue;}const pr=S[i-1];
       if(r&&pr&&pr.mid&&pr.pi===q.pi&&pr.ug===q.ug&&Math.hypot(pr.mid[0]-q.mid[0],pr.mid[1]-q.mid[1])<1.2){r.push(q.mid);r.q.push(q);}else{runs.push(r=[q.mid]);r.q=[q];}}
@@ -514,7 +527,7 @@ function look(){const G_=GM.look&&typeof GM.look==='object'&&!Array.isArray(GM.l
 look();
 // Garde-corps de file (propriétaire, 23/11, issue #45) : même dessin que le vantail de la barrière d'entrée de file (leaf) : barre large à main courante claire, ombre portée
 // décalée, poteaux carrés (tous les ≈ 1,2 m, PP) ; matériau de GAME.look.rail (largeurs ESTIMÉES, pas relevées). mn : largeur minimale (px), sh : ombre portée.
-function railDraw(P,PP,mn,sh){const m=LK.rail;
+function railDraw(P,PP,mn,sh,m0){const m=m0||LK.rail;
   if(sh){ctx.strokeStyle='rgba(0,0,0,.28)';lw(.16*m.k,mn);ctx.save();ctx.translate(.18,.14);ctx.stroke(P);ctx.restore();}
   ctx.strokeStyle=m.c;lw(.16*m.k,mn);ctx.stroke(P);ctx.strokeStyle=m.hi;lw(.06*m.hk,.5);ctx.stroke(P);
   if(cam.s>6){ctx.fillStyle=m.post;const r=.1*m.pk;for(const q of PP)ctx.fillRect(q[0]-r,q[1]-r,2*r,2*r);}}
@@ -687,7 +700,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   ctx.strokeStyle=TEX.water;ctx.lineWidth=5;for(const p of LY.canal)if(!p.up)ctx.stroke(p);
   ctx.fillStyle='#9a7b55';for(const p of LY.pier)if(!p.up)ctx.fill(p);
   for(const p of LY.aire)if(!p.up)SURF.aire(p); // aires OSM (area:highway=*, playground, attraction, pilier, îlot…) : après les eaux, sous tout le reste
-  for(const t of LY.trait){ctx.strokeStyle=t.col;lw(t.w,.6);ctx.stroke(t.p);} // contours discrets et lignes (power, boundary…)
+  for(const t of LY.trait){if(t.off)continue;ctx.strokeStyle=t.col;lw(t.w,.6);ctx.stroke(t.p);} // contours discrets et lignes (power, boundary…)
   drawExc(); // tranchées OSM : ouvertes dans le sol (eau, pelouses), sous la voie et les chemins
   drawFloors(0);drawSolB(0); // sol de tout bâtiment OSM (b.fl), rang 0 : sous les rails, dessiné dès que le toit n'est plus opaque
   appel('dessin','sol',D); // sol propre au type (terre battue sous une charpente en bois…)
@@ -701,6 +714,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   // file d'attente (allée réelle, barrières des deux côtés)
   ctx.lineCap='round';{const k=pedClip();ctx.strokeStyle=LK.rail.edge;for(const [w,P] of QWP){ctx.lineWidth=w+LK.rail.ew;ctx.stroke(P);}if(k)ctx.restore();}for(const [w,P,id] of QWP){ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;ctx.stroke(P);} // largeur adaptée (QWP), sol du chemin OSM (GAME.look.ways) sinon sol des allées
   if(QRAILP.length)railDraw(QRAIL,QRAILP,1.2,1); // barrières entre allées collées : ombre, main courante, poteaux (matériau GAME.look.rail, issue #45)
+  for(const b of OSMQB)railDraw(b.Pa,b.Pp,1.2,1,osmRailM(b)); // barrières OSM le long de la file (matière OSM), à la place du garde-corps du moteur
   drawQSide(QSIDE,QSIDEP); // barrières de délimitation de la file (zones piétonnes)
   if(LK.rail===RAILM.metal)drawQSide(QSIDE0,QSIDEP0); // métal : même garde-corps sur tout le reste de la file (propriétaire 23/11, issue #45) ; bois et pierre : bordure seule
   // barrières de la file : vantail métallique pivotant sur un poteau en bordure de chemin
