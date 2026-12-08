@@ -2,7 +2,7 @@
 /* Bloc « modales » de tools/editor-test.js (propriétaire 08/12, après la création de Vol d'Icare) : node tools/editor-test.js --seulement=modales (un seul éditeur à la fois, port 8791).
    Attraction NOUVELLE créée comme par l'écran « Jeu » (editor/creation.js) sur un OSM simulé, dans un dépôt de jeu jetable (aucun réseau, le dépôt de jeu n'est pas touché) :
    circuit gare, lift_hill, parcours, brake_run, moving (sans voie de garage), bâtiment de gare, file entrance=main, sortie entrance=exit. Vérifie :
-   clic sur le lift (fenêtre, passerelle de service à chaud), clic sur le rail moving (fenêtre « Rail mobile (lu dans OSM) »), barrière : rond de rotation (angle d'ouverture
+   clic sur le lift (fenêtre, passerelle de service à chaud), rail moving réglable (railsEd ; fenêtre : bloc rail-mobile), barrière : rond de rotation (angle d'ouverture
    GAME.barriers.b<n>.oa, appliqué par le moteur), « Aligner sur le chemin », « Aligner sur la voie » ; clic sur une allée de file (fenêtre : sol de ce chemin, « Tous », garde-corps),
    clic sur le quai (fenêtre : sol, portillons, zone d'attente) ; panneau de droite allégé (aucun champ chiffré, plus de toit, plus de passerelle du lift) ; aucun rechargement du jeu. */
 module.exports = async function modales(T) {
@@ -49,12 +49,8 @@ module.exports = async function modales(T) {
       await p.click('#selBox [data-fb="cw"][data-v="both"]'); await sleep(400);
       ok(await ed(p, `(ED.draft().site||{}).catwalks&&ED.draft().site.catwalks.side.Lift==='both'`) && await vivant() && await modal(), 'lift : passerelle « Les deux » écrite (GAME.site.catwalks.side.Lift), appliquée à chaud, fenêtre gardée');
       await p.click('#selBox #bFRev'); await sleep(400); ok(await ed(p, `!ED.draft().site`), 'lift : « Origine » retire le réglage'); await esc(); }
-    // 2) rail moving lu dans OSM, sans voie de garage : cliquable, fenêtre d'explication
-    const RO = await ed(p, `ED.E('typeof railOSM==="function"?railOSM():null')`);
-    ok(RO && RO.pts.length > 5 && await ed(p, `ED.E('railsEd()')`) === null, 'rail mobile : tronçon moving d\'OSM décrit (railOSM, ' + (RO ? RO.a + ' à ' + RO.b + ' m' : 'absent') + ') ; pas de rail mobile réglable (aucune voie de garage)');
-    if (RO) { const m = RO.pts[Math.floor(RO.pts.length / 2)]; await clic(m[0], m[1]); const s = await sel();
-      ok(s && s.t === 'rails' && s.id === 'osm' && await modal() && /Rail mobile \(lu dans OSM\)/.test(await titre()) && /voie de garage/.test(await p.textContent('#selBox')), 'rail mobile : clic sur le tronçon moving = fenêtre « Rail mobile (lu dans OSM) », explication');
-      await esc(); }
+    // 2) rail moving lu dans OSM, sans voie de garage : rail mobile du circuit réglable depuis osmrides#74 (fenêtre, positions : bloc « rail-mobile », tools/editor-test-rail-mobile.js)
+    ok(await ed(p, `ED.E('!!(railsEd()&&railsEd().mob)&&railOSM()===null')`), 'rail mobile : tronçon moving sans voie de garage = rail mobile du circuit réglable (railsEd), plus de fenêtre « lu dans OSM »');
     // repères du moteur (l'import recentre les coordonnées) : chemin de file lu dans OSM, point au tiers et aux deux tiers
     const QW = await ed(p, `ED.E('QWAYS.map(a=>({id:a.id,p:a.p}))')`), w0 = QW[0], at = (P, f) => { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); let r = L * f;
       for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (r <= d) return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * r / d, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * r / d]; r -= d; } return P[P.length - 1]; };

@@ -45,6 +45,7 @@
      solTous      sol de TOUT bâtiment (04/12) : herbe landuse=grass x -70..-20, z 200..260 et sous la gare (x -9..9, z -21..7) ; w150 building=yes (x -60..-48, z 205..213, effaçable SITE.fade) ; w151 building=yes min_height 5, height 8, level 2, gabled (x -44..-32, même z, effaçable) ; w152 building=roof (x -60..-48, z 220..228) au-dessus du chemin w154 ; w153 building=roof seul (x -44..-32, même z) ; w155 building=yes (x -60..-48, z 232..248, non effaçable) qui couvre un chemin couvert w156 (cv, building_passage) ; w157 building=yes sur l'emprise de la gare, min_height 5, level 2 (effaçable : SITE.fade de la gare)
      batBois      bâtiment en bois plat (05/12, Goudurix w1585388393) : herbe landuse=grass x -70..-20, z 140..170 ; w120 (x -60..-48, z 145..153) {building=yes, level=1, roof:shape=flat, roof:material=wood, roof:colour=white;red}, effaçable (SITE.fade) ; w121 identique à côté (x -44..-32), non effaçable
      remise       trois bâtiments OSM building=yes : w40 sur la voie de garage (x 2-9, z 12-22), w41 sans aucune voie (loin au nord-ouest, x -38 à -30), w42 sur une voie décorative OSM.deco immobile (x -30 à -18) ; w43 : voie décorative hors de tout bâtiment
+     railMobile   rail mobile du circuit SANS voie de garage (osmrides#74) : repères tr0 → tr1 (tronçon moving de 8 m sur la descente C), SITE.yard = {at:'station', device:'switch', lanes:[]} ; positions : option yard ({rails})
      (garage)     toujours déclaré (le moteur exige SITE.yard) : aiguillage coulissant et une voie
      railsS       aiguillage à deux groupes de rails (yard.rails, osmrides#72) : tronçon droit du circuit seul (en ligne / retiré) et tronçon en S seul (retiré, attente, voie 1)
      pont         pont transbordeur à la place de l'aiguillage : rail mobile sur la zone finale (SITE.yard device 'traverser', deux voies) ; pont:'deux' = deux rails (rail du circuit + rail du chariot)
@@ -84,6 +85,7 @@ function circuit(o) {
   if (o.freins || o.montee) { rep(at(X1 - 7, Z0), 'bz1'); rep(at(X1 - 13, Z0), 'blk1'); }
   if (o.montee) pts.forEach(p => { if (Math.abs(p[2] - Z0) < .01 && p[0] > X1 - 22 && p[0] < X1 - 4) p[1] = 4 + 3 * Math.sin(Math.PI * (X1 - 4 - p[0]) / 18) * (p[0] > X1 - 13 ? 1 : 1); });
   rep(at(X0 + 22, Z0), 'brk'); rep(at(X0 + 12, Z0), 'fin');
+  if (o.railMobile) { rep(at(X1, 10), 'tr0'); rep(at(X1, 2), 'tr1'); } // tronçon roller_coaster:track=moving du circuit (8 m sur la descente C)
   pts.forEach(p => { p[0] = arrondi(p[0]); p[1] = arrondi(p[1]); p[2] = arrondi(p[2]); });
   return pts;
 }
@@ -237,6 +239,7 @@ function construire(opt) {
     { rails: ['garage'], pos: [{ name: 'Retiré', d: { garage: 3.4 } }, { name: 'Attente', d: { garage: 1.7 } }, { name: 'Voie 1', d: { garage: 0 } }] }] };
   // pont transbordeur (rail mobile qui emporte le train) sur la zone finale, deux voies droites parallèles (d = distance à l'axe du circuit)
   if (o.pont) site.yard = { at: 'brake', device: 'traverser', single: o.pont !== 'deux', railName: 'Rail du pont', side: 1, post: .6, laneGap: .8, move: { v: 1.5, vc: .5, t: 4 }, lanes: [{ name: 'Voie 1', d: 3, len: 9, cap: 1 }, { name: 'Voie 2', d: 7, len: 9, cap: 1 }] };
+  if (o.railMobile) site.yard = { at: 'station', device: 'switch', lanes: [] }; // rail mobile du circuit sans voie de garage (forme d'editor/creation.js)
   if (o.yard) site.yard = Object.assign({}, site.yard, o.yard); // fusion superficielle dans SITE.yard (tests des rails mobiles : retract, rails…)
   if (o.passerellesRails) site.yard.catwalks = o.passerellesRails; // passerelle de service par rail mobile : {circuit|garage: 'left'|'right'|'both'}
   return { OSM, site };

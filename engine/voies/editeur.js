@@ -17,8 +17,8 @@
   function osmHTML(O) {
     const fr1 = v => String(v).replace('.', ',');
     return `<div><b>Rail mobile (lu dans OSM)</b> <span class="tag t-osm">OSM</span></div><p class="note">Tronçon du circuit marqué <code>roller_coaster:track=moving</code> dans OSM, de ${fr1(O.a)} à ${fr1(O.b)} m après le début de la gare (contour orange en tirets).</p>
-      <p class="note">${O.lanes ? 'Le garage de cette attraction n\'est pas un pont transbordeur ni un aiguillage coulissant : ' : 'Aucune voie de garage n\'est reliée à ce rail dans le jeu : '}le jeu ne sait pas déplacer un rail mobile sans voie où l'emmener, il le traite comme une voie fixe. Aucune position n'est donc réglable ici.</p>
-      <p class="note">Pour qu'il devienne un rail mobile réglable (positions, groupe, passerelle) : la voie de garage doit exister dans OSM, reliée à ce rail (<code>roller_coaster:track=storage</code>), et être reprise dans la configuration de l'attraction (pont transbordeur ou aiguillage). Une attraction créée depuis l'écran « Jeu » n'utilise pas encore la voie de garage.</p>`;
+      <p class="note">${O.lanes ? 'Le garage de cette attraction n\'est pas un pont transbordeur ni un aiguillage coulissant : le jeu ne sait pas déplacer ce rail, il le traite comme une voie fixe.' : 'Le garage déclaré dans la configuration n\'est pas un aiguillage sans voie (rail mobile du circuit) : le jeu traite ce rail comme une voie fixe.'} Aucune position n'est donc réglable ici.</p>
+      <p class="note">Pour qu'il devienne un rail mobile réglable (positions, groupe, passerelle) : la voie de garage doit exister dans OSM, reliée à ce rail (<code>roller_coaster:track=storage</code>), et être reprise dans la configuration de l'attraction (pont transbordeur ou aiguillage). Une attraction créée depuis l'écran « Jeu » (aiguillage sans voie) en fait un rail mobile du circuit réglable.</p>`;
   }
   const reset = () => { cache = null; ghost = null; drag0 = null; snapL = null; moveI = -1; };
   const S0 = () => { const s = X.getSel(); return s && s.t === 'rails' ? s : null; };

@@ -1200,6 +1200,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     if (!ONLY || ONLY === 'rechargement') fail += await require('./editor-test-rechargement.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep });
     // ── fenêtres modales (propriétaire 08/12 : lift, rail mobile, angle des barrières, file et quai en fenêtres) : --seulement=modales ; bloc dans tools/editor-test-modales.js
     if (!ONLY || ONLY === 'modales') fail += await require('./editor-test-modales.js')({ browser, ROOT, BASE, LIB, lancer, ed, drag, sleep });
+    // ── rail mobile du circuit sans garage (osmrides#74, propriétaire 08/12) : --seulement=rail-mobile ; bloc dans tools/editor-test-rail-mobile.js
+    if (!ONLY || ONLY === 'rail-mobile') fail += await require('./editor-test-rail-mobile.js')({ browser, ROOT, BASE, LIB, lancer, ed, drag, sleep });
     // ── hauteurs du circuit (propriétaire 08/12, #57 point 5 : points sur la carte, vue de profil zoomable) : --seulement=hauteurs ; bloc dans tools/editor-test-hauteurs.js
     if (!ONLY || ONLY === 'hauteurs') fail += await require('./editor-test-hauteurs.js')({ browser, ROOT, BASE, lancer, ed, drag, sleep });
   } finally {
