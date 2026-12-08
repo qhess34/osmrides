@@ -69,19 +69,8 @@
   function extraHTML(kind) {
     const h = [], SL = S.SL, ded = (() => { try { return E('DEDUIT'); } catch (e) { return {}; } })(), ev = k => { try { return E('SITE.' + k); } catch (e) { return undefined; } };
     // gare (arrêt, profondeurs du quai) et zones de freinage (vitesses, arrêt, moteurs, passerelle) : section « Freins et gare », fenêtre au clic sur la carte (#57 point 4)
-    h.push('<h3>Gare et zones de freinage</h3><p class="note">Réglées dans la section « Freins et gare » : cliquer la gare ou une zone de freinage sur la carte (contour orange).</p>');
-    // passerelles de service (dessin.js, CATW) : par zone (lift, zones de freinage), GAME.site.catwalks.side[<zone>] ; absent = automatique
-    { const ids = []; let lift = false; try { lift = E('S_LIFT1>S_LIFT0'); } catch (e) { } if (lift && kind !== 'wood') ids.push('Lift'); // voie en bois : jamais de passerelle de service (la travée de 3 m en fait office), rien à proposer // zones de freinage : dans leur fenêtre (section « Freins et gare »)
-      if (ids.length) {
-        const CWO = [['auto', 'Automatique'], ['none', 'Aucune'], ['left', 'Gauche'], ['right', 'Droite'], ['both', 'Les deux']], nrm = v => v === 1 ? 'right' : v === -1 ? 'left' : v == null ? 'auto' : v;
-        h.push('<h3>Passerelles de service</h3>');
-        for (const id of ids) {
-          const key = 'catwalks.side.' + id, ov = pth(GM().site || {}, ['catwalks', 'side', id]), bs = pth(SB(), ['catwalks', 'side', id]), mod = ov !== undefined, eff = nrm(mod ? ov : bs);
-          const Z = id === 'Lift' ? { name: 'Lift' } : E(`ZONES.find(o=>o.id==='${id}')`) || {};
-          h.push(`<div class="fld${mod ? ' mod' : ''}"><span>${esc(Z.name || id)} : passerelle de service</span><select data-cw="${id}">${CWO.map(([v, n]) => `<option value="${v}"${v === eff ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="orig">origine : ${CWO.find(o => o[0] === nrm(bs))[1].toLowerCase()}</span><button data-rev="${key}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div>`);
-        }
-        h.push('<p class="note">Côtés vus dans le sens de marche. Automatique : le côté le plus dégagé, et rien sur une zone au sol ni sur un rail mobile (sa passerelle se règle dans « Rails mobiles »). Un choix explicite vaut aussi pour une zone au sol. Zones de freinage : dans leur fenêtre (section « Freins et gare »). Largeur, paliers et escaliers : ESTIMÉS.</p>');
-      } }
+    h.push('<h3>Lift, gare et zones de freinage</h3><p class="note">Réglés dans la section « Lift, freins et gare » : cliquer le lift, la gare ou une zone de freinage sur la carte (contour orange).</p>');
+    // passerelles de service (dessin.js, CATW) : lift et zones de freinage dans leur fenêtre (section « Lift, freins et gare », propriétaire 08/12 : le lift est cliquable)
     if (ev('yard')) h.push('<h3>Appareil de voie et garage</h3>', ...[
       { p: ['yard', 'move', 'v'], l: 'Vitesse de l\'appareil (m/s)', t: 'num', st: .1, d: 2.4, lim: SL.move.v }, { p: ['yard', 'move', 'vc'], l: 'Vitesse du train sur l\'appareil (m/s)', t: 'num', st: .1, d: .6, lim: SL.move.vc }, { p: ['yard', 'move', 't'], l: 'Durée de la manœuvre (s)', t: 'num', st: .5, d: 3, lim: SL.move.t },
       { p: ['yard', 'devName'], l: 'Nom de l\'appareil (pupitre)', t: 'text', d: ev('yard').device === 'switch' ? 'Aiguillage' : 'Pont transbordeur' }, { p: ['yard', 'devLabel'], l: 'Nom dans une phrase', t: 'text', d: ev('yard').device === 'switch' ? 'l\'aiguillage' : 'le pont transbordeur' }].map(f => fieldHTML(f, kind)));
@@ -100,9 +89,6 @@
       else if (t === 'num' || t === 'int') { if (v === '' || !isFinite(+v)) return; v = +v; if (el.dataset.zero && v <= 0) v = ''; } else if (t === 'rgb') v = hexRgb(v);
       setSite(p, v);
     });
-    for (const el of B.querySelectorAll('[data-cw]')) el.addEventListener('change', () => { // passerelle de service d'une zone : valeur d'origine ou automatique sans surcharge = surcharge retirée
-      const id = el.dataset.cw, p = ['catwalks', 'side', id], v = el.value, bs = pth(SB(), p), same0 = bs == null ? v === 'auto' : (bs === 1 ? 'right' : bs === -1 ? 'left' : bs) === v;
-      siteChange(s => { if (same0) delSite(s, p); else { s.catwalks = s.catwalks || {}; s.catwalks.side = s.catwalks.side || {}; s.catwalks.side[id] = v; } }); });
     for (const el of B.querySelectorAll('[data-rev]')) el.onclick = () => { const p = el.dataset.rev.split('.'); siteChange(s => delSite(s, p)); };
     const trains = () => JSON.parse(JSON.stringify(E('SITE.trains')));
     const putTrains = (A, force) => { // couleurs, noms, usure : appliqués à chaud par le moteur (chaud.js) ; nombre de trains ou voie de garage : reconstruction discrète (état et vue gardés)
@@ -132,16 +118,11 @@
       oc.fillStyle = on ? '#ff8a3d' : '#fff'; oc.strokeStyle = '#0b1120'; oc.lineWidth = 1.5; oc.beginPath(); oc.moveTo(q[0], q[1] - 6); oc.lineTo(q[0] + 6, q[1]); oc.lineTo(q[0], q[1] + 6); oc.lineTo(q[0] - 6, q[1]); oc.closePath(); oc.fill(); oc.stroke();
       const t = 'travées ' + D.depth.toFixed(2).replace('.', ',') + ' m'; oc.font = '600 11px system-ui'; oc.lineWidth = 3; oc.strokeText(t, q[0] + 9, q[1] - 7); oc.fillStyle = '#ff8a3d'; oc.fillText(t, q[0] + 9, q[1] - 7); }
     },
-    selHTML(x) { X = x; const D = dep(); return `<div><b>Profondeur des travées d'attente</b> ${D.game ? '<span class="tag t-ovr">réglée</span>' : '<span class="tag t-est">calcul auto</span>'}</div><div class="note">${D.depth.toFixed(2).replace('.', ',')} m depuis la ligne des portillons : ${D.rows} rang(s) par travée (calcul : ${D.calc.toFixed(2).replace('.', ',')} m). Glisser la poignée (losange orange) pour la régler.</div><div class="row"><button id="bDepthAutoM" ${D.game ? '' : 'disabled'}>Revenir au calcul auto</button></div>`; },
+    selHTML(x) { X = x; const D = dep(); return `<div><b>Profondeur des travées d'attente</b> ${D.game ? '<span class="tag t-ovr">réglée</span>' : '<span class="tag t-est">calcul auto</span>'}</div><div class="note">${D.depth.toFixed(2).replace('.', ',')} m depuis la ligne des portillons : ${D.rows} rang(s) par travée (calcul : ${D.calc.toFixed(2).replace('.', ',')} m). Glisser la poignée (losange orange) pour la régler.</div><p class="note">${esc(depthTxt(D))}</p><div class="row"><button id="bDepthAutoM" ${D.game ? '' : 'disabled'}>Revenir au calcul auto</button></div>`; },
     selBind(x) { X = x; const b = $('bDepthAutoM'); if (b) b.onclick = revertDepth; },
-    panelLite(x) { X = x; const di = $('depth'); if (di && document.activeElement !== di) { const D = dep(); di.value = D.depth.toFixed(2); $('depthInfo').textContent = depthTxt(D); } },
-    panel(x) { X = x;
-    { const D = dep(); $('areaBox').insertAdjacentHTML('beforeend', `<h3 style="margin:10px 0 4px;font-size:12px">Profondeur des travées d'attente</h3><p class="note">Distance de la ligne des portillons au bout des séparateurs : nombre de rangs des travées ; les rangs au-delà des places des portillons servent de réserve. Poignée : losange orange sur la carte.</p>
-      <div class="grid"><span>Profondeur (m)</span><span><input id="depth" type="number" step="0.1" min="${D.min}" max="${D.max}" value="${D.depth.toFixed(2)}"></span></div><p class="note" id="depthInfo">${depthTxt(D)}</p><div class="row"><button id="bDepthAuto" ${D.game ? '' : 'disabled'}>Revenir au calcul auto</button></div>`);
-      $('depth').onchange = () => { const v = +$('depth').value; if (isFinite(v) && v > 0) { setDepth(v); X.setSel({ t: 'depth' }); panel(); } };
-      $('bDepthAuto').onclick = revertDepth; }
-    },
-    ed(x) { X = x; return { depth: () => dep() }; } }); // accès de test (tools/editor-test.js ED.depth)
+    // panneau de droite : plus de champ (propriétaire 08/12, « le max en modales ») : la profondeur se règle par la poignée, sa fenêtre s'ouvre aussi depuis celle du quai
+
+    ed(x) { X = x; return { depth: () => dep(), depthPose: v => { setDepth(v); X.setSel({ t: 'depth' }); panel(); } }; } }); // accès de test (tools/editor-test.js ED.depth ; depthPose = poignée posée à v, comme la glisser)
   /* ── Freins et gare sur la carte (#57 point 4 ; modèle : « Rails mobiles », fenêtre modale commune #69) ──
      Chaque zone de freinage (Frein 1…n, toutes identiques : aucune n'est « finale ») est un tronçon du circuit au contour orange, et la gare son tronçon d'arrêt et son emprise
      (quai lu dans OSM, sinon SITE.stationPoly) ; clic = fenêtre avec les réglages que le moteur sait appliquer (freinsEd(), engine/montagnes-russes/zones.js), sans valeur à
@@ -150,7 +131,8 @@
   let fz = null, fzT = 0, fkeep = null, fpan = null;
   const FE = () => { const t = Date.now(); if (!fz || t - fzT > 1000) { try { fz = E('freinsEd()'); } catch (e) { fz = null; } fzT = t; } return fz; };
   const fSel = () => { const s = X.getSel(); return s && s.t === 'freins' ? s : null; };
-  const fZone = id => { const F = FE(); return F && (id === 'St' ? F.gare : F.zones.find(z => z.id === id)); };
+  const fZone = id => { const F = FE(); return F && (id === 'St' ? F.gare : id === 'Lift' ? F.lift : F.zones.find(z => z.id === id)); };
+  const fAll = F => F.zones.concat(F.lift ? [F.lift] : [], [F.gare]);
   const nearL = (L, p, w) => { for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1e-9, t = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / l2, 0, 1);
     if (Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w) return true; } return false; };
   const pip = (P, p) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > p[1]) !== (P[j][1] > p[1]) && p[0] < (P[j][0] - P[i][0]) * (p[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
@@ -188,6 +170,15 @@
       `<div class="row"><button id="bFRev" ${any ? '' : 'disabled'} title="Revenir aux réglages d'origine de cette zone">Origine</button></div>`];
     return h.join('');
   }
+  // fenêtre du lift (propriétaire 08/12 : « je ne peux pas cliquer sur le lift ») : ce que le moteur en sait (tronçon lu dans OSM, chaîne, commande au pupitre) et son seul réglage, la passerelle de service
+  function liftHTML(z) {
+    const m = pth(GM().site || {}, ['catwalks', 'side', 'Lift']) !== undefined, kmh2 = v => fr1(v) + ' m/s (' + kmh(v) + ' km/h)';
+    return [`<div><b>Lift</b> ${m ? '<span class="tag t-ovr">réglé</span>' : '<span class="tag t-osm">OSM</span>'}</div>`,
+      `<p class="note">Montée à la chaîne lue dans OSM (<code>roller_coaster:track=lift_hill</code>) : ${fr1(Math.round((z.b - z.a) * 10) / 10)} m de voie. Elle se modifie dans OSM.</p>`,
+      `<p class="note">Chaîne : ${kmh2(z.v)} (vitesse du jeu, la même pour toutes les attractions, non réglable). Au pupitre : AUTO, la chaîne démarre quand un train est à ${z.avance} m du pied du lift et s'arrête ${z.apres} s après son départ ; MANU, marche / arrêt. Un seul train sur le lift ; il attend en haut tant que la zone suivante est occupée.</p>`,
+      SKIND() === 'wood' ? `<div class="fld" style="display:block"><div>Passerelle de service</div><div class="orig">sans objet : une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office)</div></div>` : choix('cw', 'Passerelle de service', CWO, cwCur('Lift'), m, 'côtés vus dans le sens de marche ; automatique : le côté le plus dégagé'),
+      `<div class="row"><button id="bFRev" ${m ? '' : 'disabled'} title="Revenir au réglage d'origine du lift">Origine</button></div>`].join('');
+  }
   const PLATF = [['load', 'Profondeur du quai d\'embarquement'], ['exit', 'Profondeur du quai de sortie'], ['back', 'Quai derrière le dernier wagon'], ['front', 'Quai devant le premier wagon']];
   const PLAT0 = { load: 7.9, exit: 0, back: .1, front: 1.6 }; // défauts du moteur (quai.js, ESTIMÉS)
   function gareHTML(g) {
@@ -203,7 +194,7 @@
       `<div class="row"><button id="bFArea">Zone d'attente du quai</button><button id="bFDepth">Travées d'attente</button><button id="bFRev" ${any ? '' : 'disabled'} title="Revenir aux réglages d'origine de la gare">Origine</button></div>`].join('');
   }
   function fBind() {
-    const s = fSel(), z = s && fZone(s.id); if (!z) return; const B = $('selBox'), gare = s.id === 'St';
+    const s = fSel(), z = s && fZone(s.id); if (!z) return; const B = $('selBox'), gare = s.id === 'St', lift = s.id === 'Lift';
     for (const el of B.querySelectorAll('[data-fr]')) {
       const k = el.dataset.fr, lab = B.querySelector(`[data-frv="${k}"]`), fmt = k === 'trim' || k === 'launch' ? vTxt : k === 'hold' ? v => fr1(v) + ' s' : v => fr1(v) + ' m';
       el.oninput = () => { if (lab) lab.textContent = fmt(+el.value); };
@@ -211,15 +202,17 @@
     }
     for (const el of B.querySelectorAll('[data-frev]')) el.onclick = () => { const k = el.dataset.frev; fKeep(); if (gare) siteChange(o => delSite(o, k.split('.'))); else zSet(z, k, undefined); };
     for (const el of B.querySelectorAll('[data-fb]')) el.onclick = () => { const k = el.dataset.fb, v = el.dataset.v; if (k === 'cw') cwSet(z.id, v); else zSet(z, k, v === 'true'); };
-    const rv = $('bFRev'); if (rv) rv.onclick = () => { fKeep(); siteChange(o => { if (gare) { delete o.stopBack; delete o.plat; } else { delSite(o, ['zones', z.id]); delSite(o, ['catwalks', 'side', z.id]); } }); };
+    const rv = $('bFRev'); if (rv) rv.onclick = () => { fKeep(); siteChange(o => { if (lift) delSite(o, ['catwalks', 'side', 'Lift']); else if (gare) { delete o.stopBack; delete o.plat; } else { delSite(o, ['zones', z.id]); delSite(o, ['catwalks', 'side', z.id]); } }); };
     const ba = $('bFArea'); if (ba) ba.onclick = () => { X.setSel({ t: 'area' }); X.openSel(); };
     const bd = $('bFDepth'); if (bd) bd.onclick = () => { X.setSel({ t: 'depth' }); X.openSel(); };
   }
   function fShow(id) { const z = fZone(id); if (!z) return; const m = z.pts[Math.floor(z.pts.length / 2)]; X.setSel({ t: 'freins', id }); X.focus(m[0], m[1]); panel(); X.openSel(); }
-  T2ZEditeur.section({ id: 'freins', titre: 'Freins et gare', avant: 'secLook', box: 'freinsBox',
+  T2ZEditeur.section({ id: 'freins', titre: 'Lift, freins et gare', avant: 'secLook', box: 'freinsBox',
     hitBas(p, tol, x) { X = x; const F = FE(); if (!F) return; const w = Math.max(tol, 1.2); // priorité la plus basse : après les poignées, barrières, salle, zone d'attente
       for (const z of F.zones) if (nearL(z.pts, p, w)) return { t: 'freins', id: z.id, m: 'z', p };
-      if (nearL(F.gare.pts, p, w) || (F.gare.poly && pip(F.gare.poly, p))) return { t: 'freins', id: 'St', m: 'g', p }; },
+      if (F.lift && nearL(F.lift.pts, p, w)) return { t: 'freins', id: 'Lift', m: 'l', p };
+      if (nearL(F.gare.pts, p, w)) return { t: 'freins', id: 'St', m: 'g', p };
+      if (F.gare.poly && pip(F.gare.poly, p)) return { t: 'freins', id: 'St', m: 'gp', p }; }, // emprise de la gare : après le quai (editor.js hit)
     drag(p, x) { X = x; const s = fSel(); if (!fpan) { fpan = s && s.p ? s.p : p; E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = E('cam'); c.x -= p[0] - fpan[0]; c.z -= p[1] - fpan[1]; }, // glisser sur une zone : déplace la carte
     end(d, x) { X = x; fpan = null; },
     tap(d, x) { X = x; fpan = null; },
@@ -227,18 +220,18 @@
       const line = (L, col, a, w, dash) => { const Q = L.map(q => P(q[0], q[1])); oc.lineCap = 'butt'; oc.setLineDash(dash || []); oc.strokeStyle = col; oc.globalAlpha = a; oc.lineWidth = w; oc.beginPath(); Q.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); oc.globalAlpha = 1; oc.setLineDash([]); return Q; };
       const tag = (q, t, col) => { oc.font = '600 11px system-ui'; oc.lineWidth = 3; oc.strokeStyle = '#0b1120'; oc.strokeText(t, q[0] + 8, q[1] - 6); oc.fillStyle = col; oc.fillText(t, q[0] + 8, q[1] - 6); };
       const W0 = Math.max(3, 1.1 * sc);
-      for (const z of F.zones.concat([F.gare])) { const on = s && s.id === z.id;
+      for (const z of fAll(F)) { const on = s && s.id === z.id;
         if (z === F.gare && z.poly && on) line(z.poly.concat([z.poly[0]]), '#f2c14e', .8, 1.5, [6, 4]);
         const Q = line(z.pts, on ? '#f2c14e' : '#d08a3a', on ? .75 : .45, W0 * (on ? 1 : .8)); if (on) line(z.pts, '#fff', 1, W0 * .25);
         if (sc > 2.2 || on) tag(Q[Math.floor(Q.length / 2)], z.name, on ? '#f2c14e' : '#e0a060'); } },
-    selHTML(x) { X = x; const s = fSel(), z = s && fZone(s.id); return !z ? '<span class="err">Zone introuvable.</span>' : s.id === 'St' ? gareHTML(z) : zoneHTML(z); },
+    selHTML(x) { X = x; const s = fSel(), z = s && fZone(s.id); return !z ? '<span class="err">Zone introuvable.</span>' : s.id === 'St' ? gareHTML(z) : s.id === 'Lift' ? liftHTML(z) : zoneHTML(z); },
     selBind(x) { X = x; fBind(); },
     panel(x) { X = x; fz = null; fpan = null; const B = $('freinsBox'); if (!B) return; const F = FE();
       if (fkeep && !X.getSel()) { const k = fkeep; fkeep = null; if (k.sel && fZone(k.sel.id)) { X.setSel(k.sel); if (k.open) X.openSel(); } } fkeep = null;
       if (!F) { B.innerHTML = '<p class="note">Aucune zone de freinage sur cette attraction.</p>'; return; }
       const s = fSel(), mods = id => !!pth(GM().site || {}, ['zones', id]) || pth(GM().site || {}, ['catwalks', 'side', id]) !== undefined;
-      B.innerHTML = `<p class="note">Cliquer une zone de freinage ou la gare sur la carte (contour orange) : ses réglages s'ouvrent dans une fenêtre. Toutes les zones de freinage ont les mêmes réglages.</p><div class="row">`
-        + F.zones.concat([F.gare]).map(z => `<button data-fsel="${z.id}"${s && s.id === z.id ? ' class="go"' : ''}>${esc(z.name)}${z.id !== 'St' && mods(z.id) || z.id === 'St' && GM().site && (GM().site.stopBack !== undefined || GM().site.plat) ? ' *' : ''}</button>`).join('') + '</div>';
+      B.innerHTML = `<p class="note">Cliquer le lift, une zone de freinage ou la gare sur la carte (contour orange) : ses réglages s'ouvrent dans une fenêtre. Toutes les zones de freinage ont les mêmes réglages.</p><div class="row">`
+        + fAll(F).map(z => `<button data-fsel="${z.id}"${s && s.id === z.id ? ' class="go"' : ''}>${esc(z.name)}${z.id !== 'St' && mods(z.id) || z.id === 'St' && GM().site && (GM().site.stopBack !== undefined || GM().site.plat) ? ' *' : ''}</button>`).join('') + '</div>';
       for (const el of B.querySelectorAll('[data-fsel]')) el.onclick = () => fShow(el.dataset.fsel); },
     ed(x) { X = x; return { freins: { info: () => (fz = null, FE()), show: id => fShow(id), cur: (id, k) => zCur(fZone(id), k), orig: (id, k) => zOrig(fZone(id), k) } }; } });
   // ── Hauteurs du circuit (GAME.profile, osmrides#53 lot 2) : graphique s / hauteur, points déplaçables, repères du circuit ; le moteur (engine/voies/trace.js, PROF) applique ──
