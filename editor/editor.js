@@ -4,7 +4,7 @@
    stable, D2) ; salle de contrôle : GAME.controlRooms (0 ou 1 salle, D3) ; zone d'attente du quai d'embarquement : GAME.boardAreas (un polygone, D7) ; profondeur des travées d'attente : GAME.board={depth} (D8). Écriture : seulement par le serveur (editor/server.js), après diff et validation. */
 (function () {
   const S = window.T2ZSchema, $ = id => document.getElementById(id), fr = $('fr'), ov = $('ov'), oc = ov.getContext('2d');
-  let W = null, E = null, site = '', orig = { exists: false, text: '' }, sel = null, drag = null, ready = false, adding = null, snapped = null; // adding : nom du tronçon de la fourche où poser une barrière (clic du pivot)
+  let lastEv = null, W = null, E = null, site = '', orig = { exists: false, text: '' }, sel = null, drag = null, ready = false, adding = null, snapped = null; // adding : nom du tronçon de la fourche où poser une barrière (clic du pivot)
   const deg = r => r * 180 / Math.PI, rad = d => d * Math.PI / 180, R2 = v => Math.round(v * 100) / 100, R1 = v => Math.round(v * 10) / 10;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   // Erreur serveur (HTTP 5xx) ou serveur injoignable : fenêtre modale commune (#modalErr) au lieu d'une exception « Failed to fetch » ; la réponse devient { error }.
@@ -152,7 +152,7 @@
       if (e.target !== cv || e.button > 0) return; const p = pos(e);
       if (picking) { e.stopImmediatePropagation(); e.preventDefault(); const cb = picking; picking = null; cv.style.cursor = ''; cb([R2(p[0]), R2(p[1])]); return; }
       if (adding) { e.stopImmediatePropagation(); e.preventDefault(); addGate(p); return; }
-      const h = hit(p); if (!h) return;
+      lastEv = e; const h = hit(p); if (!h) return; // lastEv : touches Maj / Alt lues par les sections (X.ev, hauteurs : ajout à la sélection, rectangle)
       e.stopImmediatePropagation(); e.preventDefault(); cv.setPointerCapture(e.pointerId);
       if (h.t === 'area' && /^m\d/.test(h.m)) { const A = areaOvr(), i = +h.m.slice(1), q = mids(A.pts)[i], sn = snap(q, e.altKey); A.pts.splice(i + 1, 0, sn ? sn.p : [R2(q[0]), R2(q[1])]); h.m = 'v' + (i + 1); snapped = sn; E('reBoard()'); } // milieu d'un bord : nouveau sommet (aimanté)
       const prev = sel; sel = h.t === 'gate' ? { t: 'gate', key: h.key } : secOf(h.t) ? Object.assign({}, h, { m: undefined }) : h.t === 'qe' ? { t: 'qe' } : h.t === 'file' ? { t: 'file', w: h.w, all: !!(sel && sel.t === 'file' && sel.all && sel.w === h.w) } : h.t === 'quai' ? { t: 'quai' } : h.t === 'area' ? { t: 'area', v: h.m[0] === 'v' ? +h.m.slice(1) : (sel && sel.t === 'area' ? sel.v : undefined) } : { t: 'room' };
@@ -531,7 +531,7 @@
   function setSite(p, v) { siteChange(s => { const base = pth(E('SITE_BASE'), p); if (v === '' || (base !== undefined && same(base, v))) return delSite(s, p); let o = s; for (const k of p.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; } o[p[p.length - 1]] = v; }); }
   let picking = null; // pose sur la carte : le prochain clic sur la carte appelle picking([x, z]) (postes de maintenance…)
   // Outils passés aux sections des couches : cadre du jeu, brouillon, panneau, rechargement, sélection
-  const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () => site, draft, panel, panelLite, reloadPreview, focus, pth, same, siteChange, setSite, delSite, prune: M => { if (M.site) { prune(M.site); if (!Object.keys(M.site).length) delete M.site; } }, pick: cb => { picking = cb; try { E('cv').style.cursor = 'crosshair'; } catch (e) { } }, getSel: () => sel, setSel: v => { sel = v; }, openSel: () => openSel(), closeSel: () => closeSel(), modalOn: () => mOpen, setUndo: v => { siteUndo = v; } };
+  const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () => site, draft, panel, panelLite, reloadPreview, focus, pth, same, siteChange, setSite, delSite, prune: M => { if (M.site) { prune(M.site); if (!Object.keys(M.site).length) delete M.site; } }, pick: cb => { picking = cb; try { E('cv').style.cursor = 'crosshair'; } catch (e) { } }, getSel: () => sel, setSel: v => { sel = v; }, openSel: () => openSel(), closeSel: () => closeSel(), modalOn: () => mOpen, setUndo: v => { siteUndo = v; }, ev: () => lastEv };
   // Accès pour les tests (tools/editor-test.js) : rien de plus que ce que fait l'interface.
   window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, hit: (x, z) => hit([x, z]), quais: () => quaiPolys(), openSel: () => openSel(), closeSel: () => closeSel() };
   window.T2ZEd = { open: id => open(id), showJeu, ask, api, esc, jeuUrl, modal: () => mOpen,
