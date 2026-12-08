@@ -134,7 +134,7 @@ function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
      côté par rapport au sens de marche du rail (sens du circuit ; tronçon en S : de l'aiguillage vers la voie) ; absent = aucune. Même géométrie, même hauteur et même style que les passerelles fixes
      (plancher pleine largeur sous la voie d'un coaster inversé), mais construite au repos du rail et DÉCALÉE à chaque image comme lui (railShift(id), engine/voies/appareil.js : chariot devC(), rail du circuit
      escamotable raC()) ; même ordre de profondeur et même ombre que le tronçon du rail. Décor seulement : ni techniciens ni visiteurs. */
-  const yard=[],YC=YD&&YD.catwalks&&typeof YD.catwalks==='object'?YD.catwalks:{},railOK=id=>LANES.length&&(TRAV?id==='circuit'||(id==='garage'&&!SG):(id==='circuit'||id==='garage')&&YD.device==='switch'&&!LBK&&!ROT); // mêmes rails que railsEd()
+  const yard=[],YC=YD&&YD.catwalks&&typeof YD.catwalks==='object'?YD.catwalks:{},railOK=id=>(LANES.length||MOB&&id==='circuit')&&(TRAV?id==='circuit'||(id==='garage'&&!SG):(id==='circuit'||id==='garage')&&YD.device==='switch'&&!LBK&&!ROT); // mêmes rails que railsEd()
   for(const id of ['circuit','garage']){const v=YC[id];if(WOODY||!(v==='left'||v==='right'||v==='both')||!railOK(id))continue;
     const sds=FL||v==='both'?(FL?[1]:[1,-1]):[v==='right'?1:-1];
     let F=[],ref=null;
