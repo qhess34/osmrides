@@ -480,6 +480,29 @@ extension({nom:'montagnes-russes',
     if(o.tw){drawTower(o.tw);return true;}
     if(o.lip){drawLip();return true;}
     if(o.t){drawCar(o.t,o.k);return true;}
+    const fa=voieAlpha(o,s);
+    if(fa>=1)return dessinTroncon(o,s);
+    // voie au-dessus d'un quai : la portion qui recouvre le quai (et seulement elle) est dessinée plus transparente (voieAlpha) ; le reste du tronçon à pleine opacité
+    const Q=quaiZone();ctx.save();for(const P of Q.parts){ctx.clip(P.out,'evenodd');}dessinTroncon(o,s);ctx.restore();
+    ctx.save();ctx.clip(Q.all);ctx.globalAlpha=fa;dessinTroncon(o,s);ctx.restore();return true;},
+  surQuai:k=>onPlat(k)}); // marcheur dessiné avec les personnes du quai
+// Voie au-dessus d'un quai (propriétaire, 08/12 : « un rail de coaster qui passe au-dessus du quai : le rendre plus transparent quand on s'approche »). Un tronçon de voie de rang supérieur
+// à celui de la gare (ou, à rang égal, plus haut que la voie de la gare de VOIE_AU_DESSUS) et dont la boîte touche la zone du quai ou de la gare se fond au zoom : opacité 1 sous VOIE_ZOOM0,
+// VOIE_ALPHA (0,35) à ROOF_ZOOM (14 px/m, le zoom où les toits s'effacent), progressive entre les deux. Seule la portion dans la zone est atténuée, trains non concernés. Valeurs ESTIMÉES.
+const VOIE_ZOOM0=9,VOIE_ALPHA=.35,VOIE_AU_DESSUS=2;
+let QZK=null,QZ=null;
+function quaiZone(){const a=BAYS[NCARS-1],b=BAYS[0],P=Object.assign({load:7.9,exit:0,back:1.5,front:1.6},SITE.plat),bk=P.back+CAR/2,key=[BAREA,SITE.plat,QUAI_OSM,STSP];
+  if(QZ&&QZK.every((v,i)=>v===key[i]))return QZ;
+  const quad=(l0,l1)=>[[a.x-a.tx*bk+a.rx*l0,a.z-a.tz*bk+a.rz*l0],[b.x+b.tx*P.front+b.rx*l0,b.z+b.tz*P.front+b.rz*l0],[b.x+b.tx*P.front+b.rx*l1,b.z+b.tz*P.front+b.rz*l1],[a.x-a.tx*bk+a.rx*l1,a.z-a.tz*bk+a.rz*l1]];
+  const polys=[quad(PEDGE,P.load)];if(P.exit)polys.push(quad(-PEDGE,-P.exit));for(const q of [STSP,BAREA,QUAI_OSM])if(q&&q.length>2)polys.push(q);
+  const ccw=q=>{let A=0;for(let i=0;i<q.length;i++){const u=q[i],v=q[(i+1)%q.length];A+=u[0]*v[1]-v[0]*u[1];}return A>=0?q:q.slice().reverse();}; // même orientation : l'union (non nul) sans trou
+  const all=new Path2D,parts=[],box=[1e9,-1e9,1e9,-1e9];
+  for(const q0 of polys){const q=ccw(q0),pa=new Path2D,out=new Path2D;out.rect(-1e5,-1e5,2e5,2e5);q.forEach((m,i)=>{i?pa.lineTo(m[0],m[1]):pa.moveTo(m[0],m[1]);box[0]=Math.min(box[0],m[0]);box[1]=Math.max(box[1],m[0]);box[2]=Math.min(box[2],m[1]);box[3]=Math.max(box[3],m[1]);});pa.closePath();all.addPath(pa);out.addPath(pa);parts.push({out});}
+  QZK=key;return QZ={all,parts,box};}
+function voieAlpha(o,s){if(s<=VOIE_ZOOM0)return 1;const r0=rkAt(S_ST);if(!(o.r>r0||o.r===r0&&o.h>ST_Y+VOIE_AU_DESSUS))return 1;
+  const Q=quaiZone().box;if(o.x1<Q[0]||o.x0>Q[1]||o.z1<Q[2]||o.z0>Q[3])return 1;
+  const t=clamp((s-VOIE_ZOOM0)/(ROOF_ZOOM-VOIE_ZOOM0),0,1);return 1-(1-VOIE_ALPHA)*t*t*(3-2*t);}
+function dessinTroncon(o,s){
     const k=swPush(o);
     if(o.rp){ctx.fillStyle='rgba(0,0,0,.3)';ctx.save();ctx.translate(.25,.2);ctx.fill(o.rp);ctx.restore();ctx.fillStyle=BOB?TRO.edge:TKC.support||'#5b544a';ctx.fill(o.rp);} // poteaux sur le rocher
     if(BOB){ // gouttière en acier : bords sombres, fond clair, reflet au centre
@@ -514,5 +537,4 @@ extension({nom:'montagnes-russes',
       ctx.lineCap='butt';ctx.strokeStyle=bl?'#6a3a33':run?'#4d6d58':'#3d4046';ctx.lineWidth=Math.max(.45,(far?4:6)*px);ctx.stroke(o.ch); // gouttière de la chaîne : le trait d'état
       if(!far){ctx.strokeStyle=bl?'#8a8780':run?'#a5a393':'#6f7074';ctx.lineWidth=Math.max(.3,3*px);ctx.setLineDash([lp*.5,lp*.1,lp*.3,lp*.1]);ctx.lineDashOffset=-(CHAINE.pv%pit);ctx.stroke(o.ch);} // maillons : intérieurs longs, extérieurs courts, en alternance
       ctx.strokeStyle=bl?'#a2574b':run?'#d6d0b8':'#9c9889';ctx.lineWidth=Math.max(.5,4.4*px);ctx.setLineDash([dl,pit-dl]);ctx.lineDashOffset=-(CHAINE.pv%pit);ctx.stroke(o.ch);ctx.setLineDash([]);ctx.lineDashOffset=0;} // taquets (chiens) plus larges que la chaîne : ils défilent avec elle, immobiles si elle est arrêtée ou bloquée
-    if(k)ctx.restore();return true;},
-  surQuai:k=>onPlat(k)}); // marcheur dessiné avec les personnes du quai
+    if(k)ctx.restore();return true;}

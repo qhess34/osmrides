@@ -22,6 +22,7 @@
      sortieFourche  chemins OSM prolongeant la sortie (fin du trajet en (16 ; -14)) : w93 vers (34 ; -22), w94 vers (30 ; -2), w95 access=private vers (30 ; -30) (jamais suivi) ; sans cette option rien ne prolonge la sortie
      sortieZone   la sortie (fin du trajet en (16 ; -14)) finit au bord d'une zone piétonne highway=pedestrian (x 10 à 30, z -30 à -14) trouée par un bâtiment (x 18-24, z -22 à -17) et coupée par une route highway=service (z -26) ;
                   chemins w97 touchant son bord est vers (44 ; -22) et w98 touchant son bord sud vers (20 ; -40) (derrière la route : inaccessible)
+     barriereFile barrière OSM barrier=fence (w160, material wood ou la valeur donnée) à 1 m de l'axe de la file, de (-19 ; 9) à (-13 ; 9) : elle remplace le garde-corps du moteur là où elle passe (osmFile)
      sansVue      SITE.view absent : cadrage et limites calculés par le moteur (emprise de l'attraction)
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
      salle        salle de contrôle (building=yes w81 + OSM.ctl) chevauchée par un grand bâtiment à toit à pans (w80, listé après) ; 'sansCtl' = sans OSM.ctl
@@ -119,6 +120,7 @@ function construire(opt) {
     poly('w86', 'landuse=commercial', { landuse: 'commercial' }, -40); poly('w94', 'leisure=pitch', { leisure: 'pitch' }, -34); poly('w95', 'amenity=cafe', { amenity: 'cafe' }, -28);
     ligne('w87', 'power=minor_line', { power: 'minor_line' }, -22); ligne('w88', 'boundary=administrative', { boundary: 'administrative' }, -16); poly('w89', 'bridge:support=pier', { 'bridge:support': 'pier' }, -10);
     poly('w90', 'place=islet', { place: 'islet' }, -4); poly('w91', 'attraction=carousel', { attraction: 'carousel' }, 2); ligne('w92', 'level=2', { level: '2' }, 8); poly('w93', 'wall=no', { wall: 'no' }, 14); }
+  if (o.barriereFile) OSM.feats.push({ k: 'barrier=fence', n: null, c: 0, p: [[-19, 9], [-16, 9], [-13, 9]], id: 'w160', v: 1, t: { barrier: 'fence', material: o.barriereFile === true ? 'wood' : o.barriereFile } }); // barrière OSM le long de la file (1 m de l'axe, tronçon (-20 ; 8) -> (-12 ; 8))
   if (o.garageChemin) OSM.feats.push({ k: 'highway=service', n: null, c: 0, p: [[5, 8], [5, 16], [5, 24]], id: 'w130', v: 1, t: { highway: 'service' } }); // route OSM posée sur la voie de garage : jamais dessinée (ni route, ni allée)
   if (o.voies) { const V = (id, hw, P, t) => OSM.feats.push({ k: 'highway=' + hw, n: null, c: 0, p: P, id, v: 1, t: Object.assign({ highway: hw }, t) }), ln = z => [[-40, z], [-10, z]];
     V('w120', 'residential', ln(120)); V('w121', 'path', ln(126), { width: '1.8', surface: 'gravel' }); V('w122', 'cycleway', ln(132)); V('w123', 'track', ln(138));
