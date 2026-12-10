@@ -14,10 +14,12 @@ const CHAUD={
   boardAreas:()=>typeof reBoard==='function'&&(reBoard(),true),board:()=>typeof reBoard==='function'&&(reBoard(),true),
   queueEntry:()=>reQueueEntry()&&(reFile(),true), // entrée recalculée, file redessinée (decor.js reFile)
   'site.goal':()=>true,'site.text':()=>true,'site.strike':()=>true, // lus à l'usage
-  'site.cams':()=>{for(const k of Object.keys(CAMS))if(k!=='vue')delete CAMS[k];Object.assign(CAMS,SITE.cams);camBoutons();return true;},
+  'site.cams':()=>{for(const k of Object.keys(CAMS))if(k!=='vue')delete CAMS[k];Object.assign(CAMS,camsSite());camBoutons();return true;},
   'site.view':(a,v)=>{if(!v)v=SITE.view=vueEmprise(); // limites agrandies : arbres et chemins de sortie calculés au chargement dans les anciennes limites (decor.js, chemins.js) : reconstruction
     const B=VIEW.bounds,N=v.bounds;if(!N||N[0]<B[0]||N[1]>B[1]||N[2]<B[2]||N[3]>B[3])return false;
-    for(const k of Object.keys(VIEW))delete VIEW[k];Object.assign(VIEW,JSON.parse(JSON.stringify(v)));SITE.view=VIEW;CAMS.vue.x=VIEW.x;CAMS.vue.z=VIEW.z;return true;},
+    for(const k of Object.keys(VIEW))delete VIEW[k];Object.assign(VIEW,vueCorrige(JSON.parse(JSON.stringify(v))));SITE.view=VIEW;CAMS.vue.x=VIEW.x;CAMS.vue.z=VIEW.z;
+    if(cam.follow<0&&!cam.g){cam.x=Math.max(VIEW.bounds[0],Math.min(VIEW.bounds[1],cam.x));cam.z=Math.max(VIEW.bounds[2],Math.min(VIEW.bounds[3],cam.z));} // limites réduites : la carte est bridée aussitôt
+    return true;},
 };
 let GM_VU=JSON.stringify(GM); // GAME tel qu'appliqué au jeu (chargement, puis chaque applyGame réussi)
 function applyGame(nouveau,o){
