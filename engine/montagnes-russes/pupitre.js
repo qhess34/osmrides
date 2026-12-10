@@ -38,9 +38,10 @@ $('trains').innerHTML=trains.map(t=>`<div class="card">
   const row=Z=>{const z=Z.id;
     if(z==='St')return `<div class="zrow">${nm(Z)}<span class="plate wide" id="zSt_fr" title="Freins de gare : serrés tant qu'un train est à quai, relâchés par la seule séquence Départ (portillons fermés, lapbars validés)"></span></div>`;
     if(z==='Lift')return `<div class="zrow">${nm(Z)}${zb(z,'m','blue','AUTO','Mode du lift : AUTO (la chaîne démarre avant l\'arrivée du train et s\'arrête après son départ) ou MANU (marche / arrêt au pupitre)')}${E}${zb(z,'t','green','EN MARCHE','Moteurs du lift (MANU) : mettre la chaîne à l\'arrêt ou en marche (le train sur le lift y reste)')}</div>`;
-    return `<div class="zrow">${nm(Z)}`+(Z.auto?zb(z,'m','blue','AUTO','Mode de la zone : AUTO (cantonnement automatique) ou MANU (freins et moteurs au pupitre)'):E)
+    return `<div class="zrow" id="zr${z}">${nm(Z)}`+(Z.auto?zb(z,'m','blue','AUTO','Mode de la zone : AUTO (cantonnement automatique) ou MANU (freins et moteurs au pupitre)'):E)
       +(Z.brake?zb(z,'k','amber','FREIN','Freins de la zone : serrer (arrête le train qui s\'y trouve) / relâcher (refusé si la section suivante est occupée)'):Z.drive?zb(z,'x','amber','ARRÊT','Moteurs de la zone : arrêt'):E)
       +(Z.drive?zb(z,'f','green','AVANCER','Moteurs de la zone : faire avancer le train arrêté (freins relâchés)'):E)+'</div>';};
+  window.ZROW=row; // ligne d'une zone refaite à chaud quand ses freins ou moteurs changent (chaud.js)
   const lrow=Z=>`<div class="zrow">${nm(Z)}`+zb(Z.id,'d','green wide','ENVOYER LE TRAIN','Envoyer le train : '+DEVN.toLowerCase()+' en place sur cette voie, fait entrer le train prêt ou sortir le train de tête vers '+DEVL+' ; le sens est déduit de la position de l\'appareil')+'</div>';
   const sec=(t,k,x,h)=>`<div class="dsec"><span>${t}</span>${x||''}</div>`+(h?head:'')+ZONES.filter(Z=>Z.sec===k).map(row).join('');
   $('deskZones').innerHTML=sec('Gare','st')+sec('Lift','lift')

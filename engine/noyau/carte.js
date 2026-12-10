@@ -59,14 +59,18 @@ camBoutons(); // boutons de caméra, refaits à chaud quand GAME.site.cams chang
     const wx=cam.x+mx/cam.s,wz=cam.z+mz/cam.s;cam.s=clamp(cam.s*Math.exp(-e.deltaY*.0014),minS(),45);cam.x=wx-mx/cam.s;cam.z=wz-mz/cam.s;},{passive:false});
 })();
 
-// Textures procédurales
-function texture(n,base,spread,blobs){
-  const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');
+// Textures procédurales. Cache de page (propriétaire 10/12 : « modifier un frein régénère les textures, c'est lourd ») : chaque motif (canevas) est généré une seule fois par page,
+// clé = ses paramètres, et réutilisé par les reconstructions du jeu dans l'éditeur (cadre rechargé : cache gardé par la page de l'éditeur, même origine ; jeu seul : cache de la page).
+// TEX.__gen = nombre de motifs générés par CE chargement du jeu (0 après une reconstruction : tout vient du cache ; test tools/editor-test-perf.js).
+const TEXC=(()=>{try{const t=window.top;if(t!==window&&t.location.origin===location.origin)return t.__t2zTexC||(t.__t2zTexC={});}catch(e){}return {};})();let TEX_GEN=0;
+function motif(cle,fn){let c=TEXC[cle];if(!c){c=document.createElement('canvas');fn(c);TEXC[cle]=c;TEX_GEN++;}return c;} // canevas du motif, généré au premier appel seulement
+function texture(n,base,spread,blobs){const c=motif('tex|'+n+'|'+base+'|'+spread+'|'+JSON.stringify(blobs),c=>{
+  c.width=c.height=n;const x=c.getContext('2d');
   x.fillStyle=`rgb(${base})`;x.fillRect(0,0,n,n);
   for(const [col,cnt,r0,r1] of blobs)for(let i=0;i<cnt;i++){const px=rnd(0,n),pz=rnd(0,n),r=rnd(r0,r1);x.fillStyle=col;
     for(const ox of [-n,0,n])for(const oz of [-n,0,n]){x.beginPath();x.ellipse(px+ox,pz+oz,r,r*rnd(.5,1),rnd(0,3),0,7);x.fill();}}
   const d=x.getImageData(0,0,n,n),a=d.data;for(let i=0;i<a.length;i+=4){const k=rnd(-spread,spread);a[i]+=k;a[i+1]+=k;a[i+2]+=k*.6;}
-  x.putImageData(d,0,0);const p=ctx.createPattern(c,'repeat');p.setTransform(new DOMMatrix().scale(.25));return p;
+  x.putImageData(d,0,0);});const p=ctx.createPattern(c,'repeat');p.setTransform(new DOMMatrix().scale(.25));return p;
 }
 const TEX={
   grass:texture(512,'88,112,68',12,[['rgba(62,90,50,.24)',90,10,46],['rgba(118,134,84,.2)',70,8,34],['rgba(140,128,88,.14)',30,6,22]]),
@@ -79,7 +83,8 @@ const TEX={
   stone:texture(256,'196,192,182',7,[['rgba(160,156,146,.25)',50,3,12]]),
   rock:texture(256,'132,124,110',16,[['rgba(92,86,76,.35)',70,3,14],['rgba(176,168,150,.3)',60,2,10],['rgba(70,64,56,.25)',30,1,4]]),
   water:texture(256,'62,104,126',6,[['rgba(84,130,150,.3)',50,6,24],['rgba(44,82,104,.3)',40,6,22]])};
-TEX.rows=(()=>{const c=document.createElement('canvas');c.width=c.height=2;const x=c.getContext('2d');x.fillStyle='rgba(0,0,0,.4)';x.fillRect(0,0,2,1);const p=ctx.createPattern(c,'repeat');p.setTransform(new DOMMatrix().scale(.25));return p;})();
+TEX.rows=(()=>{const c=motif('rows',c=>{c.width=c.height=2;const x=c.getContext('2d');x.fillStyle='rgba(0,0,0,.4)';x.fillRect(0,0,2,1);});const p=ctx.createPattern(c,'repeat');p.setTransform(new DOMMatrix().scale(.25));return p;})();
+Object.defineProperty(TEX,'__gen',{get:()=>TEX_GEN}); // compteur (non énuméré)
 const SHX=.55,SHZ=.42;
 // Rochers OSM (natural=rock|stone fermé) : massif dessiné en relief au-dessus de la voie et des chemins qui le traversent en tunnel (voir ROCKS plus bas)
 const ROCKP=OSM.feats.filter(f=>f.c&&f.p.length>3&&/^natural=(rock|stone)$/.test(f.k)).map(f=>f.p);

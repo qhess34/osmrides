@@ -483,7 +483,7 @@ const RAILM={metal:{c:'#4a4f56',k:1,hi:'rgba(205,210,214,.5)',hk:1,post:'#2f3338
   stone:{c:'#8d877b',k:1.9,hi:'rgba(214,208,196,.7)',hk:2.2,post:'#777166',pk:1.6,edge:'#7a7468',ew:.45,lf:'#3a3d40',lfh:'#6d7277',lfp:'#8d877b',lpk:1.6}}; // largeurs ESTIMÉES (muret ≈ 30 cm)
 const FLOORC={};
 function floorTex(kind,col,rot,joints){const key=kind+col+rot+(joints?1:0);if(FLOORC[key])return FLOORC[key];
-  let sd=7;const r=()=>(sd=(sd*16807)%2147483647)/2147483647,n=FLOOR_N,P=FLOOR_PX,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');
+  const n=FLOOR_N,P=FLOOR_PX,c=motif('sol|'+kind+col+(joints?1:0),c=>{let sd=7;const r=()=>(sd=(sd*16807)%2147483647)/2147483647;c.width=c.height=n;const x=c.getContext('2d');
   const [R,Gc,B]=[1,3,5].map(i=>parseInt(col.slice(i,i+2),16)),sh=k=>`rgb(${clamp(R+k,0,255)|0},${clamp(Gc+k,0,255)|0},${clamp(B+k*.9,0,255)|0})`;
   x.fillStyle=kind==='pavers'?sh(-38):kind==='deck'?sh(-55):col;x.fillRect(0,0,n,n); // joints plus sombres (pavés, lames)
   const blobs=(cnt,r0,r1,k,a)=>{for(let i=0;i<cnt;i++){const px=r()*n,pz=r()*n,rr=r0+r()*(r1-r0);x.fillStyle=k>0?`rgba(255,250,235,${a})`:`rgba(30,26,20,${a})`;for(const ox of [-n,0,n])for(const oz of [-n,0,n]){x.beginPath();x.ellipse(px+ox,pz+oz,rr,rr*(.5+r()*.5),r()*3,0,7);x.fill();}}};
@@ -494,7 +494,7 @@ function floorTex(kind,col,rot,joints){const key=kind+col+rot+(joints?1:0);if(FL
   else if(kind==='asphalt'){blobs(30,6,20,-1,.06);for(let i=0;i<2600;i++){x.fillStyle=r()<.6?'rgba(30,30,32,.35)':'rgba(190,190,186,.3)';x.fillRect(r()*n,r()*n,1,1);}}
   else{blobs(40,4,16,-1,.06);blobs(30,4,14,1,.07);for(let i=0;i<700;i++){x.fillStyle=r()<.5?'rgba(60,56,48,.18)':'rgba(250,248,240,.22)';x.fillRect(r()*n,r()*n,1,1);}
     if(joints){x.strokeStyle='rgba(60,56,48,.35)';x.lineWidth=1;x.beginPath();for(let v=0;v<n;v+=P*2){x.moveTo(v+.5,0);x.lineTo(v+.5,n);}x.moveTo(0,.5);x.lineTo(n,.5);x.stroke();}} // joints de dalles tous les 2 m (quai)
-  const d=x.getImageData(0,0,n,n),a=d.data;for(let i=0;i<a.length;i+=4){const k=(r()-.5)*8;a[i]+=k;a[i+1]+=k;a[i+2]+=k*.8;}x.putImageData(d,0,0);
+  const d=x.getImageData(0,0,n,n),a=d.data;for(let i=0;i<a.length;i+=4){const k=(r()-.5)*8;a[i]+=k;a[i+1]+=k;a[i+2]+=k*.8;}x.putImageData(d,0,0);}); // canevas : cache de page (carte.js motif), la rotation n'est que celle du motif
   const p=ctx.createPattern(c,'repeat');p.setTransform(new DOMMatrix().rotate(rot).scale(1/P));return FLOORC[key]=p;}
 const hexC=c=>typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c)?c.toLowerCase():null;
 const PLAT_ROT=fournit('angleQuai',0); // lames et joints du quai en travers de la voie
