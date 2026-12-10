@@ -156,7 +156,7 @@ const FOOT_MARGE=.4; // ESTIMÉ : le sable déborde de 0,4 m la width OSM (ne pa
 // Allées groupées par largeur de sable (calcul paresseux au premier dessin, osmWAt étant défini après le remplissage de LY.foot ; mis en cache) : [[largeur, Path2D réunie]].
 let FOOT_G=null;
 const footW=P=>{let w=0;if(OSMW.length)for(const r of P||[]){const v=osmWAt(r[0],r[1]);if(v)w=w?Math.min(w,v):v;}return w?+(w+FOOT_MARGE).toFixed(2):FOOT_W;}; // largeur dessinée d'une allée
-const footGroups=()=>{if(FOOT_G)return FOOT_G;const g=new Map;LY.foot.forEach((p,i)=>{if(p.up)return;const k=footW(LY.footP[i]);if(!g.has(k))g.set(k,new Path2D);g.get(k).addPath(p);});return FOOT_G=[...g];}; // allées restées dans la passe au sol (p.up : UPS)
+const footGroups=()=>{if(FOOT_G)return FOOT_G;const g=new Map;LY.foot.forEach((p,i)=>{if(p.up)return;const k=footW(LY.footP[i]),t=QJ.trim.get(i);if(!g.has(k))g.set(k,new Path2D);g.get(k).addPath(t?mkPath(t):p);}); /* t : bout coupé au bord de la file (juncCalc) */return FOOT_G=[...g];}; // allées restées dans la passe au sol (p.up : UPS)
 const osmWAt=(x,z)=>{let w=0;for(const o of OSMW)if(x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<.35)w=w?Math.min(w,o.w):o.w;return w;};
 function stairWidths(S){
   for(const o of STAIRS){const on=S.filter(q=>q.x>o.x0&&q.x<o.x1&&q.z>o.z0&&q.z<o.z1&&dPl(q.x,q.z,o.p)<.3),qw=on.length?Math.min(...on.map(q=>q.w)):0;
@@ -391,7 +391,25 @@ function osmFile(S){OSMQB=[];for(const b of OSMBAR){b.t.off=false;if(!S.length||
     const Pa=new Path2D,Pp=[];R.forEach((m,j)=>{if(j)Pa.lineTo(m[0],m[1]);else Pa.moveTo(m[0],m[1]);if(j%3===0||j===R.length-1)Pp.push(m);});
     b.t.off=true;OSMQB.push({P:b.P,Pa,Pp,mat:String(b.m||'').split(';')[0].trim().toLowerCase(),w:b.w});}} // matière résolue au dessin (osmRailM) : OSM_RAIL et RAILM sont déclarés plus bas
 function osmRailM(b){const gl=GM.look&&GM.look.rail,v=OSM_RAIL[b.mat]||(b.w?'stone':null);return gl||!v?null:RAILM[v];}
-function buildRails(){const S=QWS;if(!S.length)return;
+/* Raccord des allées à la file (propriétaire 10/12 : « chemin mal relié ») : une allée du décor qui rejoint la file (nœud sur l'axe, comme dans OSM) passait SOUS la bordure de
+   la file (trait sombre en travers de la jonction), sous son garde-corps, et son bout arrondi dépassait de l'autre côté de l'allée de file. Pour chaque allée qui n'est pas elle-même
+   une allée de la file (moins de 80 % de ses points à moins de 1,6 m de l'axe) : bout dans la file coupé au bord de la file (QJ.trim, footGroups) ; portion à moins de la
+   demi-largeur dessinée + QJ_M (0,6 m, ESTIMÉ) de l'axe redessinée en sable par-dessus la bordure, sous le sol de la file (QJ.stubs) ; garde-corps interrompu sur la largeur
+   de l'allée (QJ.pts, buildRails emit). Sol et bordure continus. Recalculé avec la file (buildRails, reFile). */
+const QJ_M=.6;let QJ={stubs:[],pts:[],trim:new Map};
+function juncCalc(){const R={stubs:[],pts:[],trim:new Map},ax=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1);if(!ax.length)return R;
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const P of ax)for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}
+  const M=5,dans=q=>q[0]>x0-M&&q[0]<x1+M&&q[1]>z0-M&&q[1]<z1+M,d=q=>{let m=1e9;for(const P of ax)m=Math.min(m,dPl(q[0],q[1],P));return m;},hw=q=>qwAt(q[0],q[1])/2,out=new Map;
+  LY.foot.forEach((p,i)=>{const P=LY.footP[i];if(p.up||!P||P.length<2||!P.some(dans))return;
+    if(P.filter(q=>dans(q)&&d(q)<1.6).length>=.8*P.length)return; // allée de la file elle-même : déjà sous son sol
+    const D=[];for(let j=0;j<P.length-1;j++){const a=P[j],b=P[j+1],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.25));for(let k=j?1:0;k<=n;k++)D.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}
+    const dd=D.map(q=>dans(q)?d(q):1e9),inq=k=>dd[k]<hw(D[k])-.05;
+    let s0=0,s1=D.length-1;while(s0<s1&&inq(s0))s0++;while(s1>s0&&inq(s1))s1--; // bouts dans la file : coupés au bord
+    if(s0>0||s1<D.length-1)R.trim.set(i,D.slice(s0,s1+1));
+    const w=footW(P);let run=[];const flush=()=>{if(run.length>1){if(!out.has(w))out.set(w,new Path2D);const o=out.get(w);run.forEach((q,k)=>k?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1]));R.pts.push({P:run,w});}run=[];};
+    for(let k=Math.max(0,s0-1);k<=Math.min(D.length-1,s1+1);k++){if(dd[k]<hw(D[k])+QJ_M)run.push(D[k]);else flush();}flush();});
+  R.stubs=[...out];FOOT_G=null;return R;}
+function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
   const UG=COV.filter((P,i)=>COVD[i].ug),SEG=[];for(const q of S)q.ug=UG.some(P=>onPl(q,P,.3)); // allées souterraines : niveau à part (lot 22)
   for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(a.pi!==b.pi||a.ug!==b.ug)continue;const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1e-9;
     SEG.push({a,b,dx,dz,l,ug:a.ug,tx:dx/l,tz:dz/l,h:Math.min(a.w,b.w)/2,x0:Math.min(a.x,b.x)-1.2,x1:Math.max(a.x,b.x)+1.2,z0:Math.min(a.z,b.z)-1.2,z1:Math.max(a.z,b.z)+1.2});}
@@ -406,8 +424,8 @@ function buildRails(){const S=QWS;if(!S.length)return;
     vrai('horsGardeCorps',x,z)||BAREA&&pipA(BAREA,x,z)); // ni dans la zone d'attente éditée (GAME.boardAreas)
   const emit0=(R,Pa,Pp,every)=>R.forEach((m,j)=>{if(j)Pa.lineTo(m[0],m[1]);else Pa.moveTo(m[0],m[1]);if(j%every===0||j===R.length-1)Pp.push(m);});
   // une barrière OSM qui longe la file remplace le garde-corps du moteur : les points du garde-corps à moins de QB_SUP d'elle ne sont pas tracés (un seul jeu de barrières)
-  osmFile(S);const supp=(x,z)=>OSMQB.some(b=>dPl(x,z,b.P)<QB_SUP);
-  const emit=(R,Pa,Pp,every)=>{if(!OSMQB.length)return emit0(R,Pa,Pp,every);let run=[];const out=()=>{if(run.length>1)emit0(run,Pa,Pp,every);run=[];};for(const m of R){if(supp(m[0],m[1]))out();else run.push(m);}out();};
+  osmFile(S);const supp=(x,z)=>OSMQB.some(b=>dPl(x,z,b.P)<QB_SUP)||QJ.pts.some(o=>dPl(x,z,o.P)<o.w/2); // ... ni en travers d'une allée qui rejoint la file (passage)
+  const emit=(R,Pa,Pp,every)=>{if(!OSMQB.length&&!QJ.pts.length)return emit0(R,Pa,Pp,every);let run=[];const out=()=>{if(run.length>1)emit0(run,Pa,Pp,every);run=[];};for(const m of R){if(supp(m[0],m[1]))out();else run.push(m);}out();};
   // clôture entre deux allées collées (propriétaire, 2026-11-16) : main courante sur poteaux, tracée à mi-distance des axes ; hors allées souterraines (COVD.ug), paliers, escaliers, travées
   {const runs=[];let r=null;for(let i=0;i<S.length;i++){const q=S[i];if(!q.mid||q.ug!==q.bo.ug||blocked(q.mid[0],q.mid[1],q.ug)){r=null;continue;}const pr=S[i-1];
       if(r&&pr&&pr.mid&&pr.pi===q.pi&&pr.ug===q.ug&&Math.hypot(pr.mid[0]-q.mid[0],pr.mid[1]-q.mid[1])<1.2){r.push(q.mid);r.q.push(q);}else{runs.push(r=[q.mid]);r.q=[q];}}
@@ -478,7 +496,8 @@ const PLAT_COL=SITE.platCol||'#d6d1c6';
 // de pierre). gate : couleur des vantaux des portillons du quai (et de leur clôture fixe sur la ligne des portillons) ; leur état reste lisible (angle d'ouverture, voyant
 // vert / rouge sur le poteau-pivot).
 const FLOOR_DEF={concrete:'#bdb8ad',asphalt:'#6f7175',sand:'#c6b48f',pavers:'#8f8577',deck:'#8a6c4c'},FLOOR_PX=32,FLOOR_N=256; // 32 px par m, motif de 8 m
-const RAILM={metal:{c:'#4a4f56',k:1,hi:'rgba(205,210,214,.5)',hk:1,post:'#2f3338',pk:1,edge:'#4a3a28',ew:.3,lf:'#4f555c',lfh:'#aeb5bd',lfp:'#23262b',lpk:1},
+const QEDGE_OMBRE='rgba(20,20,18,.32)'; // bordure de file sous un garde-corps métal : ombre discrète sur le sol de l'allée (ESTIMÉ)
+const RAILM={metal:{c:'#4a4f56',k:1,hi:'rgba(205,210,214,.5)',hk:1,post:'#2f3338',pk:1,edge:'#56575a',ew:.3,lf:'#4f555c',lfh:'#aeb5bd',lfp:'#23262b',lpk:1},
   wood:{c:'#6a5136',k:1.15,hi:'rgba(196,166,124,.45)',hk:1.2,post:'#3f2f1f',pk:1.2,edge:'#54402a',ew:.34,lf:'#6a5136',lfh:'rgba(196,166,124,.6)',lfp:'#3f2f1f',lpk:1.1},
   stone:{c:'#8d877b',k:1.9,hi:'rgba(214,208,196,.7)',hk:2.2,post:'#777166',pk:1.6,edge:'#7a7468',ew:.45,lf:'#3a3d40',lfh:'#6d7277',lfp:'#8d877b',lpk:1.6}}; // largeurs ESTIMÉES (muret ≈ 30 cm)
 const FLOORC={};
@@ -712,7 +731,11 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;for(const p of LY.hedge)if(!p.up)ctx.stroke(p);
   for(const r of [...new Set(UPR.concat(SOLR,FLR))].sort((a,b)=>a-b)){drawFloors(r);drawSolB(r);for(const u of UPS)if(u.r===r&&!u.it)SURF[u.c](u.e);} // surfaces au sol de rang > 0 : au-dessus de celles de rang inférieur (ordre vertical commun)
   // file d'attente (allée réelle, barrières des deux côtés)
-  ctx.lineCap='round';{const k=pedClip();ctx.strokeStyle=LK.rail.edge;for(const [w,P] of QWP){ctx.lineWidth=w+LK.rail.ew;ctx.stroke(P);}if(k)ctx.restore();}for(const [w,P,id] of QWP){ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;ctx.stroke(P);} // largeur adaptée (QWP), sol du chemin OSM (GAME.look.ways) sinon sol des allées
+  // bordure de la file : bois et pierre = la bordure est la clôture (sa matière) ; métal (garde-corps dessiné dessus) : trait d'ombre discret = sol de l'allée assombri (QEDGE_OMBRE, ESTIMÉ),
+  // jamais un liseré brun qui se lirait comme une barrière en bois sous le garde-corps (propriétaire 10/12)
+  ctx.lineCap='round';{const k=pedClip(),m=LK.rail===RAILM.metal;for(const [w,P,id] of QWP){ctx.lineWidth=w+LK.rail.ew;ctx.strokeStyle=m?LK.qw[id]||LK.q:LK.rail.edge;ctx.stroke(P);if(m){ctx.strokeStyle=QEDGE_OMBRE;ctx.stroke(P);}}if(k)ctx.restore();}
+  ctx.lineCap='butt';ctx.strokeStyle=TEX.sand;for(const [w,P] of QJ.stubs){ctx.lineWidth=w;ctx.stroke(P);}ctx.lineCap='round'; // allées raccordées : sable par-dessus la bordure, sous le sol de la file (QJ)
+  for(const [w,P,id] of QWP){ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;ctx.stroke(P);} // largeur adaptée (QWP), sol du chemin OSM (GAME.look.ways) sinon sol des allées
   if(QRAILP.length)railDraw(QRAIL,QRAILP,1.2,1); // barrières entre allées collées : ombre, main courante, poteaux (matériau GAME.look.rail, issue #45)
   for(const b of OSMQB)railDraw(b.Pa,b.Pp,1.2,1,osmRailM(b)); // barrières OSM le long de la file (matière OSM), à la place du garde-corps du moteur
   drawQSide(QSIDE,QSIDEP); // barrières de délimitation de la file (zones piétonnes)
