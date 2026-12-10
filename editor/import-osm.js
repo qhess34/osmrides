@@ -903,6 +903,9 @@
       else if (f.z !== 'St') todo.push('aiguillage du nœud n' + n + ' : zone de raccordement w' + f.w + ' (zone de freinage) : numéro B<k> à confirmer dans SITE.yard.at');
       if (!back) todo.push('aiguillage du nœud n' + n + ' pris en pointe (entrée en marche avant) : cas non rencontré, à vérifier');
       how = 'aiguillage rotatif au nœud n' + n + ((NTAG.get(n) || {}).railway === 'switch' ? ' (railway=switch)' : ' (sans railway=switch : nœud à trois branches seulement)') + (back ? ', entrée en marche arrière' : ''); }
+    else if (mvC.length && !lanes.length && !mvO.length && !br.length) { // rail mobile du circuit SANS voie de garage (osmrides#74) : l'appareil est ce tronçon (repères tr0 → tr1 de l'import), positions réglées dans l'éditeur
+      yard = { device: 'switch', mobile: true, lanes: [], at: 'St' }; how = 'rail mobile du circuit sans voie de garage (' + ids(mvC) + ', positions à régler dans l\'éditeur : Rails mobiles)';
+      notes.push('appareil : ' + how); }
     else if (lanes.length || mvO.length || br.length) todo.push('garage : appareil non reconnu sans ambiguïté (voies ' + lanes.length + ', rails mobiles du circuit ' + mvC.length + ', hors circuit ' + mvO.length + ', branches ' + br.length + ') : SITE.yard à écrire à la main');
     if (yard && !yard.at && !yard.rotary) todo.push('garage : aucune zone (gare ou zone de freinage) avant le rail mobile du circuit : SITE.yard.at à écrire à la main');
     if (got.length) notes.push('garage : ' + got.join(', ') + (how ? ' ; appareil : ' + how + (yard.at ? ', raccordé à ' + yard.at : '') : ''));
