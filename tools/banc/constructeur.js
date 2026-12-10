@@ -56,6 +56,7 @@
                   (haut 6, rang 0, tourné de 30°), d3 sur le lift (haut 1, rang 1)
      decorsBat    (avec decors implicite) décors images posés sur cinq bâtiments building=yes de 2 m (x 10 m d'écart, z -70) : e1 rang 1 (au-dessus), e2 haut 5 (au-dessus à rang égal), e3 haut 0 (dessous), e4 haut 2 (égal : dessous, ordre d'avant), e5 rang 1 sur un bâtiment layer 2 (dessous)
      wagons       nombre de wagons par train (défaut 4), trains : nombre de trains (défaut 2)
+     wagon        objet fusionné dans SITE.car (ex. {seats: 4, rows: 2}) ; sorte : SITE.kind imposé (ex. 'bob') ; lift : SITE.lift ({type: 'chain'|'tyre', v})
      jeu          objet écrit en `const GAME` dans site.js (données de l'éditeur : GAME.site.trains…), absent = aucun GAME ; fusionné avec decors */
 const R = 6, PAS = 2;
 const arrondi = v => Math.round(v * 100) / 100;
@@ -212,8 +213,9 @@ function construire(opt) {
     OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(100, -40, 130, -19.5), id: 'w80', v: 1, t: { building: 'yes', height: '8', 'roof:shape': 'gabled' } });
     if (o.salle !== 'sansCtl') OSM.ctl = [{ x: 112, z: -20, angle: 0, w: 4, d: 2, name: 'Salle de contrôle', id: 'w81', v: 1 }]; }
   const site = {
-    id: 'banc', title: 'Banc d\'essai', kind: o.inverse ? 'inverted' : o.bois ? 'wood' : 'steel', trackName: 'Voie', goal: 100,
-    car: Object.assign({ len: 1.5, n: o.wagons, seats: 2 }, o.bois ? { w: 1.4 } : {}),
+    id: 'banc', title: 'Banc d\'essai', kind: o.sorte || (o.inverse ? 'inverted' : o.bois ? 'wood' : 'steel'), trackName: 'Voie', goal: 100,
+    car: Object.assign({ len: 1.5, n: o.wagons, seats: 2 }, o.bois ? { w: 1.4 } : {}, o.wagon || {}),
+    ...(o.lift ? { lift: o.lift } : {}),
     trains: Array.from({ length: o.trains }, (_, i) => ({ name: 'Train ' + (i + 1), col: '#3a5a8a', col2: '#d0d4da', wear: 20 })),
     stopBack: .5, dropAfter: 20, phys: { roll: .08, drag: .001, vmin: 3 },
     stationPoly: 'POLY', stationAt: [0, -7, 8], stationRoofCol: '#a89a7c', fade: [[0, -7, 8]],

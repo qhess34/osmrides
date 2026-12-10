@@ -220,7 +220,8 @@ function drawCar(t,k,shadow){
       const rr=t.rc[k],top=RES_KIND==='otsr'&&rr>.5;if(RES_PER==='seat'&&!top)drawRes(x,y,rr,ra); // la tête passe entre les épaulières du harnais fermé ; harnais relevé : au-dessus de la tête
       if(s&&s.on){ctx.fillStyle=HAIR[(k*5+sd*3+t.i)%HAIR.length];ctx.beginPath();ctx.arc(x,y,.14,0,7);ctx.fill();}
       if(RES_PER==='seat'&&top)drawRes(x,y,rr,ra);}
-    if(RES_PER==='car')drawResCar(hl,t.rc[k],ra);}
+    if(RES_PER==='car')drawResCar(hl,t.rc[k],ra);
+    else if(RES_PER==='row')for(let w=0;w<S_ROWS;w++){let x=-1e9,y0=1e9,y1=-1e9;for(let sd=w*S_COLS;sd<Math.min(CSEATS,(w+1)*S_COLS);sd++){const q=seatOff(sd);x=Math.max(x,q[0]+(INL?0:-.06));y0=Math.min(y0,q[1]*.91);y1=Math.max(y1,q[1]*.91);}drawResRow(x,y0,y1,t.rc[k],ra);}}
   ctx.restore();
 }
 /* Sécurités vues du dessus (RES_KIND, RES_PER : engine/core.js). r = ouverture (0 verrouillée … 1 ouverte).
@@ -242,6 +243,12 @@ function drawRes(x,y,r,a){
     ctx.strokeStyle=resCol(r,30);ctx.lineWidth=.06;ctx.beginPath();ctx.moveTo(px,y);ctx.lineTo(bx,y);ctx.stroke(); // bras
     ctx.fillStyle=resCol(r,74);ctx.beginPath();ctx.roundRect(bx-.05,y-w,.1,2*w,.05);ctx.fill(); // mousse
     ctx.strokeStyle=resCol(r,24);ctx.lineWidth=.025;ctx.stroke();}
+  ctx.restore();
+}
+function drawResRow(x,y0,y1,r,a){ // lapbar d'une rangée (RES_PER 'row', car.rows) : UNE barre en travers devant toutes les places de la rangée, axe à l'avant de la rangée, bras aux deux bouts
+  const th=resTh(r),c=Math.cos(th),px=x+.42,P=x0=>px+(x0-px)*c,b=P(x+.22),w0=y0-.21,w1=y1+.21;ctx.save();ctx.globalAlpha=a;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle=resCol(r,40);ctx.lineWidth=.06;ctx.beginPath();ctx.moveTo(px,w0);ctx.lineTo(b,w0);ctx.moveTo(px,w1);ctx.lineTo(b,w1);ctx.stroke(); // bras
+  ctx.fillStyle=resCol(r,74);ctx.beginPath();ctx.roundRect(b-.05,w0,.1,w1-w0,.05);ctx.fill();ctx.strokeStyle=resCol(r,24);ctx.lineWidth=.025;ctx.stroke(); // barre en mousse
   ctx.restore();
 }
 function drawResCar(hl,r,a){ // lapbar commune au wagon : UNE barre en travers DEVANT le passager avant (fermée : posée sur ses genoux ; ouverte : relevée vers l'avant), bras articulés à l'avant du wagon
@@ -269,6 +276,21 @@ function brakeState(dt){ // freins serrés : au pupitre, défaut, train retenu o
     b.cl=!!cl;
     if(dt>0){b.c=lerp(b.c,cl?1:0,Math.min(1,dt*6));if(z.drive){const sp=Math.max(0,...ts.map(tSp)),dr=ts.some(t=>t.bgo||t.fdrive||t.entering||t.toPre);b.dr=sp>.05||dr;if(b.dr)b.a+=Math.min(6,Math.max(sp/.2,dr?3:0))*dt;}}} // roues : rotation visible (6 rad/s au plus, 3 au moins si poussé), animation seulement
   if(dt>0){CHAINE.pv+=CHAINE.v*Math.max(1,34/Math.max(.5,cam.s*LIFT_V))*dt;for(const t of trains)PV.set(t,t.st==='run'?t.v+freeA(t)*dt:t.v);} // phase visuelle de la chaîne : au moins ~34 px/s à l'écran (téléphone), la physique ne change pas
+}
+// Roues de traction du lift (LIFT.type 'tyre', train.js ; propriétaire 10/12) : paires de pneus à axe vertical qui pincent l'ailette du train (coaster inversé : de part et d'autre
+// de la poutre), moto-réducteurs de chaque côté ; même langage que les roues de propulsion des zones (drawBU) : tailles en pixels, deux rayons clairs qui tournent avec CHAINE.pv,
+// de loin un trait par paire (vert sourd = entraînées, gris = arrêtées, brique = bloquées par panne ou arrêt d'urgence). Pas de chaîne ni de gouttière. Dimensions ESTIMÉES.
+function drawLiftWheels(U,s){
+  if(s<.5)return;const px=1/s,far=s<3.2,run=CHAINE.v>.01,bl=G.liftBroken||G.estop,c0=INV?.62:0,sides=INV?[-1,1]:[0],an=CHAINE.pv/.25; // rotation : pneu de 0,25 m de rayon (ESTIMÉ)
+  for(const u of U){const X=(a,v)=>u.x+u.tx*a+u.nx*v,Z=(a,v)=>u.z+u.tz*a+u.nz*v;
+    const quad=(a0,a1,v0,v1)=>{ctx.beginPath();ctx.moveTo(X(a0,v0),Z(a0,v0));ctx.lineTo(X(a1,v0),Z(a1,v0));ctx.lineTo(X(a1,v1),Z(a1,v1));ctx.lineTo(X(a0,v1),Z(a0,v1));ctx.closePath();ctx.fill();};
+    const disc=(a,v,r)=>{ctx.beginPath();ctx.arc(X(a,v),Z(a,v),r,0,7);ctx.fill();};
+    if(far){ctx.fillStyle=bl?'#a2574b':run?'#5d8467':'#3d4046';const w=Math.max(.2,2.2*px),l=Math.max(.3,3*px);for(const e of sides)quad(-l,l,e*c0-w,e*c0+w);continue;}
+    const r=clamp(2.8*px,.2,.27),sp=Math.max(.24,r+.03);
+    for(const e of sides){const cx=e*c0;ctx.fillStyle=bl?'#5a2f2a':'#3b3f45';quad(-.12,.12,cx-.66,cx-.46);quad(-.12,.12,cx+.46,cx+.66); // moto-réducteurs
+      for(const w of [-1,1]){const v=cx+w*sp,a=an*w;ctx.fillStyle='#151618';disc(0,v,r);ctx.fillStyle='#5f6368';disc(0,v,r*.42);
+        ctx.strokeStyle=bl?'#a2574b':run?'#b3b09f':'#7a7c80';ctx.lineWidth=Math.max(.045,1.3*px);ctx.beginPath();
+        for(let j=0;j<2;j++){const q=a+j*Math.PI;ctx.moveTo(X(Math.cos(q)*r*.2,v+Math.sin(q)*r*.2),Z(Math.cos(q)*r*.2,v+Math.sin(q)*r*.2));ctx.lineTo(X(Math.cos(q)*r*.92,v+Math.sin(q)*r*.92),Z(Math.cos(q)*r*.92,v+Math.sin(q)*r*.92));}ctx.stroke();}}}
 }
 function drawBU(o){
   const s=cam.s;if(!o.bu.length||s<.5)return;
@@ -532,7 +554,8 @@ function dessinTroncon(o,s){
       ctx.strokeStyle='#2b2b30';lw(.17,.9);ctx.stroke(o.rail);
     }
     if(!INV)drawBU(o);
-    if(o.ch){ // chaîne du lift, même langage que les roues de friction (drawBU) : dimensions en pixels, couleurs sourdes, état lisible de loin (vert sourd = entraînée, gris = arrêtée, brique = bloquée par panne ou arrêt d'urgence)
+    if(LIFT.type==='tyre'){if(o.lw)drawLiftWheels(o.lw,s);} // roues de traction : aucune chaîne
+    else if(o.ch){ // chaîne du lift, même langage que les roues de friction (drawBU) : dimensions en pixels, couleurs sourdes, état lisible de loin (vert sourd = entraînée, gris = arrêtée, brique = bloquée par panne ou arrêt d'urgence)
       const px=1/s,pit=Math.max(3,27*px),lp=pit/3,dl=Math.max(.45,4*px),run=CHAINE.v>.01,bl=G.liftBroken||G.estop,far=s<3.2;
       ctx.lineCap='butt';ctx.strokeStyle=bl?'#6a3a33':run?'#4d6d58':'#3d4046';ctx.lineWidth=Math.max(.45,(far?4:6)*px);ctx.stroke(o.ch); // gouttière de la chaîne : le trait d'état
       if(!far){ctx.strokeStyle=bl?'#8a8780':run?'#a5a393':'#6f7074';ctx.lineWidth=Math.max(.3,3*px);ctx.setLineDash([lp*.5,lp*.1,lp*.3,lp*.1]);ctx.lineDashOffset=-(CHAINE.pv%pit);ctx.stroke(o.ch);} // maillons : intérieurs longs, extérieurs courts, en alternance

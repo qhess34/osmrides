@@ -4,6 +4,7 @@
    - trains : noms, couleurs, usure (même nombre de trains, mêmes voies de garage ; sinon reconstruction : places de départ) ;
    - zones : vitesse limite, lancement, arrêt obligatoire, temps d'arrêt (BTRIM, BLAUNCH, BSTOP, BHOLD, ZFR, ZPR) ; freins ou moteurs d'une zone (propriétaire 10/12 : « modifier un frein
      régénère tout, c'est lourd ») : aussi à chaud, ligne du pupitre refaite (ZROW, pupitre.js), roues de propulsion redessinées (BZ[].us, voie-dessin.js), BDRV ; freins retirés : relâchés ;
+   - lift : type (chaîne / roues de traction) et vitesse du lift ;
    - catwalks : passerelles de service par zone (CATW recalculé) ; phys : roulement, traînée, vitesse minimale ; track : couleurs de la voie ; lap, maxRun : lus à l'usage.
    Tout le reste (kind, car, trough, stopBack, plat, yard, dropAfter, loadSide ; GAME.profile) : reconstruction. */
 const zcfgDe=(Zs,z)=>Object.assign({brake:true,drive:BI(z)>=0?'fwd':true},Zs&&Zs[z.replace(/\d+$/,'')],Zs&&Zs[z]); // ZCFG (zones.js) pour une valeur donnée de SITE.zones
@@ -24,4 +25,5 @@ extension({nom:'montagnes-russes',chaud:{
   'site.catwalks':()=>{Object.assign(CATW,catwCalc());return true;},
   'site.phys':()=>{for(const k of Object.keys(PH))delete PH[k];Object.assign(PH,PH_DEF,SITE.phys);VPROP=PH.vmin;return true;},
   'site.track':()=>{for(const k of Object.keys(TKC))delete TKC[k];Object.assign(TKC,TKC_DEF,SITE.track);return true;},
+  'site.lift':()=>{Object.assign(LIFT,liftCfg());LIFT_V=LIFT.v;return true;}, // type et vitesse du lift (train.js LIFT) : physique, dessin (chaîne ou roues, tronçons déjà construits) et son suivent
   'site.lap':()=>true,'site.maxRun':()=>true}});

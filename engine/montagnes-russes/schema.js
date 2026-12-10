@@ -4,16 +4,17 @@
 (function (inscrit) {
   inscrit(function (S) {
   // GAME.site (lot 3, D9) : surcharges partielles de SITE, liste blanche ; bornes ESTIMÉES (sûres pour le moteur, pas des mesures).
-  const SK = { kind: ['wood', 'bob', 'inverted', 'steel'], restraint: ['lapbar', 'otsr', 'belt'] };
+  const SK = { kind: ['wood', 'bob', 'inverted', 'steel'], restraint: ['lapbar', 'otsr', 'belt'], lift: ['chain', 'tyre'] }; // lift : chaîne ou roues de traction (GAME.site.lift.type)
   const SL = { len: [0.5, 6], n: [1, 30], seats: [1, 8], abreast: [1, 8], trainLen: 40, trains: [1, 8], wear: [0, 100], lane: [1, 8], roll: [0, 0.3], drag: [0, 0.01], vmin: [1, 6], name: 40,
-    w: [0.5, 3], pitch: [0.2, 3], // car.w (largeur du wagon, m), car.pitch (m d'axe à axe, places l'une derrière l'autre)
+    w: [0.5, 3], pitch: [0.2, 3], rows: [1, 4], liftV: [2, 12], // car.rows (rangées de places, liste 1 à 4) ; lift.v (vitesse du lift, m/s ; LIFT_VL de train.js)
+    // car.w (largeur du wagon, m), car.pitch (m d'axe à axe, places l'une derrière l'autre)
     lap: [30, 600], stopBack: [0, 15], maxRun: [1, 8], dropAfter: [0, 300], // tour (s), arrêt en gare avant la fin de gare (m), trains en ligne, cri après le haut du lift (m)
     zoneV: [1, 30], zoneHold: [0, 300], // zone de freinage : vitesse limite / de lancement (m/s), temps d'arrêt (s)
     move: { v: [0.2, 10], vc: [0.1, 5], t: [0.5, 30] }, // manœuvre de l'appareil de voie : vitesse, vitesse de chariot (m/s), durée (s)
     rails: { d: [-40, 40], n: [1, 12] }, // positions des rails mobiles (osmrides#64) : distance du rail à l'axe du circuit (m), nombre de positions par rail (ESTIMÉES)
     plat: { load: [1.5, 30], exit: [0, 30], back: [0, 10], front: [0, 10] }, // profondeurs des quais (m) : embarquement, sortie, au-delà de l'arrière du dernier wagon, devant le premier
     txt: 40 }; // les bornes ci-dessus sont ESTIMÉES (sûres pour le moteur, pas des mesures)
-  const SITE_KEYS = { kind: 'enum', car: ['len', 'n', 'seats', 'abreast', 'restraint', 'w', 'inline', 'pitch'], trains: 'list', track: ['spine', 'rail', 'support'], trough: ['lo', 'hi', 'edge', 'deck', 'rim', 'shine'], phys: ['roll', 'drag', 'vmin'],
+  const SITE_KEYS = { kind: 'enum', car: ['len', 'n', 'seats', 'abreast', 'restraint', 'w', 'inline', 'pitch', 'rows'], lift: ['type', 'v'], trains: 'list', track: ['spine', 'rail', 'support'], trough: ['lo', 'hi', 'edge', 'deck', 'rim', 'shine'], phys: ['roll', 'drag', 'vmin'],
     lap: 'num', stopBack: 'num', maxRun: 'int', holdBack: 'num', dropAfter: 'num', loadSide: 'enum2', preBrake: 'old', zones: 'zones', yard: ['move', 'devName', 'devLabel', 'rails', 'catwalks'], catwalks: 'catwalks', plat: ['load', 'exit', 'back', 'front'] };
   const YARD_OLD = ['post', 'laneGap', 'retract', 'laneD']; // réglages chiffrés du pont de 0.6.0 : tolérés en lecture (ignorés par le moteur), plus écrits (osmrides#64)
   const RAIL_IDS = ['circuit', 'garage']; // rails mobiles : rail du circuit, rail du chariot ou tronçon en S (engine/voies/garage.js)
@@ -85,6 +86,10 @@
       else if (f === 'inline') { if (typeof v !== 'boolean') E.push(p + ' : oui ou non'); }
       else if (!isInt(v, SL[f][0], SL[f][1])) E.push(p + ' : entier de ' + SL[f][0] + ' à ' + SL[f][1]);
     });
+    sub('lift', SITE_KEYS.lift, (f, v, p) => { // lift (propriétaire 10/12) : type chaîne / roues de traction, vitesse (m/s) ; absent = chaîne à 5,5 m/s
+      if (f === 'type') { if (!SK.lift.includes(v)) E.push(p + ' : ' + SK.lift.join(' | ') + ' attendu'); }
+      else if (!S.num(v, SL.liftV[0], SL.liftV[1])) E.push(p + ' : vitesse de ' + SL.liftV[0] + ' à ' + SL.liftV[1] + ' m/s'); });
+    if (T.car && typeof T.car === 'object' && Number.isInteger(T.car.rows) && Number.isInteger(T.car.seats) && T.car.rows > T.car.seats) E.push('site.car.rows : pas plus de rangées que de places par wagon');
     if (T.car && typeof T.car === 'object' && S.num(T.car.len, 0, 1e3) && isInt(T.car.n, 1, 1e3) && T.car.len * T.car.n > SL.trainLen) E.push('site.car : train trop long (len x n = ' + Math.round(T.car.len * T.car.n * 10) / 10 + ' m, ' + SL.trainLen + ' m au plus)');
     if ('trains' in T) {
       const A = T.trains;
