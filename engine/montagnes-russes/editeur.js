@@ -49,6 +49,11 @@
     h.push(`<div class="fld${km ? ' mod' : ''}"><span>Sous-type</span><select data-p="kind">${S.SK.kind.map(k => `<option value="${k}"${k === kind ? ' selected' : ''}>${{ wood: 'bois', bob: 'bobsleigh', inverted: 'inversé', steel: 'acier' }[k]}</option>`).join('')}</select><span class="orig">origine : ${esc(base.kind)}</span><button data-rev="kind" ${km ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div>`);
     if (km) h.push('<p class="note warn">Changer le sous-type change le rendu, les sécurités par défaut et les supports ; voie, gare et garage ne sont pas refaits (ESTIMÉ : à vérifier dans le jeu).</p>');
     h.push('<h3>Wagons</h3>', ...SF.car.map(f => fieldHTML(f, kind)));
+    { // disposition des places (propriétaire 10/12) : rangées l'une derrière l'autre (liste 1 à 4), places par rangée déduites ; avec des lapbars, une lapbar par rangée
+      const D = E('({n:CSEATS,r:S_ROWS,c:S_COLS,rn:RES_N,rk:RES_NAME})'), pl = k => k + ' place' + (k > 1 ? 's' : ''), rg = k => k + ' rangée' + (k > 1 ? 's' : '');
+      const o = [1, 2, 3, 4].filter(k => k <= D.n).map(k => [String(k), rg(k) + ' de ' + pl(Math.ceil(D.n / k))]); if (!o.some(q => +q[0] === D.r)) o.push([String(D.r), rg(D.r) + ' de ' + pl(D.c)]);
+      h.push(fieldHTML({ p: ['car', 'rows'], l: 'Disposition des places', t: 'enumn', o, d: D.r, orig: 'déduite (places côte à côte) : ' + rg(D.r) + ' de ' + pl(D.c) }, kind),
+        `<p class="note">${esc(rg(D.r) + ' de ' + pl(D.c) + ' par wagon ; ' + D.rn + ' ' + D.rk + ' par wagon' + (pth(GM().site || {}, ['car', 'rows']) !== undefined && E('RES_PER') === 'row' ? ' (une par rangée)' : ''))}.</p>`); }
     const c = E('({len:CAR,n:NCARS})'), tl = c.len * c.n; h.push(`<p class="note${tl > S.SL.trainLen ? ' err' : ''}">Train : ${tl.toFixed(1).replace('.', ',')} m (${S.SL.trainLen} m au plus, ESTIMÉ). Les longueurs de wagon de SITE sont souvent ESTIMÉES (voir le commentaire de <code>sites/'+site+'.js</code>).</p>`);
     // trains
     const T = E('SITE.trains'), tm = ov.trains !== undefined, tmax = tMax(), full = T.length >= tmax;
@@ -171,14 +176,23 @@
     return h.join('');
   }
   // fenêtre du lift (propriétaire 08/12 : « je ne peux pas cliquer sur le lift ») : ce que le moteur en sait (tronçon lu dans OSM, chaîne, commande au pupitre) et son seul réglage, la passerelle de service
-  function liftHTML(z) {
-    const m = pth(GM().site || {}, ['catwalks', 'side', 'Lift']) !== undefined, kmh2 = v => fr1(v) + ' m/s (' + kmh(v) + ' km/h)';
+  function liftHTML(z) { // type (chaîne / roues de traction) et vitesse (propriétaire 10/12) : GAME.site.lift {type, v}, appliqués à chaud (chaud.js)
+    const lo = pth(GM().site || {}, ['lift']) || {}, lb = pth(SB(), ['lift']) || {}, m = pth(GM().site || {}, ['catwalks', 'side', 'Lift']) !== undefined || Object.keys(lo).length > 0, kmh2 = v => fr1(v) + ' m/s (' + kmh(v) + ' km/h)';
+    const ty = z.type, R = ty === 'tyre', dv = z.def[ty].v, ob = lb.type === 'tyre' ? 'roues de traction' : 'chaîne', mv = lo.v !== undefined;
     return [`<div><b>Lift</b> ${m ? '<span class="tag t-ovr">réglé</span>' : '<span class="tag t-osm">OSM</span>'}</div>`,
-      `<p class="note">Montée à la chaîne lue dans OSM (<code>roller_coaster:track=lift_hill</code>) : ${fr1(Math.round((z.b - z.a) * 10) / 10)} m de voie. Elle se modifie dans OSM.</p>`,
-      `<p class="note">Chaîne : ${kmh2(z.v)} (vitesse du jeu, la même pour toutes les attractions, non réglable). Au pupitre : AUTO, la chaîne démarre quand un train est à ${z.avance} m du pied du lift et s'arrête ${z.apres} s après son départ ; MANU, marche / arrêt. Un seul train sur le lift ; il attend en haut tant que la zone suivante est occupée.</p>`,
-      SKIND() === 'wood' ? `<div class="fld" style="display:block"><div>Passerelle de service</div><div class="orig">sans objet : une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office)</div></div>` : choix('cw', 'Passerelle de service', CWO, cwCur('Lift'), m, 'côtés vus dans le sens de marche ; automatique : le côté le plus dégagé'),
+      `<p class="note">Montée lue dans OSM (<code>roller_coaster:track=lift_hill</code>) : ${fr1(Math.round((z.b - z.a) * 10) / 10)} m de voie. Elle se modifie dans OSM. OSM n'a pas de tag documenté pour le type de lift : chaîne par défaut.</p>`,
+      choix('lt', 'Type de lift', [['chain', 'Chaîne'], ['tyre', 'Roues de traction']], ty, lo.type !== undefined, 'origine : ' + ob + (R ? ' ; roues : pneus motorisés qui pincent le train, pas de chaîne ni d\'anti-retour' : ' ; chaîne à taquets, cliquetis des anti-retours')),
+      rng('lv', 'Vitesse du lift', z.v, z.vl[0], z.vl[1], .5, kmh2, 'défaut ' + (R ? 'des roues : ' + kmh2(dv) + ' (ESTIMÉ)' : 'de la chaîne : ' + kmh2(dv)), mv),
+      `<p class="note">Au pupitre : AUTO, ${R ? 'les roues démarrent' : 'la chaîne démarre'} quand un train est à ${z.avance} m du pied du lift et s'arrête${R ? 'nt' : ''} ${z.apres} s après son départ ; MANU, marche / arrêt. Un seul train sur le lift ; il attend en haut tant que la zone suivante est occupée.</p>`,
+      SKIND() === 'wood' ? `<div class="fld" style="display:block"><div>Passerelle de service</div><div class="orig">sans objet : une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office)</div></div>` : choix('cw', 'Passerelle de service', CWO, cwCur('Lift'), pth(GM().site || {}, ['catwalks', 'side', 'Lift']) !== undefined, 'côtés vus dans le sens de marche ; automatique : le côté le plus dégagé'),
       `<div class="row"><button id="bFRev" ${m ? '' : 'disabled'} title="Revenir au réglage d'origine du lift">Origine</button></div>`].join('');
   }
+  // lift : type et vitesse dans GAME.site.lift ; valeur égale à l'origine (SITE.lift, sinon chaîne / défaut du type) = retirée ; changer de type remet la vitesse au défaut du type
+  function liftSet(k, v) { fKeep(); const lb = pth(SB(), ['lift']) || {};
+    siteChange(s => { const o = Object.assign({}, s.lift || {});
+      if (k === 'type') { o.type = v; delete o.v; if (v === (lb.type || 'chain')) delete o.type; }
+      else if (v === undefined) delete o.v; else { o.v = v; const t = o.type || lb.type || 'chain'; if (lb.v === undefined && Math.abs(v - E('LIFT_DEF')[t].v) < 1e-6 || v === lb.v) delete o.v; }
+      if (Object.keys(o).length) s.lift = o; else delete s.lift; }); }
   const PLATF = [['load', 'Profondeur du quai d\'embarquement'], ['exit', 'Profondeur du quai de sortie'], ['back', 'Quai derrière le dernier wagon'], ['front', 'Quai devant le premier wagon']];
   const PLAT0 = { load: 7.9, exit: 0, back: .1, front: 1.6 }; // défauts du moteur (quai.js, ESTIMÉS)
   function gareHTML(g) {
@@ -196,13 +210,13 @@
   function fBind() {
     const s = fSel(), z = s && fZone(s.id); if (!z) return; const B = $('selBox'), gare = s.id === 'St', lift = s.id === 'Lift';
     for (const el of B.querySelectorAll('[data-fr]')) {
-      const k = el.dataset.fr, lab = B.querySelector(`[data-frv="${k}"]`), fmt = k === 'trim' || k === 'launch' ? vTxt : k === 'hold' ? v => fr1(v) + ' s' : v => fr1(v) + ' m';
+      const k = el.dataset.fr, lab = B.querySelector(`[data-frv="${k}"]`), fmt = k === 'trim' || k === 'launch' || k === 'lv' ? vTxt : k === 'hold' ? v => fr1(v) + ' s' : v => fr1(v) + ' m';
       el.oninput = () => { if (lab) lab.textContent = fmt(+el.value); };
-      el.onchange = () => { const v = +el.value; if (gare) { fKeep(); setSite(k.split('.'), v); } else zSet(z, k, v); };
+      el.onchange = () => { const v = +el.value; if (k === 'lv') liftSet('v', v); else if (gare) { fKeep(); setSite(k.split('.'), v); } else zSet(z, k, v); };
     }
-    for (const el of B.querySelectorAll('[data-frev]')) el.onclick = () => { const k = el.dataset.frev; fKeep(); if (gare) siteChange(o => delSite(o, k.split('.'))); else zSet(z, k, undefined); };
-    for (const el of B.querySelectorAll('[data-fb]')) el.onclick = () => { const k = el.dataset.fb, v = el.dataset.v; if (k === 'cw') cwSet(z.id, v); else zSet(z, k, v === 'true'); };
-    const rv = $('bFRev'); if (rv) rv.onclick = () => { fKeep(); siteChange(o => { if (lift) delSite(o, ['catwalks', 'side', 'Lift']); else if (gare) { delete o.stopBack; delete o.plat; } else { delSite(o, ['zones', z.id]); delSite(o, ['catwalks', 'side', z.id]); } }); };
+    for (const el of B.querySelectorAll('[data-frev]')) el.onclick = () => { const k = el.dataset.frev; if (k === 'lv') return liftSet('v', undefined); fKeep(); if (gare) siteChange(o => delSite(o, k.split('.'))); else zSet(z, k, undefined); };
+    for (const el of B.querySelectorAll('[data-fb]')) el.onclick = () => { const k = el.dataset.fb, v = el.dataset.v; if (k === 'cw') cwSet(z.id, v); else if (k === 'lt') liftSet('type', v); else zSet(z, k, v === 'true'); };
+    const rv = $('bFRev'); if (rv) rv.onclick = () => { fKeep(); siteChange(o => { if (lift) { delSite(o, ['catwalks', 'side', 'Lift']); delete o.lift; } else if (gare) { delete o.stopBack; delete o.plat; } else { delSite(o, ['zones', z.id]); delSite(o, ['catwalks', 'side', z.id]); } }); };
     const ba = $('bFArea'); if (ba) ba.onclick = () => { X.setSel({ t: 'area' }); X.openSel(); };
     const bd = $('bFDepth'); if (bd) bd.onclick = () => { X.setSel({ t: 'depth' }); X.openSel(); };
   }

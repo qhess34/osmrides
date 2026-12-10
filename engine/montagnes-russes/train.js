@@ -4,13 +4,24 @@ const BOB=SITE.kind==='bob',INV=SITE.kind==='inverted',STL=SITE.kind==='steel',P
 const ST_Y=OSM.cps[0][1],CAR=SITE.car.len,NCARS=SITE.car.n,TLEN=CAR*NCARS,CSEATS=SITE.car.seats||2,SEATS=NCARS*CSEATS;
 // Place r (0…CSEATS-1) d'un wagon : [décalage le long du wagon, décalage latéral]. Côte à côte par rangées de 2, ou l'un derrière l'autre (car.inline).
 // car.abreast : nombre de places côte à côte par rangée (défaut 2 ; ex. 4 pour un wagon de coaster inversé, une seule rangée).
-const S_COLS=SITE.car.inline?1:Math.min(SITE.car.abreast||2,CSEATS),S_ROWS=Math.ceil(CSEATS/S_COLS);
+// car.rows (propriétaire 10/12, éditeur : liste 1 à 4) : nombre de rangées de places, l'une derrière l'autre ; places par rangée déduites (arrondi au-dessus) ; prioritaire sur abreast et inline.
+// Absent : comportement d'avant (abreast / inline). Avec car.rows et des lapbars : une lapbar par rangée (RES_PER 'row', plus bas).
+const S_ROWS0=SITE.car.rows>=1?Math.min(Math.round(SITE.car.rows),CSEATS):0;
+const S_COLS=S_ROWS0?Math.ceil(CSEATS/S_ROWS0):SITE.car.inline?1:Math.min(SITE.car.abreast||2,CSEATS),S_ROWS=Math.ceil(CSEATS/S_COLS);
 // car.inline : places réparties sur la longueur utile du wagon (≈ 45 % chacune pour deux places), un peu en arrière pour laisser la lapbar devant le passager avant.
 // car.pitch : écart (m) d'axe à axe entre deux places l'une derrière l'autre (car.inline), centrées sur le wagon ; sans pitch : ≈ 45 % de la longueur.
 const seatOff=r=>{const c=r%S_COLS,w=Math.floor(r/S_COLS),d=Math.min(.66*(S_ROWS-1),CAR-.5);return [S_ROWS<2?0:SITE.car.inline?(SITE.car.pitch?SITE.car.pitch*((S_ROWS-1)/2-w):CAR*.45*(.5-w/(S_ROWS-1))*(S_ROWS>2?2*(S_ROWS-1)/S_ROWS:1)-.05):d/2*(1-2*w/(S_ROWS-1))-.03,S_COLS>2?(c-(S_COLS-1)/2)*.6:S_COLS>1?(c?.33:-.33):0];};
 // Sécurités des passagers : SITE.car.restraint = 'lapbar' | 'otsr' (harnais par-dessus les épaules) | 'belt' ; SITE.car.restraintPer = 'seat' | 'car' (une barre par place, ou une barre commune au wagon).
 // Défauts par SITE.kind : wood → lapbar par place (Zeus, propriétaire), bob → lapbar par wagon (Trace du Hourra, propriétaire), inverted → otsr par place (OzIris), steel → otsr par place (Goudurix, estimé, à confirmer).
-const RES_KIND=SITE.car.restraint||({wood:'lapbar',bob:'lapbar',inverted:'otsr',steel:'otsr'})[SITE.kind]||'lapbar',RES_PER=SITE.car.restraintPer||(SITE.kind==='bob'?'car':'seat'),RES_T=1.5,RES_AIR=.5,RES_NAME={lapbar:'lapbars',otsr:'harnais',belt:'ceintures'}[RES_KIND]||'lapbars'; // RES_T : durée d'ouverture / de fermeture (s, estimée)
+// car.rows donné avec des lapbars : une lapbar par rangée de places ('row', propriétaire 10/12 : 4 places en 2 rangées = 2 lapbars), ouverte et fermée avec son wagon (t.rc).
+const RES_KIND=SITE.car.restraint||({wood:'lapbar',bob:'lapbar',inverted:'otsr',steel:'otsr'})[SITE.kind]||'lapbar',RES_PER=SITE.car.restraintPer||(S_ROWS0&&RES_KIND==='lapbar'?'row':SITE.kind==='bob'?'car':'seat'),RES_N=RES_PER==='car'?1:RES_PER==='row'?S_ROWS:CSEATS,RES_T=1.5,RES_AIR=.5,RES_NAME={lapbar:'lapbars',otsr:'harnais',belt:'ceintures'}[RES_KIND]||'lapbars'; // RES_T : durée d'ouverture / de fermeture (s, estimée)
+// Lift (propriétaire 10/12) : SITE.lift = {type, v} (GAME.site.lift, fenêtre du lift dans l'éditeur). type 'chain' (chaîne à taquets, cliquetis des anti-retours) ou 'tyre'
+// (roues de traction : pneus motorisés qui pincent le train, pas de chaîne ni d'anti-retour) ; v = vitesse du lift (m/s), plafond de la vitesse du train sur le lift.
+// Absent = chaîne à 5,5 m/s (comportement d'avant). OSM : aucun tag documenté pour le type de lift (wiki roller_coaster:track, 10/12) : chaîne par défaut.
+// Roue : 8 m/s et 4 m/s² ESTIMÉS (un lift à roues monte en général plus vite qu'une chaîne) ; chaîne : 3 m/s² (valeur d'avant).
+const LIFT_DEF={chain:{v:5.5,acc:3},tyre:{v:8,acc:4}},LIFT_VL=[2,12]; // LIFT_VL : bornes de la vitesse réglable (m/s, ESTIMÉES ; schema.js SL.liftV)
+const liftCfg=()=>{const o=SITE.lift||{},type=o.type==='tyre'?'tyre':'chain',d=LIFT_DEF[type];return {type,v:+o.v>0?clamp(+o.v,LIFT_VL[0],LIFT_VL[1]):d.v,acc:d.acc,def:d.v};};
+const LIFT=liftCfg();
 // Arrêt en gare : SITE.stopBack m avant la fin de gare ; si l'arrière du train dépasserait alors du bâtiment de gare (SITE.stationPoly), le train avance d'autant
 // (au plus jusqu'à la fin de gare TAG.st1) : un train long dans une gare courte reste sous le toit, portillons compris.
 // Arrêt en gare : st1 - SITE.stopBack ; repère OSM « stp » (tools/make_site.py : fin du dernier tronçon tagué station quand la gare est prolongée par des
@@ -36,10 +47,10 @@ function holdStop(){const Y=SITE.yard||{},P=(SITE_BASE.yard||Y).post;if(Y.device
 const D_DROP=(()=>{if(TAG.lift1==null)return null;const a=TAG.lift1;for(let s=a;s<=a+150&&s<L-6;s+=.5)if(hAt(s)-hAt(s+5)>=1)return +(s-a).toFixed(1);return null;})(); // première descente : première pente soutenue après le haut du lift (>= 1 m perdu sur 5 m, 0,2 de pente : seuil ESTIMÉ)
 const S_ST=stationStop(),S_LIFT0=TAG.lift0,S_LIFT1=TAG.lift1,S_REL=S_LIFT1+TLEN*.75,S_BRK=TAG.brk,S_HOLD=holdStop(),S_DROP=S_LIFT1+(SITE.dropAfter!=null?SITE.dropAfter:D_DROP!=null?D_DROP:14);
 
-/* Faisabilité du profil (osmrides#53 lot 2, éditeur) : le train part du haut du lift (S_REL, 5,5 m/s) et suit la gravité jusqu'au début de la première zone de freinage,
+/* Faisabilité du profil (osmrides#53 lot 2, éditeur) : le train part du haut du lift (S_REL, à la vitesse du lift LIFT.v) et suit la gravité jusqu'au début de la première zone de freinage,
    avec l'accélération de exploitation.js (pente, roulement, traînée ; usure 30, ESTIMÉE), sans le plancher de vitesse PH.vmin. Rend la vitesse la plus basse et son abscisse ;
    « bloque » = le train s'arrêterait (ou ne dépasserait pas PH.vmin) avant la fin : profil infaisable. Estimation, hors freins de bloc et trim. null sans lift. */
-function faisabilite(){if(S_LIFT1==null)return null;const end=typeof BZ0!=='undefined'&&BZ0.length?BZ0[0]:S_BRK!=null?S_BRK:L-4,ds=.25;let e=5.5*5.5/2,vm=5.5,sm=S_REL;
+function faisabilite(){if(S_LIFT1==null)return null;const end=typeof BZ0!=='undefined'&&BZ0.length?BZ0[0]:S_BRK!=null?S_BRK:L-4,ds=.25;let e=LIFT.v*LIFT.v/2,vm=LIFT.v,sm=S_REL;
   for(let s=S_REL;s<end;s+=ds){const v=Math.sqrt(Math.max(0,2*e)),a=-9.81*(hAt(s)-hAt(s-TLEN))/TLEN-(PH.roll+30*.0003)-PH.drag*v*v;e+=a*ds;if(e<0)e=0;const w=Math.sqrt(2*e);if(w<vm){vm=w;sm=s;}}
   return {vMin:+vm.toFixed(2),s:+sm.toFixed(1),sOrig:+(sm*PROF.L0/L).toFixed(1),bloque:vm<PH.vmin,vmin:PH.vmin,fin:+end.toFixed(1)};}
 // Repères lus dans OSM par tools/make_site.py (roller_coaster:track), zones de freinage dans l'ordre de marche : blkN / bzN = arrêt / début des zones suivies d'un canton,
