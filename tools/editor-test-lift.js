@@ -23,6 +23,8 @@ module.exports = async function lift(T) {
       ok((await site()).lift.v === 10 && await ed(p, `ED.E('LIFT_V')`) === 10 && await ed(p, `ED.chargements()`) === n0, 'lift : curseur de vitesse : 10 m/s écrits et appliqués à chaud');
       const mx = await p.getAttribute('#selBox [data-fr="lv"]', 'max'); ok(mx === '12', 'lift : curseur borné (12 m/s au plus, ESTIMÉ)');
       await p.click('#selBox #bFRev'); await sleep(400); ok(!(await site()).lift && await ed(p, `ED.E('LIFT.type+":"+LIFT_V')`) === 'chain:5.5', 'lift : « Origine » : chaîne à 5,5 m/s'); await p.keyboard.press('Escape'); }
+    // un bloc précédent (rechargement) laisse le type de voie changé dans le jeu : « une lapbar par rangée » suppose le type d'origine de Zeus (bois, lapbar) et non des harnais
+    if (await ed(p, `ED.E('RES_KIND')`) !== 'lapbar') { const k = await ed(p, `ED.chargements()`); await p.evaluate(() => { const e = document.querySelector('#siteBox [data-p="kind"]'); e.value = 'wood'; e.dispatchEvent(new Event('change')); }); await p.waitForFunction(k => ED.chargements() > k && ED.ready && ED.isReady(), k, { timeout: 60000 }); await sleep(500); }
     // disposition des places (Attraction) : liste, 2 rangées => une lapbar par rangée (reconstruction discrète)
     const opts = await p.evaluate(() => Array.from(document.querySelectorAll('#siteBox [data-p="car.rows"] option')).map(o => o.value));
     ok(opts.join() === '1,2' && await ed(p, `ED.E('RES_PER+":"+RES_N')`) === 'seat:2', 'places : liste « Disposition des places » (1 ou 2 rangées pour 2 places) ; Zeus inchangé (lapbar par place, 2 par wagon)');
