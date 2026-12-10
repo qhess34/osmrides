@@ -19,7 +19,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
-const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails, rechargement, modales, hauteurs, perf, lift : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails, rechargement, modales, hauteurs, perf, lift, cameras : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -539,9 +539,10 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         // objectif
         const g1 = 777; await pn.fill('#explBox input[data-n="goal"]', String(g1)); await pn.dispatchEvent('#explBox input[data-n="goal"]', 'change'); await rdn();
         ok(await ed(pn, `ED.draft().site.goal`) === g1 && await ed(pn, `ED.E('SITE.goal')`) === g1, `lot 1 : objectif ${g1} écrit dans GAME.site et appliqué`);
-        // caméra : ajout au cadrage courant
-        const nc = await ed(pn, `ED.E('Object.keys(CAMS).length')`); await pn.click('#bCamAdd'); await rdn();
-        ok(await ed(pn, `ED.E('Object.keys(CAMS).length')`) === nc + 1 && await ed(pn, `Object.keys(ED.draft().site.cams).length`) === 1, 'lot 1 : caméra ajoutée (cadrage courant)');
+        // caméra : ajout (carte cadrée puis « Enregistrer la caméra ici » ; bloc complet : tools/editor-test-cameras.js)
+        const nc = await ed(pn, `ED.E('Object.keys(CAMS).length')`); await pn.click('#bVueSel'); await pn.click('#bCamAdd'); await pn.click('#bCamSave'); await rdn();
+        ok(await ed(pn, `ED.E('Object.keys(CAMS).length')`) === nc + 1 && await ed(pn, `Object.keys(ED.draft().site.cams).length`) === nc, 'lot 1 : caméra ajoutée (carte cadrée, toutes les caméras de SITE reprises)');
+        await pn.keyboard.press('Escape'); await pn.click('#bCamRev'); await rdn(); await pn.click('#bVueSel'); await sleep(100);
         // cadrage (osmrides#53, GAME.site.view) : rectangles sur la carte, déplacés et dimensionnés à la souris, emprise de l'attraction, Origine ; première modification = valeurs de SITE reprises
         {
           const V0 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('VIEW'))`)), B0 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('SITE_BASE.view||null'))`));
@@ -564,7 +565,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           ok(g3.bounds[1] > g2.bounds[1] + 10 && g3.bounds[3] > g2.bounds[3] + 10 && g3.bounds[0] === g2.bounds[0] && g3.w === g2.w, `cadrage ${id} : glisser un coin des limites les agrandit`);
           await pn.click('#bVueEmp'); await rdn();
           const em = JSON.parse(await ed(pn, `JSON.stringify(ED.E('vueEmprise()'))`)), g4 = await ed(pn, `JSON.stringify(ED.draft().site.view)`).then(JSON.parse);
-          ok(JSON.stringify(g4) === JSON.stringify(S.normalize({ site: { view: em } }).site.view) && g4.w > 60, `cadrage ${id} : « Emprise de l'attraction » écrit le calcul du moteur (${g4.w} x ${g4.h} m)`);
+          ok(JSON.stringify(g4.bounds) === JSON.stringify(S.normalize({ site: { view: em } }).site.view.bounds) && g4.w === g3.w && g4.w > 60, `cadrage ${id} : « Emprise de l'attraction » écrit les limites calculées par le moteur (cadrage gardé)`);
           await pn.click('#bVueRev'); await rdn();
           const V5 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('VIEW'))`));
           ok(!(await ed(pn, `(ED.draft().site||{}).view`)) && JSON.stringify(V5) === JSON.stringify(V0), `cadrage ${id} : Origine retire GAME.site.view, SITE.view appliqué`);
@@ -1206,6 +1207,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     if (!ONLY || ONLY === 'hauteurs') fail += await require('./editor-test-hauteurs.js')({ browser, ROOT, BASE, lancer, ed, drag, sleep });
     // ── frein modifié sans régénérer les textures (propriétaire 10/12) : --seulement=perf ; bloc dans tools/editor-test-perf.js
     if (!ONLY || ONLY === 'perf') fail += await require('./editor-test-perf.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, sleep });
+    // ── caméras et limites de la carte en WYSIWYG (propriétaire 10/12) : --seulement=cameras ; bloc dans tools/editor-test-cameras.js
+    if (!ONLY || ONLY === 'cameras') fail += await require('./editor-test-cameras.js')({ browser, ROOT, BASE, LIB, lancer, ed, drag, sleep });
     // ── type et vitesse du lift, disposition des places (propriétaire 10/12) : --seulement=lift ; bloc dans tools/editor-test-lift.js
     if (!ONLY || ONLY === 'lift') fail += await require('./editor-test-lift.js')({ browser, ROOT, BASE, lancer, ed, sleep });
   } finally {

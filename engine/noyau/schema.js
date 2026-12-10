@@ -20,7 +20,8 @@
           for (const id of ids) {
             const p = 'site.cams.' + id, c = C[id];
             if (!/^[a-z][a-z0-9_-]{0,23}$/.test(id) || id === 'vue' || id.startsWith('suivi')) { E.push(p + ' : identifiant de 1 à 24 caractères (a-z, 0-9, - ou _), ni « vue » ni « suivi… »'); continue; }
-            if (!obj(c)) { E.push(p + ' : objet {label, x, z, s} attendu'); continue; }
+            if (c === null) continue; // caméra d'origine (SITE.cams) retirée dans l'éditeur
+            if (!obj(c)) { E.push(p + ' : objet {label, x, z, s} attendu (ou null : caméra d\'origine retirée)'); continue; }
             for (const f of Object.keys(c)) if (!['label', 'x', 'z', 's'].includes(f)) E.push(p + '.' + f + ' : clé refusée');
             if ('label' in c && !txt(c.label, NL.label)) E.push(p + '.label : texte de 1 à ' + NL.label + ' caractères (sans < > " \\)');
             for (const f of ['x', 'z']) if ('x' in c || 'z' in c) { if (!S.num(c[f], -NL.xz, NL.xz)) E.push(p + '.' + f + ' : en m, de -' + NL.xz + ' à ' + NL.xz); }
@@ -43,7 +44,7 @@
     },
     normalize(t, o) {
       if ('goal' in t) o.goal = t.goal;
-      if ('cams' in t) { const q = {}; for (const id of Object.keys(t.cams)) { const c = t.cams[id], r = {}; if ('label' in c) r.label = c.label; for (const f of ['x', 'z']) if (f in c) r[f] = S.r2(c[f]); if ('s' in c) r.s = S.r2(c.s); q[id] = r; } o.cams = q; }
+      if ('cams' in t) { const q = {}; for (const id of Object.keys(t.cams)) { const c = t.cams[id], r = {}; if (c === null) { q[id] = null; continue; } if ('label' in c) r.label = c.label; for (const f of ['x', 'z']) if (f in c) r[f] = S.r2(c[f]); if ('s' in c) r.s = S.r2(c.s); q[id] = r; } o.cams = q; }
       if ('jobsites' in t) { const q = {}; for (const id of Object.keys(t.jobsites).sort()) q[id] = t.jobsites[id].map(S.r2); o.jobsites = q; }
     } });
   // GAME.labels (étiquettes de la carte, engine/noyau/etiquettes.js) : {<clé>: {t?, x?, z?, hide?}} ; clé d'une étiquette d'origine (osm:<id>, s<n>, p<n>) : chaque champ absent = valeur d'origine
