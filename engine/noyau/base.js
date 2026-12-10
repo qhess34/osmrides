@@ -134,12 +134,12 @@ const sfx=(()=>{
     update(dt,o){
       const p=G.speed===0?0:1,L=o.lift,on=!!(L&&p);if(on!==liftOn){liftOn=on;N[on?'liftStart':'liftStop']++;} // espion : marche / arrêt de la chaîne
       // lift : grondement de la chaîne tant qu'un train monte (arrêt net quand la chaîne s'arrête), cliquetis des anti-retours au rythme de la vitesse.
-      // SITE.liftSound = {antiRollback (défaut : oui sauf bob), gain, pitch (m de chaîne entre deux clacs, défaut 0,5)}
-      const LS=Object.assign({antiRollback:SITE.kind!=='bob',gain:1,pitch:.5},SITE.liftSound);let click=false;
+      // SITE.liftSound = {antiRollback (défaut : oui sauf bob et lift à roues de traction), gain, pitch (m de chaîne entre deux clacs, défaut 0,5)}
+      const LS=Object.assign({antiRollback:SITE.kind!=='bob',gain:1,pitch:.5},SITE.liftSound);let click=false;if(L&&L.roue)LS.antiRollback=false; // roues de traction (L.roue) : pas d'anti-retour, ronflement de moteurs plus aigu (ESTIMÉ)
       if(on&&LS.antiRollback&&L.v>.05){clickT-=dt*L.v/LS.pitch;if(clickT<=0){clickT=1;N.liftClick++;click=true;}}
       if(!ac)return;
       set(rumble,o.rumble*p);set(wind,o.wind*p);set(rain,o.rain*p);set(crowd,o.crowd*p);
-      const S=on?spat(L.x,L.z):{g:0};chainG.gain.setTargetAtTime(on?.22*LS.gain*S.g:0,ac.currentTime,on?.18:.025);if(on)chainO.frequency.setTargetAtTime(38+L.v*4,ac.currentTime,.3);
+      const S=on?spat(L.x,L.z):{g:0};chainG.gain.setTargetAtTime(on?.22*LS.gain*S.g:0,ac.currentTime,on?.18:.025);if(on)chainO.frequency.setTargetAtTime(L.roue?70+L.v*9:38+L.v*4,ac.currentTime,.3);
       if(click&&!muted){const t=ac.currentTime+.005,bus=ac.createGain();out(bus,L.x,L.z,.5);
         nb(t,'bandpass',vr(2400,.1),1.2,.09*LS.gain,.001,.012,bus);ring(t,vr(1750,.06),22,.05*LS.gain,vr(.11,.2),bus);ring(t,vr(3300,.06),26,.03*LS.gain,.07,bus);knock(t,vr(160,.1),.06*LS.gain,.05,bus);}
     }};
