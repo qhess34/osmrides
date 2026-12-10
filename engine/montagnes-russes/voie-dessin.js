@@ -160,6 +160,11 @@ const BZ=[],LCH=[]; // zones de freinage dessinées : {id, r0, r1, drive} ; LCH[
   const cOf=new Int32Array(N+1);for(let c=0;c<cl.length-1;c++)for(let i=cl[c];i<cl[c+1];i++)cOf[i]=c;
   const lc0=Math.round(S_LIFT0/DS),lc1=Math.round((S_LIFT1+3)/DS);
   for(let c=0;c<cl.length-1;c++){const a=Math.max(cl[c],lc0),b=Math.min(cl[c+1],lc1);if(a>=b)continue;const P=new Path2D;for(let i=a;i<=b;i++){const p=TR[i%N].p;i>a?P.lineTo(p.x,p.z):P.moveTo(p.x,p.z);}chunks[c].ch=P;}
+  // roues de traction du lift (LIFT.type 'tyre', train.js) : une paire de pneus tous les LIFT_ROUE_PAS m (ESTIMÉ) de lift0 à lift1, rattachée à son tronçon ; posées pour tout lift
+  // (le type se change à chaud : seul le dessin choisit entre chaîne et roues)
+  const LIFT_ROUE_PAS=1.5,lst=Math.max(1,Math.round(LIFT_ROUE_PAS/DS));
+  if(S_LIFT0!=null)for(let i=Math.round((S_LIFT0+.5)/DS);i<Math.round((S_LIFT1-.3)/DS);i+=lst){const ii=((i%N)+N)%N,f=TR[ii],l=Math.hypot(f.R.x,f.R.z)||1,tl=Math.hypot(f.T.x,f.T.z)||1,o=chunks[cOf[ii]];
+    (o.lw=o.lw||[]).push({x:f.p.x,z:f.p.z,nx:f.R.x/l,nz:f.R.z/l,tx:f.T.x/tl,tz:f.T.z/tl});}
   const zc=id=>ZONES.find(z=>z.id===id)||{};
   // zones de freinage dessinées (gare, freins de bloc ≈ 9 m de patins avant le point d'arrêt (estimé), ZF, rail du circuit du pont droit, ZP) ; moteurs : SITE.zones … drive
   BZ.push({id:'St',r0:S_ST-TLEN+.4,r1:S_ST-.2});BLK.forEach((b,i)=>BZ.push({id:'B'+(i+1),r0:BZ0[i],r1:b}));
