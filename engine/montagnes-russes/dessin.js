@@ -474,7 +474,9 @@ extension({nom:'montagnes-russes',
   dessin(e,D){const s=D.s,vis=D.vis,dry=D.dry;
     if(e==='sol'){if(WOODY){ctx.strokeStyle=TEX.dirt;ctx.globalAlpha=.85;ctx.lineWidth=8.5;ctx.stroke(dirtP);ctx.globalAlpha=1;}} // terre battue sous la charpente en bois
     else if(e==='ombres'||e==='ombresSurToit'){ // ombres de la voie, des trains et des passerelles de service, au sol ou sur le toit d'un bâtiment survolé
-      for(const o of chunks)if(vis(o.x0,o.x1,o.z0,o.z1)&&!devHide(o)){const k=swPush(o);ctx.lineWidth=DECKW;ctx.stroke(o.sh);if(s>2.4){lw(BOB?.35:INV?.45:STL?.3:.2,.6);ctx.stroke(o.shb);}if(k)ctx.restore();}
+      const omb=o=>{ctx.lineWidth=DECKW;ctx.stroke(o.sh);if(s>2.4){lw(BOB?.35:INV?.45:STL?.3:.2,.6);ctx.stroke(o.shb);}},fixe=o=>!o.sw&&!o.rb&&!o.lk; // tronçons fixes : ni portés par un appareil de voie, ni masqués par lui
+      const fg=e==='ombres'&&!figeDirect;if(fg){const st=ctx.strokeStyle;figee('ombresVoie',Math.round(dry*256)+','+(s>2.4)+','+FIGE_GEN,(X0,X1,Z0,Z1)=>{ctx.strokeStyle=st;for(const o of chunks)if(fixe(o)&&o.x0<X1&&o.x1>X0&&o.z0<Z1&&o.z1>Z0)omb(o);});} // ombre au sol des tronçons fixes : couche figée (engine/noyau/decor.js figee ; même teinte : l'ordre des ombres ne change rien)
+      for(const o of chunks)if(!(fg&&fixe(o))&&vis(o.x0,o.x1,o.z0,o.z1)&&!devHide(o)){const k=swPush(o);omb(o);if(k)ctx.restore();}
       for(const t of trains)for(let k=0;k<NCARS;k++)if(!inTun(((t.s-(k+.5)*CAR)%L+L)%L))drawCar(t,k,true);
       if(CATW.walks.length||CATW.towers.length||CATW.yard.length){if(e==='ombresSurToit')catwalkShadows();else{ctx.save();ctx.fillStyle=ctx.strokeStyle=`rgba(12,28,14,${.26*dry})`;catwalkShadows();ctx.restore();}}} // passerelles de service (aucune sur Zeus : rien ne change)
     else if(e==='gare'){drawStationFloor(s);} // garage, sol de la gare et des quais
