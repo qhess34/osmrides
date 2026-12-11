@@ -23,6 +23,7 @@ const CHAUD={
 };
 let GM_VU=JSON.stringify(GM); // GAME tel qu'appliqué au jeu (chargement, puis chaque applyGame réussi)
 function applyGame(nouveau,o){
+  FIGE_GEN++; // couches figées du décor (decor.js figee) redessinées à la prochaine image
   o=o||{};const av=JSON.parse(GM_VU),ap=JSON.parse(JSON.stringify(nouveau&&typeof nouveau==='object'?nouveau:{})),chaud=[],reco=[];
   if(o.lieu){[T_OPEN,T_CLOSE]=horaires(o.lieu);if(!(G.time>=T_OPEN&&G.time<T_CLOSE))G.time=T_OPEN;chaud.push('lieu.hours');} // horaires du lieu (lieu.js) : horloge ramenée dans la plage
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),cles=[];

@@ -1,6 +1,6 @@
 'use strict';
 /* ══════════ RENDU 2D — VUE AÉRIENNE SUR FOND RÉEL (OpenStreetMap) : carte, caméra, plein écran, textures ══════════ */
-const wrap=$('view'),cv=document.createElement('canvas'),ctx=cv.getContext('2d');wrap.prepend(cv);
+const wrap=$('view'),cv=document.createElement('canvas');let ctx=cv.getContext('2d');wrap.prepend(cv); // ctx : contexte courant (une couche figée, decor.js figee, y dessine le temps de son rendu)
 let VW=1,VH=1,DPR=1;
 let refit=()=>{}; // recadre la vue quand la taille change (défini après la caméra)
 function resize(){const d=Math.min(2,window.devicePixelRatio||1),w=wrap.clientWidth||1,h=wrap.clientHeight||1;

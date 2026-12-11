@@ -130,3 +130,9 @@ Maintenant (`engine/montagnes-russes/editeur.js`, sections `secProfil` et `haut`
 - `GAME.site.car.rows` (`SITE.car.rows`) : nombre de rangées de places l'une derrière l'autre (1 à 4, pas plus que de places) ; places par rangée déduites (arrondi au-dessus) ; prioritaire sur `abreast` / `inline`. Absent = comportement d'avant (rangées déduites de `abreast` / `inline` ; les 4 attractions ne changent pas).
 - Avec `rows` et des lapbars : **une lapbar par rangée** (`RES_PER = 'row'`, `RES_N` = lapbars par wagon ; 4 places en 2 rangées = 2 lapbars), barre en travers devant les places de la rangée (`dessin.js` `drawResRow`). Harnais et ceintures restent par place. Les lapbars d'un wagon s'ouvrent et se ferment ensemble (état `t.rc` par wagon, inchangé).
 - Éditeur, section « Attraction » > « Wagons » : liste « Disposition des places » (« 2 rangées de 2 places »…), note du nombre de sécurités par wagon ; changement = reconstruction discrète.
+
+## Fluidité de la carte (propriétaire 11/12 : latence au glisser et au zoom)
+
+- Moteur : couches figées pendant les mouvements de la carte (`docs/ref/decor.md`, « Couches figées »), à l'arrêt dessin direct inchangé.
+- Surcouche (`editor/editor.js`) : caméra du jeu gardée par chargement du cadre (`camJ`, au lieu d'un `eval` par point) et cadre de la vue lu une fois par image (`vue`, remis à zéro par `draw` et `pointerdown`). Mesures : surcouche ≈ 1 ms → 0,4 ms par image ; tests de survol (`hit` au `pointermove`) 0,2 à 0,9 ms : non indexés (gain négligeable).
+- Test : `node tools/editor-test.js --seulement=perf-carte` (`tools/editor-test-perf-carte.js`, Goudurix : 95e centile < 100 ms) ; mesure seule : `node tools/perf-carte.js --site=zeus`.
