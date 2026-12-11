@@ -292,6 +292,15 @@ function drawLiftWheels(U,s){
         ctx.strokeStyle=bl?'#a2574b':run?'#b3b09f':'#7a7c80';ctx.lineWidth=Math.max(.045,1.3*px);ctx.beginPath();
         for(let j=0;j<2;j++){const q=a+j*Math.PI;ctx.moveTo(X(Math.cos(q)*r*.2,v+Math.sin(q)*r*.2),Z(Math.cos(q)*r*.2,v+Math.sin(q)*r*.2));ctx.lineTo(X(Math.cos(q)*r*.92,v+Math.sin(q)*r*.92),Z(Math.cos(q)*r*.92,v+Math.sin(q)*r*.92));}ctx.stroke();}}}
 }
+// Chaîne (lift, ou entraînement d'une zone : drawZChaines), même langage que les roues de friction (drawBU) : dimensions en pixels, couleurs sourdes, état lisible de loin
+// (vert sourd = entraînée, gris = arrêtée, brique = bloquée par panne ou arrêt d'urgence) ; ph : déplacement cumulé de la chaîne (m) qui fait défiler les taquets.
+function drawChaine(P,s,run,bl,ph){
+  const px=1/s,pit=Math.max(3,27*px),lp=pit/3,dl=Math.max(.45,4*px),far=s<3.2;
+  ctx.lineCap='butt';ctx.strokeStyle=bl?'#6a3a33':run?'#4d6d58':'#3d4046';ctx.lineWidth=Math.max(.45,(far?4:6)*px);ctx.stroke(P); // gouttière de la chaîne : le trait d'état
+  if(!far){ctx.strokeStyle=bl?'#8a8780':run?'#a5a393':'#6f7074';ctx.lineWidth=Math.max(.3,3*px);ctx.setLineDash([lp*.5,lp*.1,lp*.3,lp*.1]);ctx.lineDashOffset=-(ph%pit);ctx.stroke(P);} // maillons : intérieurs longs, extérieurs courts, en alternance
+  ctx.strokeStyle=bl?'#a2574b':run?'#d6d0b8':'#9c9889';ctx.lineWidth=Math.max(.5,4.4*px);ctx.setLineDash([dl,pit-dl]);ctx.lineDashOffset=-(ph%pit);ctx.stroke(P);ctx.setLineDash([]);ctx.lineDashOffset=0;} // taquets (chiens) plus larges que la chaîne : ils défilent avec elle, immobiles si elle est arrêtée ou bloquée
+// Chaînes d'entraînement des zones (zones.js drvCfg, type 'chain' ; voie-dessin.js zChaine) : entraînée quand un train y roule (BZS[id].dr), défilement suivant la rotation des roues (BZS[id].a).
+function drawZChaines(L,s){if(s<.5)return;for(const c of L){if(!c.z.drv||c.z.drv.type!=='chain')continue;const b=BZS[c.z.id]||{};drawChaine(c.P,s,!!b.dr,G.estop||(c.z.id===ZF&&G.brakeFault),(b.a||0)*.5);}}
 function drawBU(o){
   const s=cam.s;if(!o.bu.length||s<.5)return;
   const far=s<3.2,flt=G.brakeFault&&Math.sin(clock*9)>0,mx=(a,b,k)=>{const h=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),A=h(a),B=h(b);return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*k))+')';};
@@ -555,9 +564,6 @@ function dessinTroncon(o,s){
     }
     if(!INV)drawBU(o);
     if(LIFT.type==='tyre'){if(o.lw)drawLiftWheels(o.lw,s);} // roues de traction : aucune chaîne
-    else if(o.ch){ // chaîne du lift, même langage que les roues de friction (drawBU) : dimensions en pixels, couleurs sourdes, état lisible de loin (vert sourd = entraînée, gris = arrêtée, brique = bloquée par panne ou arrêt d'urgence)
-      const px=1/s,pit=Math.max(3,27*px),lp=pit/3,dl=Math.max(.45,4*px),run=CHAINE.v>.01,bl=G.liftBroken||G.estop,far=s<3.2;
-      ctx.lineCap='butt';ctx.strokeStyle=bl?'#6a3a33':run?'#4d6d58':'#3d4046';ctx.lineWidth=Math.max(.45,(far?4:6)*px);ctx.stroke(o.ch); // gouttière de la chaîne : le trait d'état
-      if(!far){ctx.strokeStyle=bl?'#8a8780':run?'#a5a393':'#6f7074';ctx.lineWidth=Math.max(.3,3*px);ctx.setLineDash([lp*.5,lp*.1,lp*.3,lp*.1]);ctx.lineDashOffset=-(CHAINE.pv%pit);ctx.stroke(o.ch);} // maillons : intérieurs longs, extérieurs courts, en alternance
-      ctx.strokeStyle=bl?'#a2574b':run?'#d6d0b8':'#9c9889';ctx.lineWidth=Math.max(.5,4.4*px);ctx.setLineDash([dl,pit-dl]);ctx.lineDashOffset=-(CHAINE.pv%pit);ctx.stroke(o.ch);ctx.setLineDash([]);ctx.lineDashOffset=0;} // taquets (chiens) plus larges que la chaîne : ils défilent avec elle, immobiles si elle est arrêtée ou bloquée
+    else if(o.ch)drawChaine(o.ch,s,CHAINE.v>.01,G.liftBroken||G.estop,CHAINE.pv);
+    if(o.zch)drawZChaines(o.zch,s);
     if(k)ctx.restore();return true;}

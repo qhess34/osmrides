@@ -16,7 +16,7 @@ module.exports = async function perf(T) {
     const n0 = await ed(p, `ED.chargements()`), g0 = await ed(p, `ED.E('TEX.__gen')`), Z = (await ed(p, `ED.freins.info()`)).zones.find(z => /^B\d/.test(z.id));
     for (const v of [false, true]) {
       await ed(p, `ED.freins.show('${Z.id}')`); await sleep(200);
-      const ms = await p.evaluate(v => { const t = performance.now(); document.querySelector(`#mSel [data-fb="drive"][data-v="${v}"]`).click(); return performance.now() - t; }, v); await sleep(150);
+      const ms = await p.evaluate(v => { const t = performance.now(); document.querySelector(`#mSel [data-fb="drive"][data-v="${v ? 'tyre' : 'none'}"]`).click(); return performance.now() - t; }, v); await sleep(150);
       const st = await ed(p, `ED.E('(()=>{const Z=ZONES.find(z=>z.id==="${Z.id}");return {d:!!Z.drive,b:BDRV[${+Z.id.slice(1) - 1}],f:!!document.getElementById("z${Z.id}_f"),g:TEX.__gen};})()')`);
       ok((await ed(p, `ED.chargements()`)) === n0 && st.g === g0 && st.d === v && st.b === v && st.f === v && ms < 100 && (await ed(p, `ED.dernier.chaud.join()`)) === 'site.zones',
         `perf : ${Z.name} moteurs ${v ? 'remis' : 'retirés'} à chaud en ${ms.toFixed(0)} ms (aucun chargement, textures non régénérées : ${st.g} motifs), pupitre et moteur à jour`);

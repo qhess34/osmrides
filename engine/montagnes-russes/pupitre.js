@@ -107,5 +107,6 @@ extension({nom:'montagnes-russes',
   sons(){const w=G.wx.type; // grondement des trains, vent du train suivi, chaîne du lift (sfx.update)
   let vmax=0,chain=false;
   for(const t of trains)if(t.st==='run'){const z=zoneOf(t.s);if(z==='lift'&&t.v>.05&&t.s<S_LIFT1&&!chain){frameAt(t.s-TLEN/2,_cf);chain={v:t.v,x:_cf.p.x,z:_cf.p.z,roue:LIFT.type==='tyre'};}if(z==='course'||z==='brake')vmax=Math.max(vmax,t.v);}
+  if(!chain){const t=trains.find(o=>o.st==='run'&&o.dz&&o.v>.05);if(t){frameAt(t.s-TLEN/2,_cf);chain={v:t.v,x:_cf.p.x,z:_cf.p.z,roue:t.dz==='tyre'};}} // entraînement réglé d'une zone ou de la gare (roues ou chaîne) : même son que le lift
   const f=cam.follow>=0?trains[cam.follow]:null;
     return {rumble:Math.min(.5,vmax/24*(f?.45:.28)),wind:f&&f.st==='run'?Math.min(.18,f.v*f.v/3200):0,lift:chain||null};}});

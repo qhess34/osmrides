@@ -19,7 +19,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
-const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails, rechargement, modales, hauteurs, perf, lift, cameras : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails, rechargement, modales, hauteurs, perf, lift, cameras, entrainement : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -1157,7 +1157,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         for (const z of F.zones) { // clic sur chaque zone : fenêtre au nom de la zone, mêmes réglages partout
           const q = await at(z.pts); await pn.mouse.click(q[0], q[1]); await sleep(250);
           const sl = await ed(pn, `ED.sel()`), keys = await pn.evaluate(() => [...document.querySelectorAll('#mSel [data-fr],#mSel [data-fb]')].map(e => e.dataset.fr || e.dataset.fb).filter((v, i, a) => a.indexOf(v) === i).join());
-          ok(sl && sl.t === 'freins' && sl.id === z.id && await ed(pn, `ED.modal()`) && (await pn.textContent('#mSelT')) === z.name && !(await pn.$('#mSel input[type=number],#mSel input[type=text]')) && keys === 'trim,launch,stop,hold,drive,cw',
+          ok(sl && sl.t === 'freins' && sl.id === z.id && await ed(pn, `ED.modal()`) && (await pn.textContent('#mSelT')) === z.name && !(await pn.$('#mSel input[type=number],#mSel input[type=text]')) && /^trim,launch,stop,hold,drive(,dv,da)?,cw$/.test(keys),
             `freins ${id} : clic sur ${z.name} = fenêtre « ${z.name} », réglages ${keys}, aucun champ à saisir`); await esc(); }
         { const A = await ed(pn, `ED.area()`), c = A.reduce((o, p) => [o[0] + p[0] / A.length, o[1] + p[1] / A.length], [0, 0]); let sa = null; // priorité : la zone d'attente reste au-dessus de la gare
           for (const v of A) { const q = await at([[(c[0] + v[0]) / 2, (c[1] + v[1]) / 2]]); await pn.mouse.click(q[0], q[1]); await sleep(250); sa = await ed(pn, `ED.sel()`); await esc(); if (sa && sa.t !== 'depth') break; } // hors de la poignée des travées
@@ -1180,7 +1180,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await pn.click('#mSel #bFRev'); await rdn();
         ok(!(await ed(pn, `!!ED.draft().site`)) && (await ed(pn, `ED.E('${zl.id === ZF ? 'ZFR' : 'ZPR'}.stop')`)) === true, `freins ${id} : Origine de ${zl.name} : GAME.site retiré, arrêt obligatoire revenu`); await esc();
         if (nbk) { // zone suivie d'un canton : mêmes boutons, moteurs NON
-          await ed(pn, `ED.freins.show('B1')`); await sleep(200); await pn.click('#mSel [data-fb="drive"][data-v="false"]'); await rdn();
+          await ed(pn, `ED.freins.show('B1')`); await sleep(200); await pn.click('#mSel [data-fb="drive"][data-v="none"]'); await rdn();
           ok((await ed(pn, `ED.draft().site.zones.B1.drive`)) === false && (await ed(pn, `ED.E('BDRV[0]')`)) === false && !(await ed(pn, `ED.E('ZONES.find(z=>z.id==="B1").drive')`)), `freins ${id} : Frein 1 sans moteurs (drive:false) appliqué`);
           await pn.click('#mSel #bFRev'); await rdn(); ok(!(await ed(pn, `!!ED.draft().site`)) && (await ed(pn, `ED.E('BDRV[0]')`)) === true, `freins ${id} : Origine de Frein 1 (moteurs revenus)`); await esc(); }
         // gare : clic sur son tronçon d'arrêt, arrêt avant la fin de la gare (curseur), Origine ; boutons vers la zone d'attente et les travées
@@ -1211,6 +1211,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     if (!ONLY || ONLY === 'cameras') fail += await require('./editor-test-cameras.js')({ browser, ROOT, BASE, LIB, lancer, ed, drag, sleep });
     // ── type et vitesse du lift, disposition des places (propriétaire 10/12) : --seulement=lift ; bloc dans tools/editor-test-lift.js
     if (!ONLY || ONLY === 'lift') fail += await require('./editor-test-lift.js')({ browser, ROOT, BASE, lancer, ed, sleep });
+    // ── entraînement des zones de freinage et de la gare (propriétaire 11/12) : --seulement=entrainement ; bloc dans tools/editor-test-entrainement.js
+    if (!ONLY || ONLY === 'entrainement') fail += await require('./editor-test-entrainement.js')({ browser, ROOT, BASE, lancer, ed, sleep });
   } finally {
     await browser.close(); await stopServer();
     if (lieuBak != null) fs.writeFileSync(LIEU_F, lieuBak); else try { fs.unlinkSync(LIEU_F); } catch (e) { } // lieu.js d'origine rendu (ou celui du test retiré)
