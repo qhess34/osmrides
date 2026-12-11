@@ -43,7 +43,7 @@ input{width:76px;background:#141d33}
 #jeuScr{flex:1;overflow:auto;padding:12px}#jeuScr[hidden]{display:none}#jeuBox{max-width:860px;margin:0 auto}#jeuBox h3{margin:10px 0 4px;font-size:12px}
 .el{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:5px 6px;border-bottom:1px solid var(--line)}.el .k{flex:1;min-width:180px}.el input[type=text]{width:220px}.el.hors{opacity:.8}
 body.jeu header .att{display:none}body.jeu main{display:none}
-#oList label{display:block;font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)}#oList code{color:var(--dim)}
+#oList label{display:block;font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)}#oList code{color:var(--dim)}#oEle{margin:6px 0;padding:6px;border:1px solid var(--line);border-radius:6px}#oEle:empty{display:none}#oEle select,#oEle input{margin:2px 4px}
 #modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,94vw);max-height:88vh;display:flex;flex-direction:column;padding:12px}
 #diff{flex:1;overflow:auto;background:#0b1120;border-radius:6px;padding:6px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
 #diff .a{background:#123d27;color:#9ff0bf}#diff .r{background:#4a1518;color:#ffb3b5}#diff .c{color:#7f8aa6}
@@ -123,6 +123,7 @@ ul.reconnu{margin:6px 0;padding-left:18px;font-size:12.5px}ul.reconnu li.ok{colo
 <div id="modalOsm"><div class="box">
   <h2 style="margin:0 0 6px;color:var(--gold);font-size:14px">Envoyer vers OpenStreetMap — <span id="oSite"></span></h2>
   <div id="oMsg" class="note"></div>
+  <div id="oEle" class="note"></div>
   <div id="oList"></div>
   <label class="note" style="display:block;margin-top:6px">Commentaire du changeset<br><input id="oCom" type="text" style="width:100%" maxlength="255"></label>
   <div class="row" style="justify-content:flex-end"><button id="oLogin" hidden>Se connecter à OSM</button><button id="oClose">Fermer</button><button id="oSend" class="go" disabled>Envoyer</button></div>

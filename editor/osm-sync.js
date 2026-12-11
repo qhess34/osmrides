@@ -2,7 +2,7 @@
 /* Envoi des réglages de l'éditeur vers OpenStreetMap (issue #46, docs/ARCHITECTURE.md D12). Node 22, sans dépendance (fetch intégré).
    - OAuth2 avec PKCE (https://www.openstreetmap.org/oauth2/authorize et /oauth2/token, scope write_api) ; identifiant client dans editor/osm.local.json (non versionné, variable OSM_CONFIG) ;
      redirection http://127.0.0.1:<PORT>/osm/callback ; jeton gardé EN MÉMOIRE seulement (jamais écrit sur disque ni commité) : à refaire après un redémarrage du serveur.
-   - Envoi : contrôle de chaque valeur, relecture fraîche de chaque objet (GET /api/0.6/way/<id>), refus si sa version a changé depuis l'import, changeset ouvert (comment, created_by),
+   - Envoi : contrôle de chaque valeur, relecture fraîche de chaque objet (GET /api/0.6/way|relation|node/<id> : ways des réglages, relations de tunnels, nœuds de voie pour ele, #74), refus si sa version a changé depuis l'import, changeset ouvert (comment, created_by),
      osmChange (modify / create, ids négatifs), changeset fermé. `api` du fichier de configuration : serveur de développement OSM possible. Jamais automatique : seule la route POST le déclenche. */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const S = require('./schema.js');
@@ -11,7 +11,11 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const unesc = s => String(s).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&apos;/g, '\'').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
 const HEX = /^#[0-9a-f]{6}$/;
-const VAL = { surface: v => Object.values(S.SURF_OUT).includes(v), colour: v => HEX.test(v), 'roof:colour': v => HEX.test(v), material: v => ['metal', 'wood', 'stone'].includes(v) };
+const VAL = { surface: v => Object.values(S.SURF_OUT).includes(v), colour: v => HEX.test(v), 'roof:colour': v => HEX.test(v), material: v => ['metal', 'wood', 'stone'].includes(v),
+  ele: v => S.ELE_TXT.test(v) && +v > -500 && +v < 9000 }; // altitude (m, 0,1 m) d'un nœud de voie (#74)
+const VALR = { tunnel: { material: v => S.TUN_MAT.some(m => m[0] === v) } }; // valeurs propres à un rôle (matière des tunnels, #74)
+const ID_OK = { tunnel: S.TUN_ID, node: /^n[1-9]\d{0,14}$/ }, ID_W = /^w[1-9]\d*$/; // objets modifiables : ways (tous les rôles), relations (tunnels), nœuds (altitudes de la voie)
+const TYPE = { w: 'way', r: 'relation', n: 'node' };
 
 module.exports = function (opts) {
   const configPath = opts.configPath, port = opts.port, root = opts.root;
@@ -51,10 +55,12 @@ module.exports = function (opts) {
     return { code: 200, html: '<!doctype html><meta charset="utf-8"><title>OSM</title><p>Connecté à OpenStreetMap' + (user ? ' (' + esc(user) + ')' : '') + '. Cette fenêtre peut être fermée.</p><script>try{opener.postMessage("osm-login","*")}catch(e){}setTimeout(function(){close()},400)</script>' };
   }
 
-  const parseWay = xml => {
-    const m = /<way\b([^>]*)>([\s\S]*?)<\/way>/.exec(xml); if (!m) return null;
-    const v = /\bversion="(\d+)"/.exec(m[1]);
-    return { version: v ? +v[1] : 0, nds: [...m[2].matchAll(/<nd ref="(-?\d+)"\s*\/>/g)].map(x => x[1]), tags: [...m[2].matchAll(/<tag k="([^"]*)" v="([^"]*)"\s*\/>/g)].map(x => [unesc(x[1]), unesc(x[2])]) };
+  // Objet relu dans OSM (way, relation ou nœud) : version, tags ; nds (way), membres (relation), lat / lon (nœud) gardés tels quels dans l'osmChange
+  const parseObj = (xml, type) => {
+    const m = new RegExp('<' + type + '\\b([^>]*?)(?:/>|>([\\s\\S]*?)</' + type + '>)').exec(xml); if (!m) return null;
+    const a = k => { const x = new RegExp('\\b' + k + '="([^"]*)"').exec(m[1]); return x ? x[1] : null; }, b = m[2] || '';
+    return { version: +(a('version') || 0), lat: a('lat'), lon: a('lon'), nds: [...b.matchAll(/<nd ref="(-?\d+)"\s*\/>/g)].map(x => x[1]),
+      mem: [...b.matchAll(/<member type="([a-z]+)" ref="(-?\d+)" role="([^"]*)"\s*\/>/g)].map(x => [x[1], x[2], unesc(x[3])]), tags: [...b.matchAll(/<tag k="([^"]*)" v="([^"]*)"\s*\/>/g)].map(x => [unesc(x[1]), unesc(x[2])]) };
   };
   // Contrôle d'une demande d'envoi : rôles, clés et valeurs de la liste blanche seulement.
   function check(b) {
@@ -68,8 +74,8 @@ module.exports = function (opts) {
       const w = 'écart ' + (i + 1) + ' : ';
       if (!it || typeof it !== 'object') return E.push(w + 'objet attendu');
       if (it.type === 'modify') {
-        if (!S.OSM_TAGS[it.role] || !/^w[1-9]\d*$/.test(it.id || '') || !Number.isInteger(it.v) || it.v < 1) return E.push(w + 'objet à modifier invalide');
-        if (!S.OSM_TAGS[it.role].includes(it.key) || typeof it.to !== 'string' || !VAL[it.key](it.to)) return E.push(w + 'clé ou valeur refusée (' + it.key + ')');
+        if (!S.OSM_TAGS[it.role] || !(ID_OK[it.role] || ID_W).test(it.id || '') || !Number.isInteger(it.v) || it.v < 1) return E.push(w + 'objet à modifier invalide');
+        if (!S.OSM_TAGS[it.role].includes(it.key) || typeof it.to !== 'string' || !((VALR[it.role] || {})[it.key] || VAL[it.key])(it.to)) return E.push(w + 'clé ou valeur refusée (' + it.key + ')');
         const o = mods.get(it.id) || { id: it.id, v: it.v, set: {} };
         if (o.v !== it.v) return E.push(w + 'deux versions pour ' + it.id);
         o.set[it.key] = it.to; mods.set(it.id, o);
@@ -98,8 +104,8 @@ module.exports = function (opts) {
     // 1. relecture fraîche et contrôle de version : refus (rien n'est ouvert) si un objet a changé depuis l'import
     const fresh = new Map(), conflicts = [];
     for (const m of k.mods) {
-      const r = await fetch(c.api + '/api/0.6/way/' + m.id.slice(1), { headers: { 'User-Agent': 'OSMrides editor' } });
-      const w = r.ok ? parseWay(await r.text()) : null;
+      const r = await fetch(c.api + '/api/0.6/' + TYPE[m.id[0]] + '/' + m.id.slice(1), { headers: { 'User-Agent': 'OSMrides editor' } });
+      const w = r.ok ? parseObj(await r.text(), TYPE[m.id[0]]) : null;
       if (!w) conflicts.push({ id: m.id, have: m.v, now: r.status === 410 || r.status === 404 ? 'supprimé' : 'illisible (' + r.status + ')' });
       else if (w.version !== m.v) conflicts.push({ id: m.id, have: m.v, now: w.version });
       else fresh.set(m.id, w);
@@ -119,7 +125,9 @@ module.exports = function (opts) {
       }
       for (const m of k.mods) {
         const w = fresh.get(m.id), tags = new Map(w.tags); for (const t of Object.keys(m.set)) tags.set(t, m.set[t]);
-        mod += '<way id="' + m.id.slice(1) + '" version="' + w.version + '"' + attr + '>' + w.nds.map(r => '<nd ref="' + r + '"/>').join('') + [...tags].map(t => '<tag k="' + esc(t[0]) + '" v="' + esc(t[1]) + '"/>').join('') + '</way>';
+        const ty = TYPE[m.id[0]], tg = [...tags].map(t => '<tag k="' + esc(t[0]) + '" v="' + esc(t[1]) + '"/>').join('');
+        mod += '<' + ty + ' id="' + m.id.slice(1) + '" version="' + w.version + '"' + attr + (ty === 'node' ? ' lat="' + w.lat + '" lon="' + w.lon + '"' : '') + '>'
+          + (ty === 'way' ? w.nds.map(r => '<nd ref="' + r + '"/>').join('') : ty === 'relation' ? w.mem.map(q => '<member type="' + q[0] + '" ref="' + q[1] + '" role="' + esc(q[2]) + '"/>').join('') : '') + tg + '</' + ty + '>';
       }
       const xml = '<?xml version="1.0" encoding="UTF-8"?><osmChange version="0.6" generator="OSMrides editor">' + (cre ? '<create>' + cre + '</create>' : '') + (mod ? '<modify>' + mod + '</modify>' : '') + '</osmChange>';
       const up = await api(c, 'POST', '/api/0.6/changeset/' + csId + '/upload', xml);

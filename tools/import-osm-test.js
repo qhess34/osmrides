@@ -45,6 +45,9 @@ ok(O.cps[0][1] === 4n && /"cps":\[\[-?[\d.]+,4,/.test(t1), 'hauteur de la gare �
 const bat = O.feats.find(f => f.id === 'w20'), st = O.feats.find(f => f.k === 'man_made=structure');
 ok(bat && bat.t && bat.t['roof:shape'] === 'gabled' && st.t && st.t.material === 'steel' && O.feats.find(f => f.k === 'natural=water').t.layer === '-1', 'tags transportés f.t (toit, structure, niveau)');
 ok(Array.isArray(O.levels) && O.levels.length === 1 && O.levels[0][2] === 1n && O.levels[0][0] > 0, 'OSM.levels : tronçon du circuit à layer=1 (s du moteur)');
+ok(Array.isArray(O.trackNodes) && O.trackNodes.length === 32 && O.trackNodes[0][1] === 'n1001' && O.trackNodes[0][4] === 1n && O.trackNodes[5][4] === 0n && O.trackNodes.every((q, k) => k === 0 || q[0] > O.trackNodes[k - 1][0]), 'OSM.trackNodes : nœuds de voie (s du moteur croissante, id, gare de départ ; #74 renvoi de ele)');
+{ const E = extrait(); E.elements.find(e => e.id === 12).tags.tunnel = 'yes'; E.elements.find(e => e.id === 12).tags.material = 'brick'; const A = I.build(E, FICHE).res.attrs.filter(a => a.role === 'tunnel');
+  ok(A.length === 1 && A[0].id === 'w12' && A[0].t.material === 'brick' && A[0].s[1] > A[0].s[0], 'OSM.attrs rôle tunnel : way du circuit tagué tunnel, matière et abscisses (#74)'); }
 ok(O.paths.queue.length === 2 && O.doors.length === 1 && O.trees.length === 1 && O.attrs.some(a => a.role === 'queue') && O.attrs.some(a => a.role === 'roof'), 'chemins, entrées, arbres, attributs');
 // OSM.yardLv : niveau OSM des voies hors circuit (clés garA / gar1 de la fiche ; layer sinon level, max) ; absent sans niveau
 { const E = extrait(), N = (id, x, z) => E.elements.push(Object.assign({ type: 'node', id }, ll(x, z))); N(4001, 0, 50); N(4002, 20, 50); N(4003, 0, 56); N(4004, 20, 56);

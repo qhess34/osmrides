@@ -3,11 +3,17 @@
 // de SITE.tunnels:[{s:[s0,s1],…}] (s du moteur). Couverture : eau si le tunnel passe sous un plan d'eau OSM (détection automatique), galerie ('roof', matière lue dans OSM), sinon remblai enherbé.
 // SITE.tunnels[k]={under:'water'|'ground'|'roof',w:demi-largeur} (k = rang du tunnel OSM) force le choix. Polygone man_made=tunnel : prime sur la voie (TLIST), couverture = polygone.
 // Deux portails (tête en béton, ouverture sombre, rampe à murs) aux extrémités. Profondeur ESTIMÉE (profil de la spec). « Toits retirés » : la couverture devient translucide.
+// Matière d'un tunnel (#74, D12) : réglage de l'éditeur GAME.tunnels[<id OSM>].material (renvoyable vers OSM), sinon material / tunnel:material lu dans OSM (polygone man_made=tunnel,
+// ways du circuit tagués tunnel : OSM.attrs rôle 'tunnel'), teinte de la table commune ROOF_MAT (matOf) ; absente ou inconnue : gris neutre ESTIMÉ (#77746c), texture béton pour concrete seulement.
+// Dessinée sur la galerie (under 'roof') seulement. Appliquée à chaud (chaud.js 'tunnels' : tunMat de chaque tunnel).
+const tunMatOSM=ids=>{for(const o of ids||[]){const t=o.t||{},m=t.material||t['tunnel:material'];if(m)return m;}return null;};
+const tunMatGM=ids=>{const T=GM.tunnels;if(!T||typeof T!=='object')return null;for(const o of ids||[]){const g=T[o.id];if(g&&g.material)return g.material;}return null;};
+function tunMat(t){const m=tunMatGM(t.ids)||t.osm||null;t.mat=m;t.col=matOf(m)||'#77746c';t.conc=/^(concrete|cement|reinforced_concrete)$/.test(String(m||'').split(';')[0].trim().toLowerCase());return t;}
 const TUN=(function(){
   const pip=(poly,x,z)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++)if((poly[i][1]>z)!==(poly[j][1]>z)&&x<(poly[j][0]-poly[i][0])*(z-poly[i][1])/(poly[j][1]-poly[i][1])+poly[i][0])c=!c;return c;};
   const fr=i=>{const f=TR[((i%N)+N)%N],g=TR[(((i+1)%N)+N)%N],l=Math.hypot(f.R.x,f.R.z)||1,tl=Math.hypot(g.p.x-f.p.x,g.p.z-f.p.z)||1;return {x:f.p.x,z:f.p.z,nx:f.R.x/l,nz:f.R.z/l,tx:(g.p.x-f.p.x)/tl,tz:(g.p.z-f.p.z)/tl};};
   // SITE.tunnels : réglages des tunnels OSM dans l'ordre, puis tunnels ESTIMÉS absents d'OSM ({s:[s0,s1], under, w}), puis polygones man_made=tunnel ({poly}) : TLIST
-  return TLIST.map(({r,cf,poly,nm,mat})=>{ // rockExt : tunnel prolongé jusqu'aux bords du rocher
+  return TLIST.map(({r,cf,poly,nm,mat,ids})=>{ // rockExt : tunnel prolongé jusqu'aux bords du rocher
     const i0=Math.round(r[0]/DS),i1=Math.round(r[1]/DS),w=cf.w||2.1,m=fr(Math.round((i0+i1)/2));
     const e0=fr(i0),e1=fr(i1),under=cf.under||(ROCKP.some(P=>pipXZ(P,m.x,m.z))?'rock':0)||((r[2]==='roof'||cf.dflt==='roof')&&BLDP.some(P=>pipXZ(P,m.x,m.z))?'bld':0)||r[2]||([m,e0,e1].some(c=>WATERPTS.some(q=>pip(q,c.x,c.z)))?'water':cf.dflt||'ground'); // polygone man_made=tunnel : remblai 'ground' par défaut, 'roof' si layer>0 (TLIST), hors eau et rocher // r[2]='roof' : galerie couverte au-dessus du sol (OSM layer>0) // sous l'eau si le milieu ou une extrémité est dans un plan d'eau OSM
     const band=(a,b,hw)=>{const P=new Path2D,L1=[],R1=[];for(let i=a;i<=b;i++){const f=fr(i);L1.push([f.x+f.nx*hw,f.z+f.nz*hw]);R1.push([f.x-f.nx*hw,f.z-f.nz*hw]);}
@@ -23,11 +29,14 @@ const TUN=(function(){
     const hs=[],rs=[];for(let i=i0-2;i<=i1+2;i++){hs.push(chunkH[((i%N)+N)%N]);if(i>=i0&&i<=i1)rs.push(chunkR[((i%N)+N)%N]);}
     const ridge=new Path2D;for(let i=i0;i<=i1;i++){const f=fr(i);i>i0?ridge.lineTo(f.x,f.z):ridge.moveTo(f.x,f.z);}
     const P=poly&&mkPath(poly,true); // polygone man_made=tunnel : emprise et couverture du tunnel
-    const mc=matOf(mat); // matière OSM de la galerie (table commune ROOF_MAT) ; absente ou inconnue : gris neutre ESTIMÉ (#77746c, celui de la galerie d'avant), sans texture béton
-    return {a:r[0],b:r[1],under,w,poly:!!P,mat:mat||null,col:mc||'#77746c',conc:/^(concrete|cement|reinforced_concrete)$/.test(String(mat||'').split(';')[0].trim().toLowerCase()),cover:P||band(i0,i1,w+.3),core:P||band(i0,i1,w-.2),walls,heads,mouth,ridge,h:Math.max(...hs)+.01,r:Math.max(0,...rs)}; // r : rang de tri, le plus haut des tronçons qu'il couvre (ordre vertical commun)
+    return tunMat({a:r[0],b:r[1],under,w,poly:!!P,ids:ids||[],osm:mat||tunMatOSM(ids),cover:P||band(i0,i1,w+.3),core:P||band(i0,i1,w-.2),walls,heads,mouth,ridge,h:Math.max(...hs)+.01,r:Math.max(0,...rs)}); // r : rang de tri, le plus haut des tronçons qu'il couvre (ordre vertical commun)
   });
 })();
 const inTun=s=>{for(const t of TUN)if(s>=t.a-CAR/2&&s<=t.b+CAR/2)return true;return false;};
+// Éditeur (fenêtre « Tunnel », engine/montagnes-russes/editeur-tunnels.js) : tunnels dessinés, objets OSM, matière lue (osm) et effective (mat), emprise cliquable (polygone, sinon axe de la voie)
+function tunnelsEd(){return TUN.map((t,i)=>{const P=TLIST[i].poly,ax=[];if(!P)for(let s=t.a;s<=t.b+1e-6;s+=Math.max(DS,1)){const q=TR[((Math.round(s/DS)%N)+N)%N].p;ax.push([+q.x.toFixed(2),+q.z.toFixed(2)]);}
+  return {i,a:+t.a.toFixed(1),b:+t.b.toFixed(1),under:t.under,w:t.w,poly:P?P.map(q=>[q[0],q[1]]):null,ax,ids:t.ids.map(o=>({id:o.id,v:o.v,t:o.t})),osm:t.osm,mat:t.mat,col:t.col};});}
+function reTunnels(){for(const t of TUN)tunMat(t);return true;}
 function drawTunnel(t){
   if(t.under==='rock'||t.under==='bld')return; // sous un rocher ou un bâtiment OSM : la couverture est le rocher (drawRock) ou le bâtiment ; ni galerie, ni portails, ni ombres d'ouverture (propriétaire 03/12 : la galerie ne s'affiche que hors bâtiment et hors relation)
   const ra=G.roofOff||G.hideSt?roofA:1,wa=t.under==='water';

@@ -2,7 +2,8 @@
 // FAUX serveur OSM local uniquement (OAuth2 PKCE simulé, API 0.6 simulée) : aucun appel réseau réel, jamais d'écriture vers openstreetmap.org.
 // Vérifie : écarts GAME <-> OSM.attrs (editor/schema.js osmDiff, dont les attrs réels des .data.js lus par vm), connexion PKCE (challenge S256 et verifier), refus sans connexion,
 // refus d'une valeur hors liste blanche, refus (409) si la version a changé depuis l'import (aucun changeset ouvert), osmChange envoyé (modify : tags existants gardés, nds conservés ;
-// create : ids négatifs, polygone fermé, coordonnées depuis l'origine de la spec), changeset commenté (created_by) puis fermé, jeton absent des fichiers du dépôt.
+// create : ids négatifs, polygone fermé, coordonnées depuis l'origine de la spec), changeset commenté (created_by) puis fermé, jeton absent des fichiers du dépôt ;
+// #74 : matière des tunnels (GAME.tunnels -> material, relation comprise), altitudes de la voie (ele des nœuds : référence, écarts, refus, aller-retour avec profileFromEle).
 // --ui : l'éditeur (Playwright, NODE_PATH=$(npm root -g)) ouvre le panneau d'envoi, se connecte (fenêtre simulée), envoie ; --shot : capture du panneau (600x450, JPEG 70).
 const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
 const { spawn } = require('child_process');
@@ -15,6 +16,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
 
 // ── faux serveur OSM ──
 const LOG = []; let versions = { 100: 7, 101: 3 }; const codes = new Map(); let challenge = null;
+const NODES = { 501: 4, 502: 1 }, RELS = { 600: 2 }; // nœuds de voie (ele) et relation de tunnel (#74) : versions dans le faux OSM
 const WAYS = { 100: '<tag k="highway" v="footway"/><tag k="surface" v="asphalt"/><tag k="name" v="A &amp; B"/>', 101: '<tag k="highway" v="footway"/>' };
 const fake = http.createServer((req, res) => {
   const u = new URL(req.url, FAKE); let b = ''; req.on('data', c => b += c); req.on('end', () => {
@@ -36,6 +38,10 @@ const fake = http.createServer((req, res) => {
       if (!WAYS[m[1]]) WAYS[m[1]] = '<tag k="highway" v="footway"/>';
       res.writeHead(200, { 'Content-Type': 'text/xml' }); return res.end(`<?xml version="1.0"?><osm><way id="${m[1]}" version="${versions[m[1]]}" changeset="1"><nd ref="11"/><nd ref="12"/><nd ref="13"/>${WAYS[m[1]]}</way></osm>`);
     }
+    if ((m = /^\/api\/0\.6\/node\/(\d+)$/.exec(u.pathname)) && req.method === 'GET') { if (!NODES[m[1]]) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'text/xml' }); return res.end(`<?xml version="1.0"?><osm><node id="${m[1]}" version="${NODES[m[1]]}" changeset="1" lat="49.1234567" lon="2.5432100"><tag k="railway" v="roller_coaster"/>${m[1] === '501' ? '<tag k="ele" v="112.4"/>' : ''}</node></osm>`); }
+    if ((m = /^\/api\/0\.6\/relation\/(\d+)$/.exec(u.pathname)) && req.method === 'GET') { if (!RELS[m[1]]) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'text/xml' }); return res.end(`<?xml version="1.0"?><osm><relation id="${m[1]}" version="${RELS[m[1]]}" changeset="1"><member type="way" ref="31" role="outer"/><member type="way" ref="32" role="inner"/><tag k="type" v="multipolygon"/><tag k="man_made" v="tunnel"/><tag k="tunnel:material" v="concrete"/></relation></osm>`); }
     if (u.pathname === '/api/0.6/changeset/create') { res.writeHead(200); return res.end('4242'); }
     if (u.pathname === '/api/0.6/changeset/4242/upload') {
       res.writeHead(200, { 'Content-Type': 'text/xml' }); return res.end('<diffResult version="0.6"><way old_id="100" new_id="100" new_version="8"/><way old_id="-5" new_id="900" new_version="1"/></diffResult>');
@@ -80,6 +86,33 @@ const nCs = () => LOG.filter(l => l.p === '/api/0.6/changeset/create').length;
       const A = ctx.O.attrs; ok(Array.isArray(A) && A.length && A.every(a => /^w\d+$/.test(a.id) && a.v >= 1 && a.role), id + ' : OSM.attrs ' + (A ? A.length : 0) + ' objets avec id et version');
       const dd = S.osmDiff({ look: { queue: { tex: 'pavers' } } }, A, {}); ok(dd.length === A.filter(a => a.role === 'queue').length, id + ' : un écart par chemin de file pour pavés');
     }
+    // 1b. matière des tunnels (#74) : GAME.tunnels <-> material / tunnel:material des objets des tunnels dessinés
+    const tun = [{ id: 'w601', v: 5, t: { layer: '1' } }, { id: 'r600', v: 2, t: { 'tunnel:material': 'concrete' } }, { id: 'w602', v: 1, t: { material: 'Stone' } }];
+    d = S.osmDiff({ tunnels: { w601: { material: 'brick' }, r600: { material: 'concrete' }, w602: { material: 'stone' }, w999: { material: 'wood' } } }, attrs, { tunnels: tun });
+    ok(d.length === 1 && d[0].role === 'tunnel' && d[0].id === 'w601' && d[0].v === 5 && d[0].key === 'material' && d[0].from === '' && d[0].to === 'brick', 'tunnel : material=brick proposé sur le way, égal à tunnel:material ou à la valeur OSM (casse) : aucun écart, objet inconnu ignoré');
+    ok(S.osmDiff({ tunnels: { r600: { material: 'glass' } } }, [], { tunnels: tun }).some(x => x.id === 'r600' && x.from === '' && x.to === 'glass'), 'tunnel : relation (multipolygone) modifiable');
+    ok(S.validate({ tunnels: { w601: { material: 'brick' } } }, {}).errors.length === 0 && S.validate({ tunnels: { w601: { material: 'gold' } } }, {}).errors.length === 1 && S.validate({ tunnels: { n5: { material: 'wood' } } }, {}).errors.length === 1, 'GAME.tunnels validé (matière de la liste, id w / r)');
+    // 1c. altitudes de la voie (#74) : référence, écarts, aller-retour avec l'import (profileFromEle)
+    { const I = require('../editor/import-osm.js'), NN = 40, R0 = 50, XY = new Map(), NT = new Map(), chain = [];
+      for (let k = 0; k < NN; k++) { const a = 2 * Math.PI * k / NN, id = 7000 + k; XY.set(id, [R0 * Math.cos(a), R0 * Math.sin(a)]); chain.push(id); } chain.push(chain[0]);
+      const start = chain.slice(0, 6), cum = [0]; for (let k = 0; k < NN; k++) { const a = XY.get(chain[k]), b = XY.get(chain[k + 1]); cum.push(cum[k] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+      const hOf = s => s < cum[5] + .1 ? 0 : Math.round(8 * Math.sin(Math.PI * (s - cum[5]) / (cum[NN] - cum[5])) * 100) / 100;
+      chain.slice(0, -1).forEach((id, k) => NT.set(id, { ele: (112.4 + hOf(cum[k])).toFixed(2) }));
+      const WY = new Map([['1', { t: {} }]]), prof = () => I.profileFromEle(chain, start, NT, i => XY.get(i), ['1'], WY).profile;
+      const at = (P, s) => { for (let k = 0; k + 1 < P.length; k++) if (P[k][0] <= s + 1e-6 && s <= P[k + 1][0] + 1e-6) return P[k][1] + (P[k + 1][1] - P[k][1]) * (s - P[k][0]) / ((P[k + 1][0] - P[k][0]) || 1); return P[P.length - 1][1]; };
+      const P0 = prof(), bump = s => s > 60 && s < 140 ? Math.round(5.3 * Math.sin(Math.PI * (s - 60) / 80) * 100) / 100 : 0;
+      const nodes = chain.slice(0, -1).map((id, k) => ({ s: Math.round(cum[k] * 10) / 10, id: 'n' + id, v: 3, ele: +NT.get(id).ele, st: k < 6, h0: at(P0, Math.round(cum[k] * 10) / 10), h1: at(P0, Math.round(cum[k] * 10) / 10) + bump(cum[k]) }));
+      const ref = S.eleRef(nodes), D = S.eleDiff(nodes, ref).items, nch = nodes.filter(n => Math.abs(n.h1 - n.h0) >= .05).length;
+      ok(ref && ref.alt === 112.4 && ref.src === 'osm', 'ele : référence lue dans OSM (médiane des nœuds de la gare) = 112,4 m');
+      ok(D.length === nch && nch > 5 && D.every(x => x.role === 'node' && x.key === 'ele' && /^n7\d{3}$/.test(x.id) && /^\d+\.\d$/.test(x.to)), 'ele : un écart par nœud dont la hauteur a changé (' + nch + '), arrondi 0,1 m, nœuds inchangés absents');
+      const n1 = nodes.find(n => n.id === D[0].id); ok(D[0].from === String(n1.ele) && D[0].to === (Math.round((112.4 + n1.h1) * 10) / 10).toFixed(1), 'ele : avant = valeur OSM, après = référence + hauteur réglée (' + D[0].from + ' → ' + D[0].to + ')');
+      const noRef = nodes.map(n => Object.assign({}, n, n.st ? { ele: null } : {})); ok(S.eleRef(noRef) === null && S.eleDiff(noRef, null).items.length === 0 && /aucune altitude de référence/.test(S.eleDiff(noRef, null).why), 'ele : sans référence (gare sans ele), renvoi désactivé avec la raison');
+      const Ds = S.eleDiff(noRef, { alt: 120.0 - noRef[2].h0, src: 'saisie', node: noRef[2].id, nodeAlt: 120.0 }).items;
+      ok(Ds[0].ref && Ds[0].id === noRef[2].id && Ds[0].from === '' && Ds[0].to === '120.0' && Ds.length === nch + 1, 'ele : référence saisie sur un nœud de la gare, renvoyée sur ce nœud (en tête), puis les nœuds changés');
+      for (const x of D) NT.get(+x.id.slice(1)).ele = x.to; // « envoi » simulé puis réimport : profileFromEle relit ele
+      const P1 = prof(), err = Math.max(...nodes.map(n => Math.abs(at(P1, n.s) - n.h1)));
+      ok(err <= 0.1, 'ele : aller-retour, l\'import redonne le profil réglé à 0,1 m près (écart max ' + err.toFixed(3) + ' m)');
+      ok(S.eleDiff(nodes.map(n => Object.assign({}, n, { ele: +NT.get(+n.id.slice(1)).ele })), ref).items.length === 0, 'ele : après l\'aller-retour, plus aucun écart'); }
     // 2. sans connexion
     let st = await get('/api/osm/status'); ok(st.configured && !st.loggedIn && st.api === FAKE, 'état : configuré, non connecté');
     const items = [{ type: 'modify', role: 'queue', id: 'w100', v: 7, key: 'surface', from: 'asphalt', to: 'wood' }, { type: 'modify', role: 'queue', id: 'w100', v: 7, key: 'colour', from: '', to: '#8a6c4c' },
@@ -114,6 +147,15 @@ const nCs = () => LOG.filter(l => l.p === '/api/0.6/changeset/create').length;
     ok(n1 && Math.abs(+n1[2] - (spec.origin[1] + 10 / (111320 * Math.cos(spec.origin[0] * Math.PI / 180)))) < 2e-7 && Math.abs(+n1[1] - spec.origin[0]) < 2e-7, 'coordonnées du polygone calculées depuis l\'origine de la spec');
     ok(r.j.created.join() === 'w900', 'identifiant créé relu dans diffResult');
     ok(!LOG.some(l => !l.p.startsWith('/oauth2') && l.m !== 'GET' && l.auth !== 'Bearer ' + TOKEN), 'toute écriture porte le jeton');
+    // 5b. envoi de tags de nœuds (ele) et d'une relation de tunnel (#74) : même flux (relecture, version, changeset)
+    r = await post('/api/osm/send/parc/asterix/zeus', { comment: 'Essai', items: [{ type: 'modify', role: 'node', id: 'n501', v: 4, key: 'material', to: 'stone' }] }); ok(r.s === 422, 'nœud : clé autre que ele refusée');
+    r = await post('/api/osm/send/parc/asterix/zeus', { comment: 'Essai', items: [{ type: 'modify', role: 'node', id: 'n501', v: 4, key: 'ele', to: '12.34' }] }); ok(r.s === 422, 'ele : plus d\'une décimale refusée');
+    r = await post('/api/osm/send/parc/asterix/zeus', { comment: 'Essai', items: [{ type: 'modify', role: 'tunnel', id: 'r600', v: 2, key: 'material', to: 'gold' }] }); ok(r.s === 422, 'tunnel : matière hors liste refusée');
+    NODES[501] = 5; r = await post('/api/osm/send/parc/asterix/zeus', { comment: 'Essai', items: [{ type: 'modify', role: 'node', id: 'n501', v: 4, key: 'ele', to: '118.0' }] }); ok(r.s === 409 && r.j.conflicts[0].id === 'n501', 'nœud modifié dans OSM depuis l\'import : refus 409'); NODES[501] = 4;
+    const nc0 = nCs(); r = await post('/api/osm/send/parc/asterix/zeus', { comment: 'Altitudes de la voie et matière du tunnel', items: [{ type: 'modify', role: 'node', id: 'n501', v: 4, key: 'ele', from: '112.4', to: '118.0' }, { type: 'modify', role: 'node', id: 'n502', v: 1, key: 'ele', from: '', to: '113.5' }, { type: 'modify', role: 'tunnel', id: 'r600', v: 2, key: 'material', from: '', to: 'stone' }] });
+    const up2 = LOG.filter(x => x.p === '/api/0.6/changeset/4242/upload').pop().b;
+    ok(r.s === 200 && nCs() === nc0 + 1 && /<node id="501" version="4" changeset="4242" lat="49\.1234567" lon="2\.5432100"><tag k="railway" v="roller_coaster"\/><tag k="ele" v="118\.0"\/><\/node>/.test(up2) && /<node id="502" version="1"[^>]*><tag k="railway" v="roller_coaster"\/><tag k="ele" v="113\.5"\/><\/node>/.test(up2), 'osmChange : nœuds modifiés (position et autres tags gardés, ele posé ou remplacé)');
+    ok(/<relation id="600" version="2" changeset="4242"><member type="way" ref="31" role="outer"\/><member type="way" ref="32" role="inner"\/><tag k="type" v="multipolygon"\/><tag k="man_made" v="tunnel"\/><tag k="tunnel:material" v="concrete"\/><tag k="material" v="stone"\/><\/relation>/.test(up2), 'osmChange : relation du tunnel modifiée (membres et tags gardés, material ajouté)');
     // 6. interface (facultatif)
     if (UI) await ui();
     // 7. le jeton n'est écrit nulle part dans le dépôt
