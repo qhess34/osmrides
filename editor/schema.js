@@ -316,7 +316,10 @@
   const SURF_OUT = { concrete: 'concrete', asphalt: 'asphalt', sand: 'compacted', pavers: 'paving_stones', deck: 'wood' };
   const SURF_IN = { concrete: 'concrete', asphalt: 'asphalt', compacted: 'sand', fine_gravel: 'sand', paving_stones: 'pavers', sett: 'pavers', wood: 'deck' };
   const MAT_IN = { metal: 'metal', steel: 'metal', iron: 'metal', wood: 'wood', stone: 'stone', brick: 'stone', concrete: 'stone' };
-  const OSM_TAGS = { queue: ['surface', 'colour'], plat: ['surface', 'colour'], rail: ['material'], roof: ['roof:colour'] }; // clés que l'envoi peut écrire, par rôle
+  const OSM_TAGS = { queue: ['surface', 'colour'], plat: ['surface', 'colour'], rail: ['material'], roof: ['roof:colour'], tunnel: ['material'], node: ['ele'] }; // clés que l'envoi peut écrire, par rôle
+  // Matière des tunnels (#74, D12) : valeurs OSM de material connues de la table commune du moteur (ROOF_MAT, engine/noyau/carte.js), libellés français ; GAME.tunnels[<id OSM>] = {material}
+  const TUN_MAT = [['concrete', 'béton'], ['stone', 'pierre'], ['brick', 'brique'], ['wood', 'bois'], ['steel', 'acier'], ['metal', 'métal'], ['iron', 'fer'], ['glass', 'verre'], ['plaster', 'enduit']];
+  const TUN_ID = /^[wr][1-9]\d{0,14}$/, ELE_TXT = /^-?\d{1,4}(\.\d)?$/;
   const hexOf = (a, k) => ((a.h && a.h[k]) || (a.t && HEX.test(a.t[k] || '') ? a.t[k] : '') || '').toLowerCase();
   function osmDiff(game, attrs, ctx) {
     const out = [], L = (game && game.look) || {}, A = Array.isArray(attrs) ? attrs : [];
@@ -333,6 +336,10 @@
     tex('plat', L.plat);
     if (L.rail) for (const a of A) if (a.role === 'rail' && MAT_IN[(a.t || {}).material] !== L.rail) push(a, 'material', (a.t || {}).material, L.rail);
     if (L.roof) for (const a of A) if (a.role === 'roof' && hexOf(a, 'roof:colour') !== L.roof.toLowerCase()) push(a, 'roof:colour', (a.t || {})['roof:colour'], L.roof.toLowerCase());
+    // matière des tunnels (#74) : GAME.tunnels[<id>].material sur CE way / cette relation (ctx.tunnels = objets OSM des tunnels dessinés [{id, v, t}]) ; material ou tunnel:material déjà égal : aucun écart
+    const GT = (game && game.tunnels) || {};
+    for (const o of (ctx && ctx.tunnels) || []) { const g = GT[o.id], t = o.t || {}; if (!g || !g.material) continue;
+      const cur = String(t.material || t['tunnel:material'] || '').split(';')[0].trim().toLowerCase(); if (cur !== g.material) push({ role: 'tunnel', id: o.id, v: o.v }, 'material', t.material, g.material); }
     // couleurs de la voie (GAME.site.track / trough) : réglage du jeu seulement, jamais renvoyé vers OSM (osmrides#53 lot 2, propriétaire 24/11)
     // polygone de sol du quai : proposé seulement si un réglage de quai existe et qu'aucun polygone n'existe dans OSM (une case par quai, décochée par défaut)
     const P = L.plat || {};
@@ -342,6 +349,38 @@
     });
     return out;
   }
+  // ── Renvoi de « ele » vers OSM (#74, D12) : altitudes des nœuds de voie dont la hauteur a été changée dans l'éditeur (GAME.profile). Pur (serveur, interface, tests).
+  // nodes = [{s, id: 'n<id>', v, ele (m, lue dans OSM, ou null), st (nœud du tronçon de gare), h0 (hauteur d'origine, m, relative à la gare), hs (facultatif : hauteur de départ de l'éditeur), h1 (hauteur réglée)}].
+  // Altitude absolue = référence (altitude de la hauteur 0, le sol de la gare) + hauteur relative ; arrondi 0,1 m. Référence lue dans OSM (eleRef : médiane de ele − h0 des nœuds de gare
+  // qui ont ele, comme profileFromEle de l'import), sinon donnée par l'utilisateur : ref = {alt, src, node?, nodeAlt?} (node : nœud de gare qui reçoit nodeAlt, pour que l'import la relise).
+  // Jamais d'altitude inventée : sans référence, aucun écart (why). Seuls les nœuds où |h1 − h0| ≥ 0,05 m, et dont la nouvelle altitude diffère de ele d'OSM.
+  const r1e = x => Math.round(x * 10) / 10, eleTxt = x => r1e(x).toFixed(1);
+  function eleRef(nodes) {
+    const V = (nodes || []).filter(n => n.st && n.ele != null && isFinite(n.ele)).map(n => n.ele - n.h0).sort((a, b) => a - b);
+    return V.length ? { alt: V[V.length >> 1], src: 'osm', n: V.length } : null;
+  }
+  function eleDiff(nodes, ref) {
+    if (!ref || !isFinite(ref.alt)) return { items: [], why: 'aucune altitude de référence : aucun nœud de la gare n\'a « ele » dans OSM ; en choisir une ci-dessous' };
+    const out = [], same = (e, v) => e != null && isFinite(e) && eleTxt(e) === v;
+    for (const n of nodes || []) {
+      if (ref.node && n.id === ref.node) { const v = eleTxt(ref.nodeAlt); if (!same(n.ele, v)) out.unshift({ type: 'modify', role: 'node', id: n.id, v: n.v, key: 'ele', from: n.ele == null ? '' : String(n.ele), to: v, ref: true }); continue; }
+      if (!(Math.abs(n.h1 - (n.hs != null ? n.hs : n.h0)) >= 0.05)) continue; // hs : hauteur de départ de l'éditeur (profil de départ), sinon d'origine
+      const v = eleTxt(ref.alt + n.h1); if (same(n.ele, v)) continue;
+      out.push({ type: 'modify', role: 'node', id: n.id, v: n.v, key: 'ele', from: n.ele == null ? '' : String(n.ele), to: v });
+    }
+    return { items: out, why: out.length ? '' : 'aucune hauteur de la voie changée par rapport à OSM' };
+  }
+  // GAME.tunnels (#74) : matière de chaque tunnel, par objet OSM (way ou relation) ; renvoyée vers OSM (material) par osmDiff
+  section({ cle: 'tunnels',
+    validate(T, E) {
+      if (!T || typeof T !== 'object' || Array.isArray(T)) { E.push('tunnels : objet {<id OSM>: {material}} attendu'); return; }
+      const K = Object.keys(T); if (K.length > 200) E.push('tunnels : 200 objets au plus');
+      for (const k of K) { const o = T[k], p = 'tunnels.' + k;
+        if (!TUN_ID.test(k)) { E.push(p + ' : identifiant OSM w<n> ou r<n> attendu'); continue; }
+        if (!o || typeof o !== 'object' || Array.isArray(o)) { E.push(p + ' : objet {material} attendu'); continue; }
+        for (const f of Object.keys(o)) if (f !== 'material') E.push(p + ' : clé inconnue ' + f);
+        if (!TUN_MAT.some(m => m[0] === o.material)) E.push(p + '.material : ' + TUN_MAT.map(m => m[0]).join(', ')); } },
+    normalize(T) { const o = {}; for (const k of Object.keys(T).sort()) o[k] = { material: T[k].material }; return o; } });
   // ── GAME.decors (propriétaire 03/12) : décors en fichiers image posés dans l'éditeur, [{id, src, x, z, w, h?, angle, haut, rang?}] ; dessin et ombre : engine/noyau/decor.js.
   // src = img/decors/<fichier>.svg|.png du dépôt de jeu (copié par editor/server.js, POST /api/decors) ; w, h en m (h absent : proportions de l'image) ; angle en degrés (sens
   // horaire vu du ciel) ; haut = hauteur de l'objet en m (ombre) ; rang = ordre vertical commun (entier, absent = 0). Bornes ESTIMÉES (sûres pour le moteur, pas des mesures).
@@ -379,7 +418,7 @@
       if (/<script|<foreignObject|\son[a-z]+\s*=|javascript:|<!ENTITY|(href|src)\s*=\s*["']\s*(https?:|\/\/|file:|data:text)/i.test(t)) E.push('SVG refusé : script, objet étranger, entité ou ressource externe'); }
     return { errors: E, nom: base + '.' + ext };
   }
-  const api = { DEC, decorFile, sitePart, validateLieu, textLieu, parseLieu, LIEU_MIN, LIEU_DEF, EL_ID, EL_RES, TYPES_LIEU, LIEU_KEYS, parseCat, validateCat, textCat, osmDiff, OSM_TAGS, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
+  const api = { DEC, decorFile, sitePart, validateLieu, textLieu, parseLieu, LIEU_MIN, LIEU_DEF, EL_ID, EL_RES, TYPES_LIEU, LIEU_KEYS, parseCat, validateCat, textCat, osmDiff, OSM_TAGS, TUN_MAT, TUN_ID, ELE_TXT, eleRef, eleDiff, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     // Node (serveur, tests) : sections de chaque couche du moteur de cette version (engine/<couche>/schema.js) ; navigateur : chargées par editor/editor.js

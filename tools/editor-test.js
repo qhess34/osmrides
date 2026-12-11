@@ -19,7 +19,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
-const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails, rechargement, modales, hauteurs, perf, lift, cameras : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails, rechargement, modales, hauteurs, perf, lift, cameras, tunnel, ele, tunnel-ele (les deux) : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -1211,6 +1211,9 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     if (!ONLY || ONLY === 'cameras') fail += await require('./editor-test-cameras.js')({ browser, ROOT, BASE, LIB, lancer, ed, drag, sleep });
     // ── type et vitesse du lift, disposition des places (propriétaire 10/12) : --seulement=lift ; bloc dans tools/editor-test-lift.js
     if (!ONLY || ONLY === 'lift') fail += await require('./editor-test-lift.js')({ browser, ROOT, BASE, lancer, ed, sleep });
+    // ── matière des tunnels et renvoi de ele vers OSM (#74, propriétaire 11/12) : --seulement=tunnel, ele ou tunnel-ele ; blocs dans tools/editor-test-tunnel.js et tools/editor-test-ele.js
+    if (!ONLY || ONLY === 'tunnel' || ONLY === 'tunnel-ele') fail += await require('./editor-test-tunnel.js')({ browser, ROOT, BASE, lancer, ed, sleep });
+    if (!ONLY || ONLY === 'ele' || ONLY === 'tunnel-ele') fail += await require('./editor-test-ele.js')({ browser, ROOT, BASE, lancer, ed, sleep });
   } finally {
     await browser.close(); await stopServer();
     if (lieuBak != null) fs.writeFileSync(LIEU_F, lieuBak); else try { fs.unlinkSync(LIEU_F); } catch (e) { } // lieu.js d'origine rendu (ou celui du test retiré)

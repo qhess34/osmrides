@@ -6,6 +6,7 @@
      régénère tout, c'est lourd ») : aussi à chaud, ligne du pupitre refaite (ZROW, pupitre.js), roues de propulsion redessinées (BZ[].us, voie-dessin.js), BDRV ; freins retirés : relâchés ;
    - lift : type (chaîne / roues de traction) et vitesse du lift ;
    - catwalks : passerelles de service par zone (CATW recalculé) ; phys : roulement, traînée, vitesse minimale ; track : couleurs de la voie ; lap, maxRun : lus à l'usage.
+   - tunnels (GAME.tunnels, #74) : matière de chaque tunnel (teinte de la galerie).
    Tout le reste (kind, car, trough, stopBack, plat, yard, dropAfter, loadSide ; GAME.profile) : reconstruction. */
 const zcfgDe=(Zs,z)=>Object.assign({brake:true,drive:BI(z)>=0?'fwd':true},Zs&&Zs[z.replace(/\d+$/,'')],Zs&&Zs[z]); // ZCFG (zones.js) pour une valeur donnée de SITE.zones
 const zFixe=Z=>Object.assign({},Z.id==='St'?{brake:false}:{},Z.sec==='gar'?{brake:false,drive:false}:{});
@@ -26,4 +27,5 @@ extension({nom:'montagnes-russes',chaud:{
   'site.phys':()=>{for(const k of Object.keys(PH))delete PH[k];Object.assign(PH,PH_DEF,SITE.phys);VPROP=PH.vmin;return true;},
   'site.track':()=>{for(const k of Object.keys(TKC))delete TKC[k];Object.assign(TKC,TKC_DEF,SITE.track);return true;},
   'site.lift':()=>{Object.assign(LIFT,liftCfg());LIFT_V=LIFT.v;return true;}, // type et vitesse du lift (train.js LIFT) : physique, dessin (chaîne ou roues, tronçons déjà construits) et son suivent
-  'site.lap':()=>true,'site.maxRun':()=>true}});
+  'site.lap':()=>true,'site.maxRun':()=>true,
+  tunnels:()=>reTunnels()}}); // GAME.tunnels : matière des tunnels (dessin.js tunMat), relue à chaque image
