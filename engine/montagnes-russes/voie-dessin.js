@@ -22,7 +22,7 @@ const rockExt=t=>{const at=s=>{const q=TR[((Math.round(s/DS)%N)+N)%N].p;return R
 const TPOLY_DH=3,TPOLY=OSM.feats.filter(f=>f.k==='man_made=tunnel'&&f.c&&f.p.length>3).flatMap(f=>{const runs=[];let r=null;
   for(let i=0;i<N;i++){const q=TR[i].p;if(pipXZ(f.p,q.x,q.z)){if(!r)runs.push(r={i0:i,i1:i,y:q.y});r.i1=i;r.y=Math.min(r.y,q.y);}else r=null;}
   if(runs.length>1&&runs[0].i0===0&&runs[runs.length-1].i1===N-1){const a=runs.shift(),b=runs[runs.length-1];b.i1=a.i1+N;b.y=Math.min(a.y,b.y);} // passage à cheval sur s = 0
-  const lo=Math.min(...runs.map(r=>r.y));return runs.filter(r=>r.y<=lo+TPOLY_DH&&(r.i1-r.i0)*DS>=2).map(r=>({s:[r.i0*DS,r.i1*DS],id:f.id,p:f.p,lay:lvOf(f),mat:tagOf(f,'material')||tagOf(f,'tunnel:material')}));});
+  const lo=Math.min(...runs.map(r=>r.y));return runs.filter(r=>r.y<=lo+TPOLY_DH&&(r.i1-r.i0)*DS>=2).map(r=>({s:[r.i0*DS,r.i1*DS],id:f.id,v:f.v,t:f.t||{},p:f.p,lay:lvOf(f),mat:tagOf(f,'material')||tagOf(f,'tunnel:material')}));});
 // Ordre vertical par niveaux OSM (propriétaire 27/11, issue #68 : seul compte qui est au-dessus de qui). OSM.levels=[[s0,s1,lv],…] : tronçons du circuit portant
 // layer / level OSM non nul (s du moteur). Voie de niveau < 0 : dessinée à la profondeur d'affichage commune PROF_AFF (triée sous tout ce qui est au sol : passerelles,
 // couvertures, rochers), quelle que soit la hauteur de son profil ; sans niveau : hauteur du profil (comportement d'avant).
@@ -31,14 +31,16 @@ const PROF_AFF=-3, // ESTIMÉ : convention de dessin, pas une donnée (même val
   rkAt=s=>rangOf(lvAt(s)),RK_YD=rangOf(+OSM.yardLv); // rang de tri (ordre vertical commun, rangOf : engine/noyau/carte.js) d'un point du circuit, des voies hors circuit
 // liste commune des tunnels : {r:[s0, s1, 'roof'?], cf (réglage SITE.tunnels), poly (emprise OSM), nm:[sans portail au début, à la fin]}. Tunnels de voie (OSM.tunnels, SITE.tunnels {s})
 // gardés seulement HORS des polygones : la partie recouverte est retirée (morceaux restants de moins de 2 m oubliés), sans portail du côté du polygone.
+// ids : objets OSM du tunnel [{id, v, t}] (matière lue et réglée par l'éditeur : GAME.tunnels, dessin.js tunMat) ; tunnel de voie : ways du circuit tagués tunnel (OSM.attrs rôle 'tunnel', s = abscisse d'origine, PROF.tun0)
+const tunIdsVoie=ti=>{const r=PROF.tun0[ti];if(!r)return [];return (Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='tunnel'&&Array.isArray(a.s)&&a.s[0]<r[1]&&a.s[1]>r[0]).map(a=>({id:a.id,v:a.v,t:a.t||{}}));};
 const TLIST=(function(){const CF=SITE.tunnels||[],cfO=CF.filter(c=>!c.s&&!c.poly),L=[];
-  const T=(OSM.tunnels||[]).map((r,ti)=>({r:rockExt(r).concat(r.slice(2)),cf:cfO[ti]||{}})).concat(CF.filter(c=>c.s).map(c=>({r:rockExt(c.s),cf:c})));
-  const P=TPOLY.map(p=>({r:p.s.slice(),poly:p.p,id:p.id,cf:null,dflt:null,lay:p.lay,mat:p.mat}));
+  const T=(OSM.tunnels||[]).map((r,ti)=>({r:rockExt(r).concat(r.slice(2)),cf:cfO[ti]||{},ids:tunIdsVoie(ti)})).concat(CF.filter(c=>c.s).map(c=>({r:rockExt(c.s),cf:c,ids:[]})));
+  const P=TPOLY.map(p=>({r:p.s.slice(),poly:p.p,id:p.id,ids:p.id?[{id:p.id,v:p.v,t:p.t}]:[],cf:null,dflt:null,lay:p.lay,mat:p.mat}));
   for(const t of T){let pc=[[t.r[0],t.r[1],0,0]];
     for(const p of P){if(p.r[0]>t.r[1]||p.r[1]<t.r[0])continue;if(!p.cf){p.cf=t.cf;p.dflt=t.r[2]||'ground';} // polygone sur un tunnel de voie : son réglage et sa couverture par défaut (remblai, galerie si 'roof')
       pc=pc.flatMap(([a,b,m0,m1])=>{if(p.r[1]<a||p.r[0]>b)return [[a,b,m0,m1]];const o=[];if(p.r[0]>a)o.push([a,p.r[0],m0,1]);if(p.r[1]<b)o.push([p.r[1],b,1,m1]);return o;});}
-    for(const [a,b,m0,m1] of pc)if(!(m0||m1)||b-a>=2)L.push({r:[a,b].concat(t.r.slice(2)),cf:t.cf,nm:[m0,m1]});}
-  for(const p of P)L.push({r:rockExt(p.r),cf:Object.assign({dflt:p.dflt||(p.lay>0?'roof':'ground')},p.cf,CF.find(c=>c.poly===p.id)),poly:p.poly,mat:p.mat,nm:[0,0]});
+    for(const [a,b,m0,m1] of pc)if(!(m0||m1)||b-a>=2)L.push({r:[a,b].concat(t.r.slice(2)),cf:t.cf,nm:[m0,m1],ids:t.ids});}
+  for(const p of P)L.push({r:rockExt(p.r),cf:Object.assign({dflt:p.dflt||(p.lay>0?'roof':'ground')},p.cf,CF.find(c=>c.poly===p.id)),poly:p.poly,mat:p.mat,ids:p.ids,nm:[0,0]});
   return L;})();
 const TUNS=TLIST.map(t=>t.r),inTunS=s=>TUNS.some(t=>s>=t[0]-1&&s<=t[1]+1);
 const chunkH=new Float32Array(N+1),chunkR=new Float32Array(N+1),chunks=[],dirtP=new Path2D,wid=h=>BOB?1.5:INV?SUPW:h>ST_Y+.6?1.6+h*.2:1.85,DECKW=BOB?2.3:INV?1.05:STL?1.5:WOOD_DECK;

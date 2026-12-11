@@ -19,4 +19,13 @@ require('./lib.js').essai('tunnel-poly', async ({ ouvrir, ok }) => {
   const page = await ouvrir({ tunnelPoly: [{ layer: '1' }], tunnelVoie: [[0, 9999]] });
   const V = await page.evaluate(() => { render(1 / 30); return TUN.filter(t => t.poly).map(t => t.under); }); await page.close();
   ok('polygone layer=1 sur un tunnel de voie sans galerie : remblai ground (la voie décide)', V.length >= 1 && V.every(u => u === 'ground'), V);
+  // matière réglée dans l'éditeur (#74) : GAME.tunnels[<id OSM>].material prime sur OSM, appliquée à chaud (applyGame), retirée = valeur OSM ; tunnel de voie : matière de son way (OSM.attrs rôle tunnel)
+  { const pg = await ouvrir({ tunnelPoly: [{ layer: '1', material: 'stone' }], jeu: { tunnels: { w20: { material: 'brick' } } } });
+    const R = await pg.evaluate(() => { render(1 / 30); const t = TUN.find(t => t.poly), a = [t.mat, t.col, t.ids.map(o => o.id).join()], g = JSON.parse(JSON.stringify(GM)); g.tunnels = { w20: { material: 'glass' } };
+      const r1 = applyGame(g); render(1 / 30); const b = [t.mat, t.col]; delete g.tunnels; const r2 = applyGame(g); return { a, b, c: [t.mat, t.col], r1, r2, osm: t.osm }; }); await pg.close();
+    ok('GAME.tunnels prime sur material d\'OSM (brique), id w20', R.a[0] === 'brick' && R.a[1] === '#8a6558' && R.a[2] === 'w20' && R.osm === 'stone', R);
+    ok('changée à chaud (verre), retirée = pierre d\'OSM, sans reconstruction', R.b[0] === 'glass' && R.b[1] === '#7f9aa3' && R.c[0] === 'stone' && R.r1.chaud.includes('tunnels') && !R.r1.reconstruire.length && !R.r2.reconstruire.length, R); }
+  { const pg = await ouvrir({ tunnelVoie: [[100, 130]], tunnelAttrs: [{ role: 'tunnel', id: 'w31', v: 2, l: 30, t: { 'tunnel:material': 'brick' }, s: [99, 131] }], jeu: { tunnels: { w31: { material: 'wood' } } } });
+    const R = await pg.evaluate(() => { const t = TUN.find(t => !t.poly); return t && { ids: t.ids.map(o => o.id).join(), osm: t.osm, mat: t.mat, col: t.col }; }); await pg.close();
+    ok('tunnel de voie : objet OSM (way w31) et matière lus (tunnel:material), réglage de l\'éditeur appliqué (bois)', R && R.ids === 'w31' && R.osm === 'brick' && R.mat === 'wood' && R.col === '#7a6248', R); }
 });
