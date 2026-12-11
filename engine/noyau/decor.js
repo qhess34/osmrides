@@ -15,6 +15,7 @@ const cen=pts=>{let x=0,z=0;for(const p of pts){x+=p[0];z+=p[1];}return [x/pts.l
 // Voies des attractions voisines (OSM.others) : un tronçon qui suit une voie de garage du site (au moins la moitié de ses points à moins de 1,5 m, ESTIMÉ) EST cette voie
 // (Zeus : voie de maintenance OSM 938337765 / 938337766) : il n'est pas redessiné en gris par-dessus le garage et ses trains (issue #43, propriétaire 20/11).
 const onYard=P=>vrai('surVoieDeGarage',P.p||P); // couche du type
+let FIGE_GEN=0; // génération des couches figées (figee, plus bas) : augmentée à chaque changement de ce qu'elles dessinent (applyGame, file recalculée, apparence)
 const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],aire:[],sol:[],trait:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],part:[],pier:[],exc:[],str:[],attO:[]},trees=[],FOOT=[],PLACES=[],OSMBAR=[]; // OSMBAR : barrières OSM en ligne (fence, handrail, railing, wall), voir « Garde-corps ou barrière OSM » (osmFile)
 // Objets OSM sans dessin propre (propriétaire 3/12 : rien d'écarté, rendu sobre) : surface de sol teintée (landuse, leisure ; LY.sol, sous les zones piétonnes), aire (attraction, pilier, îlot, sans clé connue ;
 // LY.aire, après les eaux), contour discret ou ligne (boundary, power, amenity, tourism, grands polygones, lignes sans clé ; LY.trait). Teintes sourdes ESTIMÉES ; gris neutre sans information.
@@ -449,7 +450,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
 buildRails();
 /* File redessinée à chaud (éditeur, GAME.queueEntry : engine/noyau/applique.js) : axe, largeurs dessinées (QWP, QWS), garde-corps et clôtures (buildRails) recalculés depuis SEGS et QS.link,
    comme au chargement. Restent ceux du chargement (rechargement complet pour les mettre à jour) : allées du décor coupées le long de la file, abris, largeur des passerelles et couloirs couverts. */
-function reFile(){queueAllP=new Path2D;for(const sg of SEGS)sg.P.forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
+function reFile(){FIGE_GEN++;queueAllP=new Path2D;for(const sg of SEGS)sg.P.forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
   (QS.link||[]).concat([ENTRY0]).forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
   QSIDE=new Path2D;QSIDEP=[];QSIDE0=new Path2D;QSIDEP0=[];QSIDE2=new Path2D;QSIDEP2=[];QRAIL=new Path2D;QRAILP=[];QUG=new Path2D;QUGP=[];QMIDS.length=0;QRUNS.length=0;
   QWP=qwpCalc();buildRails();}
@@ -542,7 +543,7 @@ function look(){const G_=GM.look&&typeof GM.look==='object'&&!Array.isArray(GM.l
   for(const id of new Set(Object.keys(ow).concat(Object.keys(gw)))){const o=ow[id]||{},g=gw[id]||{};
     const tex=g.tex||gq.tex||o.tex,col=g.col||gq.col||o.col,fromGame=!!(g.tex||gq.tex);
     if(!tex&&!col)continue;L.ways[id]=tex==='concrete'&&!col&&!fromGame?{}:{tex,col};} // béton lu dans OSM : origine du moteur
-  const k=JSON.stringify(L);if(k!==LKs){LKs=k;LK=mkLook(L);}return LK;}
+  const k=JSON.stringify(L);if(k!==LKs){LKs=k;LK=mkLook(L);FIGE_GEN++;}return LK;}
 look();
 // Garde-corps de file (propriétaire, 23/11, issue #45) : même dessin que le vantail de la barrière d'entrée de file (leaf) : barre large à main courante claire, ombre portée
 // décalée, poteaux carrés (tous les ≈ 1,2 m, PP) ; matériau de GAME.look.rail (largeurs ESTIMÉES, pas relevées). mn : largeur minimale (px), sh : ombre portée.
@@ -703,24 +704,45 @@ function decorShadow(d,i){const H=+d.haut||0;if(!(H>0))return null;const h=decor
   for(let j=0;j<=n;j++){g.setTransform(k,0,0,k,(ox*j/n-x0)*k,(oz*j/n-z0)*k);drawDecor({x:0,z:0,w:d.w,h,angle:A},i,g);}
   g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-in';g.fillStyle='rgb(12,28,14)';g.fillRect(0,0,cv.width,cv.height); // canal alpha seul, teinte des autres ombres
   o={key,cv,x0,z0,w:x1-x0,h:z1-z0};DECOR_SH.set(d,o);return o;}
+/* Couches figées (propriétaire 11/12 : « beaucoup de latence lors des mouvements de la carte »). Un dessin fixe (sol OSM, ombres des arbres et de la voie, arbres) passe par
+   figee(nom, clé, dessin) : caméra immobile depuis FIGE_ARRET ms (ou simple saut de la vue), il est dessiné directement, comme avant (image strictement inchangée à l'arrêt) ;
+   pendant un glissement, un zoom ou un suivi de train, il est rendu une fois dans un canevas hors écran (la vue + FIGE_MARGE de chaque côté), puis recopié à chaque image
+   (drawImage, décalé ou mis à l'échelle : léger lissage, invisible en mouvement). Il n'est redessiné que si sa clé change (FIGE_GEN : applyGame, file, apparence ; seuils
+   de zoom du dessin ; météo), si la vue change de taille, sort du canevas ou si le zoom s'en écarte de plus de FIGE_ECHELLE. Ordre de dessin inchangé. Valeurs ESTIMÉES. */
+const FIGE={},FIGE_MARGE=.15,FIGE_ECHELLE=1.25,FIGE_ARRET=250;let figeT=null,figeMvT=-1e9,figeSuite=false,figeDirect=true;
+function figeCam(){const T=[DPR*cam.s,DPR*(VW/2-cam.x*cam.s),DPR*(VH/2-cam.z*cam.s)],p=figeT,t=performance.now(); // transformation de l'image ; mouvement suivi = deux déplacements à moins de FIGE_ARRET ms
+  if(p&&(Math.abs(T[0]-p[0])>T[0]*1e-4||Math.abs(T[1]-p[1])>.05||Math.abs(T[2]-p[2])>.05)){figeSuite=t-figeMvT<FIGE_ARRET;figeMvT=t;}
+  figeDirect=!figeSuite||t-figeMvT>FIGE_ARRET;figeT=T;} // figeDirect : caméra immobile, ou simple saut (vue choisie, test) : dessin direct
+function figee(nom,cle,dessin){const T=figeT,W=cv.width,H=cv.height,s=cam.s;
+  if(figeDirect)return dessin(cam.x-VW/2/s,cam.x+VW/2/s,cam.z-VH/2/s,cam.z+VH/2/s); // bornes de la vue (vis de drawWorld)
+  let f=FIGE[nom],r=0,ox=0,oy=0;if(f){r=T[0]/f.k;ox=T[1]-r*f.tx;oy=T[2]-r*f.ty;}
+  if(!f||f.cle!==cle||f.W!==W||f.H!==H||!(r<FIGE_ECHELLE&&r>1/FIGE_ECHELLE&&ox<=0&&oy<=0&&ox+r*f.c.width>=W&&oy+r*f.c.height>=H)){
+    const m=Math.round(FIGE_MARGE*Math.max(W,H));f=FIGE[nom]=f||{c:document.createElement('canvas')};
+    if(f.c.width!==W+2*m||f.c.height!==H+2*m){f.c.width=W+2*m;f.c.height=H+2*m;}
+    Object.assign(f,{k:T[0],tx:T[1]+m,ty:T[2]+m,cle,W,H});r=1;ox=oy=-m;
+    const g=f.c.getContext('2d'),c0=ctx;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,f.c.width,f.c.height);g.setTransform(f.k,0,0,f.k,f.tx,f.ty);g.lineCap=ctx.lineCap;g.lineJoin=ctx.lineJoin;
+    ctx=g;try{dessin(-f.tx/f.k,(f.c.width-f.tx)/f.k,-f.ty/f.k,(f.c.height-f.ty)/f.k);}finally{ctx=c0;}}
+  ctx.save();ctx.setTransform(r,0,0,r,ox,oy);ctx.drawImage(f.c,0,0);ctx.restore();}
 function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : application à chaud, issue #45)
   hideA=lerp(hideA,G.hideSt?0:1,Math.min(1,dt*5));if(hideA<.004)hideA=0;
   const s=cam.s,x0=cam.x-VW/2/s,x1=cam.x+VW/2/s,z0=cam.z-VH/2/s,z1=cam.z+VH/2/s,vis=(a,b,c,d)=>a<x1&&b>x0&&c<z1&&d>z0,dry=1-wet*.8,D={s,dt,dry,vis}; // D : passé aux dessins du type (appel('dessin', étape, D))
   ctx.setTransform(DPR*s,0,0,DPR*s,DPR*(VW/2-cam.x*s),DPR*(VH/2-cam.z*s));
   ctx.lineCap='round';ctx.lineJoin='round';
-  ctx.fillStyle=TEX.grass;ctx.fillRect(x0,z0,x1-x0,z1-z0);
-  for(const p of LY.sol)if(!p.up)SURF.sol(p); // sols OSM sans dessin propre (landuse, leisure, natural divers) : sous tout le reste
-  ctx.fillStyle=TEX.sand;for(const p of LY.footA)if(!p.up)ctx.fill(p); // zones piétonnes (sous les pelouses, eaux et bois cartographiés)
-  ctx.fillStyle=TEX.lawn;for(const p of LY.lawn)if(!p.up)ctx.fill(p);
-  ctx.fillStyle=TEX.wood;for(const f of LY.forest)if(!f.up)ctx.fill(f.p);
-  ctx.fillStyle=TEX.dirt;for(const p of LY.dirt)if(!p.up)ctx.fill(p);
-  ctx.fillStyle=TEX.asph;for(const p of LY.asph)if(!p.up)ctx.fill(p);
-  ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;for(const p of LY.water)if(!p.up){ctx.stroke(p);ctx.fill(p);}
-  ctx.strokeStyle=TEX.water;ctx.lineWidth=5;for(const p of LY.canal)if(!p.up)ctx.stroke(p);
-  ctx.fillStyle='#9a7b55';for(const p of LY.pier)if(!p.up)ctx.fill(p);
-  for(const p of LY.aire)if(!p.up)SURF.aire(p); // aires OSM (area:highway=*, playground, attraction, pilier, îlot…) : après les eaux, sous tout le reste
-  for(const t of LY.trait){if(t.off)continue;ctx.strokeStyle=t.col;lw(t.w,.6);ctx.stroke(t.p);} // contours discrets et lignes (power, boundary…)
-  drawExc(); // tranchées OSM : ouvertes dans le sol (eau, pelouses), sous la voie et les chemins
+  figeCam();
+  figee('sol',FIGE_GEN,(X0,X1,Z0,Z1)=>{ // sol fixe (herbe, sols et aires OSM, eaux, traits, tranchées) : couche figée
+    ctx.fillStyle=TEX.grass;ctx.fillRect(X0,Z0,X1-X0,Z1-Z0);
+    for(const p of LY.sol)if(!p.up)SURF.sol(p); // sols OSM sans dessin propre (landuse, leisure, natural divers) : sous tout le reste
+    ctx.fillStyle=TEX.sand;for(const p of LY.footA)if(!p.up)ctx.fill(p); // zones piétonnes (sous les pelouses, eaux et bois cartographiés)
+    ctx.fillStyle=TEX.lawn;for(const p of LY.lawn)if(!p.up)ctx.fill(p);
+    ctx.fillStyle=TEX.wood;for(const f of LY.forest)if(!f.up)ctx.fill(f.p);
+    ctx.fillStyle=TEX.dirt;for(const p of LY.dirt)if(!p.up)ctx.fill(p);
+    ctx.fillStyle=TEX.asph;for(const p of LY.asph)if(!p.up)ctx.fill(p);
+    ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;for(const p of LY.water)if(!p.up){ctx.stroke(p);ctx.fill(p);}
+    ctx.strokeStyle=TEX.water;ctx.lineWidth=5;for(const p of LY.canal)if(!p.up)ctx.stroke(p);
+    ctx.fillStyle='#9a7b55';for(const p of LY.pier)if(!p.up)ctx.fill(p);
+    for(const p of LY.aire)if(!p.up)SURF.aire(p); // aires OSM (area:highway=*, playground, attraction, pilier, îlot…) : après les eaux, sous tout le reste
+    for(const t of LY.trait){if(t.off)continue;ctx.strokeStyle=t.col;lw(t.w,.6);ctx.stroke(t.p);} // contours discrets et lignes (power, boundary…)
+    drawExc();}); // tranchées OSM : ouvertes dans le sol (eau, pelouses), sous la voie et les chemins
   drawFloors(0);drawSolB(0); // sol de tout bâtiment OSM (b.fl), rang 0 : sous les rails, dessiné dès que le toit n'est plus opaque
   appel('dessin','sol',D); // sol propre au type (terre battue sous une charpente en bois…)
   for(const o of LY.str)if(!strAbove(o))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail, au-dessus du sol propre au type (une structure remplace le sol)
@@ -746,7 +768,8 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   // ombres portées
   if(dry>.25){
     ctx.fillStyle=`rgba(12,28,14,${.3*dry})`;
-    for(const t of trees)if(vis(t.x-t.r,t.x+t.r*3,t.z-t.r,t.z+t.r*3)){ctx.beginPath();ctx.ellipse(t.x+t.r*1.25,t.z+t.r*.95,t.r*1.05,t.r*.9,.6,0,7);ctx.fill();}
+    {figee('ombresArbres',Math.round(dry*256)+','+FIGE_GEN,(X0,X1,Z0,Z1)=>{ctx.fillStyle=`rgba(12,28,14,${.3*dry})`; // ombres des arbres : couche figée (météo au 1/256 près)
+      for(const t of trees)if(t.x-t.r<X1&&t.x+t.r*3>X0&&t.z-t.r<Z1&&t.z+t.r*3>Z0){ctx.beginPath();ctx.ellipse(t.x+t.r*1.25,t.z+t.r*.95,t.r*1.05,t.r*.9,.6,0,7);ctx.fill();}});}
     for(const b of LY.bld){ctx.save();ctx.translate(b.h*SHX,b.h*SHZ);ctx.globalAlpha=bldA(b);ctx.fill(b.p);ctx.restore();}
     partOmbres(); // ombres des parties de bâtiment sans parent, balayées de min_height à height
     for(const a of LY.attO)ombreAtt(ctx,a,dry); // ombre d'un mât (tour de chute, height OSM)
@@ -804,9 +827,9 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   // voies des attractions voisines
   for(const g of OTHG)if(g.r>=mxR)drawOthers(g.ps); // place d'avant (au-dessus de tout objet trié de rang inférieur ou égal)
   // arbres
-  {const vt=trees.filter(t=>vis(t.x-t.r*1.3,t.x+t.r*1.3,t.z-t.r*1.3,t.z+t.r*1.3)),lobes=(k,off)=>{ctx.beginPath();for(const t of vt)for(const l of t.l){const r=l[2]*t.r*k,x=t.x+l[0]*t.r+off*l[2]*t.r,z=t.z+l[1]*t.r+off*l[2]*t.r;ctx.moveTo(x+r,z);ctx.arc(x,z,r,0,7);}ctx.fill();};
+  figee('arbres',(s>5)+','+FIGE_GEN,(X0,X1,Z0,Z1)=>{const vt=trees.filter(t=>t.x-t.r*1.3<X1&&t.x+t.r*1.3>X0&&t.z-t.r*1.3<Z1&&t.z+t.r*1.3>Z0),lobes=(k,off)=>{ctx.beginPath();for(const t of vt)for(const l of t.l){const r=l[2]*t.r*k,x=t.x+l[0]*t.r+off*l[2]*t.r,z=t.z+l[1]*t.r+off*l[2]*t.r;ctx.moveTo(x+r,z);ctx.arc(x,z,r,0,7);}ctx.fill();};
     ctx.fillStyle=TEX.canopy;lobes(1,0);ctx.fillStyle='rgba(8,22,10,.3)';lobes(.62,.3);ctx.fillStyle='rgba(120,140,84,.3)';lobes(.6,-.32);
-    if(s>5){ctx.fillStyle='rgba(160,176,110,.2)';lobes(.26,-.45);}}
+    if(s>5){ctx.fillStyle='rgba(160,176,110,.2)';lobes(.26,-.45);}}); // arbres : couche figée
   // barrières de la file (dessinées au-dessus des arbres : elles se cliquent sur la carte)
   for(const g of BARS)leaf(g,g.t);ctx.lineCap='butt'; // barrières indépendantes (issue #37) : t = 1 fermée (A), 0 ouverte (B)
   // toitures (la gare et le garage s'effacent en zoomant)

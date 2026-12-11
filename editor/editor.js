@@ -44,7 +44,7 @@
   fr.addEventListener('load', () => {
     if (!site) return; // écran « Jeu » : cadre vide
     nCharge++; // chargements du cadre (tests : une modification à chaud n'en ajoute aucun)
-    W = fr.contentWindow; E = s => W.eval(s);
+    W = fr.contentWindow; E = s => W.eval(s); camO = null; vue = null;
     const t0 = Date.now(), wait = () => {
       let ok = false; try { ok = E("typeof gateList==='function'&&typeof ctlRooms==='function'&&typeof reBoard==='function'&&typeof cam==='object'"); } catch (e) { }
       if (!ok) { if (Date.now() - t0 < 20000) return setTimeout(wait, 60); $('valBox').innerHTML = '<span class="err">Le jeu ne s\'est pas chargé' + (siteUndo ? ' avec ces paramètres de l\'attraction (par exemple pas de place au garage pour tous les trains).</span> <button id="bUndoSite">Annuler la dernière modification</button>' : '.</span>'); if (siteUndo && $('bUndoSite')) $('bUndoSite').onclick = () => { setName('t2z-draft:' + siteUndo); siteUndo = null; fr.src = jeuUrl(site); }; voileFin(); return; }
@@ -60,9 +60,12 @@
   });
 
   // ── géométrie écran ⇄ monde (caméra du jeu) ──
-  const view = () => { const r = E("$('view').getBoundingClientRect()"); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
-  const toScr = (x, z) => { const c = E('cam'), v = view(); return [v.x + (x - c.x) * c.s + v.w / 2, v.y + (z - c.z) * c.s + v.h / 2]; };
-  const toW = (cx, cy) => { const c = E('cam'), v = view(); return [c.x + (cx - v.x - v.w / 2) / c.s, c.z + (cy - v.y - v.h / 2) / c.s]; };
+  // caméra du jeu (objet gardé jusqu'au prochain chargement du cadre) et cadre de la vue (lu une fois par image : draw et pointerdown le remettent à zéro) : latence de la carte (propriétaire 11/12)
+  let camO = null, vue = null;
+  const camJ = () => camO || (camO = E('cam'));
+  const view = () => { if (vue) return vue; const r = E("$('view').getBoundingClientRect()"); return vue = { x: r.left, y: r.top, w: r.width, h: r.height }; };
+  const toScr = (x, z) => { const c = camJ(), v = view(); return [v.x + (x - c.x) * c.s + v.w / 2, v.y + (z - c.z) * c.s + v.h / 2]; };
+  const toW = (cx, cy) => { const c = camJ(), v = view(); return [c.x + (cx - v.x - v.w / 2) / c.s, c.z + (cy - v.y - v.h / 2) / c.s]; };
   const gates = () => E('gateList()'), rooms = () => E('ctlRooms()');
   const migrated = () => Array.isArray(GM().controlRooms);
   const roomPt = (r, l) => { const t = rad(r.angle); return [r.x + l[0] * Math.cos(t) - l[1] * Math.sin(t), r.z + l[0] * Math.sin(t) + l[1] * Math.cos(t)]; };
@@ -149,7 +152,7 @@
     const cv = E('cv');
     const pos = e => toW(e.clientX, e.clientY);
     W.addEventListener('pointerdown', e => {
-      if (e.target !== cv || e.button > 0) return; const p = pos(e);
+      if (e.target !== cv || e.button > 0) return; vue = null; const p = pos(e);
       if (picking) { e.stopImmediatePropagation(); e.preventDefault(); const cb = picking; picking = null; cv.style.cursor = ''; cb([R2(p[0]), R2(p[1])]); return; }
       if (adding) { e.stopImmediatePropagation(); e.preventDefault(); addGate(p); return; }
       lastEv = e; const h = hit(p); if (!h) return; // lastEv : touches Maj / Alt lues par les sections (X.ev, hauteurs : ajout à la sélection, rectangle)
@@ -204,6 +207,7 @@
   // ── dessin de la couche d'édition ──
   function draw() {
     requestAnimationFrame(draw);
+    vue = null;
     const r = ov.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     if (ov.width !== Math.round(r.width * dpr) || ov.height !== Math.round(r.height * dpr)) { ov.width = Math.round(r.width * dpr); ov.height = Math.round(r.height * dpr); }
     oc.setTransform(dpr, 0, 0, dpr, 0, 0); oc.clearRect(0, 0, r.width, r.height);
