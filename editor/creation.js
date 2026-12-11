@@ -74,9 +74,20 @@
     S.paths = [];
     const ip = t => { const i = tag(t); return i >= 0 ? [r1(C[i][0]), r1(C[i][2])] : [r1(mid[0]), r1(mid[2])]; }, cm = [r1(cx), r1(cz)];
     S.jobsites = { liftFix: ip('lift1'), chainRev: ip('lift1'), trackRev: [r1(C[C.length >> 1][0]), r1(C[C.length >> 1][2])], brakeFix: ip('brk'), brakeRev: ip('brk'), trainRev: cm, rearm: cm };
-    const xs = C.map(c => c[0]), zs = C.map(c => c[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-    S.view = { x: r1((x0 + x1) / 2), z: r1((z0 + z1) / 2), w: Math.ceil(x1 - x0 + 40), h: Math.ceil(z1 - z0 + 40), bounds: [Math.floor(x0 - 80), Math.ceil(x1 + 80), Math.floor(z0 - 80), Math.ceil(z1 + 80)] };
+    // limites et cadrage : emprise de l'attraction (circuit, bâtiment de la gare, file, sortie : lue dans OSM) ; marges de vueEmprise (engine/noyau/carte.js) : cadrage 20 m, limites 60 m (ESTIMÉ)
+    const pe = [].concat(C.map(c => [c[0], c[2]]), (sp && sp.length > 2) ? sp : [], ...(qk.map(k => P[k])), xk ? P[xk] : []).filter(q => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1]));
+    const xs = pe.map(c => c[0]), zs = pe.map(c => c[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    S.view = { x: r1((x0 + x1) / 2), z: r1((z0 + z1) / 2), w: r1(x1 - x0 + 40), h: r1(z1 - z0 + 40), bounds: [r1(x0 - 60), r1(x1 + 60), r1(z0 - 60), r1(z1 + 60)] };
+    // caméras par défaut sobres (ESTIMÉ : positions lues sur le circuit, cadrage estimé) : gare, file, lift, sommet, pied de la première descente ; à recadrer dans l'éditeur (Vue, limites et caméras)
+    est.push('limites de la carte, cadrage et caméras (gare, file, lift, sommet, pied de la première descente) : positions lues sur le circuit, marges et zooms ESTIMÉS (à régler dans l\'éditeur, Vue, limites et caméras)');
     S.cams = { gare: { label: 'Gare', x: r1(cx), z: r1(cz), s: 14 } };
+    { const f = Q ? Q[Math.floor(Q.length / 2)] : null; if (f) S.cams.file = { label: 'File', x: r1(f[0]), z: r1(f[1]), s: 12 };
+      const dp = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), il = tag('lift1') >= 0 ? tag('lift1') : tag('lift0');
+      if (il >= 0) { const m = Math.max(0, tag('lift0')), l = C[(m + il) >> 1]; S.cams.lift = { label: 'Lift', x: r1(l[0]), z: r1(l[2]), s: 8 };
+        let top = il; for (let i = il; i < C.length; i++) if (C[i][1] > C[top][1]) top = i; // sommet : point le plus haut après le lift
+        if (dp(C[top], C[il]) > 15) S.cams.sommet = { label: 'Sommet', x: r1(C[top][0]), z: r1(C[top][2]), s: 6 };
+        let low = top; for (let i = top + 1; i < C.length; i++) { if (C[i][1] < C[low][1]) low = i; else if (C[i][1] > C[low][1] + 3) break; } // pied de la première descente : premier creux
+        if (low > top && dp(C[low], C[top]) > 15) S.cams.descente = { label: 'Descente', x: r1(C[low][0]), z: r1(C[low][2]), s: 7 }; } }
     S.labels = X + '()=>[]';
     // garage exigé par le moteur (SITE.yard) : aiguillage sans voie, aucun train garé (ESTIMÉ) ; un garage lu dans OSM se règle ensuite à la main (docs/manoeuvres.md)
     // tronçon roller_coaster:track=moving du circuit (repères tr0 → tr1) : rail mobile du circuit sans garage (osmrides#74), l'appareil EST ce tronçon (a, b, slide inutiles) ;

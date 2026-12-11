@@ -12,11 +12,15 @@ document.addEventListener('webkitfullscreenchange',()=>{if(fsOn&&!document.webki
 if(window.ResizeObserver)new ResizeObserver(resize).observe(wrap);
 resize();
 // Emprise de l'attraction (voie, gare, file, sortie) : cadrage {x, z, w, h} et limites `bounds` [x0, x1, z0, z1] par défaut, marges ESTIMÉES (20 m de cadrage, 60 m de limites) ; sert aussi au bouton « Emprise de l'attraction » de l'éditeur
-function vueEmprise(){const A=v=>Array.isArray(v)?v:[],P=OSM.cps.map(p=>[p[0],p[2]]).concat(A(SITE.stationPoly),...A(SITE.queue&&SITE.queue.ways),A(SITE.exit&&SITE.exit.path));
-  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}
-  const r=v=>Math.round(v*10)/10,M=20,B=60;return {x:r((x0+x1)/2),z:r((z0+z1)/2),w:r(x1-x0+2*M),h:r(z1-z0+2*M),bounds:[r(x0-B),r(x1+B),r(z0-B),r(z1+B)]};}
-const VIEW=SITE.view||(SITE.view=vueEmprise()),fitS=()=>Math.min(VW/VIEW.w,VH/VIEW.h);
-const CAMS=Object.assign({vue:{label:'Vue d\'ensemble',x:VIEW.x,z:VIEW.z,s:0}},SITE.cams);
+function empriseBrute(){const A=v=>Array.isArray(v)?v:[],P=OSM.cps.map(p=>[p[0],p[2]]).concat(A(SITE.stationPoly),...A(SITE.queue&&SITE.queue.ways),A(SITE.exit&&SITE.exit.path)); // boîte du circuit, de la gare, de la file et de la sortie [x0, x1, z0, z1]
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}return [x0,x1,z0,z1];}
+function vueEmprise(){const [x0,x1,z0,z1]=empriseBrute(),r=v=>Math.round(v*10)/10,M=20,B=60;return {x:r((x0+x1)/2),z:r((z0+z1)/2),w:r(x1-x0+2*M),h:r(z1-z0+2*M),bounds:[r(x0-B),r(x1+B),r(z0-B),r(z1+B)]};}
+function vueCorrige(v){const e=empriseBrute(),B=v.bounds;if(!B||!isFinite(e[0]))return v; // une limite n'exclut jamais le circuit, la gare, la file ni la sortie (agrandie au besoin, centre du cadrage gardé dedans)
+  B[0]=Math.min(B[0],Math.floor(e[0]));B[1]=Math.max(B[1],Math.ceil(e[1]));B[2]=Math.min(B[2],Math.floor(e[2]));B[3]=Math.max(B[3],Math.ceil(e[3]));
+  v.x=Math.max(B[0],Math.min(B[1],v.x));v.z=Math.max(B[2],Math.min(B[3],v.z));return v;}
+const camsSite=()=>Object.fromEntries(Object.entries(SITE.cams||{}).filter(([k,c])=>c&&typeof c==='object')); // caméras de SITE ; null = caméra d'origine retirée dans l'éditeur (GAME.site.cams)
+const VIEW=vueCorrige(SITE.view||(SITE.view=vueEmprise())),fitS=()=>Math.min(VW/VIEW.w,VH/VIEW.h);
+const CAMS=Object.assign({vue:{label:'Vue d\'ensemble',x:VIEW.x,z:VIEW.z,s:0}},camsSite());
 const cam={key:'vue',x:VIEW.x,z:VIEW.z,s:fitS(),g:null,follow:-1};
 refit=()=>{if(cam.follow>=0)return;if(cam.key==='vue'&&!cam.g){cam.x=VIEW.x;cam.z=VIEW.z;cam.s=fitS();}else if(CAMS[cam.key]&&cam.g)setCam(cam.key);};
 const COARSE=matchMedia('(pointer:coarse)').matches,minS=()=>Math.min(1.6,fitS()*.85); // doigt : zones de toucher plus larges
