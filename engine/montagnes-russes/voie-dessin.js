@@ -171,14 +171,18 @@ const BZ=[],LCH=[]; // zones de freinage dessinées : {id, r0, r1, drive} ; LCH[
   BZ.push({id:'St',r0:S_ST-TLEN+.4,r1:S_ST-.2});BLK.forEach((b,i)=>BZ.push({id:'B'+(i+1),r0:BZ0[i],r1:b}));
   BZ.push({id:ZF,r0:S_BRK+3,r1:TRAV?S_PRE+.4:S_HOLD});if(TRAV)BZ.push({id:ZR,r0:R0+.3,r1:R1-.3});if(PSB)BZ.push({id:ZP,r0:PSB_A+1,r1:S_PSB});
   if(TRAV&&!SG)BZ.push({id:'RB',r0:0,r1:0,car:1});
-  for(const z of BZ)z.drive=!!zc(z.id).drive;
+  for(const z of BZ){z.drive=!!zc(z.id).drive;z.drv=zc(z.id).drv;}
   LANES.forEach((_,j)=>BZ.push({id:'L'+(j+1),lane:j,drive:true})); // voies de garage : freins et pneus (Dispatch) sur toute la voie, comme le circuit (issue #16 ; disposition ESTIMÉE)
   const onDev=s=>!TRAV&&s>SW_A-1&&s<SW_B+1; // rien sur l'aiguillage lui-même (tronçon mobile)
-  for(const z of BZ){let k=0;const add=(o,u)=>{u.id=z.id;u.k=k;u.ty=z.drive&&k%2===1;o.bu.push(u);(z.us||(z.us=[])).push(u);k++;}; // z.us : unités de la zone (moteurs changés à chaud : chaud.js)
+  // chaîne d'entraînement d'une zone (propriétaire 11/12, zones.js drvCfg) : axe de la voie de r0 à r1, un tracé par tronçon (o.zch : [{z, P}]), posé pour toute zone du circuit (l'entraînement se change à chaud)
+  const zChaine=z=>{let c=-1,P=null;for(let i=Math.round(z.r0/DS);i<=Math.round(z.r1/DS);i++){const ii=((i%N)+N)%N;if(onDev(ii*DS)){c=-1;continue;}const p=TR[ii].p;
+    if(cOf[ii]!==c){if(P)P.lineTo(p.x,p.z);c=cOf[ii];P=new Path2D;P.moveTo(p.x,p.z);const o=chunks[c];(o.zch||(o.zch=[])).push({z,P});}else P.lineTo(p.x,p.z);}};
+  for(const z of BZ){let k=0;const add=(o,u)=>{u.id=z.id;u.k=k;u.ty=z.drive&&!(z.drv&&z.drv.type==='chain')&&k%2===1;o.bu.push(u);(z.us||(z.us=[])).push(u);k++;}; // z.us : unités de la zone (moteurs changés à chaud : chaud.js)
     if(z.lane!=null){const ln=LANES[z.lane],P=ln.path,o=LCH[z.lane];if(!o)continue; // voie : de son entrée (TRAV : U_LANE ; aiguillage : après le tronçon mobile) au heurtoir
       for(let i=TRAV?0:o.nl+1;i<P.length-1;i+=3){const q=P[i];if(TRAV&&(q.d<U_LANE+.3||q.d>ln.end-.6))continue;const a=P[Math.max(0,i-1)],b=P[i+1],l=Math.hypot(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/l,tz=(b.z-a.z)/l;
         add(o,{x:q.x,z:q.z,nx:-tz,nz:tx,tx,tz});}continue;}
     if(z.car){const rb=chunks.find(o=>o.rb);for(let u=.6;u<R1-R0-.3;u+=1.5)add(rb,{x:SW0.x+SW0.tx*u,z:SW0.z+SW0.tz*u,nx:-SW0.tz,nz:SW0.tx,tx:SW0.tx,tz:SW0.tz});continue;} // rail du chariot (pont droit à deux rails)
+    zChaine(z); // chaîne d'entraînement possible de la zone (dessinée si son entraînement est une chaîne : dessin.js drawZChaines)
     for(let i=Math.round(z.r0/DS);i<Math.round(z.r1/DS);i+=3){const ii=((i%N)+N)%N;if(onDev(ii*DS))continue;const f=TR[ii],l=Math.hypot(f.R.x,f.R.z)||1,tl=Math.hypot(f.T.x,f.T.z)||1;
       add(chunks[cOf[ii]],{x:f.p.x,z:f.p.z,nx:f.R.x/l,nz:f.R.z/l,tx:f.T.x/tl,tz:f.T.z/tl});}}
 })();

@@ -9,12 +9,23 @@
    (drive:'fwd', propriétaire 2026-11-17 : roues de propulsion, marche avant seule ; disposition ESTIMÉE ; true et 'fwd' se commandent pareil depuis la fin de l'AR). */
 const Z_ANC=Object.fromEntries(Object.entries(Z_OLD).map(([a,b])=>[b,a])); // ZF → 'Fin', ZP → 'Pre' : seulement la signature des anciennes sauvegardes (plus lus dans SITE)
 const ZCFG=z=>Object.assign({brake:true,drive:BI(z)>=0?'fwd':true},SITE.zones&&SITE.zones[z.replace(/\d+$/,'')],SITE.zones&&SITE.zones[z]);
+/* Entraînement d'une zone (propriétaire 11/12 : « choisir roues ou lift sur les zones de frein et la station » ; docs/ref/editeur.md) : SITE.zones.<z>.drive (gare : SITE.station.drive,
+   prioritaire sur SITE.zones.St.drive) = false | 'none' (aucun : frein seul) | true | 'fwd' (roues, comportement d'avant : aucune vitesse d'entraînement) | 'tyre' | 'chain'
+   | {type:'none'|'tyre'|'chain', v, a}. Avec 'tyre' / 'chain' (ou l'objet), la zone entraîne le train à la vitesse v (m/s) avec l'accélération a (m/s²) en AUTO, puis le relâche
+   quand sa queue a quitté la zone : roues (pneus qui pincent le train) = vitesse ramenée vers v dans les deux sens ; chaîne (taquets) = le train n'est que tiré jusqu'à v
+   (un train plus rapide passe sur les taquets ; anti-recul : jamais de marche arrière). Défauts ESTIMÉS (DRV_DEF) ; bornes DRV_VL, DRV_AL (schema.js SL.drvV, SL.drvA).
+   drvCfg(d) → {type, v (0 = aucune vitesse d'entraînement : comportement d'avant), acc}. Z.drive reste vrai / faux (pupitre : bouton AVANCER) ; Z.drv = entraînement normalisé. */
+const DRV_DEF={tyre:{v:4,acc:2},chain:{v:3,acc:1}},DRV_VL=[1,12],DRV_AL=[.5,5]; // ESTIMÉS : roues 4 m/s et 2 m/s² (relance d'un frein), chaîne 3 m/s et 1 m/s² (chaîne de transfert)
+function drvCfg(d){const o=d&&typeof d==='object',ty=o?d.type:d,type=ty==='chain'?'chain':ty===false||ty==='none'||ty==null?'none':'tyre';
+  if(type==='none')return {type,v:0,acc:0};const D=DRV_DEF[type],neu=o||ty==='tyre'||ty==='chain';
+  return {type,v:neu?(+(o&&d.v)>0?clamp(+d.v,DRV_VL[0],DRV_VL[1]):D.v):0,acc:+(o&&d.a)>0?clamp(+d.a,DRV_AL[0],DRV_AL[1]):D.acc};}
+const zDrv=Z=>{if(Z.id==='St'&&SITE.station&&SITE.station.drive!==undefined)Z.drive=SITE.station.drive;Z.drv=drvCfg(Z.drive);Z.drive=Z.drv.type==='none'?false:Z.drive==='fwd'?'fwd':true;return Z;};
 const ZONES=[{id:'St',name:'Gare',sec:'st'},{id:'Lift',name:'Lift',sec:'lift'}]
   .concat(BLK.map((_,i)=>({id:'B'+(i+1),name:'Frein '+(i+1),sec:'brk',auto:true,bloc:true})),[{id:ZF,name:'Frein '+ZF.slice(1),sec:'brk',auto:true}],
     SG?[{id:'RB',name:YD.railName||'Rail du pont',sec:'brk',auto:true}]:TRAV?[{id:'RA',name:RA?RAS:'Rail du parcours',sec:'brk',auto:true},{id:'RB',name:'Rail du chariot',sec:'brk'}]:[],
     PSB?[{id:ZP,name:'Frein '+ZP.slice(1),sec:'brk',auto:true}]:[],
     LANES.map((l,j)=>({id:'L'+(j+1),name:LANES.length>1?'Voie '+(j+1):l.name,sec:'gar'})))
-  .map(Z=>Z.id==='Lift'?Z:Object.assign(Z,ZCFG(Z.id),Z.id==='St'?{brake:false}:{},Z.sec==='gar'?{brake:false,drive:false}:{})); // voies : bouton unique « Envoyer le train » #zL<k>_d (issues #11 et #61, laneDispatch dans engine/voies/garage.js), freins automatiques sans bouton
+  .map(Z=>Z.id==='Lift'?Z:zDrv(Object.assign(Z,ZCFG(Z.id),Z.id==='St'?{brake:false}:{},Z.sec==='gar'?{brake:false,drive:false}:{}))); // voies : bouton unique « Envoyer le train » #zL<k>_d (issues #11 et #61, laneDispatch dans engine/voies/garage.js), freins automatiques sans bouton
 /* Frein de ralentissement (SITE.zones.B1.trim:{v}) : en passage normal (zone en AUTO, canton suivant libre), le train y est ramené à la vitesse v (m/s) puis continue ; il s'arrête
    seulement si le canton suivant est occupé ou si les freins sont serrés au pupitre. Par zone de frein de bloc : BTRIM[i] (m/s, 0 = pas de ralentissement). */
 const BTRIM=BLK.map((_,i)=>{const Z=ZONES.find(o=>o.id==='B'+(i+1));return Z&&Z.trim&&Z.trim.v||0;});
@@ -32,9 +43,12 @@ if(LBK&&YZ!=='St'&&YD.a<TLEN+1)console.warn('SITE.yard.back : a = '+YD.a+' m, mo
    ZRG(z) : trim.v = vitesse limite à l'approche (défaut 6 m/s, ZP 4 m/s : vitesses d'avant) ; launch = vitesse de relance vers la section suivante (défaut 6 m/s vers la gare,
    4 m/s de ZF vers ZP, au plus trim.v) ; stop = arrêt obligatoire (défaut OUI : ces zones arrêtaient toujours le train ; NON : il continue sans s'arrêter si la section suivante
    est libre, comme une zone suivie d'un canton) ; hold = temps d'arrêt (s, au moins 1 s, défaut d'avant). Sans ces clés rien ne change. */
-const ZRG=z=>{const Z=ZONES.find(o=>o.id===z)||{},tr=Z.trim&&+Z.trim.v||0,la=+Z.launch||0,st=Z.stop!==false;return {tr,la:la&&tr?Math.min(la,tr):la,stop:st,hold:Math.max(1,st&&+Z.hold||0)};};
+// Entraînement réglé (Z.drv.v, plus haut) : sa vitesse remplace la vitesse de lancement, son accélération celle des pneus (2 m/s², valeur d'avant).
+const ZRG=z=>{const Z=ZONES.find(o=>o.id===z)||{},D=Z.drv||{},tr=Z.trim&&+Z.trim.v||0,la=D.v||+Z.launch||0,st=Z.stop!==false;return {tr,la:la&&tr?Math.min(la,tr):la,stop:st,hold:Math.max(1,st&&+Z.hold||0),acc:D.v?D.acc:2};};
 const ZFR=ZRG(ZF),ZPR=ZRG(ZP);
-const BDRV=BLK.map((_,i)=>!!(ZONES.find(o=>o.id==='B'+(i+1))||{}).drive);let VPROP=PH.vmin; // let : physique réglée à chaud (chaud.js)
+const BDRV=BLK.map((_,i)=>!!(ZONES.find(o=>o.id==='B'+(i+1))||{}).drive),BDV=BLK.map((_,i)=>BZONE(i).drv||drvCfg(false)); // BDV : entraînement de chaque frein de bloc (drvCfg)
+const STDRV=Object.assign({},(ZONES.find(o=>o.id==='St')||{}).drv||drvCfg(false)); // entraînement de la gare (SITE.station.drive) : départ du train, approche
+let VPROP=PH.vmin; // let : physique réglée à chaud (chaud.js)
 // S_PRE : arrêt avant le chariot du pont droit (aucun rail en ligne, ZF serrée, rail occupé) = fin de la zone ZF lue dans OSM (repère fin) si elle est avant le pont.
 const S_PRE=TAG.fin!=null&&TAG.fin<R0-.4&&TAG.fin>S_BRK?TAG.fin:R0-.4;
 const DEV_HOLD=HOLD_Z?BI(HOLD_Z):-1,devHoldAt=i=>devHoldIn('B'+(i+1)); // frein de bloc qui retient le train avant l'appareil (engine/voies/garage.js HOLD_Z)
@@ -57,7 +71,8 @@ function freinsEd(){const f=mkF(),pts=(a,b)=>{if(b<a)b+=L;const n=Math.max(2,Mat
   const Z=BLK.map((b,i)=>({id:'B'+(i+1),a:BZ0[i],b})).concat([{id:ZF,a:S_BRK!=null&&S_BRK<S_HOLD?S_BRK:S_HOLD-TLEN,b:TRAV?S_PRE:S_HOLD}],PSB?[{id:ZP,a:PSB_A,b:S_PSB}]:[]);
   return {zones:Z.map(o=>{const C=ZONES.find(q=>q.id===o.id)||{},i=BI(o.id),R=i<0?ZRG(o.id):null;
       return Object.assign(o,{name:C.name||o.id,pts:pts(o.a,o.b),raccord:o.id===YZ,
-        eff:i>=0?{trim:BTRIM[i],launch:BLAUNCH[i],stop:BSTOP[i],hold:BHOLD[i],drive:BDRV[i]}:{trim:R.tr,launch:R.la,stop:R.stop,hold:R.hold,drive:!!C.drive},
+        eff:i>=0?{trim:BTRIM[i],launch:BLAUNCH[i],stop:BSTOP[i],hold:BHOLD[i],drive:BDRV[i],drv:BDV[i]}:{trim:R.tr,launch:(l=>l&&R.tr?Math.min(l,R.tr):l)(+C.launch||0),stop:R.stop,hold:R.hold,drive:!!C.drive,drv:C.drv},
         def:i>=0?{trim:0,launch:0,stop:false,hold:0,drive:true}:{trim:o.id===ZP?4:6,launch:o.id===ZF&&PSB?4:6,stop:true,hold:1,drive:true}});}),
     lift:S_LIFT0!=null&&S_LIFT1>S_LIFT0?{id:'Lift',name:'Lift',a:S_LIFT0,b:S_LIFT1,pts:pts(S_LIFT0,S_LIFT1),v:LIFT_V,type:LIFT.type,def:LIFT_DEF,vl:LIFT_VL,avance:LIFT_AVANCE,apres:LIFT_APRES}:null, // lift (propriétaire 08/12 : cliquable) : tronçon lu dans OSM, chaîne (exploitation.js, non réglable)
-    gare:{id:'St',name:(ZONES.find(q=>q.id==='St')||{}).name||'Gare',pts:pts(S_ST-TLEN,S_ST),poly:QUAI_OSM||(SITE.stationPoly&&SITE.stationPoly.length>2?SITE.stationPoly:null),osm:!!QUAI_OSM}};}
+    drv:{def:DRV_DEF,vl:DRV_VL,al:DRV_AL}, // entraînement des zones et de la gare (drvCfg) : défauts et bornes
+    gare:{id:'St',name:(ZONES.find(q=>q.id==='St')||{}).name||'Gare',drv:STDRV,pts:pts(S_ST-TLEN,S_ST),poly:QUAI_OSM||(SITE.stationPoly&&SITE.stationPoly.length>2?SITE.stationPoly:null),osm:!!QUAI_OSM}};}
