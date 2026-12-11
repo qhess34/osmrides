@@ -1,5 +1,5 @@
 'use strict';
-/* Sections de l'éditeur communes à tous les types (docs/ARCHITECTURE.md D9, D14, osmrides#53) : « Exploitation » (GAME.site : objectif, postes de maintenance, caméras ; chaque
+/* Sections de l'éditeur communes à tous les types (docs/ARCHITECTURE.md D9, D14, osmrides#53) : « Exploitation » (GAME.site : objectif, postes de maintenance ; caméras : section « Vue, limites et caméras », editeur-vue.js ; chaque
    réglage garde la valeur de SITE tant qu'on n'y touche pas, bouton « Origine »), « Décors images ». Les horaires du lieu sont dans l'écran « Jeu » (editor/jeu.js).
    Chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
 (function () {
@@ -21,13 +21,7 @@
       h.push(fld(['jobsites', j], esc(lab), ['0', '1'].map(i => `<input data-arr="jobsites.${j}" data-i="${i}" type="number" step="0.5" value="${v ? v[i] : ''}" style="width:70px">`).join(' ') + ` <button data-pick="jobsites.${j}">Poser au clic</button>`, base(['jobsites', j]) ? base(['jobsites', j]).join(', ') : 'aucun'));
     }
     h.push('<p class="note">Position où les techniciens se tiennent pendant le travail (carte, m). « Poser au clic » : cliquer ensuite sur la carte.</p>');
-    h.push('<h3>Caméras</h3>');
-    const C = E('Object.entries(CAMS).filter(([k])=>k!=="vue")'), c0 = base(['cams']) || {};
-    for (const [k, c] of C) {
-      const mod = cur(['cams', k]) !== undefined, o = c0[k], mk = (f, st) => `<input data-cam="${k}.${f}" type="number" step="${st}" value="${Math.round(c[f] * 100) / 100}" style="width:62px">`;
-      h.push(`<div class="fld${mod ? ' mod' : ''}"><span>${esc(k)}</span><input data-cam="${k}.label" type="text" maxlength="${NL().label}" value="${esc(c.label || '')}" style="width:100%"><span>x ${mk('x', 1)} z ${mk('z', 1)} échelle ${mk('s', .5)}</span><span class="orig">origine : ${o ? esc(o.label) + ' (' + o.x + ', ' + o.z + ', ' + o.s + ')' : 'ajoutée dans l\'éditeur'}</span><button data-camtake="${k}" title="Prend la position et le zoom actuels de la carte">Cadrage courant</button><button data-camrev="${k}" ${mod ? '' : 'disabled'}>${o ? 'Origine' : 'Supprimer'}</button></div>`);
-    }
-    h.push(`<div class="row"><button id="bCamAdd" ${C.length >= NL().cams ? 'disabled' : ''}>Ajouter une caméra (cadrage courant)</button></div><p class="note">« Cadrage courant » : prend la position et le zoom actuels de la carte (déplacer et zoomer la carte d'abord). Une caméra venant de SITE ne se supprime pas : seul son cadrage revient à l'origine.</p>`);
+    h.push('<p class="note">Caméras, cadrage et limites de la carte : section « Vue, limites et caméras ».</p>');
     return h.join('');
   }
   function bindExploitation() {
@@ -38,12 +32,6 @@
       if (v.some(x => !isFinite(x))) return; X.setSite(p, v.map(X.R2)); });
     for (const el of B.querySelectorAll('[data-pick]')) el.onclick = () => { el.textContent = 'Cliquer la carte…'; X.pick(q => X.setSite(el.dataset.pick.split('.'), q)); };
     for (const el of B.querySelectorAll('[data-rev]')) el.onclick = () => X.siteChange(s => X.delSite(s, el.dataset.rev.split('.')));
-    const camSet = (k, patch) => X.siteChange(s => { if (!s.cams) s.cams = {}; const c = Object.assign({}, E('CAMS.' + k), s.cams[k], patch); s.cams[k] = { label: c.label || k, x: X.R2(c.x), z: X.R2(c.z), s: X.R2(c.s) }; const o = (base(['cams']) || {})[k]; if (o && X.same(o, s.cams[k])) delete s.cams[k]; });
-    for (const el of B.querySelectorAll('[data-cam]')) el.addEventListener('change', () => { const [k, f] = el.dataset.cam.split('.'); if (f === 'label') { const v = el.value.trim(); if (v) camSet(k, { label: v }); return; } const v = +el.value; if (!isFinite(v)) return; camSet(k, { [f]: f === 's' ? Math.max(NL().camS[0], Math.min(NL().camS[1], v)) : v }); });
-    const take = () => { const c = E('cam'); return { x: c.x, z: c.z, s: c.s }; };
-    for (const el of B.querySelectorAll('[data-camtake]')) el.onclick = () => camSet(el.dataset.camtake, take());
-    for (const el of B.querySelectorAll('[data-camrev]')) el.onclick = () => X.siteChange(s => { if (s.cams) delete s.cams[el.dataset.camrev]; });
-    const ba = $('bCamAdd'); if (ba) ba.onclick = () => { const t = take(); let i = 1; const ex = E('Object.keys(CAMS)'); while (ex.includes('cam' + i)) i++; const k = 'cam' + i; X.siteChange(s => { if (!s.cams) s.cams = {}; s.cams[k] = { label: 'Caméra ' + i, x: X.R2(t.x), z: X.R2(t.z), s: X.R2(Math.max(NL().camS[0], Math.min(NL().camS[1], t.s))) }; }); };
   }
   T2ZEditeur.section({ id: 'secExpl', titre: 'Exploitation', avant: 'secLook', box: 'explBox',
     panel(x) { X = x; try { $('explBox').innerHTML = exploitationHTML(); bindExploitation(); } catch (e) { $('explBox').innerHTML = '<p class="err">Section « Exploitation » illisible : ' + String(e.message).replace(/</g, '&lt;') + '</p>'; console.error(e); } },
