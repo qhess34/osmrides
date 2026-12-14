@@ -1,0 +1,161 @@
+# Le lieu complet : un parc ou un domaine entier dans une page (note de conception)
+
+Quand la lire : lot 4 de `docs/ROADMAP.md` (« Le lieu complet »), suivi osmrides#74, décisions de #56 (fermée). Note de conception du 14/12 : **aucun code moteur écrit**. Les chiffres marqués ESTIMÉ sont calculés d'après le code, pas mesurés.
+
+Décisions du propriétaire déjà prises (#56, 24/11 et 26/11) : le mode « un élément » reste ; les éléments non commandés restent dans l'état laissé par le joueur, qui peut les passer en automatique ; organisation en cinq points validée (état à plusieurs éléments, niveaux de détail, deux régimes de simulation, commande, chargement) ; **un rôle par lieu** (chef de parc, chef des pistes) avec des **types d'objectifs différents**.
+
+## 1. État actuel
+
+| Sujet | Aujourd'hui (0.20.1) |
+|---|---|
+| Page | `jeu.html?type=&lieu=&el=` (dépôt de jeu) charge `lieux/index.js`, `<el>.data.js` (`OSM`), `<el>.js` (`SITE`), `<el>.game.js` (`GAME`), puis `engine/moteur.js`, qui charge `lieu.js` (`LIEU` : horaires) puis le noyau et les couches de `SITE.extensions`. |
+| État `G` (`noyau/base.js`) | **global à la page** : heure (`time`, `played`), argent, satisfaction, météo (`wx`), affluence (`crowd`), entrée ouverte, file (`queue`), visiteurs (`walkers`), travail en cours (`job`), bilan (`stats`) ; chaque couche y ajoute le sien (usures `wear`, pannes, zones). |
+| Propre à l'élément | trains (`trains[]` = `VEHICULES`), voie, garage, zones et commandes, quai et portillons, file et barrières, zone d'attente, caméra, décor. |
+| Boucle | `frame()` (`noyau/demarrage.js`) : `step(dt)` × vitesse puis `render(dt)` à chaque `requestAnimationFrame` ; 1 s réelle = 30 s de jeu (`partie.js`). |
+| Sauvegarde | une clé par élément et par mode : `t2z.save.<type>.<lieu>.<el>.<mode>`, état complet (visiteurs compris), toutes les 30 s et à la sortie. |
+| Carte du lieu | `plan.html` + `plan.data.js` (`PARK` : zones piétonnes, eau, bâtiments, chemins, 133 voies, 54 attractions ; 150 Ko), propres au dépôt des parcs, sans simulation. |
+
+Ce qui explose avec 40 éléments :
+
+| Coût | Par élément | × 40 |
+|---|---|---|
+| Noms globaux (`const`, `function`… : noyau 400, `voies/` 96, `montagnes-russes/` 228) | un seul élément par contexte JavaScript | impossible sans tout réécrire |
+| Canevas : image + 3 couches figées (sol, ombres des arbres, arbres ; vue + 15 % de marge de chaque côté) | ≈ 40 Mo sur téléphone 780 × 1688 px (ESTIMÉ : 11 Mo par couche) | ≈ 1,6 Go |
+| Tas JavaScript (mesure #56) | 9 à 13 Mo | ≈ 450 Mo |
+| Dessin (mesure #56, Chromium sans carte graphique) | 15 à 25 images/s : un élément remplit déjà le budget | — |
+| `step(dt)` : physique de chaque train, chaque visiteur de la file et des accès | ≈ 10 ms de script par seconde | ≈ 400 ms/s |
+| Données `*.data.js` | 40 à 100 Ko, chargées en série | ≈ 3,6 Mo |
+| Sauvegarde complète (visiteurs compris) | quelques dizaines de Ko (ESTIMÉ) | proche du quota de 5 Mo |
+| Son : un `AudioContext` par élément | 1 | Chrome en limite le nombre |
+
+## 2. Architecture proposée
+
+**Principe** : une **page du lieu**, légère, tient l'état commun `GL` et simule tous les éléments en régime agrégé ; l'élément qu'on regarde de près est **le moteur actuel, inchangé, dans un cadre** (`iframe`) de cette page. Le cadre donne gratuitement un contexte JavaScript séparé : `G`, `trains[]`, `SITE`, `OSM` restent globaux **à leur cadre**, aucun des 720 noms n'est à réécrire, et un élément d'un autre type (parcours aquatique, télésiège) s'ouvre de la même façon.
+
+| Partagé (`GL`, page du lieu) | Propre à chaque élément |
+|---|---|
+| horloge (`time`, `played`, vitesse), horaires (`LIEU.hours`) | trains, voie, garage, zones AUTO / MANU |
+| météo (`wx`) : un seul orage pour tout le lieu | file, barrières, quai, zone d'attente |
+| argent, salaires, satisfaction (`sat`), affluence (`crowd`) | usures, pannes, travaux en cours |
+| bilan du lieu, objectifs du rôle | résumé agrégé (ci-dessous), sauvegarde détaillée |
+
+```
+GL = {time, played, speed, money, sat, crowd, wx, stats, objectifs,
+      el: {<id>: {etat, auto, file, attente, usures, panne, fiche:{places, intervalle, tour, usureTour}, cumul:{passagers, abandons, incidents}}}}
+```
+
+- **Échanges cadre ↔ page** : par `postMessage` seulement (un cadre `file://` est d'une autre origine pour Chrome : pas d'accès direct à ses variables ; même code en `https://`). Page → cadre, 4 fois par seconde : heure, vitesse, météo, argent, affluence, satisfaction. Cadre → page, chaque seconde : résumé (même forme que `GL.el[id]`) et les écarts d'argent et de bilan depuis le dernier envoi.
+- **Côté moteur**, un seul ajout au noyau : un « mode hébergé » (`jeu.html?…&dans=lieu`) où l'horloge, la météo et l'argent viennent de la page (sa propre `updateWeather` ne tire plus rien), où un résumé part chaque seconde (`fournit('resume')` : chaque type dit ce qu'il sait : places, intervalle mesuré, tour mesuré `lapDur()`, usures), et où la clé de sauvegarde change (§5). Sans `dans=lieu`, rien ne change.
+- **Chargement** : la page du lieu lit `lieux/index.js` (`LIEUX[].elements`), `lieu.js` (horaires, objectifs, postes, `origines` de chaque élément : branche `page-du-lieu`) et la carte du lieu (`plan.data.js` aujourd'hui). Les `<el>.data.js` ne sont chargés **que dans le cadre**, à l'ouverture : la page du lieu n'a besoin, pour chaque élément, que de son tracé simplifié (pris dans la carte du lieu, relié par la relation OSM `rel` du catalogue) et de sa fiche agrégée.
+- **Combien de cadres** : un seul à la fois (téléphone et ordinateur) ; le cadre fermé est **détruit** (mémoire rendue). Un cadre caché ne tourne pas (navigateur : `requestAnimationFrame` suspendu) : « plein détail » veut donc dire « à l'écran ».
+
+Écartée pour l'instant : un état par élément dans un même contexte (`G` passé en paramètre partout). Réécriture de tout le moteur et de toutes les couches, gros risque de régression, pour un gain nul tant qu'un seul élément peut être dessiné en détail (budget, §4).
+
+## 3. Deux régimes de simulation
+
+| | Plein détail (élément ouvert) | Agrégé (tous les autres) |
+|---|---|---|
+| Où | cadre, moteur actuel | page du lieu, quelques lignes de calcul par élément |
+| Trains | physique, cantonnement, pupitre | aucun ; un débit |
+| Visiteurs | individuels (file, accès, quai) | un nombre dans la file |
+| Coût | ≈ 10 ms/s, ≈ 50 Mo | < 0,1 ms/s pour 40 éléments (ESTIMÉ) |
+
+**État d'un élément agrégé** (décision du 24/11) : il garde l'état laissé par le joueur. « En marche » si l'entrée est ouverte, toutes ses zones en AUTO et aucune panne bloquante ; sinon « à l'arrêt » (débit nul, la file se vide par abandons). Le joueur peut le passer **en automatique** depuis la carte du lieu (un automate met les zones en AUTO, ouvre l'entrée, suspend les départs pendant l'orage).
+
+**Formules** (pas de temps `dt` de la page, en secondes réelles comme le moteur) :
+
+| Grandeur | Formule | Source |
+|---|---|---|
+| arrivées λ | `0,42 × crowd × heure × météo × (0,5 + sat/100) × max(0,1 ; 1 − N/Nmax)` | même formule que `updateVisitors` (`personnes.js`), `Nmax` = longueur de file / pas entre visiteurs |
+| capacité μ | `places d'un train / intervalle`, intervalle = **mesuré** en plein détail (moyenne des derniers départs), sinon `max(temps de quai, tour / trains en service)` | fiche agrégée envoyée par le cadre ; tour = `lapDur()` |
+| file N | `N += (λ − passagers − abandons)·dt`, passagers = `min(μ·dt, N)` si en marche | — |
+| abandons | `N·dt / patience`, patience = 320 s | milieu de `pat` (220 à 420 s) du moteur |
+| attente affichée | `N / μ` | comme le pupitre |
+| argent | `+ prix × passagers`, salaire par élément ouvert au public | prix du type (5 €), salaire `WAGE` du noyau |
+| usures | `+ usure par tour × tours`, tours = passagers / places | fiche agrégée (mesurée en détail, sinon valeurs du type) |
+| pannes | tirage par tour avec la probabilité du type ; panne = « à l'arrêt » + alerte sur la carte | `fournit('risque')` du type |
+
+**Précision visée** (critère de l'étape 3) : écart de passagers par plage d'ouverture ≤ 10 % et de file moyenne ≤ 20 % entre les deux régimes, en AUTO stable, sur les quatre attractions du parc. Les transitoires (pannes, manœuvres) ne sont pas reproduits : c'est voulu.
+
+**Réconciliation** (aucun passager créé ni perdu : `arrivés = passagers + abandons + file` à chaque passage) :
+
+| Passage | Ce qui se fait |
+|---|---|
+| Fermer (détail → agrégé) | le cadre envoie son résumé final (file, état des zones, entrée, usures, pannes, intervalle et tour mesurés), enregistre son état détaillé, puis il est détruit ; `GL.el[id]` reprend. |
+| Ouvrir (agrégé → détail) | le cadre relit son état détaillé (ou l'état de départ s'il n'a jamais été ouvert), puis la page lui impose : heure, météo, argent ; usures et pannes de `GL.el[id]` ; **file** : visiteurs ajoutés en fin de file ou retirés du bout pour atteindre `N` ; **trains** : si l'élément était à l'arrêt, ils restent où le joueur les a laissés ; s'il était en marche, ils sont remis aux points d'attente (gare, freins de bloc, garage : `VOIES.attentes`), le premier à quai. Fondu d'une demi-seconde : aucun train ne « saute » à l'écran. |
+
+## 4. Niveaux de détail du dessin
+
+| Zoom | Ce qui est dessiné | Source |
+|---|---|---|
+| Lieu (tout le parc, tout le domaine) | sol, eau, bâtiments simplifiés, chemins, routes, une couche figée unique ; chaque élément = son tracé en trait épais, couleur selon l'état (en marche, file longue, à l'arrêt, en panne : teintes sourdes, aucun pictogramme), nom et attente en étiquette ; file en densité (trait plus ou moins plein le long de la file) | carte du lieu (`plan.data.js`), `GL` |
+| Quartier (zoom intermédiaire) | idem plus trains symboliques (rectangle avançant au débit agrégé, à titre d'illustration) et foule en densité sur les chemins | idem |
+| Élément | moteur actuel dans le cadre, plein écran de la carte | `<el>.data.js`, `SITE`, `GAME` |
+
+- On ouvre un élément d'un **clic** sur son tracé (puis « Retour au lieu ») ; le zoom continu qui ouvre tout seul est une étape possible plus tard (§7).
+- Couches figées : la page du lieu reprend le principe de `figee()` (`noyau/decor.js`) : fond dessiné une fois dans un canevas hors écran, recopié pendant les glissements ; on ne dessine que ce qui est à l'écran.
+- Budget visé : **≥ 30 images/s au zoom du lieu** sur téléphone moyen (essai : Chromium, émulation téléphone, processeur ralenti × 4), avec 40 éléments ; plein détail : la cadence actuelle de l'élément. Mémoire : page du lieu ≤ 40 Mo (carte, une couche figée ≈ 11 Mo, `GL`), + ≈ 50 Mo pour l'élément ouvert ; **≤ 100 Mo** au total sur téléphone.
+
+## 5. Sauvegarde, éditeur, rôle par lieu
+
+**Sauvegarde**
+
+| Clé | Contenu | Taille |
+|---|---|---|
+| `t2z.lieu.<type>.<lieu>.<mode>` (nouvelle) | `GL` complet, dont les résumés de tous les éléments | ≈ 200 o par élément, ≤ 10 Ko pour 40 (ESTIMÉ) |
+| `t2z.save.<type>.<lieu>.<el>.lieu-<mode>` | état détaillé d'un élément **déjà ouvert** dans la partie du lieu, format actuel, sans les visiteurs (la file est refaite depuis `N`) | quelques Ko |
+| `t2z.save.<type>.<lieu>.<el>.<mode>` | partie « un élément », **inchangée** | — |
+
+La partie du lieu est donc **séparée** des parties par élément (heure et argent communs n'ont pas de sens avec une partie déjà commencée seule) : question 1.
+
+**Éditeur** : rien de nouveau pour un élément (il reste édité seul, WYSIWYG). La page du lieu de l'éditeur (écran « Jeu », branche `page-du-lieu` : horaires, postes de maintenance, objectif commun) gagne la carte du lieu en lecture seule et les objectifs du rôle. Ils s'écrivent dans `lieu.js`, comme aujourd'hui.
+
+**Rôle par lieu** : le format `lieu.js` `objectifs: [{pour, type, valeur}]` (branche `page-du-lieu`, `editor/schema.js` `LIEU_OBJ`, lu par `coucheLieu` de `noyau/base.js`) sert tel quel :
+
+- `pour: 'attraction'` : objectif de **chaque élément** (déjà lu : `type: 'passagers'` → `SITE.goal`) ;
+- `pour: 'lieu'` (nouveau) : objectif du **rôle**, lu par la page du lieu seulement.
+
+Le noyau du lieu ne connaît **aucun nom de rôle ni d'objectif** : il tient des compteurs génériques dans `GL.stats` (passagers, débit horaire, attente moyenne et maximale, abandons, incidents = arrêts d'urgence et pannes, départs pendant un orage, capacité offerte en places/h, temps d'arrêt). Le **type de lieu** déclare son rôle en **données**, dans le dépôt du jeu (`lieux/<type>/role.js`, règle #51) :
+
+```js
+const ROLE = { nom: "Chef de parc", objectifs: [
+  { type: "frequentation", libelle: "Passagers servis par jour", mesure: "passagers", sens: "min" },
+  { type: "debit", libelle: "Débit du parc (passagers/h)", mesure: "debit", sens: "min" },
+  { type: "attente", libelle: "Attente maximale (min)", mesure: "attenteMax", sens: "max" } ] };
+// domaine skiable : « Chef des pistes » ; securite (incidents, sens max, valeur 0 ; départs pendant le vent fort), capacite (places/h offertes), attente
+```
+
+L'éditeur propose les `type` du `ROLE` du lieu (choix, pas de saisie libre hors de la valeur) et refuse les autres, comme aujourd'hui.
+
+## 6. Plan en étapes
+
+| # | Livrable | Critère de sortie mesurable | Modèle |
+|---|---|---|---|
+| 1 | **Page du lieu en lecture seule** : carte du lieu, liste des éléments ; clic → l'élément s'ouvre dans un cadre (sa partie « un élément » actuelle), « Retour au lieu » le détruit | 4 attractions ouvertes et fermées 10 fois : tas de la page revenu à ± 5 Mo ; ≥ 30 images/s au zoom du lieu (essai téléphone) ; batterie et `check.js` inchangés | Sonnet |
+| 2 | **Hébergement** : `?dans=lieu`, horloge, météo, argent communs, résumé chaque seconde, clés de sauvegarde du lieu | micro-test du banc `lieu-hote` : deux éléments ouverts tour à tour partagent heure et argent (écart nul), un seul orage ; mode « un élément » : batterie PASS | Opus |
+| 3 | **Régime agrégé et réconciliation** : formules du §3, automate, fiche agrégée mesurée | écarts ≤ 10 % (passagers par plage) et ≤ 20 % (file) entre régimes sur les 4 attractions ; 20 ouvertures / fermetures : conservation des passagers exacte | Opus |
+| 4 | **Dessin par niveaux** : états colorés, attente, file en densité, couche figée unique, rien hors écran | 40 éléments fictifs (constructeur du banc) : ≥ 30 images/s, page ≤ 40 Mo | Sonnet |
+| 5 | **Sauvegarde et reprise du lieu** | rechargement : heure, argent et 40 résumés identiques ; clé du lieu ≤ 10 Ko ; micro-test | Sonnet |
+| 6 | **Rôle et objectifs** : `pour: 'lieu'`, `ROLE` du type, page du lieu de l'éditeur, bilan du lieu | objectifs du chef de parc affichés et évalués en jeu ; `editor-test` PASS (refus d'un type hors `ROLE`) | Sonnet |
+| 7 | **Essai complet** : Parc Astérix (4) + 40 fictifs, téléphone réel | cadence, mémoire ≤ 100 Mo, sauvegarde ; compte rendu | `testeur` Haiku |
+| 8 | **Domaine skiable** (lot 5) : rôle « Chef des pistes », remontées agrégées, flux de skieurs entre remontées par les pistes | Vars Les Claux jouable au zoom du domaine ; Escondus ouvrable en détail | Opus |
+
+## 7. Risques et points non décidés
+
+| Risque | Parade |
+|---|---|
+| Simulation suspendue dans un cadre caché ou un onglet en arrière-plan | « plein détail » = à l'écran ; tout le reste en agrégé ; la page du lieu rattrape le temps écoulé en agrégé (plafonné, comme aujourd'hui `dt` ≤ 0,05 s) |
+| Mémoire sur téléphone à l'ouverture / fermeture répétée | cadre détruit à la fermeture ; essai de l'étape 1 |
+| Écart visible entre agrégé et détail (file, trains) | réconciliation §3, fondu, précision mesurée à l'étape 3 |
+| Version du moteur différente entre page du lieu et cadre | même `MOTEUR` pour les deux (le cadre reçoit la version de la page) |
+| Carte du lieu propre aux parcs (`plan.data.js`, `make_park.py`) | étape 1 : lu tel quel ; ensuite import générique dans `tools/import-osm.js` (emprise `bbox` de `lieu.js`), nécessaire au ski |
+| Lisibilité de 40 étiquettes | étiquettes au zoom quartier seulement, au lieu : nom au survol ou au toucher |
+
+Non décidé : zoom continu qui ouvre l'élément ; deux éléments côte à côte sur ordinateur ; flux de visiteurs entre attractions d'un parc (v1 : arrivées indépendantes par élément) ; pannes en agrégé tirées ou désactivées en bac à sable (proposé : comme aujourd'hui, aucune) ; nom de la page du jeu (`lieu.html` nouvelle, ou `plan.html` qui évolue).
+
+## 8. Questions au propriétaire
+
+1. **La partie du lieu est-elle séparée des parties par attraction** (heure et argent propres ; une attraction déjà jouée seule repart de son état de départ dans le lieu) ? Recommandation : **oui**.
+2. **Une seule attraction en plein détail à la fois**, toutes les autres en estimé, téléphone et ordinateur ? Recommandation : **oui** (deux côte à côte sur ordinateur : plus tard si besoin).
+3. **En automatique, l'automate ne gère que l'exploitation** (départs, entrée, orage), pannes et révisions restant au joueur (alerte sur la carte) ? Recommandation : **oui**.
+4. **Types d'objectifs** : chef de parc = fréquentation, débit, attente maximale ; chef des pistes = sécurité (zéro incident), capacité, attente maximale ? Recommandation : **oui**, d'autres s'ajouteront dans `role.js` sans changer le moteur.

@@ -73,7 +73,7 @@ Règle de modèle (`docs/PILOTAGE.md`) : **Sonnet** par défaut ; **Opus** pour 
 
 | Sous-tâche | Issue | Modèle |
 |---|---|---|
-| Note de conception : état de jeu à plusieurs éléments, niveaux de détail, simulation à deux régimes, chargement | #56 | Opus |
+| Note de conception : état de jeu à plusieurs éléments, niveaux de détail, simulation à deux régimes, chargement (`docs/ref/lieu-complet.md`, 14/12) | #56 | Opus |
 | Noyau : plusieurs éléments dans un état de jeu, simulation agrégée | à créer (sous #56) | Opus |
 | Niveaux de détail du dessin (zoom du lieu, plein détail sur un élément) | à créer (sous #56) | Sonnet |
 | Page du lieu : horaires, postes de maintenance, objectifs communs | #57 (point 1) | Sonnet |
