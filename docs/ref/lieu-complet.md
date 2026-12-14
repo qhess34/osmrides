@@ -163,4 +163,6 @@ Non décidé : zoom continu qui ouvre l'élément ; deux éléments côte à cô
 ## Décisions du propriétaire (réponses aux questions de la note)
 - **Q1, partie du lieu séparée des parties par attraction : oui.**
 - **Q4, rôles et objectifs** (formulation du propriétaire) : **chef de parc** = gère les ouvertures, le débit, la maintenance, la sécurité ; **chef de station** (domaine skiable, remplace « chef des pistes ») = gère les ouvertures, les réglages (vitesses ?), la sécurité, le débit, la maintenance. Le point « réglages (vitesses ?) » du chef de station reste à préciser (vitesses des remontées ?). Conséquence : la maintenance est une responsabilité du joueur dans les deux rôles : l'automate du régime estimé ne la fait pas.
-- Q2 (une seule attraction en plein détail à la fois) et Q3 (périmètre de l'automate) : en attente d'explication au propriétaire.
+- **Q2, une seule attraction en plein détail à la fois : oui** (les autres tournent en régime estimé).
+- **Q3, l'automate ne gère que l'exploitation courante : oui, EN GARDANT LES ÉTATS** : ouvert / fermé, pannes, barrières, affluence, etc. d'une attraction en régime estimé sont conservés (rien n'est réinitialisé quand on l'ouvre ou la ferme) ; pannes et révisions restent au joueur.
+- **Q4 confirmée** ; « réglages (vitesses) » du chef de station = vitesses des remontées (confirmé par « oui »).
