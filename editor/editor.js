@@ -340,6 +340,7 @@
     h.push(`<div class="note"><b>Zone d'attente du quai</b> : ${areaEd() ? 'éditée, ' + GM().boardAreas[0].pts.length + ' sommets' : 'calculée (tirets jaunes)'}. Les visiteurs y attendent derrière les portillons ; elle se règle sur la carte (sommets à glisser).</div>`);
     h.push(`<div class="row"><button id="bQArea">Zone d'attente du quai</button><button id="bQDepth">Travées d'attente</button><button id="bQAreaAuto" ${areaEd() ? '' : 'disabled'}>Revenir au calcul auto</button>${secOf('freins') ? '<button id="bQGare">Gare (arrêt, profondeurs)</button>' : ''}</div>`);
     h.push('<p class="note">Appliqué tout de suite dans le jeu. Portillons de couleur réglée : leur état se lit à l\'angle du vantail et au voyant du poteau. Toit de la gare : lu dans OSM (<code>roof:colour</code>, <code>roof:material</code> du bâtiment), il se corrige dans OSM.</p>');
+    h.push(ongletHTML('quai')); // réglages du quai déclarés par les couches (côté du quai d'embarquement, déplacé du panneau le 14/12)
     return h.join('');
   }
   function bindLook(B) {
@@ -351,7 +352,7 @@
     for (const el of B.querySelectorAll('[data-lall]')) el.onclick = () => { if (s && s.t === 'file') { s.all = el.dataset.lall === '1'; panelLite(); } };
     const qa = $('bQArea'); if (qa) qa.onclick = () => { sel = { t: 'area' }; openSel(); };
     const qd = $('bQDepth'); if (qd) qd.onclick = () => { sel = { t: 'depth' }; openSel(); };
-    const qg = $('bQGare'); if (qg) qg.onclick = () => { sel = { t: 'freins', id: 'St' }; openSel(); };
+    const qg = $('bQGare'); if (qg) qg.onclick = () => attrOpen('gare');
     const qr = $('bQAreaAuto'); if (qr) qr.onclick = () => { delete GM().boardAreas; E('reBoard()'); panel(); };
   }
   // quais (sol du moteur : drawStationFloor) et quai lu dans OSM : polygones cliquables
@@ -374,6 +375,7 @@
     if (secOf(sel.t)) return secOf(sel.t).selHTML(X);
     if (sel.t === 'file') return fileHTML(sel);
     if (sel.t === 'quai') return quaiHTML();
+    if (sel.t === 'attr') return attrHTML();
     if (sel.t === 'qe') { const Q = qe(); return `<div><b>Entrée de la file</b> ${qeEd() ? '<span class="tag t-ovr">réglée</span>' : '<span class="tag t-est">calcul auto</span>'}</div><div class="note">${qeTxt(Q)} Glisser la poignée (rond bleu) sur la carte pour déplacer le point d'entrée.</div><div class="row"><button id="bQeAutoM" ${qeEd() ? '' : 'disabled'}>Revenir au calcul auto</button></div>`; }
     if (sel.t === 'area') {
       const Ps = areaPts(), v = sel.v != null && sel.v < Ps.length ? sel.v : null;
@@ -385,6 +387,19 @@
       <p class="note">Glisser la salle pour la déplacer, un coin pour la redimensionner, le rond pour la tourner (la vitre, côté du rond, est tournée vers la voie). Gyrophare (carré orange) et étiquette (croix) : glisser pour les déplacer ; le gyrophare reste au plus à 0,5 m de la salle (ESTIMÉ, limite du moteur).</p>
       <div class="row">${rp && (rp.game.beacon || rp.game.label) ? '<button id="bRoomPos">Origine (gyrophare et étiquette)</button>' : ''}<button id="bDelRoom2" class="bad">Supprimer la salle</button></div>`;
   }
+  /* Fenêtre « Attraction » à onglets (propriétaire 08/12 et 14/12 : « passer le max d'éléments du menu de droite en modales déclenchées au clic sur la carte ») : ouverte par le bouton
+     « Attraction » de l'en-tête (et du panneau) et par un clic sur la gare (onglet « Gare ») ; contenu = pièces déclarées par les sections des couches (onglets(X) → [{id, titre, ordre, si,
+     html(), bind(el), hors?}], même id = même onglet, rangées par ordre) ; « hors » : pièce qui n'est pas un onglet, reprise par une autre fenêtre (quai, rail mobile : ongletHTML / ongletBind).
+     Chaque pièce garde son stockage (GAME.site) et sa mise à jour (apercu : à chaud, sinon reconstruction discrète). */
+  let lastTab = 'gen';
+  function pieces(id) { const P = []; for (const d of SECS) if (d.onglets) { try { for (const o of d.onglets(X) || []) if (o && o.si !== false && (id ? o.id === id : !o.hors)) P.push(o); } catch (e) { console.error(e); } } return P.sort((a, b) => a.ordre - b.ordre); }
+  function onglets() { const T = []; for (const p of pieces()) { if (!T.some(t => t.id === p.id)) T.push({ id: p.id, titre: p.titre }); } return T; }
+  const ongletHTML = id => pieces(id).map((p, i) => `<div data-piece="${esc(id)}:${i}">${p.html()}</div>`).join('');
+  function ongletBind(id, B) { if (!B) return; pieces(id).forEach((p, i) => { const el = B.querySelector(`[data-piece="${id}:${i}"]`); if (el && p.bind) p.bind(el); }); }
+  function attrHTML() { const T = onglets(); if (!T.length) return '<div><b>Attraction</b></div><p class="note">Aucun réglage déclaré par ce type d\'attraction.</p>';
+    if (!T.some(t => t.id === sel.tab)) sel.tab = T[0].id;
+    return `<div><b>Attraction</b></div><div class="row onglets" role="tablist" aria-label="Onglets">${T.map(t => `<button role="tab" data-atab="${esc(t.id)}" aria-selected="${t.id === sel.tab}" aria-pressed="${t.id === sel.tab}">${esc(t.titre)}</button>`).join('')}</div><div id="siteBox" role="tabpanel">${ongletHTML(sel.tab)}</div>`; }
+  function attrOpen(tab) { if (!ready) return; sel = { t: 'attr', tab: tab || lastTab }; if (tab) lastTab = tab; panel(); openSel(); }
   function panelLite() { $('selBox').innerHTML = selHTML(); modalSync(); bindSel(); if (sel && secOf(sel.t) && secOf(sel.t).selBind) secOf(sel.t).selBind(X); for (const d of SECS) if (d.panelLite) d.panelLite(X); status(); }
   /* Fenêtre modale commune (osmrides#69) : tout clic sur un objet de la carte (barrière, salle de contrôle, zone d'attente, rails mobiles, sections des couches) ouvre
      la même fenêtre centrée, qui ne contient que des actions (WYSIWYG : aucune valeur à saisir ; on règle en glissant sur la carte). Échap, « Fermer » ou un clic
@@ -425,6 +440,9 @@
     const ba = $('bAreaAuto'); if (ba) ba.onclick = revertArea;
     const bq = $('bQeAutoM'); if (bq) bq.onclick = revertQe;
     if (sel && (sel.t === 'file' || sel.t === 'quai')) bindLook($('selBox'));
+    if (sel && sel.t === 'quai') ongletBind('quai', $('selBox'));
+    if (sel && sel.t === 'attr') { for (const b of $('selBox').querySelectorAll('[data-atab]')) b.onclick = () => { sel.tab = lastTab = b.dataset.atab; panelLite(); const f = $('selBox').querySelector('[data-atab="' + sel.tab + '"]'); if (f) f.focus(); };
+      ongletBind(sel.tab, $('siteBox')); }
     const gOne = f => () => { const g = gates().find(x => x.key === sel.key); if (!g) return; const o = ovrOf(g.g); f(o, g.g); applied(); };
     const gp = $('gAlP'); if (gp) gp.onclick = gOne((o, G) => { const d = nearDir('path', [o.x, o.z]); if (d == null) return; o.ang = R1(nAng(closest(G.ang, [d + 90, d - 90]))); o.oa = R1(nAng(closest(gOpenAng(G), [d, d + 180]))); });
     const gv = $('gAlV'); if (gv) gv.onclick = gOne((o, G) => { const d = nearDir('track', [o.x, o.z]); if (d == null) return; o.ang = R1(nAng(closest(G.ang, [d, d + 180]))); delete o.oa; });
@@ -437,28 +455,18 @@
   function panel() {
     if (!ready) return;
     $('secMig').hidden = migrated() || !(E('!!B0') || E('!!defRoom()'));
-    { const n = qways().length, L = GM().look || {}; // file et quai : réglages dans leur fenêtre (clic sur la carte) ; ici, le rappel et un accès au clavier
-      $('lookBox').innerHTML = `<p class="note">Cliquer une allée de la file sur la carte : sol de la file, garde-corps et barrières de file. Cliquer le quai : sol des quais, portillons, zone d'attente et travées. Toit de la gare : lu dans OSM.</p><div class="row"><button id="bLookFile">File d'attente${n ? ' (' + n + ' chemins)' : ''}${L.queue || L.ways || L.rail ? ' *' : ''}</button><button id="bLookQuai">Quai${L.plat || L.gate || areaEd() ? ' *' : ''}</button></div>`;
+    { const n = qways().length, L = GM().look || {}, r0 = rooms()[0]; // accès rapide (propriétaire 14/12) : file, quai, salle ; puis les blocs des couches (vue, rails, freins, hauteurs)
+      $('lookBox').innerHTML = `<p class="note">Tout se règle en cliquant l'objet sur la carte ; ces boutons y mènent aussi.</p><div class="row"><button id="bLookFile">File d'attente${n ? ' (' + n + ' chemins)' : ''}${L.queue || L.ways || L.rail ? ' *' : ''}</button><button id="bLookQuai">Quai${L.plat || L.gate || areaEd() ? ' *' : ''}</button>${r0 ? '<button id="bSelRoom">Salle de contrôle</button>' : ''}</div>`;
       $('bLookFile').onclick = () => { const W = qways(), a = W[0]; sel = { t: 'file', w: a && a.id, all: true }; if (a) focus(a.p[Math.floor(a.p.length / 2)][0], a.p[Math.floor(a.p.length / 2)][1]); panel(); openSel(); };
-      $('bLookQuai').onclick = () => { sel = { t: 'quai' }; const Q = quaiPolys()[0]; if (Q) focus(Q.reduce((a, q) => a + q[0], 0) / Q.length, Q.reduce((a, q) => a + q[1], 0) / Q.length); panel(); openSel(); }; }
+      $('bLookQuai').onclick = () => { sel = { t: 'quai' }; const Q = quaiPolys()[0]; if (Q) focus(Q.reduce((a, q) => a + q[0], 0) / Q.length, Q.reduce((a, q) => a + q[1], 0) / Q.length); panel(); openSel(); };
+      if ($('bSelRoom')) $('bSelRoom').onclick = () => { sel = { t: 'room' }; const r = rooms()[0]; focus(r.x, r.z); panel(); openSel(); }; }
     panelLite();
-    const R = migrated() ? GM().controlRooms : null;
-    $('roomBox').innerHTML = !R ? (E('!!defRoom()') ? '<p class="note">Salle actuelle : OSM (<code>OSM.ctl</code>) ou <code>SITE.booth</code> (repli). La première modification la reprend dans <code>game.js</code>.</p><div class="row"><button id="bSelRoom">Sélectionner</button><button id="bDelRoom" class="bad">Supprimer</button></div>' : '<p class="note">Aucune salle.</p><div class="row"><button id="bNewRoom" class="go">Créer la salle de contrôle</button></div>')
-      : R.length ? `<p class="note">Salle « ${esc(R[0].id)} » : ${R[0].w} x ${R[0].d} m. Une seule salle par attraction (pupitre).</p><div class="row"><button id="bSelRoom">Sélectionner</button><button id="bDelRoom" class="bad">Supprimer</button></div>`
-        : '<p class="note">Aucune salle (ni pupitre dessiné, ni gyrophare).</p><div class="row"><button id="bNewRoom" class="go">Créer la salle de contrôle</button></div>';
+    // ajouter : barrière (bouton puis clic sur l'allée), salle de contrôle (s'il n'y en a pas), puis les blocs des couches (décors images, étiquettes, poste de maintenance)
+    $('roomBox').innerHTML = rooms()[0] ? '' : '<div class="row"><button id="bNewRoom" class="go">Créer la salle de contrôle</button></div>';
     if ($('bNewRoom')) $('bNewRoom').onclick = createRoom;
-    if ($('bDelRoom')) $('bDelRoom').onclick = deleteRoom;
-    for (const d of SECS) if (d.panel) d.panel(X); // sections des couches (Attraction, travées dans la zone d'attente…)
-    { $('qeBox').innerHTML = `<p class="note">Sur la carte seulement : glisser le rond bleu pour déplacer le point d'entrée (trait plein = réglé, tirets = calcul). Appliqué tout de suite dans le jeu ; les barrières posées à la main ne bougent pas.</p><div class="row"><button id="bSelQe">Sélectionner</button><button id="bQeAuto" ${qeEd() ? '' : 'disabled'}>Revenir au calcul auto</button></div>`;
-      $('bQeAuto').onclick = revertQe;
-      $('bSelQe').onclick = () => { sel = { t: 'qe' }; const Q2 = qe(); focus((Q2.o[0] + Q2.end[0]) / 2, (Q2.o[1] + Q2.end[1]) / 2); panel(); openSel(); }; }
-    if ($('bSelRoom')) $('bSelRoom').onclick = () => { sel = { t: 'room' }; const r = rooms()[0]; focus(r.x, r.z); panel(); };
-    const L = gates();
-    $('gList').innerHTML = L.length ? L.map(g => `<div class="it${sel && sel.t === 'gate' && sel.key === g.key ? ' sel' : ''}" data-key="${esc(g.key)}"><span class="tag ${g.g.open0 ? 't-entry">ouverte' : 't-fork">fermée'}</span><span class="k" title="${esc(g.from || g.key)}">Barrière ${esc(g.key)}</span>${g.from ? '<span class="tag t-est">reprise</span>' : ''}</div>`).join('') : '<p class="note">Aucune barrière.</p>';
-    for (const el of $('gList').querySelectorAll('.it')) el.onclick = () => { sel = { t: 'gate', key: el.dataset.key }; const g = gates().find(x => x.key === sel.key); focus(g.g.h[0], g.g.h[1]); panel(); openSel(); };
+    for (const d of SECS) if (d.panel) d.panel(X); // sections des couches (Attraction, accès rapide, ajouts…)
     $('bAddGate').textContent = adding ? 'Cliquer l\'allée sur la carte… (annuler)' : 'Ajouter une barrière';
     $('bAddGate').onclick = () => { adding = !adding; panel(); };
-    $('orph').innerHTML = '';
     status();
   }
   function focus(x, z) { E('cam.g=null;cam.follow=-1;cam.key="";0'); const c = E('cam'); c.x = x; c.z = z; if (c.s < 8) c.s = 12; }
@@ -574,6 +582,7 @@
   $('bDiff').onclick = showDiff; $('bSave').onclick = save; $('bCancel').onclick = () => $('modal').classList.remove('on');
   $('bReload').onclick = () => { if (!window.ED.dirty || confirm('Abandonner les modifications ?')) open(site); };
   $('bMig').onclick = () => { migrate(); sel = { t: 'room' }; panel(); };
+  $('bAttr').onclick = () => attrOpen();
   $('bJeu').onclick = () => { if (site && window.ED.dirty) { if (!confirm('Abandonner les modifications ?')) return; perime = true; } showJeu(); };
 
   // ── GAME.site (D9) : aides communes aux sections des couches (noyau, types). Valeur égale à celle de SITE_BASE (origine) : surcharge retirée ; objets vides retirés ; aperçu mis à jour (apercu) ──
@@ -584,9 +593,9 @@
   function setSite(p, v) { siteChange(s => { const base = pth(E('SITE_BASE'), p); if (v === '' || (base !== undefined && same(base, v))) return delSite(s, p); let o = s; for (const k of p.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; } o[p[p.length - 1]] = v; }); }
   let picking = null; // pose sur la carte : le prochain clic sur la carte appelle picking([x, z]) (postes de maintenance…)
   // Outils passés aux sections des couches : cadre du jeu, brouillon, panneau, rechargement, sélection
-  const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () => site, draft, panel, panelLite, reloadPreview, focus, pth, same, siteChange, setSite, delSite, prune: M => { if (M.site) { prune(M.site); if (!Object.keys(M.site).length) delete M.site; } }, pick: cb => { picking = cb; try { E('cv').style.cursor = 'crosshair'; } catch (e) { } }, getSel: () => sel, setSel: v => { sel = v; }, openSel: () => openSel(), closeSel: () => closeSel(), modalOn: () => mOpen, setUndo: v => { siteUndo = v; }, ev: () => lastEv };
+  const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () => site, draft, panel, panelLite, reloadPreview, focus, pth, same, siteChange, setSite, delSite, prune: M => { if (M.site) { prune(M.site); if (!Object.keys(M.site).length) delete M.site; } }, pick: cb => { picking = cb; try { E('cv').style.cursor = 'crosshair'; } catch (e) { } }, getSel: () => sel, setSel: v => { sel = v; }, openSel: () => openSel(), closeSel: () => closeSel(), modalOn: () => mOpen, attr: tab => attrOpen(tab), ongletHTML: id => ongletHTML(id), ongletBind: (id, B) => ongletBind(id, B), setUndo: v => { siteUndo = v; }, ev: () => lastEv };
   // Accès pour les tests (tools/editor-test.js) : rien de plus que ce que fait l'interface.
-  window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, hit: (x, z) => hit([x, z]), quais: () => quaiPolys(), openSel: () => openSel(), closeSel: () => closeSel() };
+  window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, hit: (x, z) => hit([x, z]), quais: () => quaiPolys(), openSel: () => openSel(), closeSel: () => closeSel(), attr: tab => attrOpen(tab), onglets: () => onglets().map(t => t.id) };
   window.T2ZEd = { open: id => open(id), showJeu, ask, api, esc, jeuUrl, modal: () => mOpen,
     // écran « Jeu » (editor/jeu.js) : horaires du lieu écrits (appliqués à chaud au jeu gardé du même lieu) ; fichiers d'une attraction réécrits (réimport : jeu gardé périmé)
     lieuChange: (lid, L) => { const id = site || garde; if (!id || id.split('/').slice(0, 2).join('/') !== lid) return; try { E('applyGame(GM,' + JSON.stringify({ lieu: L || {} }) + ')'); } catch (e) { } },
@@ -595,6 +604,7 @@
   (async () => { let C = []; try { C = await api('/api/couches'); } catch (e) { }
     for (const c of C) for (const f of c.fichiers) await new Promise(ok => { const sc = document.createElement('script'); sc.src = '/engine/' + c.nom + '/' + f; sc.onload = sc.onerror = ok; document.head.appendChild(sc); });
     for (const d of SECS) if (d.titre) { const el = document.createElement('section'); el.id = d.id; el.innerHTML = '<h2>' + d.titre + '</h2><div id="' + d.box + '"></div>'; $('side').insertBefore(el, $(d.avant) || null); }
+      else if (d.bloc && d.box) { const el = document.createElement('div'); el.id = d.id; el.innerHTML = (d.sous ? '<h3>' + d.sous + '</h3>' : '') + '<div id="' + d.box + '"></div>'; $(d.bloc === 'ajout' ? 'ajBox' : 'accBox').appendChild(el); } // bloc « Accès rapide » ou « Ajouter » (propriétaire 14/12)
     for (const d of SECS) if (d.ed) Object.assign(window.ED, d.ed(X));
     loadSites(); })();
 })();

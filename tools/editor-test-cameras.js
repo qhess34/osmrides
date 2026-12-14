@@ -28,7 +28,7 @@ module.exports = async function cameras(T) {
       await ouvrir(p, 'zeus'); await ed(p, `window.__vivant=1`); const n0 = await ed(p, 'ED.chargements()');
       const vivant = async () => (await ed(p, 'window.__vivant')) === 1;
       const base = await J(p, `ED.E('SITE_BASE.cams||{}')`), ids0 = Object.keys(base), G = () => J(p, `(ED.draft().site||{}).cams||null`), CA = () => J(p, `ED.E('Object.fromEntries(Object.entries(CAMS).filter(([k])=>k!=="vue"))')`);
-      ok(/Vue, limites et caméras/.test(await p.textContent('#secCadrage h2')) && ids0.length >= 3 && (await p.locator('#cadrageBox [data-cam]').count()) === ids0.length && (await G()) === null,
+      ok(/Vue, limites et caméras/.test(await p.textContent('#secCadrage h3')) && ids0.length >= 3 && (await p.locator('#cadrageBox [data-cam]').count()) === ids0.length && (await G()) === null,
         `zeus : section « Vue, limites et caméras », ${ids0.length} caméras de SITE.cams listées, rien d'écrit (GAME.site.cams absent)`);
       ok(!(await p.locator('#explBox [data-cam]').count()), 'zeus : plus de champs chiffrés de caméra dans « Exploitation »');
       // ajouter : on cadre la carte, puis on enregistre

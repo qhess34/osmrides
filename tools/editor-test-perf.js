@@ -23,6 +23,7 @@ module.exports = async function perf(T) {
       await p.keyboard.press('Escape'); await sleep(100);
     }
     const k0 = await ed(p, `ED.E('SITE.kind')`);
+    await p.keyboard.press('Escape'); await p.click('#bAttr'); await p.click('#mSel [data-atab="gen"]'); await sleep(150); // fenêtre « Attraction », onglet « Général » (14/12)
     await p.evaluate(v => { const el = document.querySelector('#siteBox [data-p="kind"]'); el.value = v; el.dispatchEvent(new Event('change')); }, k0 === 'steel' ? 'wood' : 'steel');
     await p.waitForFunction(n => window.ED.chargements() === n + 1 && window.ED.ready, n0, { timeout: 60000 }); await sleep(300);
     ok((await ed(p, `ED.E('TEX.__gen')`)) === 0, 'perf : reconstruction (sous-type) : textures reprises du cache de la page, aucune régénérée');

@@ -45,6 +45,11 @@ async function drag(page, from, to) {
   await page.mouse.up(); await sleep(60);
 }
 const ed = (page, s) => page.evaluate(s);
+// fenêtre d'une barrière : clic sur son vantail (60 % de la poignée A), carte centrée dessus (la liste des barrières du panneau a été retirée le 14/12)
+async function ouvreB(page, k) { await page.keyboard.press('Escape'); const g = await ed(page, `ED.gates().find(g=>g.key==='${k}').g`), q = [g.h[0] + (g.a[0] - g.h[0]) * .6, g.h[1] + (g.a[1] - g.h[1]) * .6];
+  await ed(page, `(()=>{ED.E('cam.g=null;cam.follow=-1;cam.key="";0');const c=ED.E('cam');c.x=${q[0]}+300/22;c.z=${q[1]};c.s=22;})()`); await sleep(120); const s = await ed(page, `ED.toScr(${q[0]},${q[1]})`); await page.mouse.click(s[0], s[1]); await sleep(150); }
+// fenêtre « Attraction » (propriétaire 14/12) ouverte sur un onglet : bouton de l'en-tête, puis l'onglet
+async function onglet(page, t) { await page.keyboard.press('Escape'); await page.click('#bAttr'); await page.click(`#mSel [data-atab="${t}"]`); await sleep(150); }
 // Rails mobiles sur la carte (osmrides#64, #69) : un seul mécanisme (groupes de rails verrouillés, positions communes) ; clic = fenêtre modale ; glisser aimanté ;
 // position ajoutée, cliquée sur la carte, renommée (nom proposé), redéplacée (glisser), supprimée ; deux rails choisis sur la carte puis verrouillés ; Origine
 async function RAILS_UI(id, pn, rdn, ok, R) {
@@ -153,14 +158,14 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       // migration proposée seulement si le jeu fournit une salle (OSM.ctl ou SITE.booth) : sinon rien à reprendre
       ok((await page.isVisible('#secMig')) === !!(await ed(page, `ED.E('!!B0||!!defRoom()')`)), 'migration proposée (si le jeu fournit une salle)');
       // ── barrières (issue #37) : posées à la main, indépendantes, GAME.barriers 'b<n>' = {x, z, ang, len, open?, sw?} ──
-      ok((await ed(page, `ED.gates().length`)) === 0 && /Aucune barrière/.test(await page.textContent('#gList')), 'sans game.js : aucune barrière (plus de calcul)');
+      ok((await ed(page, `ED.gates().length`)) === 0 && !(await page.$('#gList')), 'sans game.js : aucune barrière (plus de calcul)');
       // anciennes clés (surcharge, suppression, ajout) : converties par le moteur, réécrites au format b<n> à la première modification
       const lg = await ed(page, `(()=>{const S=ED.E('SEG_IN'),q=S.P[1],r=S.P[0];ED.E('GM').barriers={entry:{x:r[0],z:r[1],a:{ang:10,len:1.5},b:{ang:100,len:1.5}},'fork:x:fork0':{off:true},'add:x:1':{x:q[0],z:q[1],a:{ang:0,len:2},b:{ang:-90,len:2}}};ED.E('reGates()');
         ED.refresh();return ED.gates().map(g=>[g.key,g.from,g.open]);})()`);
       ok(JSON.stringify(lg) === JSON.stringify([['b1', 'add:x:1', false], ['b2', 'entry', true]]), 'anciennes clés converties en barrières indépendantes ' + JSON.stringify(lg));
-      await page.click('#gList .it[data-key="b2"]'); await sleep(120); await page.click('#bDelGate'); await sleep(100);
+      await ouvreB(page, 'b2'); await page.click('#bDelGate'); await sleep(100);
       ok(JSON.stringify(await ed(page, `Object.keys(ED.draft().barriers)`)) === '["b1"]', 'première modification : fichier réécrit au format b<n> (ancienne entrée supprimée)');
-      await page.click('#gList .it[data-key="b1"]'); await sleep(120); await page.click('#bDelGate'); await sleep(100);
+      await ouvreB(page, 'b1'); await page.click('#bDelGate'); await sleep(100);
       ok(!(await ed(page, `!!ED.draft().barriers`)) && (await ed(page, `ED.gates().length`)) === 0, 'barrière supprimée (clé retirée de GAME)');
       // ajouter : bouton puis clic sur l'allée (milieu du premier tronçon de la file)
       const addOn = async (P) => { await page.click('#bAddGate'); await sleep(60); await ed(page, `(()=>{ED.E('cam.g=null;cam.follow=-1;cam.key="";0');const c=ED.E('cam');c.x=${P[0]};c.z=${P[1]};c.s=18;})()`); await sleep(150);
@@ -184,7 +189,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       // remise en travers de l'allée (champs du panneau) : le test du jeu ci-dessous en dépend
       await ed(page, `(()=>{const s=ED.E('barPlace(${M1[0]},${M1[1]})'),o=ED.E('GM').barriers.b1;Object.assign(o,{x:s.x,z:s.z,ang:s.ang,len:s.len});ED.E('reGates()');})()`);
       // aimant des barrières (propriétaire, 20/11) : pivot écarté de 6 px du bord puis relâché → collé au bord ; bout du vantail amené à 6 px du bord opposé → collé en face
-      { await page.click('#gList .it[data-key="b1"]'); await sleep(120); ok(await ed(page, `ED.modal()`) && await page.isVisible('#mSel #bDelGate'), 'barrière choisie dans la liste : fenêtre modale ouverte (actions)'); await page.keyboard.press('Escape'); await sleep(60); await ed(page, `(()=>{const o=ED.E('GM').barriers.b1,c=ED.E('cam');c.x=o.x;c.z=o.z;c.s=22;})()`); await sleep(120);
+      { await ouvreB(page, 'b1'); ok(await ed(page, `ED.modal()`) && await page.isVisible('#mSel #bDelGate'), 'barrière cliquée sur la carte : fenêtre modale ouverte (actions)'); await page.keyboard.press('Escape'); await sleep(60); await ed(page, `(()=>{const o=ED.E('GM').barriers.b1,c=ED.E('cam');c.x=o.x;c.z=o.z;c.s=22;})()`); await sleep(120);
         const g0 = await ed(page, `ED.draft().barriers.b1`), n = [-Math.cos(g0.ang * Math.PI / 180), -Math.sin(g0.ang * Math.PI / 180)]; // vers l'extérieur de l'allée
         const ps = await ed(page, `ED.toScr(${g0.x},${g0.z})`); await drag(page, ps, [ps[0] + n[0] * 6, ps[1] + n[1] * 6]);
         const g1 = await ed(page, `ED.draft().barriers.b1`), e1 = await ed(page, `ED.E('edgeSnap(${g1.x},${g1.z},.02)')`);
@@ -203,7 +208,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const g3 = await ed(page, `ED.draft().barriers.b1`), e3 = await ed(page, `ED.E('edgeSnap(${g3.x},${g3.z},1)')`); ok(e3 && e3.d > .1, `Alt maintenue : pivot posé librement (${e3 && e3.d} m du bord)`); }
       await ed(page, `(()=>{const s=ED.E('barPlace(${M1[0]},${M1[1]})'),o=ED.E('GM').barriers.b1;Object.assign(o,{x:s.x,z:s.z,ang:s.ang,len:s.len});ED.E('reGates()');})()`);
       // état initial : ouverte au début de la partie (case du panneau)
-      await page.click('#gList .it[data-key="b1"]'); await sleep(120); await page.check('#gOpen'); await sleep(80); await page.keyboard.press('Escape'); await sleep(60);
+      await ouvreB(page, 'b1'); await page.check('#gOpen'); await sleep(80); await page.keyboard.press('Escape'); await sleep(60);
       ok((await ed(page, `ED.draft().barriers.b1.open`)) === true, 'b1 ouverte au début de la partie (open: true)');
       // deuxième barrière (raccourci de la première fourche, sinon fin de la file), puis supprimée et rajoutée
       const M2 = await ed(page, `(()=>{const L=ED.E('LOOPS'),S=L.length?L[0].short:ED.E('SEG_OUT'),P=S.P;return [(P[0][0]+P[1][0])/2,(P[0][1]+P[1][1])/2];})()`);
@@ -217,14 +222,14 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       // le jeu peut ne pas fournir de salle (SITE.booth retirée des parcs) : on la crée alors sur la carte, comme le fait le propriétaire
       const roomFromGame = !!(await page.$('#bSelRoom')) && !(await page.$('#bNewRoom'));
       if (!roomFromGame) { await ed(page, `ED.E('cam.x+=12;0')`); await page.click('#bNewRoom'); await sleep(100); await page.keyboard.press('Escape'); await sleep(80); } // créée à 12 m des barrières posées au centre de la carte (sinon le glisser saisit la barrière)
-      await page.click('#bSelRoom'); await sleep(150);
+      await page.click('#bSelRoom'); await sleep(150); await page.keyboard.press('Escape'); await sleep(60); // accès rapide : salle choisie, fenêtre ouverte (fermée pour glisser la salle au centre)
       const r0 = await ed(page, `ED.rooms()[0]`), s1 = await ed(page, `ED.E('cam.s')`);
       p = await ed(page, `ED.toScr(${r0.x},${r0.z})`);
       await drag(page, p, [p[0] - 25, p[1] + 20]);
       let d = await ed(page, `ED.draft()`);
       ok(Array.isArray(d.controlRooms) && d.controlRooms.length === 1 && Math.abs(d.controlRooms[0].x - r0.x + 25 / s1) < .15, `salle ${roomFromGame ? 'reprise d\'OSM ou de SITE.booth' : 'créée sur la carte'} et déplacée (${d.controlRooms && d.controlRooms[0].x}, ${d.controlRooms && d.controlRooms[0].z})`);
       ok(await page.isHidden('#secMig'), 'migration faite');
-      await page.click('#bDelRoom'); await sleep(80);
+      await page.click('#bSelRoom'); await sleep(150); await page.click('#mSel #bDelRoom2'); await sleep(80); await page.keyboard.press('Escape'); await sleep(60); // supprimer : fenêtre de la salle
       d = await ed(page, `ED.draft()`); ok(d.controlRooms.length === 0, 'salle supprimée');
       ok(await ed(page, `ED.E('beaconAt()===null&&boothLabelAt()===null')`), 'sans salle : ni gyrophare ni étiquette');
       await page.click('#bNewRoom'); await sleep(80);
@@ -232,7 +237,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       ok(r && r.w === 3.75, 'salle créée');
       p = await ed(page, `ED.toScr(${r.x},${r.z})`);
       const tgt = await ed(page, `ED.toScr(${r0.x + 1},${r0.z - .5})`);
-      await page.click('#bSelRoom'); await sleep(100); p = await ed(page, `ED.toScr(${r.x},${r.z})`); const tg2 = await ed(page, `ED.toScr(${r0.x + 1},${r0.z - .5})`); void tgt;
+      await page.click('#bSelRoom'); await sleep(100); await page.keyboard.press('Escape'); await sleep(60); p = await ed(page, `ED.toScr(${r.x},${r.z})`); const tg2 = await ed(page, `ED.toScr(${r0.x + 1},${r0.z - .5})`); void tgt;
       await drag(page, p, tg2);
       r = await ed(page, `ED.rooms()[0]`);
       const c = await ed(page, `(()=>{const r=ED.rooms()[0],t=r.angle*Math.PI/180,l=[r.w/2,r.d/2];return ED.toScr(r.x+l[0]*Math.cos(t)-l[1]*Math.sin(t),r.z+l[0]*Math.sin(t)+l[1]*Math.cos(t));})()`);
@@ -306,11 +311,11 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const eb = await ed(page, `ED.toScr(${eg[0]},${eg[1]})`); await drag(page, eb, [es2[0] + 2, es2[1] + 2]); }
       A3 = await ed(page, `ED.draft().boardAreas[0]`);
       ok(A3.pts[vi][0] === V.end[0] && A3.pts[vi][1] === V.end[1], 'polygone raccordé à la fin de file (écrit)');
-      if (SHOT) { await page.click(`#gList .it[data-key="b1"]`); await page.setViewportSize({ width: 800, height: 500 }); await sleep(600); await page.screenshot({ path: SHOT, type: 'jpeg', quality: 70 }); await page.setViewportSize({ width: 1200, height: 760 }); await sleep(300); await page.keyboard.press('Escape'); await sleep(60); }
+      if (SHOT) { await ouvreB(page, 'b1'); await page.setViewportSize({ width: 800, height: 500 }); await sleep(600); await page.screenshot({ path: SHOT, type: 'jpeg', quality: 70 }); await page.setViewportSize({ width: 1200, height: 760 }); await sleep(300); await page.keyboard.press('Escape'); await sleep(60); }
       // ── entrée de la file (GAME.queueEntry, issue #39) : calcul affiché, poignée glissée (rechargement du cadre), champs, bornes, retour au calcul, réglée de nouveau (écrite) ──
       { const rdy = async () => { await sleep(400); await page.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(300); };
         const Q0 = await ed(page, `ED.qe()`);
-        ok(!Q0.game && Q0.len === Q0.calc.len && await page.isDisabled('#bQeAuto') && !(await page.$('#qeLen, #qeAng')), `entrée : calcul, aucune valeur à saisir dans le panneau (propriétaire 08/12) (${Q0.calc.len} m à ${Q0.calc.ang}°)`);
+        ok(!Q0.game && Q0.len === Q0.calc.len && !(await page.$('#qeBox, #qeLen, #qeAng')), `entrée : calcul, aucune valeur à saisir dans le panneau (propriétaire 08/12) (${Q0.calc.len} m à ${Q0.calc.ang}°)`);
         await ed(page, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${Q0.end[0]};cam.z=${Q0.end[1]};cam.s=18;0')`); await sleep(100);
         const t = (Q0.calc.ang + 25) * Math.PI / 180, L = Math.max(1.5, Q0.calc.len * .8), tg = [Q0.o[0] + Math.cos(t) * L, Q0.o[1] + Math.sin(t) * L];
         await drag(page, await ed(page, `ED.toScr(${Q0.end.join(',')})`), await ed(page, `ED.toScr(${tg.join(',')})`)); await rdy();
@@ -323,7 +328,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await qTo(40, Q0.calc.ang);
         Q1 = await ed(page, `ED.qe()`); ok((await ed(page, `ED.draft().queueEntry.len`)) === 30 && Q1.len <= 30, `entrée : borne haute 30 m (retenu ${Q1.len} m${Q1.clamped ? ', ramené sur la surface praticable' : ''})`);
         ok(S.validate({ queueEntry: { len: 31, ang: 0 } }).errors.length === 1 && S.validate({ queueEntry: { len: 2, ang: 0, x: 1 } }).errors.length === 1 && !S.validate({ queueEntry: { len: 2, ang: -90 } }).errors.length, 'entrée : validation (bornes, clé inconnue)');
-        await page.click('#bQeAuto'); await rdy(); Q1 = await ed(page, `ED.qe()`);
+        await ed(page, `ED.openSel()`); await page.click('#mSel #bQeAutoM'); await rdy(); await page.keyboard.press('Escape'); Q1 = await ed(page, `ED.qe()`); // fenêtre de l'entrée (poignée choisie)
         ok(!(await ed(page, `'queueEntry' in ED.draft()`)) && !Q1.game && JSON.stringify(Q1.end) === JSON.stringify(Q0.end), 'entrée : retour au calcul auto (clé retirée de GAME)');
         const LS = Math.round((Q0.calc.len + 1) * 10) / 10, AS = Math.round(Q0.calc.ang + 10);
         await qTo(LS, AS);
@@ -426,12 +431,12 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await rdy();
         const base = await ed(ps, `JSON.parse(ED.E('JSON.stringify(SITE_BASE)'))`), n0 = base.trains.length;
         const prior = await ed(ps, `JSON.stringify(ED.draft())`), hadSite = 'site' in JSON.parse(prior);
-        ok(!hadSite && await ed(ps, `document.querySelectorAll('#siteBox .fld.mod').length`) === 0, 'attraction : formulaire sans surcharge au départ (valeurs de SITE)');
+        await onglet(ps, 'gen'); ok(!hadSite && await ed(ps, `document.querySelectorAll('#siteBox .fld.mod').length`) === 0, 'attraction : formulaire sans surcharge au départ (valeurs de SITE)');
         // brouillon non enregistré (profondeur des travées) : doit survivre au rechargement du cadre
         const dmax = await ed(ps, `ED.depth().max`), d0 = await ed(ps, `ED.depth().depth`), dnew = Math.round((d0 > 1 ? d0 - 0.2 : d0 + 0.2) * 100) / 100;
         await ed(ps, `ED.depthPose(${dnew})`); await sleep(100);
-        // couleur du premier train
-        await ps.selectOption('.trow[data-i="0"] [data-tf="col"]', '#5a3f6b'); await rdy();
+        // couleur du premier train (fenêtre « Attraction », onglet « Trains »)
+        await onglet(ps, 'trains'); await ps.selectOption('.trow[data-i="0"] [data-tf="col"]', '#5a3f6b'); await rdy();
         ok(await ed(ps, `ED.E('SITE.trains[0].col')`) === '#5a3f6b' && await ed(ps, `ED.E('trains[0].col')`) === '#5a3f6b', 'attraction : couleur du train 1 appliquée au jeu en cadre (SITE et train)');
         ok(await ed(ps, `ED.draft().site.trains.length`) === n0 && await ed(ps, `ED.draft().board.depth`) === dnew, 'attraction : brouillon (travées) conservé au rechargement du jeu');
         ok(await ed(ps, `document.querySelectorAll('#siteBox .fld.mod').length`) === 1, 'attraction : champ modifié mis en évidence (liste des trains)');
@@ -485,16 +490,16 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           await ps.click('#bProfRev'); await rdy();
           ok(!(await pj(`'profile' in ED.draft()`)) && !(await pj(`ED.E('PROF.on')`)) && Math.abs((await pj(`ED.E('L')`)) - L0) < 1e-6 && Math.abs((await pj(`ED.E('hAt(${stMid})')`)) - hSt0) < 1e-6, 'hauteurs : Origine retire GAME.profile, jeu d\'origine'); }
         // couleurs de la voie (GAME.site.track / trough) : champ, application au jeu, Origine
-        { const tk = await ed(ps, `ED.E('SITE.kind')`), key = tk === 'bob' ? 'trough.lo' : 'track.spine', has = await ps.$(`#siteBox input[data-p="${key}"]`);
+        { const tk = await ed(ps, `ED.E('SITE.kind')`), key = tk === 'bob' ? 'trough.lo' : 'track.spine'; if (tk !== 'wood') await onglet(ps, 'look'); const has = await ps.$(`#siteBox input[data-p="${key}"]`);
           if (has) { const v0 = await ed(ps, `ED.E('JSON.stringify(SITE.${key})')`); await ps.fill(`#siteBox input[data-p="${key}"]`, '#336699'); await ps.dispatchEvent(`#siteBox input[data-p="${key}"]`, 'change'); await rdy();
             ok(await ed(ps, `JSON.stringify(ED.E('SITE.${key}'))`) !== v0 && /336699|51,102,153/.test(await ed(ps, `JSON.stringify(ED.E('SITE.${key}'))`)) && !!(await ed(ps, `ED.draft().site.${key.split('.')[0]}`)), `voie : couleur ${key} réglée dans l'éditeur et appliquée au jeu`);
             await ps.click(`#siteBox [data-rev="${key}"]`); await rdy(); ok(await ed(ps, `JSON.stringify(ED.E('SITE.${key}'))`) === v0 && !(await ed(ps, `'track' in (ED.draft().site||{})||'trough' in (ED.draft().site||{})`)), 'voie : Origine rend la couleur d\'origine'); } }
         // sous-type
         const k1 = base.kind === 'steel' ? 'wood' : 'steel';
-        await ps.selectOption('#siteBox select[data-p="kind"]', k1); await rdy();
+        await onglet(ps, 'gen'); await ps.selectOption('#siteBox select[data-p="kind"]', k1); await rdy();
         ok(await ed(ps, `ED.E('SITE.kind')`) === k1 && await ed(ps, `ED.draft().site.kind`) === k1 && await ed(ps, `ED.E('BOB===(SITE.kind==="bob")&&STL===(SITE.kind==="steel")')`), `attraction : sous-type ${base.kind} -> ${k1} appliqué`);
-        // valeur hors bornes : signalée dans le formulaire, refusée par le serveur
-        await ps.fill('#siteBox input[data-p="phys.roll"]', '5'); await ps.dispatchEvent('#siteBox input[data-p="phys.roll"]', 'change'); await rdy();
+        // valeur hors bornes (curseur borné : impossible dans la fenêtre ; brouillon forcé) : signalée par la validation, refusée par le serveur
+        await onglet(ps, 'phys'); await ed(ps, `(()=>{const M=ED.E('GM');M.site=M.site||{};M.site.phys=Object.assign({},M.site.phys,{roll:5});ED.refresh();})()`); await sleep(200);
         ok(/phys\.roll/.test(await ed(ps, `document.getElementById('valBox').textContent`)), 'attraction : valeur hors bornes signalée (validation)');
         const bad = await ed(ps, `fetch('/api/game/parc/asterix/${id}',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:ED.draft()})}).then(r=>r.status)`);
         const bad2 = await ed(ps, `fetch('/api/diff/parc/asterix/${id}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:{site:{kind:'wood',segs:[1]}}})}).then(r=>r.json()).then(j=>j.ok===false&&/segs/.test(j.errors.join()))`);
@@ -503,8 +508,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await ps.click('#siteBox [data-rev="phys.roll"]'); await rdy();
         ok(await ed(ps, `'phys' in (ED.draft().site||{})`) === false && await ed(ps, `ED.E('PH.roll')`) === (base.phys.roll), 'attraction : Origine revient à la valeur d\'origine (surcharge retirée)');
         // valeur valable : traînée
-        const dr1 = Math.round(base.phys.drag * 1.5 * 1e5) / 1e5;
-        await ps.fill('#siteBox input[data-p="phys.drag"]', String(dr1)); await ps.dispatchEvent('#siteBox input[data-p="phys.drag"]', 'change'); await rdy();
+        const dr1 = Math.round(base.phys.drag * 1.5 * 1e4) / 1e4; // curseur au pas de 0,0001
+        await ps.evaluate(v => { const el = document.querySelector('#siteBox input[data-p="phys.drag"]'); el.value = v; el.dispatchEvent(new Event('change')); }, String(dr1)); await rdy();
         ok(await ed(ps, `ED.E('PH.drag')`) === dr1, `attraction : physique modifiée (traînée ${dr1})`);
         await ps.click('#bDiff'); await ps.waitForSelector('#diff .a', { timeout: 30000 }).catch(async e => { throw new Error(errors.join(' ; ') + out.slice(-1).join(' // ') + await ed(ps, `' ready='+ED.ready+document.getElementById('mMsg').textContent`)); });
         ok(/"site"/.test(await ed(ps, `document.getElementById('diff').textContent`)), 'attraction : diff lisible (clé site)');
@@ -515,7 +520,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const p3 = await browser.newPage({ viewport: { width: 1200, height: 760 } });
         p3.on('pageerror', e => errors.push('site: ' + String(e.message || e)));
         await p3.goto(BASE + '/editor/?site=' + id); await p3.waitForFunction(() => window.ED && window.ED.ready, null, { timeout: 40000 });
-        ok(JSON.stringify(S.normalize(await p3.evaluate(`ED.draft()`))) === JSON.stringify(S.normalize(expS)) && !(await p3.evaluate('ED.dirty')) && await p3.evaluate(`document.querySelectorAll('#siteBox .fld.mod').length`) >= 2, 'attraction : relecture identique après redémarrage, champs modifiés en évidence');
+        ok(JSON.stringify(S.normalize(await p3.evaluate(`ED.draft()`))) === JSON.stringify(S.normalize(expS)) && !(await p3.evaluate('ED.dirty')) && (await onglet(p3, 'gen'), await p3.evaluate(`document.querySelectorAll('#siteBox .fld.mod').length`)) >= 1 && (await onglet(p3, 'trains'), await p3.evaluate(`document.querySelectorAll('#siteBox .fld.mod').length`)) >= 1, 'attraction : relecture identique après redémarrage, champs modifiés en évidence');
         await p3.close(); await stopServer();
         // jeu.html (file://) : SITE fusionné
         const jq = await browser.newPage({ viewport: { width: 1100, height: 760 } });
@@ -537,7 +542,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await rdn();
         const nb = await ed(pn, `ED.E('BLK.length')`), ded = await ed(pn, `JSON.stringify(ED.E('DEDUIT'))`), ls0 = await ed(pn, `ED.E('LS')`);
         // objectif
-        const g1 = 777; await pn.fill('#explBox input[data-n="goal"]', String(g1)); await pn.dispatchEvent('#explBox input[data-n="goal"]', 'change'); await rdn();
+        const g1 = 780; await onglet(pn, 'gen'); await pn.evaluate(v => { const el = document.querySelector('#siteBox [data-n="goal"]'); el.value = v; el.dispatchEvent(new Event('change')); }, String(g1)); await rdn(); await pn.keyboard.press('Escape'); // fenêtre « Attraction », onglet « Général » (curseur au pas de 10)
         ok(await ed(pn, `ED.draft().site.goal`) === g1 && await ed(pn, `ED.E('SITE.goal')`) === g1, `lot 1 : objectif ${g1} écrit dans GAME.site et appliqué`);
         // caméra : ajout (carte cadrée puis « Enregistrer la caméra ici » ; bloc complet : tools/editor-test-cameras.js)
         const nc = await ed(pn, `ED.E('Object.keys(CAMS).length')`); await pn.click('#bVueSel'); await pn.click('#bCamAdd'); await pn.click('#bCamSave'); await rdn();
@@ -593,12 +598,12 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         }
         // valeurs déduites : affichées, corrigeables
         const dv = JSON.parse(ded); ok(dv.loadSide === 1 || dv.loadSide === -1 || dv.loadSide === null, `lot 1 : valeurs déduites exposées (${ded}, côté ${ls0})`);
-        await pn.selectOption('#siteBox select[data-p="loadSide"]', String(-ls0)); await rdn();
+        await pn.click('#bLookQuai'); await sleep(200); await pn.selectOption('#mSel select[data-p="loadSide"]', String(-ls0)); await rdn(); // fenêtre du quai (14/12)
         ok(await ed(pn, `ED.E('LS')`) === -ls0 && await ed(pn, `ED.draft().site.loadSide`) === -ls0, 'lot 1 : côté du quai corrigé (priorité GAME)');
-        await pn.click('#siteBox [data-rev="loadSide"]'); await rdn();
+        await pn.click('#mSel [data-rev="loadSide"]'); await rdn(); await pn.keyboard.press('Escape');
         ok(await ed(pn, `ED.E('LS')`) === ls0, 'lot 1 : côté du quai revenu à la valeur d\'origine');
         // gyrophare : poignée glissée sur la carte (plus de champ chiffré)
-        await pn.click('#bSelRoom').catch(() => { }); await sleep(200);
+        await pn.click('#bSelRoom').catch(() => { }); await sleep(200); await pn.keyboard.press('Escape'); await sleep(60); // salle choisie, fenêtre fermée (poignées sur la carte)
         { const rp = await ed(pn, `ED.E('roomPos()')`), r = await ed(pn, `ED.rooms()[0]`);
           if (rp && rp.beacon && r) { const t = r.angle * Math.PI / 180, wpt = l => [r.x + l[0] * Math.cos(t) - l[1] * Math.sin(t), r.z + l[0] * Math.sin(t) + l[1] * Math.cos(t)];
             await ed(pn, `(()=>{ED.E('cam.g=null;cam.follow=-1;cam.key="";0');const c=ED.E('cam');c.x=${r.x};c.z=${r.z};c.s=40;})()`); await sleep(150);
@@ -646,7 +651,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         // fenêtres « Allée de file » et « Quai » (propriétaire 08/12 : réglages en fenêtre, listes bornées) ; ouvertes par leurs boutons du panneau (comme un clic sur la carte)
         const openF = async pg => { await pg.keyboard.press('Escape'); await pg.click('#bLookFile'); await sleep(150); }, openQ = async pg => { await pg.keyboard.press('Escape'); await pg.click('#bLookQuai'); await sleep(150); };
         const nMod = async pg => { await openF(pg); const a = await ed(pg, `document.querySelectorAll('#mSel .fld.mod').length`); await openQ(pg); const b = await ed(pg, `document.querySelectorAll('#mSel .fld.mod').length`); await pg.keyboard.press('Escape'); return a + b; };
-        await openF(pl); const nf = await ed(pl, `document.querySelectorAll('#mSel .fld').length`); await openQ(pl); const nq = await ed(pl, `document.querySelectorAll('#mSel .fld').length`);
+        await openF(pl); const nf = await ed(pl, `document.querySelectorAll('#mSel .fld [data-l]').length`); await openQ(pl); const nq = await ed(pl, `document.querySelectorAll('#mSel .fld [data-l]').length`);
         ok(nf === 3 && nq === 3 && await nMod(pl) === 0 && await ed(pl, `ED.E('((OSML.queue&&OSML.queue.tex&&OSML.queue.tex!=="concrete")?LK.q!==TEX.stone:LK.q===TEX.stone)&&LK.pf===PLAT_COL&&LK.rail===RAILM[OSML.rail||"metal"]&&LK.gate===null')`), 'apparence : fenêtres de la file (3 réglages) et du quai (3), sans réglage, rendu d\'origine (ou valeurs OSM, issue #46)');
         await ed(pl, `ED.E('window.__mk=1')`);
         const chg = async (sel, v) => { await pl.selectOption(sel, v); await sleep(250); };
@@ -1185,9 +1190,9 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           await pn.click('#mSel #bFRev'); await rdn(); ok(!(await ed(pn, `!!ED.draft().site`)) && (await ed(pn, `ED.E('BDRV[0]')`)) === true, `freins ${id} : Origine de Frein 1 (moteurs revenus)`); await esc(); }
         // gare : clic sur son tronçon d'arrêt, arrêt avant la fin de la gare (curseur), Origine ; boutons vers la zone d'attente et les travées
         q = await at(F.gare.pts, .5); await pn.mouse.click(q[0], q[1]); await sleep(250);
-        ok((await ed(pn, `ED.sel()&&ED.sel().id`)) === 'St' && (await pn.textContent('#mSelT')) === 'Gare' && await pn.isVisible('#mSel [data-fr="stopBack"]') && !(await pn.$('#mSel input[type=number]')), `freins ${id} : clic sur la gare = fenêtre « Gare » (${F.gare.osm ? 'quai lu dans OSM' : 'profondeurs du quai par curseurs'})`);
+        ok((await ed(pn, `ED.sel()&&ED.sel().t+':'+ED.sel().tab`)) === 'attr:gare' && (await pn.textContent('#mSelT')) === 'Attraction' && await pn.isVisible('#mSel [data-fr="stopBack"]') && !(await pn.$('#mSel input[type=number]')), `freins ${id} : clic sur la gare = fenêtre « Attraction », onglet « Gare » (${F.gare.osm ? 'quai lu dans OSM' : 'profondeurs du quai par curseurs'})`);
         await setR('stopBack', 1.5);
-        ok((await ed(pn, `ED.draft().site.stopBack`)) === 1.5 && (await ed(pn, `ED.E('SITE.stopBack')`)) === 1.5 && (await pn.textContent('#mSelT')) === 'Gare', `freins ${id} : gare : arrêt 1,5 m avant la fin (stopBack) écrit et appliqué`);
+        ok((await ed(pn, `ED.draft().site.stopBack`)) === 1.5 && (await ed(pn, `ED.E('SITE.stopBack')`)) === 1.5 && (await pn.textContent('#mSelT')) === 'Attraction', `freins ${id} : gare : arrêt 1,5 m avant la fin (stopBack) écrit et appliqué`);
         await pn.click('#mSel #bFRev'); await rdn(); ok(!(await ed(pn, `!!ED.draft().site`)), `freins ${id} : Origine de la gare`);
         await pn.click('#mSel #bFArea'); await sleep(150); ok((await ed(pn, `ED.sel().t`)) === 'area' && await ed(pn, `ED.modal()`), `freins ${id} : gare → zone d'attente du quai`); await esc();
         { const q0 = await at(F.zones[0].pts, .5), c0 = await ed(pn, `[ED.E('cam').x,ED.E('cam').z]`); await drag(pn, q0, [q0[0] + 50, q0[1]]); await sleep(100); // glisser sur une zone : la carte se déplace
@@ -1199,6 +1204,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     }
     // ── éditeur sans rechargement (propriétaire 07/12) : --seulement=rechargement ; bloc dans tools/editor-test-rechargement.js
     if (!ONLY || ONLY === 'rechargement') fail += await require('./editor-test-rechargement.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep });
+    // ── fenêtre « Attraction » à onglets et panneau allégé (propriétaire 14/12) : --seulement=attraction ; bloc dans tools/editor-test-attraction.js
+    if (!ONLY || ONLY === 'attraction') fail += await require('./editor-test-attraction.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep });
     // ── fenêtres modales (propriétaire 08/12 : lift, rail mobile, angle des barrières, file et quai en fenêtres) : --seulement=modales ; bloc dans tools/editor-test-modales.js
     if (!ONLY || ONLY === 'modales') fail += await require('./editor-test-modales.js')({ browser, ROOT, BASE, LIB, lancer, ed, drag, sleep });
     // ── rail mobile du circuit sans garage (osmrides#74, propriétaire 08/12) : --seulement=rail-mobile ; bloc dans tools/editor-test-rail-mobile.js
