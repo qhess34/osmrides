@@ -4,20 +4,18 @@
 const MSG_DEF={storm:()=>'Orage sur '+SITE.title+' ! Aucun train ne doit partir.',stormEnd:()=>'Orage terminé sur '+SITE.title+', l\'exploitation peut reprendre.',great:()=>'Excellente exploitation de '+SITE.title+' !'};
 const msgSite=k=>(SITE.text&&SITE.text[k])||MSG_DEF[k]();
 /* ══════════ MÉTÉO ET JOURNÉE ══════════ */
+/* Dans le lieu (HOTE : ?dans=lieu dans un cadre de la page du lieu, docs/ref/lieu-complet.md étape 2) : la page est maîtresse de l'heure et de la météo ; le moteur ne tire plus de météo
+   et n'avance plus G.time (adopteLieu, noyau/demarrage.js) ; G.played (temps d'exploitation propre à l'attraction) avance toujours. Sans ?dans=lieu : rien ne change. */
+const HOTE=/[?&]dans=lieu(&|$)/.test(location.search)&&window.parent!==window;
+function meteoDit(ev){ // journal d'un changement de météo (METEO.pas, noyau/meteo.js, ou météo reçue de la page du lieu)
+  if(ev==='warn')log('🌩️ Orage en approche ! Suspendez les départs avant qu\'il n\'éclate.','warn');
+  else if(ev==='rain')log('🌧️ Averse : moins de visiteurs, file moins patiente.');
+  else if(ev==='storm')log(msgSite('storm'),'bad');
+  else if(ev==='stormEnd')log('☀️ '+msgSite('stormEnd')+(G.estop?' L\'arrêt d\'urgence reste enclenché : désenclenchez-le pour redémarrer.':''),'good');
+}
 function updateWeather(dt){
   const w=G.wx;if(G.sandbox){w.type='clear';w.next=1e6;G.flash=0;return;}
-  if(w.type==='clear'){w.next-=dt;
-    if(w.next<=0){
-      if(Math.random()<.5){w.type='warn';w.t=30;log('🌩️ Orage en approche ! Suspendez les départs avant qu\'il n\'éclate.','warn');}
-      else{w.type='rain';w.t=rnd(100,170);log('🌧️ Averse : moins de visiteurs, file moins patiente.');}
-    }
-  }else{w.t-=dt;
-    if(w.t<=0){
-      if(w.type==='warn'){w.type='storm';w.t=rnd(60,90);log(msgSite('storm'),'bad');}
-      else{if(w.type==='storm'){w.over=60;log('☀️ '+msgSite('stormEnd')+(G.estop?' L\'arrêt d\'urgence reste enclenché : désenclenchez-le pour redémarrer.':''),'good');}w.type='clear';w.next=rnd(280,520);}
-    }
-  }
-  if(w.over>0)w.over=w.type==='clear'?w.over-dt:0; // « orage terminé » : indication du pupitre (transitoire, jamais d'arrêt d'urgence levé tout seul)
+  if(!HOTE)meteoDit(METEO.pas(w,dt));
   G.flash=Math.max(0,G.flash-dt*3);
   if(w.type==='storm'&&Math.random()<dt*.3){G.flash=1;sfx.thunder();if(typeof strike==='function')strike();}
 }
@@ -47,7 +45,7 @@ function evacTick(dt){const on=evacOn();
     else if((r.t-=dt)<=0){r.t=EVAC_REM;log('Rappel : la '+barName(b)+' est fermée, '+c+' évacué'+(c>1?'s':'')+' bloqué'+(c>1?'s':'')+'. Personne n\'entre dans la file tant que l\'évacuation n\'est pas finie.','warn');}}}
 const WAGE=350,OVER=-2000; // T_OPEN, T_CLOSE : horaires du lieu (engine/noyau/base.js)
 function step(dt){
-  const m=dt*.5;G.time+=m;if(G.time>=T_CLOSE)G.time-=T_CLOSE-T_OPEN;G.played=(G.played||0)+m;
+  const m=dt*.5;if(!HOTE){G.time+=m;if(G.time>=T_CLOSE)G.time-=T_CLOSE-T_OPEN;}G.played=(G.played||0)+m;
   if(!G.sandbox){G.wage=(G.wage||0)+m*WAGE/(T_CLOSE-T_OPEN);if(G.wage>=1){const n=Math.floor(G.wage);G.wage-=n;pay(n);}}
   if(G.sandbox)appel('bacASable'); // bac à sable : ni usure ni panne (chaque couche remet les siennes à zéro)
   updateWeather(dt);updateVisitors(dt);evacTick(dt);appel('step',dt); // couches : quai, véhicules…

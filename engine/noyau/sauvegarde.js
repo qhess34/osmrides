@@ -1,6 +1,6 @@
 'use strict';
 /* ══════════ SAUVEGARDE AUTOMATIQUE (générique, rien de propre à une attraction) ══════════
-   Clé localStorage : t2z.save.<type>.<lieu>.<el>.<mode> (mode : career | sandbox). Écrite à la fermeture / au changement de page (pagehide,
+   Clé localStorage : t2z.save.<type>.<lieu>.<el>.<mode> (mode : career | sandbox ; lieu-career | lieu-sandbox dans la page du lieu). Écrite à la fermeture / au changement de page (pagehide,
    visibilitychange, beforeunload, clic sur un lien), à chaque lien, et toutes les 30 s. Restaurée au chargement avant la 1re image.
    Le temps de jeu ne court pas page fermée. Tout accès au stockage est protégé : sans stockage, le jeu se joue normalement.
    Un champ ajouté à G est sauvegardé tout seul (copie générique) ; chaque couche ajoute le sien (extension({sauvegarde:{horsEtat, signature, capture, marcheur,
@@ -9,7 +9,7 @@
   // Les clés localStorage t2z.* et window.t2zSave gardent volontairement l'ancien nom du jeu (T2Z) : sauvegardes des joueurs.
   // Clé : cleSauvegarde() du jeu si elle existe (ancien catalogue lieux/index.js, banc), sinon la même forme ici : le catalogue du jeu est désormais fait de données seules (éditeur, écran « Jeu »)
   const cle=typeof cleSauvegarde==='function'?cleSauvegarde:(t,l,el,m)=>'t2z.save.'+t+'.'+l+'.'+el+'.'+m;
-  const VER=1,KEY=cle(SITE.type,SITE.lieu,SITE.id,MODE);
+  const VER=1,KEY=cle(SITE.type,SITE.lieu,SITE.id,HOTE?'lieu-'+MODE:MODE); // dans le lieu (HOTE, noyau/partie.js) : partie séparée de la partie « un élément » (décision du propriétaire, docs/ref/lieu-complet.md §5)
   const SV=EXTENSIONS.filter(e=>e.sauvegarde).map(e=>e.sauvegarde),HORS=['queue','walkers','job'].concat(...SV.map(o=>o.horsEtat||[])); // sauvegarde des couches ; champs de G copiés à part
   // géométrie (file, et ce que la couche y ajoute : circuit, garage, zones…) : une sauvegarde d'une autre géométrie est ignorée ; ordre des champs fixé par la couche (sauvegardes 0.0.1)
   const sigN={segs:SEGS.length,loops:LOOPS.length,long:Math.round(SEGS.reduce((n,s)=>n+s.len,0))},sig=fournitSv('signature',[sigN.segs,sigN.loops,sigN.long],sigN).join('|');

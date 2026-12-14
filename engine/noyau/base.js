@@ -67,7 +67,7 @@ let [T_OPEN,T_CLOSE]=horaires(typeof LIEU!=='undefined'&&LIEU); // let : horaire
 /* Mode de jeu : carrière (budget, météo, pannes) ou bac à sable (?mode=sandbox, ou choix mémorisé t2z.mode) : ni budget, ni météo, ni pannes. */
 const MODE=(()=>{const m=/[?&]mode=([a-z]+)/.exec(location.search);if(m)return m[1]==='sandbox'?'sandbox':'career';try{return localStorage.getItem('t2z.mode')==='sandbox'?'sandbox':'career';}catch(e){return 'career';}})();
 const G={sandbox:MODE==='sandbox',time:T_OPEN,played:0,wage:0,speed:1,money:3000,sat:75,open:false,
-  queue:[],walkers:[],crowd:1,patL:1,wx:{type:'clear',t:0,next:rnd(260,420)},flash:0,job:null,
+  queue:[],walkers:[],crowd:1,patL:1,wx:METEO.neuve(),flash:0,job:null,
   stats:null,over:false}; // jeu continu : stats cumulées, aucune journée (engine/noyau/partie.js step) ; chaque couche y ajoute son propre état (Object.assign(G, …))
 const newStats=()=>({riders:0,quits:0,income:0,costs:0,disp:0,fines:0,turned:0});
 G.stats=newStats();

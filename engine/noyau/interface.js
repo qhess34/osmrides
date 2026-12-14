@@ -2,7 +2,7 @@
 /* ══════════ INTERFACE : en-tête, journal, boutons communs (le pupitre propre au type : appel('ui')) ══════════ */
 function ui(){
   $('hTime').textContent=fmtTime(G.time);
-  $('hWx').textContent={clear:'Beau temps',rain:'Pluie',warn:'Orage en approche',storm:'ORAGE'}[G.wx.type];
+  $('hWx').textContent=METEO.nom[G.wx.type];
   $('hMoneyBox').style.display=G.sandbox?'none':'';$('hMode').style.display=G.sandbox?'':'none';$('hMoney').textContent=Math.round(G.money).toLocaleString('fr-FR')+' €';
   $('hSat').textContent=Math.round(G.sat)+' %';
   $('hQueue').textContent=G.queue.length+'/'+Math.floor(QLEN/SP);
