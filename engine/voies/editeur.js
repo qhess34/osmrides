@@ -140,6 +140,7 @@
       <div class="note"><b>Positions</b> (cliquer pour modifier, ou cliquer la position sur la carte)</div><div class="row">${P.map((q, j) => `<button data-rpos="${j}">${esc(q.name)} <span class="note">${q.conn ? esc(q.conn) : 'non connectée'}</span></button>`).join('')}</div>
       ${X.E('SITE.kind') === 'wood' ? `<div class="note"><b>Passerelle de service</b> : sans objet, une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office).</div>` : `<div class="note"><b>Passerelle de service</b> sur ${esc(r.name)} : solidaire du rail, elle bouge avec lui${lk ? ' (propre à chaque rail ; le groupe les déplace d\'un bloc)' : ''}. Côtés vus dans le sens de marche du rail.</div>
       <div class="row" role="group" aria-label="Passerelle de service du rail">${CWY.map(([v, n]) => `<button data-rcw="${v}" aria-pressed="${v === cwOf(r.id)}">${n}</button>`).join('')}</div>`}
+      ${X.ongletHTML('garage')}
       <div class="row">${lk ? '<button id="bRLockOff"' + (R.lockable ? '' : ' disabled title="' + esc(R.lockWhy || 'impossible sur cet appareil') + '"') + '>Défaire le groupe (rails indépendants)</button>' : ''}${R.lockable && out(G.rails) ? '<button id="bRPick">Ajouter un rail au groupe (sur la carte)</button>' : ''}<button id="bRRev" ${R.rec ? '' : 'disabled'} title="Revenir aux positions d'origine">Origine</button></div>`;
   }
   function modalBind(R) {
@@ -152,13 +153,13 @@
     on('bRRev', revert);
     on('bRPick', () => { pick = true; X.closeSel(); X.panel(); });
     for (const el of $('selBox').querySelectorAll('[data-rpos]')) el.onclick = () => { const i = +el.dataset.rpos; X.setSel({ t: 'rails', id: r.id, pos: i }); X.openSel(); };
-    if (s.pos == null) return;
+    if (s.pos == null) return X.ongletBind('garage', $('selBox')); // appareil de voie et garage (vitesses, durée de manœuvre, noms) : déplacé ici depuis le panneau (propriétaire 14/12)
     for (const el of $('selBox').querySelectorAll('[data-rnm]')) el.onclick = () => namePos(R, r.id, s.pos, el.dataset.rnm);
     on('bRName', () => namePos(R, r.id, s.pos, $('rName').value));
     on('bRDel', () => delPos(R, r.id, s.pos));
     on('bRMove', () => { moveI = s.pos; ghost = { k: mover(R, r), v: positions(R, r.id)[s.pos].place }; X.closeSel(); X.panel(); });
   }
-  T2ZEditeur.section({ id: 'rails', titre: 'Rails mobiles', avant: 'secLook', box: 'railsBox',
+  T2ZEditeur.section({ id: 'rails', bloc: 'acces', sous: 'Rails mobiles', box: 'railsBox',
     hit(p, tol, x) { X = x; const R = RD(); if (!R) return; const w = Math.max(tol, .8), s = S0(), r0 = s && railOf(R, s.id), k = r0 && mover(R, r0), P = r0 ? positions(R, r0.id) : [];
       const onPos = i => P[i] && R.rails.some(r => mover(R, r) === k && near(R, r, dOf(r, P[i].place), p, w * .8)) ? (lastHit = { p, id: r0.id }, { t: 'rails', id: r0.id, pos: i, m: 'pos' }) : null;
       if (s && s.pos != null && onPos(s.pos)) return onPos(s.pos); // position choisie : prioritaire (glisser = la redéplacer)
@@ -201,7 +202,7 @@
       if (!R) { const O = RO(); B.innerHTML = '<p class="note">Aucun rail mobile réglable sur cette attraction (pont transbordeur ou aiguillage coulissant).' + (O ? ' Un rail mobile est marqué dans OSM : cliquer le tronçon en tirets orange sur la carte.</p><div class="row"><button id="bROsm">Rail mobile (OSM)</button></div>' : '</p>');
         if (O) $('bROsm').onclick = () => { const m = O.pts[Math.floor(O.pts.length / 2)]; X.setSel({ t: 'rails', id: 'osm' }); X.focus(m[0], m[1]); X.panel(); X.openSel(); }; return; }
       const sid = selId(), on = new Set(sid ? selIds(R) : []);
-      B.innerHTML = `<p class="note">Cliquer un rail mobile sur la carte (contour orange) : ses positions et actions s'ouvrent dans une fenêtre. Rails verrouillés ensemble (un groupe, de 1 à N rails) : ils se déplacent d'un bloc et chaque position vaut pour tout le groupe ; pour former un groupe, choisir les autres rails sur la carte (ou Maj + clic) ; un rail seul garde ses propres positions. Le chariot est dessiné pour couvrir toutes les positions.</p>${pick ? '<p class="note warn">Cliquer un autre rail sur la carte…</p>' : ''}${moveI >= 0 ? '<p class="note warn">Glisser le rail sur la carte : la position est enregistrée au lâcher.</p>' : ''}<div class="row">`
+      B.innerHTML = `<p class="note">Ou cliquer un rail mobile sur la carte (contour orange) : positions, groupe, passerelle et appareil de voie dans sa fenêtre.</p>${pick ? '<p class="note warn">Cliquer un autre rail sur la carte…</p>' : ''}${moveI >= 0 ? '<p class="note warn">Glisser le rail sur la carte : la position est enregistrée au lâcher.</p>' : ''}<div class="row">`
         + R.rails.map(q => `<button data-rsel="${q.id}"${on.has(q.id) ? ' class="go"' : ''}>${esc(q.name)}</button>`).join('') + `<button id="bRRev2" ${R.rec ? '' : 'disabled'} title="Revenir aux positions d'origine">Origine</button></div>`;
       for (const el of B.querySelectorAll('[data-rsel]')) el.onclick = () => { const q = railOf(R, el.dataset.rsel), m = q.pts[Math.floor(q.pts.length / 2)]; X.setSel({ t: 'rails', id: q.id }); ghost = null; pick = false; moveI = -1; X.focus(...W(R, m[0], m[1] - q.d)); X.panel(); X.openSel(); };
       $('bRRev2').onclick = revert;

@@ -1,41 +1,61 @@
 'use strict';
-/* Sections de l'éditeur communes à tous les types (docs/ARCHITECTURE.md D9, D14, osmrides#53) : « Exploitation » (GAME.site : objectif, postes de maintenance ; caméras : section « Vue, limites et caméras », editeur-vue.js ; chaque
-   réglage garde la valeur de SITE tant qu'on n'y touche pas, bouton « Origine »), « Décors images ». Les horaires du lieu sont dans l'écran « Jeu » (editor/jeu.js).
+/* Sections de l'éditeur communes à tous les types (docs/ARCHITECTURE.md D9, D14, osmrides#53) : objectif (onglet « Général » de la fenêtre « Attraction »), postes de maintenance
+   (poignées sur la carte ; caméras : « Vue, limites et caméras », editeur-vue.js ; chaque réglage garde la valeur de SITE tant qu'on n'y touche pas, bouton « Origine »), « Décors images ». Les horaires du lieu sont dans l'écran « Jeu » (editor/jeu.js).
    Chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
 (function () {
   let X = null; const S = window.T2ZSchema, $ = id => document.getElementById(id), E = s => X.E(s), esc = s => X.esc(s), NL = () => S.NL;
   const fr = v => String(Math.round(v * 100) / 100).replace('.', ',');
   const SB = () => E('SITE_BASE'), cur = p => X.pth(X.GM().site || {}, p), base = p => X.pth(SB(), p), eff = (p, d) => { const v = cur(p); return v !== undefined ? v : base(p) !== undefined ? base(p) : d; };
-  const fld = (p, label, ctl, orig, extra) => { const mod = cur(p) !== undefined; return `<div class="fld${mod ? ' mod' : ''}"><span>${label}</span>${ctl}<span class="orig">origine : ${esc(orig)}</span><button data-rev="${p.join('.')}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button>${extra || ''}</div>`; };
-  const num = (p, v, st, min, max) => `<input data-n="${p.join('.')}" type="number" step="${st}" ${min != null ? `min="${min}" max="${max}" ` : ''}value="${v}">`;
-  // objets de SITE modifiés par morceaux : jobsites (paire x, z), caméra {label, x, z, s} ; chaque pas écrit la valeur entière (tableau) ou le champ
-  function exploitationHTML() {
-    const h = [], goal = eff(['goal'], 400), T = E('({open:T_OPEN,close:T_CLOSE})');
-    h.push('<h3>Objectif</h3>', fld(['goal'], 'Passagers par plage d\'ouverture', num(['goal'], goal, 10, NL().goal[0], NL().goal[1]), base(['goal']) !== undefined ? base(['goal']) : '400 (défaut du moteur)'),
-      `<p class="note">Sert au bilan (« excellente exploitation » au-delà de l'objectif par heure sur la plage ${Math.floor(T.open / 60)} h à ${Math.floor(T.close / 60)} h ; les horaires du lieu se règlent dans l\'écran « Jeu », réglages généraux). Bornes ${NL().goal[0]} à ${NL().goal[1]} (ESTIMÉES).</p>`);
-    h.push('<h3>Postes de maintenance</h3>');
-    let jobs = []; try { jobs = E('Object.keys(JOBS)'); } catch (e) { }
-    if (!jobs.length) h.push('<p class="note">Aucun travail de maintenance déclaré par ce type d\'attraction.</p>');
-    for (const j of jobs) {
-      const v = eff(['jobsites', j], null), lab = (() => { try { return E('JOBS.' + j + '.label'); } catch (e) { return j; } })();
-      h.push(fld(['jobsites', j], esc(lab), ['0', '1'].map(i => `<input data-arr="jobsites.${j}" data-i="${i}" type="number" step="0.5" value="${v ? v[i] : ''}" style="width:70px">`).join(' ') + ` <button data-pick="jobsites.${j}">Poser au clic</button>`, base(['jobsites', j]) ? base(['jobsites', j]).join(', ') : 'aucun'));
-    }
-    h.push('<p class="note">Position où les techniciens se tiennent pendant le travail (carte, m). « Poser au clic » : cliquer ensuite sur la carte.</p>');
-    h.push('<p class="note">Caméras, cadrage et limites de la carte : section « Vue, limites et caméras ».</p>');
-    return h.join('');
+  // Objectif (GAME.site.goal) : onglet « Général » de la fenêtre « Attraction » (editor/editor.js), curseur borné à pas fixe (aucune valeur à saisir)
+  function goalHTML() {
+    const goal = eff(['goal'], 400), T = E('({open:T_OPEN,close:T_CLOSE})'), L = NL().goal, mod = cur(['goal']) !== undefined;
+    return `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>Objectif : passagers par plage d'ouverture</span> : <b data-gv>${goal}</b></div>
+      <input data-n="goal" type="range" min="${L[0]}" max="${L[1]}" step="10" value="${goal}" aria-label="Objectif" style="width:100%">
+      <div class="row" style="margin-top:2px;align-items:center"><span class="orig" style="flex:1">origine : ${esc(base(['goal']) !== undefined ? base(['goal']) : '400 (défaut du moteur)')}</span><button data-rev="goal" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div></div>
+      <p class="note">Sert au bilan (« excellente exploitation » au-delà de l'objectif par heure sur la plage ${Math.floor(T.open / 60)} h à ${Math.floor(T.close / 60)} h ; les horaires du lieu se règlent dans l'écran « Jeu », réglages généraux). Bornes ${L[0]} à ${L[1]} (ESTIMÉES).</p>`;
   }
-  function bindExploitation() {
-    const B = $('explBox');
-    for (const el of B.querySelectorAll('[data-n]')) el.addEventListener('change', () => { const v = Math.round(+el.value); if (!isFinite(v)) return; X.setSite(el.dataset.n.split('.'), v); });
-    for (const el of B.querySelectorAll('[data-arr]')) el.addEventListener('change', () => { // tableau de nombres (poste de maintenance) : écrit en entier
-      const p = el.dataset.arr.split('.'), n = 2, ins = [...B.querySelectorAll(`[data-arr="${el.dataset.arr}"]`)], v = ins.map(i => i.value === '' ? NaN : +i.value);
-      if (v.some(x => !isFinite(x))) return; X.setSite(p, v.map(X.R2)); });
-    for (const el of B.querySelectorAll('[data-pick]')) el.onclick = () => { el.textContent = 'Cliquer la carte…'; X.pick(q => X.setSite(el.dataset.pick.split('.'), q)); };
-    for (const el of B.querySelectorAll('[data-rev]')) el.onclick = () => X.siteChange(s => X.delSite(s, el.dataset.rev.split('.')));
+  function goalBind(B) {
+    const r = B.querySelector('[data-n="goal"]'), lab = B.querySelector('[data-gv]'); if (!r) return;
+    r.oninput = () => { if (lab) lab.textContent = r.value; };
+    r.onchange = () => { const v = Math.round(+r.value); if (isFinite(v)) X.setSite(['goal'], v); };
+    const o = B.querySelector('[data-rev="goal"]'); if (o) o.onclick = () => X.siteChange(s => X.delSite(s, ['goal']));
   }
-  T2ZEditeur.section({ id: 'secExpl', titre: 'Exploitation', avant: 'secLook', box: 'explBox',
-    panel(x) { X = x; try { $('explBox').innerHTML = exploitationHTML(); bindExploitation(); } catch (e) { $('explBox').innerHTML = '<p class="err">Section « Exploitation » illisible : ' + String(e.message).replace(/</g, '&lt;') + '</p>'; console.error(e); } },
-    contexte(x) { X = x; const c = {}; try { c.jobs = E('Object.keys(JOBS)'); } catch (e) { } return c; } });
+  /* Postes de maintenance (GAME.site.jobsites = {<travail>: [x, z]}, propriétaire 14/12 : plus de coordonnées à saisir) : un carré par poste sur la carte (les travaux au même endroit
+     partagent un poste), glissé pour le déplacer (écrit au lâcher : reconstruction discrète, JOBSITE est lu au chargement) ; clic = fenêtre : travaux, « Déplacer au prochain clic »,
+     « Origine », « Supprimer le poste » (seulement un poste ajouté dans l'éditeur : un travail de SITE garde toujours un poste). Travail sans poste : « Poser un poste » (bloc « Ajouter »). */
+  let jHit = null, jTmp = null;
+  const jobs = () => { try { return E('Object.keys(JOBS)'); } catch (e) { return []; } };
+  const jLab = j => { try { return E('JOBS.' + j + '.label'); } catch (e) { return j; } };
+  function postes() { const P = []; for (const j of jobs()) { const v = eff(['jobsites', j], null); if (!Array.isArray(v)) continue; const k = v[0].toFixed(2) + ',' + v[1].toFixed(2);
+    let q = P.find(o => o.k === k); if (!q) P.push(q = { k, x: v[0], z: v[1], jobs: [] }); q.jobs.push(j); } return P; }
+  const posteOf = j => postes().find(q => q.jobs.includes(j));
+  const jSel = () => { const s = X.getSel(); return s && s.t === 'secExpl' ? posteOf(s.j) : null; };
+  function jWrite(L, q) { X.siteChange(s => { for (const j of L) { const b = base(['jobsites', j]), v = q && [X.R2(q[0]), X.R2(q[1])];
+    if (!v || (b && b[0] === v[0] && b[1] === v[1])) { if (s.jobsites) delete s.jobsites[j]; } else { s.jobsites = s.jobsites || {}; s.jobsites[j] = v; } } }); }
+  T2ZEditeur.section({ id: 'secExpl', bloc: 'ajout', box: 'explBox',
+    panel(x) { X = x; const B = $('explBox'); if (!B) return; const L = jobs().filter(j => !Array.isArray(eff(['jobsites', j], null)));
+      B.innerHTML = L.length ? `<div class="row"><button id="bJobAdd">Poser un poste de maintenance</button></div><p class="note">Sans poste : ${L.map(j => esc(jLab(j))).join(', ')}. Cliquer ensuite sur la carte.</p>` : '';
+      const b = $('bJobAdd'); if (b) b.onclick = () => { b.textContent = 'Cliquer la carte…'; X.pick(q => jWrite(L, q)); }; },
+    onglets(x) { X = x; return [{ id: 'gen', titre: 'Général', ordre: 11, si: true, html: goalHTML, bind: goalBind }]; },
+    hit(p, tol, x) { X = x; for (const q of postes()) if (Math.hypot(p[0] - q.x, p[1] - q.z) < tol * .8) { jHit = { p, j: q.jobs[0], x: q.x, z: q.z }; return { t: 'secExpl', j: q.jobs[0], m: 'move' }; } }, // poignée (carré) : avant les objets étendus
+    drag(p, x) { X = x; if (!jHit) return; jTmp = { j: jHit.j, x: jHit.x + p[0] - jHit.p[0], z: jHit.z + p[1] - jHit.p[1] }; },
+    end(d, x) { X = x; const t = jTmp, q = t && posteOf(t.j); jTmp = null; jHit = null; if (q) jWrite(q.jobs, [t.x, t.z]); },
+    tap(d, x) { X = x; jTmp = null; jHit = null; },
+    draw(P, oc, x) { X = x; const s = jSel(), sc = E('cam').s;
+      for (const q of postes()) { const on = s && s.k === q.k, t = jTmp && q.jobs.includes(jTmp.j) ? jTmp : q, c = P(t.x, t.z);
+        oc.fillStyle = on ? '#d9c08a' : '#a89470'; oc.strokeStyle = '#0b1120'; oc.lineWidth = 1.5; oc.fillRect(c[0] - 5, c[1] - 5, 10, 10); oc.strokeRect(c[0] - 5, c[1] - 5, 10, 10);
+        if (sc > 2.2 || on) { const n = 'maintenance' + (q.jobs.length > 1 ? ' (' + q.jobs.length + ')' : ''); oc.font = '600 11px system-ui'; oc.lineWidth = 3; oc.strokeText(n, c[0] + 8, c[1] + 14); oc.fillStyle = on ? '#d9c08a' : '#b8a888'; oc.fillText(n, c[0] + 8, c[1] + 14); } } },
+    selHTML(x) { X = x; const q = jSel(); if (!q) return '<span class="err">Poste introuvable.</span>';
+      const mod = q.jobs.some(j => cur(['jobsites', j]) !== undefined), site = q.jobs.some(j => base(['jobsites', j]));
+      return `<div><b>Poste de maintenance</b> <span class="tag ${mod ? 't-ovr">déplacé' : 't-est">origine'}</span></div>
+        <p class="note">Les techniciens s'y tiennent pendant : ${q.jobs.map(j => esc(jLab(j))).join(', ')}. Glisser le carré sur la carte pour le déplacer (le jeu se reconstruit au lâcher).</p>
+        <div class="row"><button id="jMove" class="go">Déplacer au prochain clic sur la carte</button><button id="jRev" ${mod ? '' : 'disabled'} title="Revenir à la position d'origine">Origine</button><button id="jDel" class="bad" ${site ? 'disabled title="Un travail de l\'attraction garde toujours un poste : le déplacer, ou Origine"' : ''}>Supprimer le poste</button></div>`; },
+    selBind(x) { X = x; const q = jSel(); if (!q) return; const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
+      on('jMove', () => { X.closeSel(); X.pick(p => jWrite(q.jobs, p)); });
+      on('jRev', () => X.siteChange(s => { for (const j of q.jobs) X.delSite(s, ['jobsites', j]); }));
+      on('jDel', () => { X.setSel(null); X.closeSel(); jWrite(q.jobs, null); }); },
+    contexte(x) { X = x; const c = {}; try { c.jobs = E('Object.keys(JOBS)'); } catch (e) { } return c; },
+    ed(x) { X = x; return { postes: () => postes() }; } });
 
   // Horaires du lieu (lieux/<type>/<lieu>/lieu.js) : réglage général, écran « Jeu » de l'éditeur (editor/jeu.js), plus dans l'éditeur d'une attraction.
 
@@ -82,7 +102,7 @@
     $('decFile').onchange = () => { const f = $('decFile').files[0]; if (f) dUpload(f); };
     for (const el of B.querySelectorAll('[data-dec]')) el.onclick = () => { const d = dOf(el.dataset.dec); if (!d) return; X.setSel({ t: 'secDecor', id: d.id }); X.focus(d.x, d.z); X.panel(); X.openSel(); };
   }
-  T2ZEditeur.section({ id: 'secDecor', titre: 'Décors images', avant: 'secLook', box: 'decorBox',
+  T2ZEditeur.section({ id: 'secDecor', bloc: 'ajout', sous: 'Décors images', box: 'decorBox',
     panel(x) { X = x; $('decorBox').innerHTML = decorsHTML(); bindDecors(); },
     hit(p, tol, x) { X = x; const L = decs(); if (!L.length) return; const s = E('cam').s, d0 = dSel();
       if (d0) { const r = dRot(d0, s); if (Math.hypot(p[0] - r[0], p[1] - r[1]) < tol) return (dHit = { p, id: d0.id, m: 'rot' }, { t: 'secDecor', id: d0.id, m: 'rot' });

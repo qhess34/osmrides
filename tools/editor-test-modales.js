@@ -96,8 +96,8 @@ module.exports = async function modales(T) {
       ok(await ed(p, `ED.E('GM.look.plat.tex==="sand"&&typeof LK.pf==="object"')`) && await modal(), 'quai : sol des quais (sable) appliqué à chaud');
       await p.click('#selBox #bQArea'); await sleep(200); ok((await sel()).t === 'area' && /Zone d'attente du quai/.test(await titre()), 'quai : « Zone d\'attente du quai » ouvre sa fenêtre'); await esc(); }
     // 6) panneau de droite allégé
-    const side = await ed(p, `(()=>{const q=s=>document.querySelectorAll(s).length;return {lookIn:q('#lookBox input,#lookBox select'),qe:q('#qeLen,#qeAng,#qeBox input'),area:q('#areaBox'),depth:q('#side #depth'),roof:q('[data-l="roof"]'),cw:q('#siteBox [data-cw]'),num:q('#lookBox input[type=number],#qeBox input[type=number]')};})()`);
-    ok(!side.lookIn && !side.qe && !side.area && !side.depth && !side.roof && !side.cw && /cliquer/i.test(await p.textContent('#secLook h2')), 'panneau : file et quai réduits à un titre « cliquer sur la carte » ; entrée de la file sans valeur à saisir ; plus de toit de la gare, de passerelle du lift ni de profondeur chiffrée ' + JSON.stringify(side));
+    const side = await ed(p, `(()=>{const q=s=>document.querySelectorAll(s).length;return {lookIn:q('#lookBox input,#lookBox select'),qe:q('#qeLen,#qeAng,#qeBox'),area:q('#areaBox'),depth:q('#side #depth'),roof:q('[data-l="roof"]'),cw:q('#siteBox [data-cw]'),num:q('#lookBox input[type=number],#qeBox input[type=number]')};})()`);
+    ok(!side.lookIn && !side.qe && !side.area && !side.depth && !side.roof && !side.cw && /Accès rapide/.test(await p.textContent('#secAcces h2')) && await p.isVisible('#bLookFile'), 'panneau : file et quai réduits à deux boutons de l\'« Accès rapide » ; entrée de la file sans valeur à saisir ; plus de toit de la gare, de passerelle du lift ni de profondeur chiffrée ' + JSON.stringify(side));
     ok(await vivant(), 'aucune modification n\'a rechargé le jeu affiché (' + n0 + ' chargement)');
     await p.close();
   } catch (e) { ok(false, 'modales : ' + String(e && e.message || e).split('\n')[0]); }

@@ -22,7 +22,7 @@
   const revert = k => { const e = get(k); if (!e) return; const M = X.GM(); if (M.labels) { delete M.labels[k]; if (!Object.keys(M.labels).length) delete M.labels; } if (!e.o) X.setSel(null); refresh(); };
   function add() { const c = E('cam'), M = X.GM(); let n = 1; while ((M.labels || {})['c' + n]) n++; const k = 'c' + n; if (!M.labels) M.labels = {}; M.labels[k] = { t: 'Étiquette', x: X.R2(c.x), z: X.R2(c.z) }; X.setSel({ t: 'etiq', k }); refresh(); X.openSel(); return k; }
   const wid = e => { cv.font = e.src === 'osm' ? FONT.osm : FONT.other; return cv.measureText(e.t).width; };
-  T2ZEditeur.section({ id: 'etiq', titre: 'Étiquettes de la carte', avant: 'secLook', box: 'etiqBox',
+  T2ZEditeur.section({ id: 'etiq', bloc: 'ajout', sous: 'Étiquettes de la carte', box: 'etiqBox',
     hit(p, tol, x) { X = x; let s; try { s = E('cam').s; } catch (e) { return null; }
       const L = list().filter(e => s < lim(e)).reverse();
       for (const e of L) { const dx = (p[0] - e.x) * s, dz = (p[1] - e.z) * s; if (Math.abs(dx) <= wid(e) / 2 + 3 && dz >= -14 && dz <= 5) { d0 = { p, x: e.x, z: e.z }; return { t: 'etiq', k: e.k, m: 'move' }; } } return null; },

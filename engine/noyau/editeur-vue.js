@@ -101,7 +101,7 @@
     $('cRev').onclick = () => { const b = baseCams()[k]; if (b) { camSet(k, rc(b, k)); X.panel(); X.openSel(); } };
   }
 
-  T2ZEditeur.section({ id: 'secCadrage', titre: 'Vue, limites et caméras', avant: 'secLook', box: 'cadrageBox',
+  T2ZEditeur.section({ id: 'secCadrage', bloc: 'acces', sous: 'Vue, limites et caméras', box: 'cadrageBox',
     panel(x) { X = x; if (keep) { keep = false; if (!X.getSel()) X.setSel({ t: 'secCadrage' }); } // sélection rendue après une reconstruction (limites agrandies) ; à chaud, elle n'a pas bougé
       try { $('cadrageBox').innerHTML = infoHTML(); bind(); } catch (e) { $('cadrageBox').innerHTML = '<p class="err">Section « Vue, limites et caméras » illisible : ' + String(e.message).replace(/</g, '&lt;') + '</p>'; console.error(e); } },
     selHTML(x) { X = x; const s = X.getSel(); if (s && s.cam) return camHTML(s.cam);
