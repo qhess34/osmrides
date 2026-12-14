@@ -19,6 +19,7 @@ module.exports = async function rechargement(T) {
     const vivant = async () => (await ed(p, `ED.E('window.__vivant')`)) === 1 && (await ed(p, `ED.chargements()`)) === n0 && await ed(p, `ED.ready`);
     const change = (sel, v) => p.evaluate(([s, v]) => { const el = document.querySelector(s); el.value = v; el.dispatchEvent(new Event('change')); }, [sel, v]);
     const esc = async () => { await p.keyboard.press('Escape'); await sleep(80); };
+    const onglet = async t => { await esc(); await p.click('#bAttr'); await p.click(`#mSel [data-atab="${t}"]`); await sleep(150); }; // fenêtre « Attraction » (14/12)
 
     // horaires du lieu : écran « Jeu » (jeu gardé caché), ouverture changée, retour à l'attraction : jeu gardé, horaires appliqués
     await p.click('#bJeu'); await p.waitForSelector('section.lieu[data-l="parc/asterix"] select[data-h="open"]');
@@ -37,7 +38,7 @@ module.exports = async function rechargement(T) {
     await p.click('#bVueSel'); await sleep(100);
 
     // train : nom et couleur
-    const col = await p.evaluate(() => [...document.querySelectorAll('#siteBox .trow[data-i="0"] [data-tf="col"] option')].map(o => o.value).find(v => v !== document.querySelector('#siteBox .trow[data-i="0"] [data-tf="col"]').value));
+    await onglet('trains'); const col = await p.evaluate(() => [...document.querySelectorAll('#siteBox .trow[data-i="0"] [data-tf="col"] option')].map(o => o.value).find(v => v !== document.querySelector('#siteBox .trow[data-i="0"] [data-tf="col"]').value));
     await change('#siteBox .trow[data-i="0"] [data-tf="name"]', 'Essai chaud'); await change('#siteBox .trow[data-i="0"] [data-tf="col"]', col);
     ok(await vivant() && (await ed(p, `ED.E('[trains[0].name,trains[0].col]')`)).join() === 'Essai chaud,' + col, 'rechargement : nom et couleur du train 1 appliqués au train du jeu sans recharger');
 
@@ -61,7 +62,7 @@ module.exports = async function rechargement(T) {
     ok(await vivant() && Q1.game && Math.abs(Q1.want - L) < .2 && (await ed(p, `ED.E('QWP.length>0&&QS.mouthAt[0]===queueEntry().end[0]')`)), 'rechargement : entrée de la file réglée (' + L + ' m), recalculée et redessinée sans recharger ' + JSON.stringify([Q1.len, Q1.want]));
 
     // paramètre de l'attraction : roulement (physique)
-    await change('#siteBox [data-p="phys.roll"]', .11);
+    await onglet('phys'); await change('#siteBox [data-p="phys.roll"]', .11); await esc();
     ok(await vivant() && (await ed(p, `ED.E('PH.roll')`)) === .11, 'rechargement : paramètre de l\'attraction (roulement 0,11) appliqué au moteur sans recharger');
 
     // décor image : choisi, posé au clic
@@ -73,12 +74,12 @@ module.exports = async function rechargement(T) {
     await ed(p, `ED.freins.show('${Z.id}')`); await sleep(200); await esc();
     await ed(p, `(()=>{const c=ED.E('cam');c.x+=3;c.z-=2;c.s=11.5;ED.E('G.time=700');})()`); const cam0 = await ed(p, `ED.E('({x:cam.x,z:cam.z,s:cam.s})')`);
     const k0 = await ed(p, `ED.E('SITE.kind')`), k1 = k0 === 'steel' ? 'wood' : 'steel';
-    await change('#siteBox [data-p="kind"]', k1); const voile = await p.evaluate(() => !!document.getElementById('voile'));
+    await onglet('gen'); await change('#siteBox [data-p="kind"]', k1); const voile = await p.evaluate(() => !!document.getElementById('voile'));
     await p.waitForFunction(n => window.ED.chargements() === n + 1 && window.ED.ready, n0, { timeout: 60000 }); await sleep(300);
     const cam1 = await ed(p, `ED.E('({x:cam.x,z:cam.z,s:cam.s})')`), st = await ed(p, `ED.E('({kind:SITE.kind,time:G.time,viv:window.__vivant})')`);
     ok(st.kind === k1 && voile && !(await p.evaluate(() => !!document.getElementById('voile'))) && Math.abs(cam1.x - cam0.x) < .01 && Math.abs(cam1.z - cam0.z) < .01 && Math.abs(cam1.s - cam0.s) < .01
-      && (await ed(p, `ED.sel()&&ED.sel().id`)) === Z.id && st.time === 700 && (await ed(p, `ED.dernier.reconstruire.join()`)) === 'site.kind',
-      'rechargement : sous-type changé : reconstruction discrète (un chargement, image figée retirée ensuite), caméra, zoom, sélection et heure de jeu gardés ' + JSON.stringify([cam0, cam1, st]));
+      && (await ed(p, `ED.sel()&&ED.sel().t+':'+ED.sel().tab`)) === 'attr:gen' && await ed(p, `ED.modal()`) && st.time === 700 && (await ed(p, `ED.dernier.reconstruire.join()`)) === 'site.kind',
+      'rechargement : sous-type changé : reconstruction discrète (un chargement, image figée retirée ensuite), caméra, zoom, sélection (fenêtre « Attraction » rouverte) et heure de jeu gardés ' + JSON.stringify([cam0, cam1, st]));
     await p.close();
   } finally {
     await stopServer(); if (had != null) fs.writeFileSync(gp(id), had); else if (fs.existsSync(gp(id))) fs.unlinkSync(gp(id));
