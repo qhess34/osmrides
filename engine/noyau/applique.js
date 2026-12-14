@@ -25,7 +25,8 @@ let GM_VU=JSON.stringify(GM); // GAME tel qu'appliqué au jeu (chargement, puis 
 function applyGame(nouveau,o){
   FIGE_GEN++; // couches figées du décor (decor.js figee) redessinées à la prochaine image
   o=o||{};const av=JSON.parse(GM_VU),ap=JSON.parse(JSON.stringify(nouveau&&typeof nouveau==='object'?nouveau:{})),chaud=[],reco=[];
-  if(o.lieu){[T_OPEN,T_CLOSE]=horaires(o.lieu);if(!(G.time>=T_OPEN&&G.time<T_CLOSE))G.time=T_OPEN;chaud.push('lieu.hours');} // horaires du lieu (lieu.js) : horloge ramenée dans la plage
+  if(o.lieu){[T_OPEN,T_CLOSE]=horaires(o.lieu);if(!(G.time>=T_OPEN&&G.time<T_CLOSE))G.time=T_OPEN;chaud.push('lieu.hours'); // horaires du lieu (lieu.js) : horloge ramenée dans la plage
+    LIEU_D=o.lieu;for(const c of ['goal','jobsites']){fusionCle(c);chaud.push('lieu.'+c);}} // objectif commun et postes du lieu (couche du lieu, base.js coucheLieu) : relus à l'usage
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),cles=[];
   for(const k of new Set(Object.keys(av).concat(Object.keys(ap))))if(k!=='site'&&!same(av[k],ap[k]))cles.push(k);
   const sa=av.site||{},sn=ap.site||{};for(const k of new Set(Object.keys(sa).concat(Object.keys(sn))))if(!same(sa[k],sn[k])&&SURCHARGES.has(k))cles.push('site.'+k); // hors liste blanche : ignorée, comme au chargement
@@ -40,9 +41,9 @@ function applyGame(nouveau,o){
   if(!reco.length)GM_VU=JSON.stringify(GM);
   if(typeof ui==='function')ui();
   return {chaud,reconstruire:reco};}
-// SITE[c] refusionné : origine (SITE_BASE) puis GAME.site[c] (objets fusionnés en profondeur, tableaux remplacés), comme fusionSite au chargement ; rend la nouvelle valeur
+// SITE[c] refusionné : origine (SITE_BASE), couche du lieu (base.js coucheLieu), puis GAME.site[c] (objets fusionnés en profondeur, tableaux remplacés), comme fusionSite au chargement ; rend la nouvelle valeur
 function fusionCle(c){const cl=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v)),obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
   const mg=(a,b)=>{for(const k of Object.keys(b)){const v=b[k];if(obj(v)&&obj(a[k]))mg(a[k],v);else a[k]=cl(v);}return a;};
-  let v=cl(SITE_BASE[c]);const g=GM.site&&GM.site[c];if(g!==undefined)v=obj(g)&&obj(v)?mg(v,g):cl(g);
+  let v=coucheLieu(c,cl(SITE_BASE[c]));if(v===undefined)delete SITE_LIEU[c];else SITE_LIEU[c]=cl(v);const g=GM.site&&GM.site[c];if(g!==undefined)v=obj(g)&&obj(v)?mg(v,g):cl(g);
   if(v===undefined)delete SITE[c];else SITE[c]=v;return v;}
 Object.assign(window,{applyGame});

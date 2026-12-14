@@ -5,14 +5,14 @@
 (function () {
   let X = null; const S = window.T2ZSchema, $ = id => document.getElementById(id), E = s => X.E(s), esc = s => X.esc(s), NL = () => S.NL;
   const fr = v => String(Math.round(v * 100) / 100).replace('.', ',');
-  const SB = () => E('SITE_BASE'), cur = p => X.pth(X.GM().site || {}, p), base = p => X.pth(SB(), p), eff = (p, d) => { const v = cur(p); return v !== undefined ? v : base(p) !== undefined ? base(p) : d; };
+  const SB = () => E('typeof SITE_LIEU==="object"?Object.assign({},SITE_BASE,SITE_LIEU):SITE_BASE'), cur = p => X.pth(X.GM().site || {}, p), base = p => X.pth(SB(), p), eff = (p, d) => { const v = cur(p); return v !== undefined ? v : base(p) !== undefined ? base(p) : d; };
   // Objectif (GAME.site.goal) : onglet « Général » de la fenêtre « Attraction » (editor/editor.js), curseur borné à pas fixe (aucune valeur à saisir)
   function goalHTML() {
     const goal = eff(['goal'], 400), T = E('({open:T_OPEN,close:T_CLOSE})'), L = NL().goal, mod = cur(['goal']) !== undefined;
     return `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>Objectif : passagers par plage d'ouverture</span> : <b data-gv>${goal}</b></div>
       <input data-n="goal" type="range" min="${L[0]}" max="${L[1]}" step="10" value="${goal}" aria-label="Objectif" style="width:100%">
-      <div class="row" style="margin-top:2px;align-items:center"><span class="orig" style="flex:1">origine : ${esc(base(['goal']) !== undefined ? base(['goal']) : '400 (défaut du moteur)')}</span><button data-rev="goal" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div></div>
-      <p class="note">Sert au bilan (« excellente exploitation » au-delà de l'objectif par heure sur la plage ${Math.floor(T.open / 60)} h à ${Math.floor(T.close / 60)} h ; les horaires du lieu se règlent dans l'écran « Jeu », réglages généraux). Bornes ${L[0]} à ${L[1]} (ESTIMÉES).</p>`;
+      <div class="row" style="margin-top:2px;align-items:center"><span class="orig" style="flex:1">origine : ${esc(base(['goal']) !== undefined ? base(['goal']) : '400 (défaut du moteur)')}${E('typeof SITE_LIEU==="object"&&SITE_LIEU.goal!==SITE_BASE.goal') ? ' (objectif commun du lieu)' : ''}</span><button data-rev="goal" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div></div>
+      <p class="note">Sert au bilan (« excellente exploitation » au-delà de l'objectif par heure sur la plage ${Math.floor(T.open / 60)} h à ${Math.floor(T.close / 60)} h ; les horaires et l'objectif commun se règlent dans la page du lieu, écran « Jeu » ; l'objectif réglé ici prime). Bornes ${L[0]} à ${L[1]} (ESTIMÉES).</p>`;
   }
   function goalBind(B) {
     const r = B.querySelector('[data-n="goal"]'), lab = B.querySelector('[data-gv]'); if (!r) return;
@@ -21,7 +21,7 @@
     const o = B.querySelector('[data-rev="goal"]'); if (o) o.onclick = () => X.siteChange(s => X.delSite(s, ['goal']));
   }
   /* Postes de maintenance (GAME.site.jobsites = {<travail>: [x, z]}, propriétaire 14/12 : plus de coordonnées à saisir) : un carré par poste sur la carte (les travaux au même endroit
-     partagent un poste), glissé pour le déplacer (écrit au lâcher : reconstruction discrète, JOBSITE est lu au chargement) ; clic = fenêtre : travaux, « Déplacer au prochain clic »,
+     partagent un poste), glissé pour le déplacer (écrit au lâcher : reconstruction discrète) ; origine = SITE, ou le poste du lieu le plus proche (page du lieu, écran « Jeu ») ; clic = fenêtre : travaux, « Déplacer au prochain clic »,
      « Origine », « Supprimer le poste » (seulement un poste ajouté dans l'éditeur : un travail de SITE garde toujours un poste). Travail sans poste : « Poser un poste » (bloc « Ajouter »). */
   let jHit = null, jTmp = null;
   const jobs = () => { try { return E('Object.keys(JOBS)'); } catch (e) { return []; } };
@@ -57,7 +57,7 @@
     contexte(x) { X = x; const c = {}; try { c.jobs = E('Object.keys(JOBS)'); } catch (e) { } return c; },
     ed(x) { X = x; return { postes: () => postes() }; } });
 
-  // Horaires du lieu (lieux/<type>/<lieu>/lieu.js) : réglage général, écran « Jeu » de l'éditeur (editor/jeu.js), plus dans l'éditeur d'une attraction.
+  // Horaires, objectif commun et postes de maintenance du lieu (lieux/<type>/<lieu>/lieu.js) : page du lieu, écran « Jeu » de l'éditeur (editor/jeu.js), plus dans l'éditeur d'une attraction.
 
   // ── Décors images (propriétaire 03/12) : GAME.decors=[{id, src, x, z, w, h, angle, haut, rang?}] (editor/schema.js, dessin et ombre : engine/noyau/decor.js). WYSIWYG seul :
   // ajouter (fichier SVG / PNG choisi, copié dans img/decors/ du dépôt de jeu par le serveur, POST /api/decors), poser par un clic sur la carte, glisser (déplacer), coins

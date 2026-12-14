@@ -1,7 +1,8 @@
 'use strict';
 /* Éditeur OSMrides — écran « Jeu » (propriétaire 04/12, refait le 07/12 : « beaucoup plus clair, intuitif » ; docs/ref/editeur-general.md) : étage au-dessus de l'éditeur d'une attraction.
    Pour chaque lieu du dépôt de jeu : une carte par attraction (nom, vignette, état en clair, alertes OSM, actions lisibles), un assistant « Ajouter une attraction » en trois étapes
-   (1 Trouver dans OSM, 2 Vérifier, 3 Ajouter au jeu) qui crée l'attraction de bout en bout (données, configuration générée par editor/creation.js, menu du jeu), horaires du lieu ; « Ajouter un lieu ».
+   (1 Trouver dans OSM, 2 Vérifier, 3 Ajouter au jeu) qui crée l'attraction de bout en bout (données, configuration générée par editor/creation.js, menu du jeu) ; page du lieu (clic sur son nom :
+   horaires, postes de maintenance, objectifs communs) ; « Ajouter un lieu ».
    Textes : vouvoiement, sans nom de fichier ni mot technique hors des lignes « Détails » repliées. Le navigateur télécharge depuis OSM (le serveur local peut être sans DNS) ; le serveur
    valide et écrit (editor/server.js). Aucun nom de lieu ni d'attraction ici. */
 (function () {
@@ -31,7 +32,7 @@
   async function show() {
     J = await api('/api/jeu'); AL = {};
     await Promise.all(J.lieux.map(async L => { try { AL[L.id] = await api('/api/alertes/' + L.id); } catch (e) { AL[L.id] = {}; } }));
-    render(); ED().jeu = { data: () => J, msg: () => msg, alertes: () => AL, assist: () => fi };
+    render(); ED().jeu = { data: () => J, msg: () => msg, alertes: () => AL, assist: () => fi, page: () => ({ page, tab, pSel, pPose }), cadre: lid => cadre(lieuOf(lid)) };
   }
   function render() {
     const K = J.catalogue || {}, h = [`<div class="jhead"><h2>Jeu</h2><p class="note">Vos attractions, dans l'ordre du menu du jeu. Les changements sont écrits dans le dossier du jeu sur cet ordinateur ; rien n'est envoyé sur Internet ni enregistré dans Git : relisez, puis enregistrez vous-même.</p>
@@ -39,9 +40,11 @@
     if (K.error) h.push(`<p class="err">Le menu du jeu est illisible : corrigez son fichier avant de le modifier ici. <code>${esc(K.error)}</code></p>`);
     else if (K.code) h.push('<p class="warn">Le menu du jeu ne peut pas être modifié ici : son fichier contient encore du programme, à déplacer côté jeu (voir Détails ci-dessus).</p>');
     for (const w of J.avertissements || []) h.push(`<p class="err" role="alert" data-avert><b>Écriture impossible dans le dossier « ${esc(w.dossier)} » du jeu</b> : rien ne peut y être enregistré (réglages, ajout d'une attraction, données OSM) tant que ce n'est pas corrigé. <details class="det"><summary>Que faire</summary>${esc(w.message)}.</details></p>`);
-    for (const L of J.lieux) h.push(lieuHTML(L));
-    h.push(`<section><details id="nlDet"${nl.open ? ' open' : ''}><summary><b>Ajouter un lieu</b> (un autre parc)</summary><div id="nlBox">${nlHTML()}</div></details></section>`);
-    $('jeuBox').innerHTML = h.join(''); bind();
+    const PL = page && lieuOf(page); if (page && !PL) page = null;
+    if (PL) h.push(pageHTML(PL)); else {
+      for (const L of J.lieux) h.push(lieuHTML(L));
+      h.push(`<section><details id="nlDet"${nl.open ? ' open' : ''}><summary><b>Ajouter un lieu</b> (un autre parc)</summary><div id="nlBox">${nlHTML()}</div></details></section>`); }
+    $('jeuBox').innerHTML = h.join(''); bind(); if (PL) bindPage(PL);
     for (const L of J.lieux) if (fi && fi.lid === L.id) drawAssist();
     vignettes();
   }
@@ -69,15 +72,112 @@
     const file = 'lieux/' + L.id + '/lieu.js', nom = catL(L) ? catL(L).nom : L.lieu.lieu && L.lieu.lieu.nom, C = cartes(L), n = C.filter(c => c.etat === 'jeu').length;
     const H = L.lieu.lieu && L.lieu.lieu.hours, o = H ? H.open : S.LIEU_DEF.open, c = H ? H.close : S.LIEU_DEF.close;
     const opts = v => { const t = []; for (let m = 6 * 60; m < 24 * 60; m += 30) t.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); if (!t.includes(v)) t.push(v); return t.sort().map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join(''); };
-    return `<section class="lieu" data-l="${L.id}"><h2>${esc(nom || L.id)}</h2>
-      ${L.lieu.error ? `<p class="err">Les réglages du lieu sont illisibles : corrigez leur fichier avant de les modifier ici. <code>${esc(file)}</code></p>` : ''}
-      <div class="cartes">${C.map((x, i) => carteHTML(L, x, i, n)).join('') || '<p class="note">Aucune attraction : ajoutez-en une depuis OSM.</p>'}</div>
+    const tete = `${L.lieu.error ? `<p class="err">Les réglages du lieu sont illisibles : corrigez leur fichier avant de les modifier ici. <code>${esc(file)}</code></p>` : ''}`;
+    const att = `<div class="cartes">${C.map((x, i) => carteHTML(L, x, i, n)).join('') || '<p class="note">Aucune attraction : ajoutez-en une depuis OSM.</p>'}</div>
       <p class="note" data-msg>${msg[L.id] || ''}</p>
-      ${fi && fi.lid === L.id ? '<div class="assist" data-assist></div>' : `<div class="row"><button data-new="${L.id}" class="go">Ajouter une attraction</button></div>`}
-      <h3>Horaires du lieu</h3>
+      ${fi && fi.lid === L.id ? '<div class="assist" data-assist></div>' : `<div class="row"><button data-new="${L.id}" class="go">Ajouter une attraction</button></div>`}`;
+    if (pageTab) return { tete, att, hor: `<h3>Horaires du lieu</h3>
       <div class="fld${H ? ' mod' : ''}"><span>Ouverture</span><select data-h="open">${opts(o)}</select><span></span></div>
       <div class="fld${H ? ' mod' : ''}"><span>Fermeture</span><select data-h="close">${opts(c)}</select><button data-h="rev" ${H ? '' : 'disabled'} title="Revenir aux horaires par défaut (${S.LIEU_DEF.open} à ${S.LIEU_DEF.close})">Origine</button></div>
-      <p class="note">Communs à toutes les attractions du lieu : l'horloge du jeu tourne de l'ouverture à la fermeture ; ${S.LIEU_MIN / 60} h au moins (ESTIMÉ).</p></section>`;
+      <p class="note">Communs à toutes les attractions du lieu : l'horloge du jeu tourne de l'ouverture à la fermeture ; ${S.LIEU_MIN / 60} h au moins (ESTIMÉ).</p>` };
+    const LL = L.lieu.lieu || {}, np = (LL.postes || []).length, ob = objLieu(L);
+    return `<section class="lieu" data-l="${L.id}"><h2><button class="lien lnom" data-page="${L.id}" title="Ouvrir la page du lieu">${esc(nom || L.id)}</button></h2>${tete}${att}
+      <p class="note lresume">Ouvert de ${o} à ${c} ; ${np ? np + ' poste(s) de maintenance du lieu' : 'postes de maintenance propres à chaque attraction'} ; ${ob ? 'objectif commun : ' + ob + ' passagers' : 'pas d\'objectif commun'}. <button data-page="${L.id}">Page du lieu</button></p></section>`;
+  }
+  // ── Page du lieu (osmrides#74, #57 point 1 ; docs/ref/editeur-general.md « Page du lieu ») : un clic sur le nom d'un lieu l'ouvre ; onglets Attractions, Horaires, Postes de maintenance,
+  // Objectifs communs ; tout s'écrit dans lieu.js (validé par le serveur, editor/schema.js validateLieu) et vaut pour TOUTES les attractions du lieu (moteur : engine/noyau/base.js coucheLieu).
+  let page = null, tab = 'att', pageTab = false, pSel = -1, pPose = false;
+  const LT = [['att', 'Attractions'], ['hor', 'Horaires'], ['postes', 'Postes de maintenance'], ['obj', 'Objectifs communs']];
+  const objLieu = L => { const O = (L.lieu.lieu || {}).objectifs || [], o = O.find(q => q.pour === 'attraction' && q.type === 'passagers'); return o ? o.valeur : null; };
+  function pageHTML(L) {
+    pageTab = true; const P = lieuHTML(L); pageTab = false;
+    const nom = catL(L) ? catL(L).nom : L.id, B = { att: P.att, hor: P.hor + '<p class="note" data-msg>' + (msg[L.id] || '') + '</p>', postes: postesHTML(L), obj: objHTML(L) }[tab];
+    return `<section class="lieu lpage" data-l="${L.id}"><div class="row"><button data-retour>Tous les lieux</button></div><h2>${esc(nom)}</h2>
+      <div class="row ltabs" role="tablist" aria-label="Page du lieu">${LT.map(([k, t]) => `<button role="tab" data-ltab="${k}" aria-selected="${k === tab}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>${P.tete}${B}</section>`;
+  }
+  // objectif commun : passagers par plage d'ouverture, pour chaque attraction sans objectif propre (curseur borné, défaut 400 ESTIMÉ = défaut du moteur)
+  function objHTML(L) {
+    const v = objLieu(L), B = S.LIEU_OBJ;
+    return `<h3>Objectif commun des attractions</h3>
+      <div class="fld${v ? ' mod' : ''}" style="display:block;max-width:440px"><div><span>Passagers par plage d'ouverture</span> : <b data-ov>${v || B.defaut}</b>${v ? '' : ' <span class="note">(aucun objectif commun)</span>'}</div>
+      <input data-obj type="range" min="${B.valeur[0]}" max="${B.valeur[1]}" step="10" value="${v || B.defaut}" aria-label="Objectif commun" style="width:100%">
+      <div class="row"><button data-orev ${v ? '' : 'disabled'} title="Plus d'objectif commun : chaque attraction garde le sien">Origine</button></div></div>
+      <p class="note">Vaut pour chaque attraction du lieu à la place de son objectif d'origine. Un objectif réglé dans l'attraction (fenêtre « Attraction », onglet Général) reste prioritaire. Bornes ${B.valeur[0]} à ${B.valeur[1]}, départ ${B.defaut} (ESTIMÉS, comme pour une attraction). Plus tard : objectifs propres au chef de parc ou au chef des pistes.</p>
+      <p class="note" data-msg>${msg[L.id] || ''}</p>`;
+  }
+  // postes de maintenance du lieu : carte de situation (emprise du lieu, attractions en points), pose au clic, glisser, nom proposé ou libre, suppression, Origine, reprise des postes des attractions
+  const PW = 640, PH = 400, PM = 24;
+  function cadre(L) { // repère local en m (centre de l'emprise du lieu) ; emprise : bbox du lieu, sinon autour des attractions (300 m, ESTIMÉ)
+    const LL = L.lieu.lieu || {}, O = L.els.filter(e => e.origin).map(e => e.origin); let b = LL.bbox;
+    if (!b && O.length) { const la = O.map(o => o[0]), lo = O.map(o => o[1]), dl = 300 / 111320; b = [Math.min(...lo) - dl * 1.5, Math.min(...la) - dl, Math.max(...lo) + dl * 1.5, Math.max(...la) + dl]; }
+    if (!b) return null;
+    const lat0 = (b[1] + b[3]) / 2, lon0 = (b[0] + b[2]) / 2, kx = 111320 * Math.cos(lat0 * Math.PI / 180), w = (b[2] - b[0]) * kx, h = (b[3] - b[1]) * 111320, s = Math.min((PW - 2 * PM) / w, (PH - 2 * PM) / h);
+    const ecran = ([lon, lat]) => [PW / 2 + (lon - lon0) * kx * s, PH / 2 - (lat - lat0) * 111320 * s], deg = ([x, y]) => [+(lon0 + (x - PW / 2) / s / kx).toFixed(7), +(lat0 - (y - PH / 2) / s / 111320).toFixed(7)];
+    return { b, ecran, deg, s };
+  }
+  const nomsPostes = L => S.POSTE_NOMS.concat(liste(L).map(e => String(e.nom).slice(0, 28) + ', poste'));
+  function postesHTML(L) {
+    const LL = L.lieu.lieu || {}, P = LL.postes || [], K = cadre(L), q = P[pSel], rep = repris(L);
+    if (pSel >= P.length) pSel = -1;
+    return `<h3>Postes de maintenance du lieu</h3>
+      <p class="note">Les techniciens de chaque attraction vont au poste du lieu le plus proche de l'endroit du travail. Sans poste du lieu, chaque attraction garde ses propres postes ; un poste déplacé dans l'éditeur d'une attraction reste prioritaire.</p>
+      ${K ? `<canvas data-pcarte width="${PW}" height="${PH}" style="max-width:100%;border:1px solid var(--line);border-radius:6px;cursor:${pPose ? 'crosshair' : 'default'};touch-action:none"></canvas>` : '<p class="warn">Emprise du lieu inconnue (ni zone lue dans OSM, ni attraction placée) : la carte ne peut pas être dessinée.</p>'}
+      <div class="row"><button data-ppose class="go" ${K ? '' : 'disabled'}>${pPose ? 'Cliquez sur la carte…' : 'Poser un poste'}</button>
+        <button data-prep ${rep.length ? '' : 'disabled'} title="Ajoute au lieu les postes de maintenance actuels des attractions, à la même place : rien ne change dans le jeu">Reprendre dans le lieu</button>
+        <button data-prev ${P.length ? '' : 'disabled'} title="Retirer tous les postes du lieu : chaque attraction revient à ses propres postes">Origine</button></div>
+      ${P.length ? '<div class="plist">' + P.map((p, i) => `<button data-psel="${i}" aria-pressed="${i === pSel}">${esc(p.nom)}</button>`).join(' ') + '</div>' : '<p class="note">Aucun poste du lieu.</p>'}
+      ${q ? `<div class="fld" style="display:block;max-width:440px" data-pfen><div><b>Poste « ${esc(q.nom)} »</b></div><p class="note">Glissez son carré sur la carte pour le déplacer.</p>
+        <div class="row"><span>Nom</span><select data-pnom>${nomsPostes(L).concat(nomsPostes(L).includes(q.nom) ? [] : [q.nom]).map(n => `<option${n === q.nom ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="">Autre nom…</option></select>
+        <input data-plibre maxlength="40" placeholder="Autre nom" hidden></div>
+        <div class="row"><button data-pdel class="bad">Supprimer ce poste</button></div></div>` : ''}
+      <p class="note" data-msg>${msg[L.id] || ''}</p>`;
+  }
+  // postes des attractions (SITE.jobsites lus par le serveur) en degrés, un par position (travaux au même endroit = un poste) ; ceux déjà au lieu sont sautés
+  function repris(L) {
+    const P = (L.lieu.lieu || {}).postes || [], R = [], same = (a, b) => Math.abs(a[0] - b[0]) < 2e-7 && Math.abs(a[1] - b[1]) < 2e-7;
+    for (const e of liste(L)) { const f = L.els.find(x => x.id === e.id) || {}, o = f.origin, J = f.jobsites; if (!o || !J) continue; const kx = 111320 * Math.cos(o[0] * Math.PI / 180); let k = 0;
+      for (const v of Object.values(J)) { const pos = [+(o[1] + v[0] / kx).toFixed(7), +(o[0] - v[1] / 111320).toFixed(7)]; if (P.concat(R).some(q => same(q.pos, pos))) continue;
+        R.push({ nom: String(e.nom).slice(0, 28) + ', poste ' + (++k), pos }); } }
+    return R;
+  }
+  const ecrirePostes = (lid, f) => writeLieu(lid, n => { const P = JSON.parse(JSON.stringify(n.postes || [])); f(P); n.postes = P.length ? P : null; });
+  function dessinePostes(L, cv, glisse) {
+    const K = cadre(L), g = cv.getContext('2d'), P = (L.lieu.lieu || {}).postes || [], [x0, y0] = K.ecran([K.b[0], K.b[3]]), [x1, y1] = K.ecran([K.b[2], K.b[1]]);
+    g.fillStyle = '#16203a'; g.fillRect(0, 0, PW, PH); g.fillStyle = '#1f2c48'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeStyle = '#3a4a6a'; g.lineWidth = 1; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    g.font = '600 11px system-ui'; g.lineWidth = 3; g.strokeStyle = '#0b1120';
+    for (const e of liste(L)) { const f = L.els.find(x => x.id === e.id) || {}; if (!f.origin) continue; const [x, y] = K.ecran([f.origin[1], f.origin[0]]);
+      g.fillStyle = '#9fb4d8'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); g.strokeText(e.nom, x + 7, y + 4); g.fillStyle = '#c9d4ea'; g.fillText(e.nom, x + 7, y + 4); }
+    P.forEach((q, i) => { const [x, y] = glisse && glisse.i === i ? glisse.xy : K.ecran(q.pos), on = i === pSel;
+      g.fillStyle = on ? '#d9c08a' : '#a89470'; g.fillRect(x - 5, y - 5, 10, 10); g.lineWidth = 1.5; g.strokeRect(x - 5, y - 5, 10, 10);
+      if (on || P.length <= 4) { g.lineWidth = 3; g.strokeText(q.nom, x + 8, y + 14); g.fillStyle = on ? '#d9c08a' : '#b8a888'; g.fillText(q.nom, x + 8, y + 14); } }); // nom : poste choisi, ou peu de postes
+  }
+  function bindPage(L) {
+    const B = $('jeuBox'), lid = L.id, q = s => B.querySelector(s), on = (s, f) => { const e = q(s); if (e) e.onclick = f; };
+    on('[data-retour]', () => { page = null; pSel = -1; pPose = false; render(); });
+    for (const b of B.querySelectorAll('[data-ltab]')) b.onclick = () => { tab = b.dataset.ltab; pPose = false; render(); };
+    const r = q('[data-obj]'); if (r) { r.oninput = () => { q('[data-ov]').textContent = r.value; };
+      r.onchange = () => writeLieu(lid, n => { n.objectifs = [{ pour: 'attraction', type: 'passagers', valeur: Math.round(+r.value) }]; }); }
+    on('[data-orev]', () => writeLieu(lid, n => { n.objectifs = null; }));
+    on('[data-ppose]', () => { pPose = !pPose; render(); });
+    on('[data-prep]', () => { const R = repris(L); ecrirePostes(lid, P => { P.push(...R); }).then(ok => { if (ok) msg[lid] = R.length + ' poste(s) repris des attractions, à la même place : rien ne change dans le jeu.'; render(); }); });
+    on('[data-prev]', async () => { if (await T.ask('Retirer les postes du lieu ?', 'Chaque attraction revient à ses propres postes de maintenance.', 'Retirer')) { pSel = -1; ecrirePostes(lid, P => { P.length = 0; }); } });
+    on('[data-pdel]', () => { const i = pSel; pSel = -1; ecrirePostes(lid, P => { P.splice(i, 1); }); });
+    for (const b of B.querySelectorAll('[data-psel]')) b.onclick = () => { pSel = +b.dataset.psel; render(); };
+    const sn = q('[data-pnom]'), li = q('[data-plibre]');
+    if (sn) sn.onchange = () => { if (!sn.value) { li.hidden = false; li.focus(); return; } const i = pSel, v = sn.value; ecrirePostes(lid, P => { P[i].nom = v; }); };
+    if (li) li.onchange = () => { const v = li.value.trim().slice(0, 40), i = pSel; if (v) ecrirePostes(lid, P => { P[i].nom = v; }); };
+    const cv = q('[data-pcarte]'); if (!cv) return; dessinePostes(L, cv);
+    const K = cadre(L), P = (L.lieu.lieu || {}).postes || [], xy = ev => { const R = cv.getBoundingClientRect(); return [(ev.clientX - R.left) * PW / R.width, (ev.clientY - R.top) * PH / R.height]; };
+    let gl = null;
+    cv.onpointerdown = ev => { const p = xy(ev);
+      if (pPose) { pPose = false; const pos = K.deg(p), noms = nomsPostes(L), nom = noms.find(n => !P.some(x => x.nom === n)) || noms[0]; pSel = P.length; ecrirePostes(lid, A => { A.push({ nom, pos }); }); return; }
+      const i = P.findIndex(x => { const c = K.ecran(x.pos); return Math.abs(c[0] - p[0]) < 9 && Math.abs(c[1] - p[1]) < 9; });
+      if (i < 0) { if (pSel >= 0) { pSel = -1; render(); } return; }
+      gl = { i, xy: p, p0: p }; cv.setPointerCapture(ev.pointerId); };
+    cv.onpointermove = ev => { if (!gl) return; gl.xy = xy(ev); dessinePostes(L, cv, gl); };
+    cv.onpointerup = () => { if (!gl) return; const g = gl; gl = null;
+      if (Math.hypot(g.xy[0] - g.p0[0], g.xy[1] - g.p0[1]) < 3) { pSel = g.i; return render(); } // clic : fenêtre du poste
+      pSel = g.i; ecrirePostes(lid, A => { A[g.i].pos = K.deg(g.xy); }); };
   }
   // vignette : tracé du circuit lu dans les données importées (dessin du navigateur, aucun fichier écrit)
   const VIG = new Map();
@@ -105,10 +205,10 @@
   async function writeLieu(lid, fn, garder) {
     const L = lieuOf(lid); if (L.lieu.error) { msg[lid] = '<span class="err">Les réglages du lieu sont illisibles : rien n\'a été écrit.</span>'; return render(); }
     const o = L.lieu.lieu || {}, n = {}; for (const k of S.LIEU_KEYS) if (k in o) n[k] = JSON.parse(JSON.stringify(o[k]));
-    fn(n); if (n.hours === null) delete n.hours;
+    fn(n); for (const k of ['hours', 'objectifs', 'postes']) if (n[k] === null) delete n[k];
     let r; try { r = await put('/api/lieu/' + lid, { lieu: n }); } catch (e) { r = { errors: [e.message] }; }
     if (!garder) msg[lid] = r.errors && r.errors.some(x => /Écriture impossible/.test(x)) ? errLine(r.errors[0]) : lieuMsg(r);
-    if (!r.errors && T.lieuChange) T.lieuChange(lid, n); // horaires appliqués au jeu gardé, sans le recharger
+    if (!r.errors && T.lieuChange) T.lieuChange(lid, r.lieu || n); // horaires, objectif commun et postes appliqués au jeu gardé, sans le recharger
     await show(); return !r.errors;
   }
   // écriture du registre : catalogue lieux/index.js entier (types, lieux, attractions) ; validé par le serveur (validateCat : <el>.js présent, identifiants uniques dans le jeu)
@@ -129,13 +229,15 @@
     for (const s of B.querySelectorAll('section.lieu')) {
       const lid = s.dataset.l, hs = () => ({ open: s.querySelector('[data-h=open]').value, close: s.querySelector('[data-h=close]').value });
       for (const x of s.querySelectorAll('select[data-h]')) x.onchange = () => writeLieu(lid, n => { n.hours = hs(); });
-      s.querySelector('button[data-h=rev]').onclick = () => writeLieu(lid, n => { n.hours = null; });
+      const hr = s.querySelector('button[data-h=rev]'); if (hr) hr.onclick = () => writeLieu(lid, n => { n.hours = null; });
     }
+    for (const b of B.querySelectorAll('[data-page]')) b.onclick = () => { page = b.dataset.page; tab = 'att'; pSel = -1; pPose = false; render(); window.scrollTo(0, 0); };
     for (const b of B.querySelectorAll('[data-new]')) b.onclick = () => { fi = { lid: b.dataset.new, step: 1, q: '', ign: {}, ans: {} }; render(); };
     for (const x of B.querySelectorAll('.carte .alertes')) bindAlertes(x, x.closest('.carte').dataset.l, x.closest('.carte').dataset.e);
     for (const x of B.querySelectorAll('.carte .term')) { const c = x.closest('.carte'), k = c.dataset.l + '/' + c.dataset.e;
       for (const t of x.querySelectorAll('[data-kind]')) t.onclick = () => { term[k].kind = t.dataset.kind; render(); };
       x.querySelector('[data-tgo]').onclick = () => terminer(c.dataset.l, c.dataset.e); }
+    if (!$('nlDet')) return; // page d'un lieu : pas de « Ajouter un lieu »
     $('nlDet').ontoggle = () => { nl.open = $('nlDet').open; };
     bindNl();
   }

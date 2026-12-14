@@ -60,13 +60,13 @@ module.exports = async function attraction(T) {
     // 5) côté du quai : fenêtre du quai
     await p.click('#bLookQuai'); await sleep(200);
     ok(await p.locator('#mSel select[data-p="loadSide"]').count() === 1 && !(await p.locator('#mSel input').count()), 'quai : « Côté du quai d\'embarquement » dans la fenêtre du quai (liste)'); await esc();
-    // 6) poste de maintenance : poignée glissée (reconstruction : JOBSITE lu au chargement), fenêtre au clic, Origine
+    // 6) poste de maintenance : poignée glissée (reconstruction), fenêtre au clic, Origine
     let P0 = null; for (const q of await ed(p, `ED.postes()`)) if (!P0 && (await ed(p, `(ED.hit(${q.x},${q.z})||{}).t`)) === 'secExpl') P0 = q; ok(!!P0 && P0.jobs.length >= 1, 'postes de maintenance : poignées sur la carte (' + (await ed(p, `ED.postes().length`)) + ')');
     if (P0) { await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${P0.x}+300/14;cam.z=${P0.z};cam.s=14;0')`); await sleep(150);
       const a = await ed(p, `ED.toScr(${P0.x},${P0.z})`), k3 = await ed(p, `ED.chargements()`);
       await reconstruit(k3, () => drag(p, a, [a[0] + 28, a[1] + 14]));
       const J = (await site()).jobsites || {}, v = J[P0.jobs[0]];
-      ok(v && Math.abs(v[0] - P0.x - 2) < .3 && Math.abs(v[1] - P0.z - 1) < .3 && P0.jobs.every(j => J[j] && J[j][0] === v[0]) && await ed(p, `ED.E('JOBSITE.${P0.jobs[0]}[0]')`) === v[0], `poste glissé (${P0.jobs.join(', ')} : ${v}), écrit pour tous ses travaux, appliqué après reconstruction`);
+      ok(v && Math.abs(v[0] - P0.x - 2) < .3 && Math.abs(v[1] - P0.z - 1) < .3 && P0.jobs.every(j => J[j] && J[j][0] === v[0]) && await ed(p, `ED.E('SITE.jobsites.${P0.jobs[0]}[0]')`) === v[0], `poste glissé (${P0.jobs.join(', ')} : ${v}), écrit pour tous ses travaux, appliqué après reconstruction`);
       const b = await ed(p, `ED.toScr(${v[0]},${v[1]})`); await p.mouse.click(b[0], b[1]); await sleep(250);
       ok(await ed(p, `ED.modal()`) && (await titre()) === 'Poste de maintenance' && await p.isEnabled('#mSel #jRev') && await p.isDisabled('#mSel #jDel'), 'poste : clic = fenêtre (travaux, déplacer, Origine ; « Supprimer » grisé pour un travail de l\'attraction)');
       const k4 = await ed(p, `ED.chargements()`); await reconstruit(k4, () => p.click('#mSel #jRev'));

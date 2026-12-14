@@ -5,7 +5,7 @@
    - envoi vers OSM (issue #46) : GET /osm/login, /osm/callback (OAuth2 PKCE), GET /api/osm/status, POST /api/osm/send/<site> ;
    - API : GET /api/couches (parties d'éditeur des couches du moteur), GET /api/sites, GET /api/game/<site>, POST /api/diff/<site>, PUT /api/game/<site>, <site> = <type>/<lieu>/<el> (docs/hierarchie.md) ;
    - décors images (GAME.decors) : POST /api/decors {name, data (base64)} copie un .svg / .png vérifié (editor/schema.js decorFile) dans img/decors/ du dépôt de jeu ;
-   - n'écrit QUE lieux/<type>/<lieu>/<el>.game.js (liste blanche : un lieux/<type>/<lieu>/<el>.js existant) et lieux/<type>/<lieu>/lieu.js (GET/PUT /api/lieu/<type>/<lieu>, horaires du lieu) et le catalogue
+   - n'écrit QUE lieux/<type>/<lieu>/<el>.game.js (liste blanche : un lieux/<type>/<lieu>/<el>.js existant) et lieux/<type>/<lieu>/lieu.js (GET/PUT /api/lieu/<type>/<lieu>, page du lieu : horaires, objectifs communs, postes de maintenance) et le catalogue
      lieux/index.js (PUT /api/catalogue : lieux, registre des attractions ; données seules), après validation (editor/schema.js) ; aucune opération Git ;
    - création de bout en bout (editor/creation.js) : POST /api/element/<site>/creer écrit la configuration <el>.js générée ; GET / PUT /api/alertes/<type>/<lieu> : alertes OSM (alertes.json du lieu) ;
    - écran « Jeu » (docs/ref/editeur-general.md) : GET /api/jeu (lieux, registre, fichiers de chaque attraction, version du moteur de jeu.html) ; POST /api/element/<site>/supprimer :
@@ -114,7 +114,14 @@ function jeuView() {
     return { id, lieu: readLieu(id), els: ids.map(el => { const [js, data, game, fn, fa] = elFiles(id + '/' + el).map(f => fs.existsSync(f)), spec = fn || fa, specs = [fn && 'lieux/' + id + '/' + el + '.fiche.json', fa && 'tools/specs/' + el + '.json'].filter(Boolean); let title = null;
       if (js) { const m = /\btitle\s*:\s*(['"])([^'"\n]{1,80})\1/.exec(fs.readFileSync(path.join(LIEUX, id, el + '.js'), 'utf8')); if (m) title = m[2]; }
       let rel = null, relNom = null; if (spec) { try { const f = JSON.parse(fs.readFileSync(specPath(id + '/' + el), 'utf8')); if (Number.isInteger(f.site_rel)) { rel = f.site_rel; relNom = typeof f.site_name === 'string' ? f.site_name : null; } } catch (e) { } }
-      return { id: el, js, data, game, spec, specs, title, rel, relNom }; }) }; }), catalogue: readCat(), avertissements: avertissements() };
+      return { id: el, js, data, game, spec, specs, title, rel, relNom, origin: origineEl(id + '/' + el), jobsites: js ? postesSite(id + '/' + el) : null }; }) }; }), catalogue: readCat(), avertissements: avertissements() };
+}
+// Page du lieu (docs/ref/editeur-general.md) : origine [lat, lon] du repère d'une attraction (sa fiche d'import) ; postes de maintenance de SITE (`jobsites: {<travail>: [x, z]}` lu dans <el>.js sans eval,
+// pour « Reprendre dans le lieu ») ; origines de toutes les attractions du lieu, écrites dans lieu.js avec ses postes (le moteur y place les postes du lieu dans le repère de chaque attraction).
+function origineEl(sid) { try { const o = JSON.parse(fs.readFileSync(specPath(sid), 'utf8')).origin; return Array.isArray(o) && o.length === 2 && o.every(v => typeof v === 'number' && isFinite(v)) ? o : null; } catch (e) { return null; } }
+function postesSite(sid) { try { const t = fs.readFileSync(path.join(LIEUX, sid + '.js'), 'utf8'), m = /\bjobsites['"]?\s*:\s*/.exec(t); if (!m) return null; const J = S.litteral(t, m.index + m[0].length), o = {};
+  for (const k of Object.keys(J || {})) if (Array.isArray(J[k]) && J[k].length === 2 && J[k].every(v => typeof v === 'number' && isFinite(v))) o[k] = J[k]; return o; } catch (e) { return null; } }
+function originesLieu(lid) { const o = {}; for (const el of fs.readdirSync(path.join(LIEUX, lid)).map(f => /^([a-z0-9-]{1,40})\.js$/.exec(f)).filter(m => m && !S.EL_RES.includes(m[1])).map(m => m[1]).sort()) { const g = origineEl(lid + '/' + el); if (g) o[el] = g; } return o;
 }
 // Réimport OSM (docs/ref/import-osm.md) : fiche lieux/<type>/<lieu>/<el>.fiche.json (ou tools/specs/<el>.json, ancien emplacement) ; le navigateur télécharge (le serveur n'a pas forcément de DNS), le serveur calcule et écrit.
 const specPath = id => fs.existsSync(ficheNouvelle(id)) || !fs.existsSync(ficheAncienne(id)) ? ficheNouvelle(id) : ficheAncienne(id), dataPath = id => path.join(LIEUX, id + '.data.js');
@@ -274,7 +281,9 @@ const server = http.createServer(async (req, res) => {
         if (!checkLieu(ml[1])) return send(res, 404, { error: 'lieu inconnu' });
         if (req.method === 'GET') return send(res, 200, readLieu(ml[1]));
         if (req.method === 'PUT') {
-          const b = await body(req), r = proposeLieu(ml[1], b.lieu);
+          const b = await body(req), L = b.lieu && typeof b.lieu === 'object' && !Array.isArray(b.lieu) ? b.lieu : null;
+          if (L) { delete L.origines; if (Array.isArray(L.postes) && L.postes.length) { const o = originesLieu(ml[1]); if (Object.keys(o).length) L.origines = o; } } // origines : du serveur seul (fiches), avec les postes
+          const r = proposeLieu(ml[1], b.lieu);
           if (!r.ok) return send(res, 422, r);
           ecrire(lieuPath(ml[1]), r.after);
           console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, lieuPath(ml[1])));
