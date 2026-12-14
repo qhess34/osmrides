@@ -1,0 +1,103 @@
+'use strict';
+// Test ponctuel de la page du lieu (docs/ref/lieu-complet.md, étape 1) : node tools/lieu-test.js [--shot=fichier.png]
+// Dépôt de jeu jetable simulé dans un dossier temporaire (aucune donnée de parc) : lieu.html et lieu.js copiés de tools/jeu/, un jeu.html minimal (squelette du banc d'essai + chargeur
+// type / lieu / el comme celui d'un jeu), lieux/index.js (deux lieux), lieux/parc/test/lieu.js (bbox, origines) et deux attractions fabriquées par tools/banc/constructeur.js ; moteur = celui de CE dépôt.
+// Vérifie : page sans erreur, 2 attractions (liste et carte), un clic ouvre UN cadre où le jeu démarre (window.G), message 'pret', Échap et bouton ferment (cadre détruit), ouverture d'une
+// autre attraction, ancien cadre détruit, 5 ouvertures de suite sans cadre en trop ; le lieu sans lieu.js ni position s'affiche aussi. Playwright : trouvé seul (comme tools/banc/lib.js).
+const fs = require('fs'), os = require('os'), path = require('path');
+const { pw } = require('./banc/lib.js'), { ecrire } = require('./banc/constructeur.js');
+const SHOT = (process.argv.find(a => a.startsWith('--shot=')) || '').slice(7);
+const LIB = path.resolve(__dirname, '..'), JEU = path.join(LIB, 'tools', 'jeu'), sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lieu-')), out = [], errors = []; let fails = 0, browser;
+const ok = (nom, c, info) => { if (!c) fails++; out.push((c ? 'ok   ' : 'FAIL ') + nom + (!c && info !== undefined ? ' ' + JSON.stringify(info) : '')); };
+
+function depot() { // le dépôt de jeu jetable
+  for (const f of ['lieu.html', 'lieu.js']) fs.copyFileSync(path.join(JEU, f), path.join(tmp, f));
+  const banc = fs.readFileSync(path.join(LIB, 'tools', 'banc', 'banc.html'), 'utf8'), i = banc.lastIndexOf('<script>');
+  fs.writeFileSync(path.join(tmp, 'jeu.html'), banc.slice(0, i) + `<script>
+(function(){ // chargeur d'un jeu : ?type=&lieu=&el=[&dans=lieu][&moteur=<dossier engine/>]
+  const q=n=>{const m=new RegExp('[?&]'+n+'=([^&]+)').exec(location.search);return m?decodeURIComponent(m[1]):'';};
+  const type=q('type'),lieu=q('lieu'),el=q('el'),moteur=q('moteur');
+  const load=(src,next)=>{const s=document.createElement('script');s.src=src;s.onload=next;s.onerror=()=>{document.body.innerHTML='<p>Introuvable : '+src+'</p>';};document.body.appendChild(s);};
+  load('lieux/'+type+'/'+lieu+'/'+el+'.js',()=>{SITE.id=el;SITE.type=type;SITE.lieu=lieu;load(moteur+'moteur.js');});
+})();
+</script>
+</body>
+</html>
+`);
+  const d = path.join(tmp, 'lieux', 'parc', 'test'); fs.mkdirSync(d, { recursive: true });
+  for (const el of ['a1', 'a2', 'b1']) { const f = ecrire(path.join(tmp, 'x-' + el), {}); fs.copyFileSync(f, path.join(el === 'b1' ? path.join(tmp, 'lieux', 'parc') : d, el + '.js')); }
+  fs.mkdirSync(path.join(tmp, 'lieux', 'parc', 'autre'), { recursive: true }); fs.renameSync(path.join(tmp, 'lieux', 'parc', 'b1.js'), path.join(tmp, 'lieux', 'parc', 'autre', 'b1.js'));
+  fs.writeFileSync(path.join(tmp, 'lieux', 'index.js'), `'use strict';
+const TYPES=[{id:'parc',nom:'Parcs'}];
+const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:'Premier circuit'},{id:'a2',nom:'Second circuit'}]},
+  {type:'parc',id:'autre',nom:'Autre lieu',elements:[{id:'b1',nom:'Circuit seul'}]}];
+`);
+  fs.writeFileSync(path.join(d, 'lieu.js'), `const LIEU={bbox:[2.5700,49.1300,2.5800,49.1380],origines:{a1:[49.1340,2.5730],a2:[49.1360,2.5775]}};\n`);
+}
+
+(async () => {
+  try {
+    depot();
+    const MOT = '&moteur=' + encodeURIComponent('file://' + path.join(LIB, 'engine') + '/');
+    browser = await pw.chromium.launch();
+    const page = await browser.newPage({ viewport: { width: 1000, height: 650 } });
+    page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
+    page.on('console', m => { if (m.type() === 'error') errors.push('console : ' + m.text().slice(0, 160)); });
+    await page.goto('file://' + path.join(tmp, 'lieu.html') + '?type=parc&lieu=test' + MOT);
+    await page.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 10000 });
+    ok('titre = nom du lieu, 2 attractions dans la liste', await page.textContent('#titre') === "Parc d'essai" && (await page.$$('#liste button.el')).length === 2);
+    ok('états en lecture seule « Dans le jeu » et lien de retour', /Dans le jeu/.test(await page.textContent('#liste')) && await page.getAttribute('#retour', 'href') === 'index.html' && /Retour au choix du lieu/.test(await page.textContent('#retour')));
+    ok('2 points sur la carte, positions de lieu.js (a2 à l\'est et au nord de a1)', await page.evaluate(() => { const p = PAGE_LIEU.points; return p.length === 2 && p.every(x => x.connu) && p[1].x > p[0].x && p[1].y > p[0].y; }));
+    ok('aucun moteur chargé dans la page du lieu', await page.evaluate(() => typeof G === 'undefined' && typeof act === 'undefined' && typeof SITE === 'undefined'));
+    ok('cadre fermé au départ', await page.evaluate(() => document.getElementById('cadre').hidden && !document.querySelector('iframe')));
+    if (SHOT) await page.screenshot({ path: SHOT });
+    // clic sur le point de la carte (a2), à sa position écran
+    const [cx, cy] = await page.evaluate(() => PAGE_LIEU.ecran('a2')); await page.mouse.move(cx, cy); await page.mouse.click(cx, cy);
+    ok('clic sur le point de la carte ouvre l\'attraction', await page.evaluate(() => PAGE_LIEU.ouverte() === 'a2'));
+    await page.waitForFunction(() => document.getElementById('cadre').dataset.pret === '1', null, { timeout: 15000 });
+    ok('un seul cadre, message pret reçu, jeu chargé dans le cadre (window.G)', (await page.$$('iframe')).length === 1 && await page.evaluate(() => document.getElementById('cadre').dataset.el === 'a2'));
+    let fr = page.frames().find(f => /el=a2/.test(f.url()));
+    await fr.waitForFunction(() => window.G && typeof act === 'function', null, { timeout: 15000 });
+    ok('adresse du cadre : jeu.html?type=parc&lieu=test&el=a2&mode=career&dans=lieu', /jeu\.html\?type=parc&lieu=test&el=a2&mode=career&moteur=.*&dans=lieu$/.test(fr.url()), fr.url());
+    ok('bouton « Retour au lieu » dans le jeu, ancien lien « ← » masqué', await fr.evaluate(() => !!document.getElementById('bRetourLieu') && document.querySelector('header h1 a').style.display === 'none'));
+    ok('plein écran : le cadre couvre la page', await page.evaluate(() => { const r = document.querySelector('#cadre iframe').getBoundingClientRect(); return r.width === innerWidth && r.height === innerHeight; }));
+    // fermeture par le bouton du jeu
+    await fr.evaluate(() => { G.open = true; }); // partie commencée : sinon rien à enregistrer
+    await fr.click('#bRetourLieu'); await page.waitForFunction(() => !document.querySelector('iframe'), null, { timeout: 5000 });
+    ok('bouton « Retour au lieu » : cadre détruit, carte visible', await page.evaluate(() => document.getElementById('cadre').hidden && PAGE_LIEU.ouverte() === ''));
+    ok('la partie a été enregistrée à la fermeture (clé du moteur)', await page.evaluate(() => Object.keys(localStorage).some(k => k === 't2z.save.parc.test.a2.career')));
+    // ouverture par la liste, puis d'une autre attraction sans fermer : l'ancien cadre est détruit
+    await page.click('#liste [data-el="a1"]'); await page.waitForFunction(() => document.getElementById('cadre').dataset.pret === '1', null, { timeout: 15000 });
+    const f1 = page.frames().find(f => /el=a1/.test(f.url())); await f1.waitForFunction(() => window.G, null, { timeout: 15000 });
+    ok('ouverture par la liste : jeu chargé', true);
+    await page.evaluate(() => PAGE_LIEU.ouvrir('a2'));
+    await page.waitForFunction(() => document.getElementById('cadre').dataset.el === 'a2', null, { timeout: 5000 });
+    ok('ouvrir une autre attraction détruit l\'ancien cadre (un seul iframe, a2)', (await page.$$('iframe')).length === 1 && f1.isDetached());
+    fr = page.frames().find(f => /el=a2/.test(f.url())); await fr.waitForFunction(() => window.G, null, { timeout: 15000 });
+    // Échap dans le jeu (focus dans le cadre) ferme
+    await fr.evaluate(() => window.focus()); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('iframe'), null, { timeout: 5000 });
+    ok('Échap dans le jeu : cadre détruit', await page.evaluate(() => PAGE_LIEU.ouverte() === ''));
+    // Échap sur la page du lieu ferme aussi
+    await page.evaluate(() => PAGE_LIEU.ouvrir('a1')); await page.waitForFunction(() => document.getElementById('cadre').dataset.pret === '1', null, { timeout: 15000 });
+    await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.evaluate(() => window.focus());
+    await page.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))); await page.waitForFunction(() => !document.querySelector('iframe'), null, { timeout: 5000 });
+    ok('Échap sur la page du lieu : cadre détruit', await page.evaluate(() => PAGE_LIEU.ouverte() === ''));
+    // 5 ouvertures de suite
+    for (let i = 0; i < 5; i++) { await page.evaluate(i => PAGE_LIEU.ouvrir(i % 2 ? 'a1' : 'a2'), i); await page.waitForFunction(() => document.getElementById('cadre').dataset.pret === '1', null, { timeout: 15000 }); await page.evaluate(() => PAGE_LIEU.fermer()); }
+    ok('5 ouvertures et fermetures : aucun cadre restant', (await page.$$('iframe')).length === 0 && page.frames().length === 1);
+    ok('mode « Partie en cours » lu dans la sauvegarde', /Partie en cours/.test(await page.textContent('#liste [data-el="a2"]')));
+    // autre lieu : sans lieu.js ni position
+    const p2 = await browser.newPage({ viewport: { width: 400, height: 700 } }); p2.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
+    await p2.goto('file://' + path.join(tmp, 'lieu.html') + '?type=parc&lieu=autre' + MOT); await p2.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 10000 });
+    ok('autre lieu (sans lieu.js) : 1 attraction, position non renseignée, page étroite sans défilement horizontal', await p2.evaluate(() => PAGE_LIEU.points.length === 1 && !PAGE_LIEU.points[0].connu && /Position non renseignée/.test(document.getElementById('liste').textContent) && document.documentElement.scrollWidth <= innerWidth));
+    const p3 = await browser.newPage(); p3.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
+    await p3.goto('file://' + path.join(tmp, 'lieu.html') + '?type=parc&lieu=nexistepas' + MOT); await p3.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 10000 });
+    ok('lieu inconnu : message, pas d\'erreur', /Lieu inconnu/.test(await p3.textContent('#carte')));
+  } catch (e) { fails++; out.push('FAIL exception ' + String(e && e.message || e).split('\n')[0]); }
+  if (errors.length) { fails++; out.push('FAIL erreurs de page ' + errors.slice(0, 3).join(' | ')); }
+  if (browser) await browser.close();
+  console.log(out.join('\n')); console.log(fails ? 'FAIL (' + fails + ')' : 'PASS');
+  fs.rmSync(tmp, { recursive: true, force: true }); process.exit(fails ? 1 : 0);
+})();
