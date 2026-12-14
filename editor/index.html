@@ -12,6 +12,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1
 header{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#141d33;border-bottom:2px solid var(--gold)}
 header h1{font-size:15px;margin:0;color:var(--gold);white-space:nowrap}
 header .sp{flex:1}
+header>button,#dirty{white-space:nowrap;flex:none}#file{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} /* en-tête sur une ligne : hauteur stable quand le texte « modifications » change */
 #dirty{color:var(--dim)}#dirty.on{color:var(--warn)}
 main{display:flex;flex:1;min-height:0}
 #stage{position:relative;flex:1;min-width:0;background:#8fc7ee}
@@ -53,7 +54,9 @@ body.jeu header .att{display:none}body.jeu main{display:none}
 .fld input,.fld select{width:100%}.fld input[type=color]{padding:0;height:24px}
 .fld button{padding:1px 4px}
 .fld.mod{border-color:var(--gold);background:#2d3454}
-#siteBox h3{margin:10px 0 2px;font-size:12px}
+#siteBox h3,#accBox h3,#ajBox h3{margin:10px 0 2px;font-size:12px}
+input[type=range]{accent-color:#8fa4c4}
+#mSel .onglets{gap:4px;margin:0 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}#mSel .onglets button{min-height:34px;padding:4px 9px}
 .trow{display:flex;gap:4px;align-items:center;margin:3px 0}.trow input[type=color]{width:30px;padding:0;height:24px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
 #mSel{position:fixed;inset:0;pointer-events:none;z-index:9} /* fenêtre flottante : la carte derrière reste visible et cliquable (changements vus en direct) */
@@ -87,6 +90,7 @@ ul.reconnu{margin:6px 0;padding-left:18px;font-size:12.5px}ul.reconnu li.ok{colo
   <h1>Éditeur OSMrides</h1>
   <button id="bJeu" title="Écran « Jeu » : vos attractions, en ajouter une depuis OSM, horaires du lieu">Jeu</button>
   <b id="elNom" class="att"></b>
+  <button id="bAttr" class="att" title="Fenêtre « Attraction » : sous-type, objectif, wagons, trains, apparence, physique, garage, gare (aussi : clic sur la gare)">Attraction</button>
   <span id="file" class="note att"></span>
   <span class="sp"></span>
   <span id="dirty" class="att">aucune modification</span>
@@ -99,11 +103,10 @@ ul.reconnu{margin:6px 0;padding-left:18px;font-size:12.5px}ul.reconnu li.ok{colo
   <div id="stage"><iframe id="fr" title="Jeu"></iframe><canvas id="ov"></canvas></div>
   <div id="side">
     <section id="secMig" hidden><h2>Migration</h2><p class="note">Pas de salle de contrôle dans <code>game.js</code> : le jeu utilise <code>SITE.booth</code> (écrit à la main). Reprendre cette salle dans l'éditeur ? (<code>SITE</code> reste inchangé.)</p><div class="row"><button id="bMig" class="go">Reprendre la salle</button></div></section>
-    <section id="secLook"><h2>File d'attente et quai : cliquer sur la carte</h2><div id="lookBox"></div></section>
-    <section><h2>Salle de contrôle</h2><div id="roomBox"></div></section>
-    <section><h2>Entrée de la file</h2><div id="qeBox"></div></section>
-    <section><h2>Barrières de file</h2><p class="note">Posées à la main (aucune barrière automatique) ; chacune s'ouvre et se ferme seule au clic dans le jeu ; fermée, elle bloque les visiteurs (évacuation comprise). <span class="tag t-fork">fermée</span> / <span class="tag t-entry">ouverte</span> au début de la partie ; <span class="tag t-est">reprise</span> = ancienne barrière convertie.</p><div id="gList" class="list"></div><div id="orph"></div>
-      <div id="secAdd"><p class="note">Ajouter : cliquer le bouton puis l'allée sur la carte (poteau sur la bordure côté clic, vantail en travers de l'allée). Sélectionner une barrière : glisser pour la déplacer, poignée A pour la tourner et régler sa longueur, rond au bout des tirets pour l'angle d'ouverture.</p><div class="row"><button id="bAddGate" class="go">Ajouter une barrière</button></div></div></section>
+    <section id="secAcces"><h2>Accès rapide</h2><div id="lookBox"></div><div id="accBox"></div></section>
+    <section id="secAjout"><h2>Ajouter</h2>
+      <div id="secAdd"><p class="note">Barrière de file : cliquer le bouton puis l'allée sur la carte ; cliquer une barrière sur la carte pour la régler (glisser : déplacer ; poignée A : tourner et allonger ; rond : angle d'ouverture).</p><div class="row"><button id="bAddGate" class="go">Ajouter une barrière</button></div></div>
+      <div id="roomBox"></div><div id="ajBox"></div></section>
     <section><h2>Fichier</h2><div id="valBox" class="note"></div></section>
   </div>
 </main>

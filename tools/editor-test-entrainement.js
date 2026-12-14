@@ -35,9 +35,9 @@ module.exports = async function entrainement(T) {
     await p.keyboard.press('Escape'); await sleep(150);
     // gare
     await ed(p, `ED.freins.show('St')`); await sleep(300);
-    ok((await p.textContent('#mSelT')) === 'Gare' && await p.locator('#selBox [data-fb="drive"]').count() === 3 && await p.isVisible('#selBox [data-fr="stopBack"]'), 'gare : fenêtre : liste « Entraînement » à côté de l\'arrêt avant la fin de la gare');
+    ok((await p.textContent('#mSelT')) === 'Attraction' && await ed(p, `ED.sel().tab`) === 'gare' && await p.locator('#selBox [data-fb="drive"]').count() === 3 && await p.isVisible('#selBox [data-fr="stopBack"]'), 'gare : fenêtre « Attraction », onglet « Gare » (14/12) : liste « Entraînement » à côté de l\'arrêt avant la fin de la gare');
     await btn('tyre'); await curseur('dv', 3); e = await eng('St');
-    ok(JSON.stringify((await site()).station) === '{"drive":{"type":"tyre","v":3}}' && e.st.type === 'tyre' && e.st.v === 3 && await ed(p, `ED.chargements()`) === n0 && (await p.textContent('#mSelT')) === 'Gare',
+    ok(JSON.stringify((await site()).station) === '{"drive":{"type":"tyre","v":3}}' && e.st.type === 'tyre' && e.st.v === 3 && await ed(p, `ED.chargements()`) === n0 && (await p.textContent('#mSelT')) === 'Attraction',
       'gare : roues de traction à 3 m/s écrites (GAME.site.station.drive), appliquées à chaud (STDRV), fenêtre gardée');
     await btn('chain'); e = await eng('St');
     ok((await site()).station.drive === 'chain' && e.st.type === 'chain' && e.bd === 'chain', 'gare : chaîne choisie (vitesse remise au défaut), dessinée');
