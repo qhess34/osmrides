@@ -23,8 +23,23 @@ const vrai=(nom,...a)=>appel(nom,...a).some(Boolean); // une couche au moins ré
 function fournit(nom,def,...a){for(const e of EXTENSIONS)if(typeof e[nom]==='function'){const v=e[nom](...a);if(v!==undefined)return v;}return def;} // première réponse, sinon def
 // GAME.site (docs/ARCHITECTURE.md D9) : surcharges partielles de SITE, liste blanche déclarée par chaque couche (extension({surcharges})), fusionnées à son inscription,
 // avant tout calcul de la couche (objets fusionnés en profondeur, tableaux remplacés). Clé hors liste : ignorée (l'éditeur la refuse, editor/schema.js).
-const SITE_BASE={},SURCHARGES=new Set(); // valeurs d'origine de SITE (affichées par l'éditeur) ; clés surchargeables (liste blanche de toutes les couches, relue à chaud : applique.js)
+/* Couche du LIEU (lieux/<type>/<lieu>/lieu.js, `const LIEU`, chargé par engine/moteur.js ; page du lieu de l'éditeur, osmrides#74) : réglages communs à toutes les attractions du lieu, appliqués
+   entre SITE et GAME.site. Priorité : GAME.site de l'attraction > lieu > SITE > défaut du moteur. Clés lues :
+   - goal <- LIEU.objectifs, entrée {pour:'attraction', type:'passagers', valeur} (objectif commun ; les autres rôles et types sont réservés, ignorés ici) ;
+   - jobsites <- LIEU.postes [{nom, pos:[lon, lat]}] placés dans le repère de l'attraction par son origine LIEU.origines[SITE.id] = [lat, lon] (même projection que l'import OSM) :
+     chaque travail de SITE.jobsites va au poste du lieu le plus proche de sa position d'origine. Sans poste ou sans origine connue : SITE.jobsites inchangé. */
+let LIEU_D=typeof LIEU!=='undefined'&&LIEU&&typeof LIEU==='object'?LIEU:{}; // remplacé à chaud par l'éditeur (applyGame {lieu})
+function postesLieu(L){const o=L.origines&&typeof SITE!=='undefined'&&L.origines[SITE.id],P=Array.isArray(L.postes)?L.postes:[];
+  if(!Array.isArray(o)||!P.length)return [];const kx=111320*Math.cos(o[0]*Math.PI/180),r2=v=>Math.round(v*100)/100;
+  return P.filter(q=>q&&Array.isArray(q.pos)&&isFinite(q.pos[0])&&isFinite(q.pos[1])).map(q=>[r2((q.pos[0]-o[1])*kx),r2(-(q.pos[1]-o[0])*111320)]);}
+function coucheLieu(k,v){const L=LIEU_D||{};
+  if(k==='goal'){const o=(Array.isArray(L.objectifs)?L.objectifs:[]).find(q=>q&&q.pour==='attraction'&&q.type==='passagers'&&Number.isInteger(q.valeur)&&q.valeur>0);return o?o.valeur:v;}
+  if(k==='jobsites'&&v&&typeof v==='object'){const P=postesLieu(L);if(!P.length)return v;const r={};
+    for(const j of Object.keys(v)){const a=Array.isArray(v[j])?v[j]:[0,0];let b=null,d=Infinity;for(const q of P){const e=Math.hypot(q[0]-a[0],q[1]-a[1]);if(e<d){d=e;b=q;}}r[j]=b.slice();}return r;}
+  return v;}
+const SITE_BASE={},SITE_LIEU={},SURCHARGES=new Set(); // SITE_LIEU : SITE puis couche du lieu (origine affichée par l'éditeur d'une attraction) // valeurs d'origine de SITE (affichées par l'éditeur) ; clés surchargeables (liste blanche de toutes les couches, relue à chaud : applique.js)
 function fusionSite(cles){cles.forEach(k=>SURCHARGES.add(k));cles.forEach(k=>{if(typeof SITE!=='undefined'&&SITE[k]!==undefined)SITE_BASE[k]=JSON.parse(JSON.stringify(SITE[k]));});
+  if(typeof SITE!=='undefined')cles.forEach(k=>{const v=coucheLieu(k,SITE[k]);if(v!==SITE[k])SITE[k]=v;if(v!==undefined)SITE_LIEU[k]=JSON.parse(JSON.stringify(v));});
   if(GM.site&&typeof GM.site==='object'&&typeof SITE!=='undefined'){const mg=(a,b)=>{for(const k of Object.keys(b)){const v=b[k];if(v&&typeof v==='object'&&!Array.isArray(v)&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k]))mg(a[k],v);else a[k]=JSON.parse(JSON.stringify(v));}};
     cles.forEach(k=>{if(k in GM.site){const v=GM.site[k];if(v&&typeof v==='object'&&!Array.isArray(v)&&SITE[k]&&typeof SITE[k]==='object'&&!Array.isArray(SITE[k]))mg(SITE[k],v);else SITE[k]=JSON.parse(JSON.stringify(v));}});}}
 fusionSite(['goal','cams','text','strike','jobsites']); // réglages communs à tous les types (editor : engine/noyau/schema.js) : objectif, caméras, textes d'orage et de bilan, éclair, postes de maintenance

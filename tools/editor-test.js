@@ -920,7 +920,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const cat0 = fs.readFileSync(CATF, 'utf8'); await pj.click(row('autre') + ' [data-act="add"]'); await idle();
         ok(fs.readFileSync(CATF, 'utf8') === cat0 && /ne peut pas être modifié ici/.test(await txt('section.lieu [data-msg]')), 'jeu : catalogue avec du code jamais réécrit (refus expliqué en une phrase)');
         // horaires : choix (aucune valeur à saisir), écrits dans lieu.js (littéral JS d'origine lu sans perte)
-        await pj.selectOption('section.lieu [data-h="close"]', '20:30'); await idle();
+        await pj.click('[data-page="parc/asterix"]'); await pj.click('[data-ltab="hor"]'); await pj.selectOption('section.lieu [data-h="close"]', '20:30'); await idle(); await pj.click('[data-retour]'); await idle(); // page du lieu, onglet Horaires
         let L = lieuF(); ok(L.hours.open === '10:00' && L.hours.close === '20:30' && !('elements' in L), 'jeu : horaires choisis écrits dans lieu.js (rien d\'autre)');
         // catalogue de données seules ; registre de la version précédente (lieu.js elements) : repris, puis déplacé dans le catalogue à la première modification
         fs.writeFileSync(CATF, "const TYPES=[{id:'parc',nom:\"Parcs d'attractions\"}];\nconst LIEUX=[];\n");
@@ -1206,6 +1206,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     if (!ONLY || ONLY === 'rechargement') fail += await require('./editor-test-rechargement.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep });
     // ── fenêtre « Attraction » à onglets et panneau allégé (propriétaire 14/12) : --seulement=attraction ; bloc dans tools/editor-test-attraction.js
     if (!ONLY || ONLY === 'attraction') fail += await require('./editor-test-attraction.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep });
+    // ── page du lieu : horaires, postes de maintenance et objectif commun (osmrides#74, #57 point 1) : --seulement=lieu ; bloc dans tools/editor-test-lieu.js (dépôt de jeu jetable)
+    if (!ONLY || ONLY === 'lieu') fail += await require('./editor-test-lieu.js')({ browser, ROOT, LIB, BASE, lancer, ed, sleep });
     // ── fenêtres modales (propriétaire 08/12 : lift, rail mobile, angle des barrières, file et quai en fenêtres) : --seulement=modales ; bloc dans tools/editor-test-modales.js
     if (!ONLY || ONLY === 'modales') fail += await require('./editor-test-modales.js')({ browser, ROOT, BASE, LIB, lancer, ed, drag, sleep });
     // ── rail mobile du circuit sans garage (osmrides#74, propriétaire 08/12) : --seulement=rail-mobile ; bloc dans tools/editor-test-rail-mobile.js

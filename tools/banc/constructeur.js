@@ -59,7 +59,8 @@
      decorsBat    (avec decors implicite) décors images posés sur cinq bâtiments building=yes de 2 m (x 10 m d'écart, z -70) : e1 rang 1 (au-dessus), e2 haut 5 (au-dessus à rang égal), e3 haut 0 (dessous), e4 haut 2 (égal : dessous, ordre d'avant), e5 rang 1 sur un bâtiment layer 2 (dessous)
      wagons       nombre de wagons par train (défaut 4), trains : nombre de trains (défaut 2)
      wagon        objet fusionné dans SITE.car (ex. {seats: 4, rows: 2}) ; sorte : SITE.kind imposé (ex. 'bob') ; lift : SITE.lift ({type: 'chain'|'tyre', v})
-     jeu          objet écrit en `const GAME` dans site.js (données de l'éditeur : GAME.site.trains…), absent = aucun GAME ; fusionné avec decors */
+     jeu          objet écrit en `const GAME` dans site.js (données de l'éditeur : GAME.site.trains…), absent = aucun GAME ; fusionné avec decors
+     lieu         objet écrit en `const LIEU` dans site.js (réglages du lieu, comme lieu.js : objectifs, postes, origines ; SITE.id = 'banc'), absent = aucun LIEU */
 const R = 6, PAS = 2;
 const arrondi = v => Math.round(v * 100) / 100;
 
@@ -260,7 +261,8 @@ function source(opt) {
   const { OSM, site } = construire(opt);
   const j = JSON.stringify(site).replace('"POLY"', 'OSM.polys.station').replace('"LABELS"', opt && opt.siteLabels ? JSON.stringify(opt.siteLabels) : '()=>[]');
   const jeu = Object.assign({}, opt && opt.jeu, opt && (opt.decors || opt.decorsBat) ? { decors: decorsBanc(opt) } : {}), g = Object.keys(jeu).length ? `const GAME=${JSON.stringify(jeu)};\n` : '';
-  return `'use strict';\nconst OSM=${JSON.stringify(OSM)};\nconst SITE=${j};\n` + g;
+  const l = opt && opt.lieu ? `const LIEU=${JSON.stringify(opt.lieu)};\n` : ''; // chargé avant le moteur, comme lieu.js (engine/moteur.js ne le recharge pas)
+  return `'use strict';\n${l}const OSM=${JSON.stringify(OSM)};\nconst SITE=${j};\n` + g;
 }
 function ecrire(dossier, opt) {
   const fs = require('fs'), path = require('path');
