@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lieu</title>
 <!-- MODÈLE pour un dépôt de jeu (comme tools/jeu/choix.js) : page du lieu, étape 1 de docs/ref/lieu-complet.md. À copier avec lieu.js à côté de index.html et jeu.html.
-     Adresse : lieu.html?type=<type>&lieu=<lieu>. Données seules : lieux/index.js et lieux/<type>/<lieu>/lieu.js (facultatif) ; aucun moteur chargé ici (il l'est dans le cadre, par jeu.html?…&dans=lieu). -->
+     Adresse : lieu.html?type=<type>&lieu=<lieu>[&moteur=…]. Données : lieux/index.js et lieux/<type>/<lieu>/lieu.js (facultatif) ; du moteur, seulement la météo (engine/noyau/meteo.js, même version
+     que jeu.html : MOTEUR ci-dessous, ou ?moteur= comme jeu.html) ; le jeu lui-même est chargé dans le cadre, par jeu.html?…&dans=lieu. -->
 <style>
 :root{--bg:#12161b;--panel:#1a2027;--line:#2f3842;--txt:#e4e0d4;--dim:#9a9a8e;--gold:#c9a24a}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #app{display:flex;flex-direction:column;height:100%}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 16px;background:var(--panel);border-bottom:2px solid var(--gold)}
-header h1{font-size:18px;margin:0;color:var(--gold)}header small{color:var(--dim)}header .sp{flex:1}
+header h1{font-size:18px;margin:0;color:var(--gold)}header small{color:var(--dim)}header .sp{flex:1}#etat{font-variant-numeric:tabular-nums;color:var(--txt)}
 a.bt,button.el{font:inherit;color:var(--txt);background:#27303a;border:1px solid #3b4753;border-radius:7px;padding:6px 12px;cursor:pointer;text-decoration:none}
 a.bt:hover,button.el:hover{background:#323d49}
 main{display:flex;flex:1;min-height:0}
@@ -26,7 +27,7 @@ button.el{text-align:left;display:flex;flex-direction:column;gap:1px;width:100%}
 </head>
 <body>
 <div id="app">
-<header><h1 id="titre">Lieu</h1><small id="sous"></small><span class="sp"></span><a class="bt" id="retour" href="index.html">Retour au choix du lieu</a></header>
+<header><h1 id="titre">Lieu</h1><small id="sous"></small><span id="etat" aria-live="off"></span><span class="sp"></span><a class="bt" id="retour" href="index.html">Retour au choix du lieu</a></header>
 <main><div id="carte"></div><nav id="liste" aria-label="Attractions du lieu"></nav></main>
 </div>
 <div id="cadre" hidden></div>
@@ -34,12 +35,15 @@ button.el{text-align:left;display:flex;flex-direction:column;gap:1px;width:100%}
 (function(){
   const q=n=>{const m=new RegExp('[?&]'+n+'=([a-z0-9_-]+)','i').exec(location.search);return m?m[1]:'';};
   const type=q('type'),lieu=q('lieu');
+  // version du moteur pour la météo : même règle que jeu.html du dépôt de jeu (MOTEUR = sa valeur par défaut, à garder identique)
+  const MOTEUR='local',mq=/[?&]moteur=(v?[0-9][0-9.]*|main|local|(?:\.\.\/)+[a-z0-9_.\/-]+\/)(?:&|$)/.exec(location.search),mo=mq?mq[1]:MOTEUR;
+  const ENGINE=mo==='local'?'engine/':mo.startsWith('.')?mo:'https://cdn.jsdelivr.net/gh/qhess34/osmrides@'+mo+'/engine/';
   const load=(src,next,opt)=>{const s=document.createElement('script');s.src=src;s.onload=next;s.onerror=opt?next:()=>{document.getElementById('carte').textContent='Introuvable : '+src;};document.body.appendChild(s);};
-  // catalogue (obligatoire), réglages du lieu (facultatifs : bbox, origines), puis le script de la page
-  const page=()=>load('lieu.js',()=>{
+  // catalogue (obligatoire), réglages du lieu (facultatifs : bbox, origines, horaires), météo du moteur (facultative : sans elle, beau temps fixe), puis le script de la page
+  const page=()=>load(ENGINE+'noyau/meteo.js',()=>load('lieu.js',()=>{
     const L=LIEUX.find(l=>l.type===type&&l.id===lieu);if(L)document.title=L.nom;
-    window.PAGE_LIEU=lieuPage({carte:document.getElementById('carte'),liste:document.getElementById('liste'),titre:document.getElementById('titre'),sous:document.getElementById('sous'),cadre:document.getElementById('cadre')});
-  });
+    window.PAGE_LIEU=lieuPage({carte:document.getElementById('carte'),liste:document.getElementById('liste'),titre:document.getElementById('titre'),sous:document.getElementById('sous'),etat:document.getElementById('etat'),cadre:document.getElementById('cadre')});
+  }),1);
   load('lieux/index.js',()=>/^[a-z0-9_-]+$/i.test(type)&&/^[a-z0-9_-]+$/i.test(lieu)?load('lieux/'+type+'/'+lieu+'/lieu.js',page,1):page());
 })();
 </script>

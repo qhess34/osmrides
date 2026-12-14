@@ -10,7 +10,7 @@
   const base=document.currentScript.src.replace(/[^/]*$/,'');
   const ETAPES=['modele','reseau','personnes','interface','carte','decor','fin']; // modèle (voie, véhicules, zones d'attente déclarées par le type), réseau (garage, appareils, commande par zones, puis
   // l'exploitation du type), visiteurs, pupitre, carte, décor et image, démarrage
-  const NOYAU={base:['base','attente'],personnes:['personnes'],interface:['partie','interface'],carte:['carte','chemins'],decor:['types-osm','parties','decor','etiquettes'],fin:['demarrage','sauvegarde','applique']};
+  const NOYAU={base:['meteo','base','attente'],personnes:['personnes'],interface:['partie','interface'],carte:['carte','chemins'],decor:['types-osm','parties','decor','etiquettes'],fin:['demarrage','sauvegarde','applique']};
   const COUCHES=(typeof SITE!=='undefined'&&Array.isArray(SITE.extensions)?SITE.extensions:['voies','montagnes-russes']).map(c=>/\/$/.test(c)?c:base+c+'/');
   const charge=(src,ok)=>{const s=document.createElement('script');s.src=src;s.onload=ok;
     s.onerror=()=>{document.body.innerHTML='<p style="padding:2em;color:#fff">Moteur incomplet : '+s.src+' introuvable.</p>';};document.body.appendChild(s);};
@@ -19,7 +19,7 @@
   const manifeste=i=>{if(i>=COUCHES.length)return etapes();const n=EXTENSIONS.length;
     charge(COUCHES[i]+'extension.js',()=>{const d=EXTENSIONS.slice(n).find(e=>e.fichiers);F.push(d?d.fichiers:{});manifeste(i+1);});};
   const etapes=()=>{const L=[];for(const e of ETAPES){for(const f of NOYAU[e]||[])L.push(base+'noyau/'+f+'.js');COUCHES.forEach((c,i)=>{for(const f of F[i][e]||[])L.push(c+f+'.js');});}
-    suite(L,0,()=>{});};
+    suite(L,0,()=>dispatchEvent(new Event('t2z-moteur-charge')));}; // tout est chargé (partie relue comprise) : noyau/demarrage.js, mode « dans le lieu », s'annonce alors
   // Réglages du lieu (facultatif, commun à toutes ses attractions) : lieux/<type>/<lieu>/lieu.js, relatif à jeu.html, `const LIEU={hours:{open:'10:00',close:'19:00'}, objectifs, postes, origines}` (horaires, objectif commun, postes de maintenance : noyau/base.js coucheLieu) ; SITE.type et SITE.lieu
   // sont posés par jeu.html avant le moteur. Absent ou illisible : valeurs par défaut du moteur (noyau/base.js, T_OPEN / T_CLOSE). Écrit par la section « Lieu » de l'éditeur.
   const lieu=(typeof SITE!=='undefined'&&/^[a-z0-9_-]+$/i.test(SITE.type||'')&&/^[a-z0-9_-]+$/i.test(SITE.lieu||''))?'lieux/'+SITE.type+'/'+SITE.lieu+'/lieu.js':null;

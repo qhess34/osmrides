@@ -4,10 +4,16 @@
    Lit seulement des DONNÉES : le catalogue lieux/index.js (const TYPES, LIEUX) et, facultatif, lieux/<type>/<lieu>/lieu.js (const LIEU : bbox, origines). Aucun moteur de jeu, aucun <el>.data.js chargé ici.
    Carte du lieu : emprise = LIEU.bbox [ouest, sud, est, nord] (degrés) ; sinon emprise des attractions positionnées + 300 m (ESTIMÉ, comme la page du lieu de l'éditeur) ; sinon un cadre neutre de 1000 x 600 m.
    Position d'une attraction = LIEU.origines[<id>] = [lat, lon] (écrite par l'éditeur) ; sans position : point creux sur une rangée au bas de la carte, « Position non renseignée ».
-   Lecture seule : état « Dans le jeu » (plus « Partie en cours » lue dans la sauvegarde du mode : t2z.save.<type>.<lieu>.<el>.<mode>) ; aucune simulation à cette étape.
+   État « Dans le jeu » (plus « Partie en cours » lue dans la sauvegarde du lieu : t2z.save.<type>.<lieu>.<el>.lieu-<mode>) ; pas encore de régime estimé des attractions (étape 3).
    Un clic sur une attraction (point ou liste) l'ouvre dans UN SEUL cadre (iframe) plein écran : jeu.html?type=&lieu=&el=&mode=&dans=lieu ; le moteur y affiche « Retour au lieu » et envoie postMessage
    {quoi:'pret'|'ferme', el} à cette page (engine/noyau/demarrage.js). Fermer (bouton du jeu, bouton de la page ou Échap) DÉTRUIT le cadre ; ouvrir une autre attraction détruit d'abord l'ancien.
-   Usage : const p = lieuPage({ carte: <div>, liste: <div>, titre: <élément>, sous: <élément>, cadre: <div caché>, retour: 'index.html' }) ; p.ouvrir(id), p.fermer(), p.ouverte() (id ou ''), p.points.
+   ÉTAT COMMUN du lieu (étape 2) : GL = {time, played, day, speed, sandbox, money, sat, wx, stats, statsJour, vu}, tenu ici et simulé même sans attraction ouverte (TICK_MS) :
+   horloge de jeu comme le moteur (30 s de jeu par seconde réelle × vitesse, de l'ouverture à la fermeture de LIEU.hours puis retour à l'ouverture : jour suivant, bilan du jour remis à zéro),
+   météo du moteur (METEO de engine/noyau/meteo.js, chargé par lieu.html ; absent : beau temps fixe), argent et satisfaction communs (départ : mêmes valeurs que le moteur, 3000 € et 75 %).
+   Attraction ouverte : la page lui envoie {quoi:'etat', el, heure, jour, wx, argent, satisfaction, vu} à chaque pas ; le moteur l'adopte (heure, météo) et renvoie {quoi:'delta', el, n, argent,
+   satisfaction, bilan, vitesse} (variations, ajoutées ici ; vitesse choisie dans le jeu, reprise ici). Fermer l'attraction garde GL ; sa partie propre reste dans sa sauvegarde
+   (t2z.save.<type>.<lieu>.<el>.lieu-<mode>, séparée de la partie « un élément »). GL n'est pas encore enregistré (étape 5) : recharger la page le remet au départ.
+   Usage : const p = lieuPage({ carte: <div>, liste: <div>, titre: <élément>, sous: <élément>, etat: <élément>, cadre: <div caché>, retour: 'index.html' }) ; p.ouvrir(id), p.fermer(), p.ouverte() (id ou ''), p.points, p.GL.
    Rien de propre à un lieu ni à une attraction. */
 function lieuPage(o) {
   const q = n => { const m = new RegExp('[?&]' + n + '=([^&]+)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; };
@@ -30,7 +36,32 @@ function lieuPage(o) {
   const points = L.elements.map(e => { const ll = OR[e.id], ok = geo(ll);
     return { id: e.id, nom: e.nom, connu: ok, x: ok ? (ll[1] - X0) * kx : (E - W) * (++k) / (nInc + 1), y: ok ? (ll[0] - Y0) * M_LAT : (N - S) * .06 }; });
   const fmt = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m) % 60).padStart(2, '0'); // heure de jeu (G.time, en minutes)
-  const partie = id => { try { const d = JSON.parse(localStorage.getItem('t2z.save.' + type + '.' + lieu + '.' + id + '.' + mode) || 'null'); return d && d.time != null ? 'Partie en cours — ' + fmt(d.time) : ''; } catch (x) { return ''; } };
+  const partie = id => { try { const d = JSON.parse(localStorage.getItem('t2z.save.' + type + '.' + lieu + '.' + id + '.lieu-' + mode) || 'null'); return d && d.time != null ? 'Partie en cours — ' + fmt(d.time) : ''; } catch (x) { return ''; } };
+
+  // ── état commun du lieu (GL)
+  const heures = (() => { const h = D.hours || {}, p = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v)); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : NaN; }, a = p(h.open), b = p(h.close);
+    return a >= 0 && b <= 1439 && b - a >= 120 ? [a, b] : [600, 1140]; })(); // même règle que horaires() du moteur (engine/noyau/base.js) : défaut 10:00 à 19:00, au moins 2 h
+  const [T_OPEN, T_CLOSE] = heures, METEO_OK = typeof METEO !== 'undefined';
+  const bilan0 = () => ({ riders: 0, quits: 0, income: 0, costs: 0, disp: 0, fines: 0, turned: 0 }); // mêmes compteurs que G.stats du moteur
+  const GL = { time: T_OPEN, played: 0, day: 1, speed: 1, sandbox: mode === 'sandbox', money: 3000, sat: 75, wx: METEO_OK ? METEO.neuve() : { type: 'clear', t: 0, next: 1e6 }, stats: bilan0(), statsJour: bilan0(), vu: 0 };
+  const TICK_MS = 250;
+  let t0 = performance.now();
+  function pasLieu() { // un pas de la page : horloge, météo, puis état envoyé à l'attraction ouverte
+    const now = performance.now(), dt = Math.min(1, (now - t0) / 1000) * GL.speed, m = dt * .5; t0 = now; // dt en secondes de simulation ; plafonné (onglet en arrière-plan)
+    GL.time += m; GL.played += m; if (GL.time >= T_CLOSE) { GL.time -= T_CLOSE - T_OPEN; GL.day++; GL.statsJour = bilan0(); }
+    if (GL.sandbox || !METEO_OK) { GL.wx.type = 'clear'; GL.wx.next = 1e6; } else METEO.pas(GL.wx, dt);
+    envoyer(); afficher();
+  }
+  function afficher() { if (!o.etat) return;
+    o.etat.textContent = 'Jour ' + GL.day + ' · ' + fmt(GL.time) + ' · ' + (METEO_OK ? METEO.nom[GL.wx.type] : 'Beau temps') + (GL.sandbox ? ' · Bac à sable' : ' · ' + Math.round(GL.money).toLocaleString('fr-FR') + ' €') + ' · Satisfaction ' + Math.round(GL.sat) + ' %'; }
+  function envoyer() { if (!cour || !o.cadre.dataset.pret) return;
+    try { cour.f.contentWindow.postMessage({ quoi: 'etat', el: cour.el, heure: GL.time, jour: GL.day, wx: Object.assign({}, GL.wx), argent: GL.money, satisfaction: GL.sat, vu: GL.vu }, '*'); } catch (x) { } }
+  function recoit(d) { // variations envoyées par l'attraction ouverte
+    if (!(d.n > GL.vu)) return; GL.vu = d.n;
+    if (isFinite(d.argent)) GL.money += d.argent; if (isFinite(d.satisfaction)) GL.sat = Math.max(0, Math.min(100, GL.sat + d.satisfaction));
+    for (const k in d.bilan || {}) if (k in GL.stats && isFinite(d.bilan[k])) { GL.stats[k] += d.bilan[k]; GL.statsJour[k] += d.bilan[k]; }
+    if (d.vitesse >= 0 && d.vitesse <= 10) GL.speed = d.vitesse; afficher();
+  }
 
   if (o.titre) o.titre.textContent = L.nom;
   if (o.sous) o.sous.textContent = L.elements.length + ' attraction(s)';
@@ -75,18 +106,19 @@ function lieuPage(o) {
   // ── cadre : une seule attraction ouverte à la fois, détruit à la fermeture
   let cour = null;
   function fermer() {
-    if (!cour) return; const f = cour.f, id = cour.el; cour = null; f.src = 'about:blank'; f.remove(); o.cadre.hidden = true; o.cadre.removeAttribute('data-pret'); o.cadre.removeAttribute('data-el');
+    if (!cour) return; const f = cour.f, id = cour.el; cour = null; GL.vu = 0; if (!GL.speed) GL.speed = 1; /* horloge du lieu jamais laissée en pause sans attraction ouverte */ f.src = 'about:blank'; f.remove(); o.cadre.hidden = true; o.cadre.removeAttribute('data-pret'); o.cadre.removeAttribute('data-el');
     for (const p of points) lignes[p.id].querySelector('.prog').textContent = partie(p.id); // la partie a pu avancer
     lignes[id].focus();
   }
   function ouvrir(id) {
     const p = points.find(x => x.id === id); if (!p) return; fermer();
     const mo = q('moteur'), f = document.createElement('iframe'); f.title = p.nom; f.setAttribute('allow', 'fullscreen; autoplay');
-    f.src = 'jeu.html?type=' + type + '&lieu=' + lieu + '&el=' + encodeURIComponent(id) + '&mode=' + mode + (mo ? '&moteur=' + encodeURIComponent(mo) : '') + '&dans=lieu';
+    f.src = 'jeu.html?type=' + type + '&lieu=' + lieu + '&el=' + encodeURIComponent(id) + '&mode=' + mode + (/^[a-z0-9_.\/-]+$/i.test(mo) ? '&moteur=' + mo : '') /* sans encodage : jeu.html lit ../dossier/ tel quel */ + '&dans=lieu';
     cour = { el: id, f }; o.cadre.dataset.el = id; o.cadre.hidden = false; o.cadre.appendChild(f);
   }
   addEventListener('message', ev => { if (!cour || ev.source !== cour.f.contentWindow || !ev.data || ev.data.el !== cour.el) return;
-    if (ev.data.quoi === 'pret') o.cadre.dataset.pret = '1'; else if (ev.data.quoi === 'ferme') fermer(); });
+    if (ev.data.quoi === 'pret') { o.cadre.dataset.pret = '1'; envoyer(); } else if (ev.data.quoi === 'delta') recoit(ev.data); else if (ev.data.quoi === 'ferme') fermer(); });
+  setInterval(pasLieu, TICK_MS); afficher();
   addEventListener('keydown', e => { if (e.key === 'Escape' && cour) fermer(); });
-  return { points, ouvrir, fermer, ouverte: () => cour ? cour.el : '', ecran: id => { const r = cv.getBoundingClientRect(), a = px(points.find(x => x.id === id)); return [r.left + a[0], r.top + a[1]]; } }; // ecran : position d'un point dans la fenêtre (essais)
+  return { points, GL, ouvrir, fermer, ouverte: () => cour ? cour.el : '', ecran: id => { const r = cv.getBoundingClientRect(), a = px(points.find(x => x.id === id)); return [r.left + a[0], r.top + a[1]]; } }; // ecran : position d'un point dans la fenêtre (essais)
 }
