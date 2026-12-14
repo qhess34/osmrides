@@ -159,3 +159,8 @@ Non décidé : zoom continu qui ouvre l'élément ; deux éléments côte à cô
 2. **Une seule attraction en plein détail à la fois**, toutes les autres en estimé, téléphone et ordinateur ? Recommandation : **oui** (deux côte à côte sur ordinateur : plus tard si besoin).
 3. **En automatique, l'automate ne gère que l'exploitation** (départs, entrée, orage), pannes et révisions restant au joueur (alerte sur la carte) ? Recommandation : **oui**.
 4. **Types d'objectifs** : chef de parc = fréquentation, débit, attente maximale ; chef des pistes = sécurité (zéro incident), capacité, attente maximale ? Recommandation : **oui**, d'autres s'ajouteront dans `role.js` sans changer le moteur.
+
+## Décisions du propriétaire (réponses aux questions de la note)
+- **Q1, partie du lieu séparée des parties par attraction : oui.**
+- **Q4, rôles et objectifs** (formulation du propriétaire) : **chef de parc** = gère les ouvertures, le débit, la maintenance, la sécurité ; **chef de station** (domaine skiable, remplace « chef des pistes ») = gère les ouvertures, les réglages (vitesses ?), la sécurité, le débit, la maintenance. Le point « réglages (vitesses ?) » du chef de station reste à préciser (vitesses des remontées ?). Conséquence : la maintenance est une responsabilité du joueur dans les deux rôles : l'automate du régime estimé ne la fait pas.
+- Q2 (une seule attraction en plein détail à la fois) et Q3 (périmètre de l'automate) : en attente d'explication au propriétaire.
