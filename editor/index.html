@@ -104,10 +104,11 @@ ul.reconnu{margin:6px 0;padding-left:18px;font-size:12.5px}ul.reconnu li.ok{colo
   <div id="stage"><iframe id="fr" title="Jeu"></iframe><canvas id="ov"></canvas></div>
   <div id="side">
     <section id="secMig" hidden><h2>Migration</h2><p class="note">Pas de salle de contrôle dans <code>game.js</code> : le jeu utilise <code>SITE.booth</code> (écrit à la main). Reprendre cette salle dans l'éditeur ? (<code>SITE</code> reste inchangé.)</p><div class="row"><button id="bMig" class="go">Reprendre la salle</button></div></section>
-    <section id="secAcces"><h2>Accès rapide</h2><div id="lookBox"></div><div id="accBox"></div></section>
+    <section id="secAcces"><h2>Accès rapide</h2><div id="lookBox"></div><div id="accBox" class="row"></div></section>
     <section id="secAjout"><h2>Ajouter</h2>
-      <div id="secAdd"><p class="note">Barrière de file : cliquer le bouton puis l'allée sur la carte ; cliquer une barrière sur la carte pour la régler (glisser : déplacer ; poignée A : tourner et allonger ; rond : angle d'ouverture).</p><div class="row"><button id="bAddGate" class="go">Ajouter une barrière</button></div></div>
-      <div id="roomBox"></div><div id="ajBox"></div></section>
+      <div id="secAdd"><div class="row"><button id="bAddGate" class="go" title="Cliquer ensuite l'allée sur la carte ; une barrière posée se règle en la cliquant (glisser : déplacer ; poignée A : tourner et allonger ; rond : angle d'ouverture)">Ajouter une barrière</button></div></div>
+      <div id="roomBox"></div><div id="ajBox" class="row"></div></section>
+    <div id="blocs" hidden></div>
     <section><h2>Fichier</h2><div id="valBox" class="note"></div></section>
   </div>
 </main>

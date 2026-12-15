@@ -1,4 +1,5 @@
 'use strict';
+const vuBloc = async (pg, q) => { await pg.evaluate(q => window.ED.montre(q), q); return q; }; // bloc du panneau ouvert en fenêtre avant un clic (propriétaire 15/12)
 /* Bloc « hauteurs » de tools/editor-test.js (#57 point 5, propriétaire 08/12 : « je clique sur un point ou plusieurs du parcours et je peux régler la hauteur ; j'ai également une vue
    de profil (zoomable) ») : node tools/editor-test.js zeus --seulement=hauteurs (un seul éditeur à la fois, port 8791 ; dépôt de jeu lu, rien n'est enregistré).
    Vérifie : points d'édition sur la voie (réguliers et repères nommés), clic = un point, Maj+clic = ajouter, Alt+glisser = rectangle, « Tout / Aucun », pas de +1 m (GAME.profile
@@ -20,7 +21,7 @@ module.exports = async function hauteurs(T) {
     const clic = async (o, mod) => { await voir(o.x, o.z); await sleep(150); const q = await ed(p, `ED.toScr(${o.x},${o.z})`); if (mod) await p.keyboard.down(mod); await p.mouse.click(q[0], q[1]); if (mod) await p.keyboard.up(mod); await sleep(300); };
     const sel = () => ed(p, `ED.haut.sel()`), H = s => ed(p, `ED.E('+PROF.h(${s}).toFixed(2)')`), gP = s => ed(p, `(ED.draft().profile||[]).find(q=>Math.abs(q[0]-${s})<.05)`);
     // 1) mode « Régler les hauteurs » : points sur la voie, fenêtre avec la vue de profil
-    await p.click('#bHaut'); await sleep(400);
+    await p.click(await vuBloc(p, '#bHaut')); await sleep(400);
     const P = await ed(p, `ED.haut.pts()`), pas = await ed(p, `T2ZSchema.PROF.pas`), fix = await ed(p, `ED.prof.info().fix`);
     ok(await ed(p, `ED.haut.mode()`) && await ed(p, `ED.modal()`) && await p.isVisible('#mSel #profCv'), 'hauteurs : « Régler les hauteurs » : points sur la voie, fenêtre avec la vue de profil');
     const gaps = []; for (let i = 1; i < P.length; i++) if (!fix.some(f => P[i - 1].s <= f[0] && P[i].s >= f[1])) gaps.push(P[i].s - P[i - 1].s);

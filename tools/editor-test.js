@@ -10,6 +10,7 @@
 // paramètres de l'attraction (lot 3, GAME.site) : couleur d'un train, nombre de trains, sous-type, physique, hors bornes refusé, sauvegarde, relecture, effet dans le jeu.
 // --check : tools/check.js de l'attraction avec ce game.js (offpath, strollQ, bars). Les lieux/parc/asterix/<el>.game.js créés sont retirés à la fin (ceux qui existaient
 // avant sont restaurés).
+const vuBloc = async (pg, q) => { await pg.evaluate(q => window.ED.montre(q), q); return q; }; // bloc du panneau ouvert en fenêtre avant un clic (propriétaire 15/12)
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');
@@ -19,7 +20,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
-const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, etiquettes, rails, rechargement, modales, hauteurs, perf, perf-carte, lift, cameras, entrainement, tunnel, ele, tunnel-ele (les deux) : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, rails, rechargement, modales, hauteurs, perf, perf-carte, lift, cameras, entrainement, tunnel, ele, tunnel-ele (les deux) : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -58,7 +59,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
   const scr = (r, d, f = .5) => { const k = Math.min(r.pts.length - 2, Math.floor((r.pts.length - 1) * f)), a = r.pts[k], b = r.pts[k + 1], t = (r.pts.length - 1) * f - k, m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return ed(pn, `ED.toScr(${W(m[0], m[1] - d).join(',')})`); };
   const esc = async () => { await pn.keyboard.press('Escape'); await sleep(80); };
   const m = R.rails.find(r => r.id === R.master), d0 = m.d;
-  await pn.click(`#railsBox [data-rsel="${R.master}"]`); await sleep(300); // bouton du rail : carte centrée dessus, fenêtre ouverte
+  await pn.click(await vuBloc(pn, `#railsBox [data-rsel="${R.master}"]`)); await sleep(300); // bouton du rail : carte centrée dessus, fenêtre ouverte
   ok(await ed(pn, `ED.modal()`) && await pn.isVisible('#mSel #bRAdd'), `rails ${id} : rail choisi dans le panneau, fenêtre modale (actions)`); await esc();
   { // passerelle de service d'un rail mobile (GAME.site.yard.catwalks) : écrite, relue par le moteur (CATW.yard), retour à aucune
     await ed(pn, `ED.rails.sel('${R.master}')`); await ed(pn, `ED.openSel()`);
@@ -487,7 +488,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           const vv = S.validate({ profile: [[0, 0], [10, 50], [20, 0]] }, { profileL: 1000 }), vo = S.validate({ profile: [[0, 0], [0.5, 1]] }, { profileL: 1000 }), vs = S.validate({ profile: [[0, 0], [10, 1]] }, { profileL: 5 });
           ok(JSON.stringify(vv).includes('pente') && JSON.stringify(vo).includes('au moins') && JSON.stringify(vs).includes('longueur'), 'hauteurs : pente d\'alerte, écart minimal, longueur du circuit (validation)');
           const vf = S.validate({ profile: [[0, 0], [10, 1]] }, { profileL: 1000, faisa: { bloque: true, sOrig: 130, vMin: 0, vmin: 3 } }); ok(JSON.stringify(vf).includes('infaisable'), 'hauteurs : circuit infaisable signalé (validation)');
-          await ps.click('#bProfRev'); await rdy();
+          await ps.click(await vuBloc(ps, '#bProfRev')); await rdy();
           ok(!(await pj(`'profile' in ED.draft()`)) && !(await pj(`ED.E('PROF.on')`)) && Math.abs((await pj(`ED.E('L')`)) - L0) < 1e-6 && Math.abs((await pj(`ED.E('hAt(${stMid})')`)) - hSt0) < 1e-6, 'hauteurs : Origine retire GAME.profile, jeu d\'origine'); }
         // couleurs de la voie (GAME.site.track / trough) : champ, application au jeu, Origine
         { const tk = await ed(ps, `ED.E('SITE.kind')`), key = tk === 'bob' ? 'trough.lo' : 'track.spine'; if (tk !== 'wood') await onglet(ps, 'look'); const has = await ps.$(`#siteBox input[data-p="${key}"]`);
@@ -545,14 +546,14 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const g1 = 780; await onglet(pn, 'gen'); await pn.evaluate(v => { const el = document.querySelector('#siteBox [data-n="goal"]'); el.value = v; el.dispatchEvent(new Event('change')); }, String(g1)); await rdn(); await pn.keyboard.press('Escape'); // fenêtre « Attraction », onglet « Général » (curseur au pas de 10)
         ok(await ed(pn, `ED.draft().site.goal`) === g1 && await ed(pn, `ED.E('SITE.goal')`) === g1, `lot 1 : objectif ${g1} écrit dans GAME.site et appliqué`);
         // caméra : ajout (carte cadrée puis « Enregistrer la caméra ici » ; bloc complet : tools/editor-test-cameras.js)
-        const nc = await ed(pn, `ED.E('Object.keys(CAMS).length')`); await pn.click('#bVueSel'); await pn.click('#bCamAdd'); await pn.click('#bCamSave'); await rdn();
+        const nc = await ed(pn, `ED.E('Object.keys(CAMS).length')`); await pn.click(await vuBloc(pn, '#bVueSel')); await pn.click(await vuBloc(pn, '#bCamAdd')); await pn.click('#bCamSave'); await rdn();
         ok(await ed(pn, `ED.E('Object.keys(CAMS).length')`) === nc + 1 && await ed(pn, `Object.keys(ED.draft().site.cams).length`) === nc, 'lot 1 : caméra ajoutée (carte cadrée, toutes les caméras de SITE reprises)');
-        await pn.keyboard.press('Escape'); await pn.click('#bCamRev'); await rdn(); await pn.click('#bVueSel'); await sleep(100);
+        await pn.keyboard.press('Escape'); await pn.click(await vuBloc(pn, '#bCamRev')); await rdn(); await pn.click(await vuBloc(pn, '#bVueSel')); await sleep(100);
         // cadrage (osmrides#53, GAME.site.view) : rectangles sur la carte, déplacés et dimensionnés à la souris, emprise de l'attraction, Origine ; première modification = valeurs de SITE reprises
         {
           const V0 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('VIEW'))`)), B0 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('SITE_BASE.view||null'))`));
           ok(await pn.isVisible('#cadrageBox') && await pn.isDisabled('#bVueRev') && !(await ed(pn, `(ED.draft().site||{}).view`)), `cadrage ${id} : section affichée, origine (SITE.view), rien d'écrit`);
-          await pn.click('#bVueSel'); await sleep(200);
+          await pn.click(await vuBloc(pn, '#bVueSel')); await sleep(200);
           ok(await ed(pn, `ED.sel()&&ED.sel().t==='secCadrage'`), `cadrage ${id} : « Régler sur la carte » sélectionne le cadrage (rectangles sur la carte)`);
           const s1 = await ed(pn, `ED.E('cam.s')`), c0 = await ed(pn, `JSON.stringify(ED.toScr(${V0.x},${V0.z}))`).then(JSON.parse);
           await drag(pn, c0, [c0[0] + 40, c0[1] + 30]); await rdn();
@@ -568,10 +569,10 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           await drag(pn, cb, [cb[0] + 30, cb[1] + 30]); await rdn();
           const g3 = await ed(pn, `JSON.stringify(ED.draft().site.view)`).then(JSON.parse);
           ok(g3.bounds[1] > g2.bounds[1] + 10 && g3.bounds[3] > g2.bounds[3] + 10 && g3.bounds[0] === g2.bounds[0] && g3.w === g2.w, `cadrage ${id} : glisser un coin des limites les agrandit`);
-          await pn.click('#bVueEmp'); await rdn();
+          await pn.click(await vuBloc(pn, '#bVueEmp')); await rdn();
           const em = JSON.parse(await ed(pn, `JSON.stringify(ED.E('vueEmprise()'))`)), g4 = await ed(pn, `JSON.stringify(ED.draft().site.view)`).then(JSON.parse);
           ok(JSON.stringify(g4.bounds) === JSON.stringify(S.normalize({ site: { view: em } }).site.view.bounds) && g4.w === g3.w && g4.w > 60, `cadrage ${id} : « Emprise de l'attraction » écrit les limites calculées par le moteur (cadrage gardé)`);
-          await pn.click('#bVueRev'); await rdn();
+          await pn.click(await vuBloc(pn, '#bVueRev')); await rdn();
           const V5 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('VIEW'))`));
           ok(!(await ed(pn, `(ED.draft().site||{}).view`)) && JSON.stringify(V5) === JSON.stringify(V0), `cadrage ${id} : Origine retire GAME.site.view, SITE.view appliqué`);
           const bad = S.validate({ site: { view: { x: 0, z: 0, w: 5, h: 100, bounds: [-10, 10, -10, 10] } } }), bad2 = S.validate({ site: { view: { x: 50, z: 0, w: 100, h: 100, bounds: [-10, 10, -10, 10] } } }), good = S.validate({ site: { view: { x: 0, z: 0, w: 100, h: 100, bounds: [-100, 100, -100, 100] } } });
@@ -698,60 +699,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       ok(!errors.length, 'aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
       console.log(id + ':\n  ' + out.join('\n  '));
     }
-    // ── étiquettes de la carte (engine/noyau/etiquettes.js, GAME.labels) : noms OSM masqués par défaut ; clic sur l'étiquette = fenêtre modale (texte, afficher / masquer, Origine),
-    //    glisser = replacer ; enregistré dans GAME.labels, relu et appliqué dans le jeu (file://) ; schéma : clé et champs refusés
-    for (const id of !ONLY || ONLY === 'etiquettes' ? SITES : []) {
-      const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
-      const had = fs.existsSync(gp(id)) ? fs.readFileSync(gp(id), 'utf8') : null; if (had != null) fs.unlinkSync(gp(id));
-      try {
-        await startServer();
-        const pn = await browser.newPage({ viewport: { width: 1200, height: 760 } });
-        pn.on('pageerror', e => errors.push('étiquettes: ' + String(e.message || e)));
-        await pn.goto(BASE + '/editor/?site=' + id);
-        await pn.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(700);
-        const L0 = await ed(pn, `ED.etiq.list()`), osm = L0.filter(e => e.src === 'osm');
-        ok(L0.length > 0 && osm.every(e => e.hide) && L0.every(e => !e.mod) && /^osm:[wrn]\d+$/.test((osm[0] || { k: 'osm:w1' }).k), `étiquettes ${id} : ${osm.length} nom(s) OSM masqués par défaut, ${L0.length - osm.length} d'origine (SITE.labels), aucune réglée`);
-        // étiquette la plus isolée (distance à la plus proche des autres) : un clic sur une étiquette recouverte par une autre ouvrait la fenêtre de l'autre, d'où « labels[k] » indéfini plus bas
-        const iso = e => Math.min(...L0.filter(o => o !== e).map(o => Math.hypot(o.x - e.x, (o.z - e.z) * 3)), 1e9);
-        const e0 = (osm.length ? osm : L0).reduce((b, e) => iso(e) > iso(b) ? e : b), k = e0.k;
-        // vue libre (cam.key vide) : sinon tout redimensionnement du cadre (refit) ramène la vue d'ensemble, échelle comprise, et le clic ou le glisser tombe à côté (échec intermittent)
-        await ed(pn, `(()=>{ED.E('cam.g=null;cam.follow=-1;cam.key="";0');const c=ED.E('cam');c.s=4;c.x=${e0.x};c.z=${e0.z};})()`); await sleep(300);
-        const at = async () => { const q = await ed(pn, `ED.toScr(${(await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}')`)).x},${(await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}')`)).z})`); return [q[0], q[1] - 4]; };
-        let q = await at(); await pn.mouse.click(q[0], q[1]); await sleep(200); // clic sur l'étiquette : fenêtre modale
-        ok(await ed(pn, `ED.sel()&&ED.sel().k`) === k && await ed(pn, `ED.modal()`) && await pn.isVisible('#mSel #eHide') && !(await pn.$('#mSel input[type=number]')) && (await pn.textContent('#mSel #eHide')) === (e0.hide ? 'Afficher' : 'Masquer'), `étiquettes ${id} : clic sur l'étiquette « ${e0.t} » = fenêtre modale (texte libre, afficher / masquer, aucune valeur chiffrée)`);
-        await pn.click('#mSel #eHide'); await sleep(150);
-        ok(await ed(pn, `ED.draft().labels&&ED.draft().labels['${k}']&&ED.draft().labels['${k}'].hide`) === !e0.hide, `étiquettes ${id} : afficher / masquer écrit dans GAME.labels`);
-        await pn.fill('#mSel #eText', 'Nom édité'); await pn.dispatchEvent('#mSel #eText', 'change'); await sleep(150);
-        ok(await ed(pn, `((ED.draft().labels||{})['${k}']||{}).t`) === 'Nom édité' && (await ed(pn, `ED.etiq.list().find(e=>e.k==='${k}').t`)) === 'Nom édité', `étiquettes ${id} : texte libre appliqué à chaud`);
-        await pn.keyboard.press('Escape'); await sleep(100);
-        q = await at(); await drag(pn, q, [q[0] + 40, q[1] + 30]); // glisser = replacer
-        const ml = await ed(pn, `ED.draft().labels['${k}']`), dx = ml && ml.x - e0.x, dz = ml && ml.z - e0.z;
-        ok(ml && Math.abs(dx - 10) < 1.5 && Math.abs(dz - 7.5) < 1.5 && !(await ed(pn, `ED.modal()`)), `étiquettes ${id} : étiquette glissée de (${dx && dx.toFixed(1)}, ${dz && dz.toFixed(1)}) m sur la carte (échelle 4), sans fenêtre`);
-        await pn.click('#bDiff'); await pn.waitForSelector('#diff .a', { timeout: 30000 }); await pn.click('#bSave'); await pn.waitForFunction(() => window.ED.saved >= 1, null, { timeout: 30000 });
-        const sv = S.parse(fs.readFileSync(gp(id), 'utf8'));
-        ok(sv.labels && sv.labels[k] && sv.labels[k].t === 'Nom édité' && typeof sv.labels[k].x === 'number' && sv.labels[k].hide === !e0.hide, `étiquettes ${id} : game.js écrit (labels.${k})`);
-        const bad = await ed(pn, `Promise.all([{'zz':{t:'x'}},{c1:{t:'x'}},{'osm:w1':{t:'<b>'}},{'osm:w1':{x:1}},{'osm:w1':{hide:'oui'}},{'osm:w1':{q:1}}].map(l=>fetch('/api/diff/parc/asterix/${id}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:{labels:l}})}).then(r=>r.json()).then(j=>j.ok===false&&j.errors.length>=1))).then(a=>a.every(Boolean))`);
-        ok(bad === true, 'étiquettes : clé inconnue, étiquette propre sans position, texte HTML, x sans z, hide non booléen, champ inconnu refusés');
-        await pn.close(); await stopServer();
-        const jg = await browser.newPage({ viewport: { width: 1100, height: 760 } });
-        jg.on('pageerror', e => errors.push('étiquettes jeu: ' + String(e.message || e)));
-        await jg.goto('file://' + ROOT + '/jeu.html?type=parc&lieu=asterix&el=' + id + '&mode=sandbox' + MOT);
-        await jg.waitForFunction(() => typeof etiquettes === 'function', null, { timeout: 30000 });
-        const ge = await jg.evaluate(`(()=>{const e=etiquettes().find(q=>q.k==='${k}');return e&&{t:e.t,hide:e.hide,mod:e.mod,x:e.x};})()`);
-        ok(ge && ge.t === 'Nom édité' && ge.hide === !e0.hide && ge.mod && Math.abs(ge.x - sv.labels[k].x) < .01, `étiquettes ${id} : game.js relu et appliqué dans le jeu (file://)`);
-        await jg.close();
-        await startServer();
-        const pr = await browser.newPage({ viewport: { width: 1200, height: 760 } });
-        pr.on('pageerror', e => errors.push('étiquettes retour: ' + String(e.message || e)));
-        await pr.goto(BASE + '/editor/?site=' + id);
-        await pr.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(700);
-        await pr.click(`#etiqBox [data-etiq="${k}"]`); await sleep(200); await pr.click('#mSel #eRev'); await sleep(150);
-        ok(!(await ed(pr, `ED.draft().labels`)) && (await ed(pr, `ED.etiq.list().find(e=>e.k==='${k}').mod`)) === false, `étiquettes ${id} : « Origine » retire la clé de GAME.labels`);
-        await pr.close();
-      } finally { await stopServer(); if (had != null) fs.writeFileSync(gp(id), had); else try { fs.unlinkSync(gp(id)); } catch (e) { } }
-      ok(!errors.length, 'étiquettes : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
-      console.log(id + ' (étiquettes) :\n  ' + out.join('\n  '));
-    }
+    // étiquettes de la carte (GAME.labels) : retirées le 15/12 (propriétaire) ; anciennes données tolérées, ignorées : banc `etiquettes`
     // ── rails mobiles (osmrides#64) : GAME.site.yard.rails, positions réglées sur la carte ; champs chiffrés du pont (0.6.0) retirés, tolérés à la lecture ──
     for (const id of !ONLY || ONLY === 'rails' ? ['oziris', 'hourra', 'zeus'] : []) {
       const out = [], errors = [];
@@ -1050,7 +998,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const pd = await browser.newPage({ viewport: { width: 1200, height: 760 } });
         pd.on('pageerror', e => errors.push('decors: ' + String(e.message || e)));
         await pd.goto(BASE + '/editor/?site=parc/asterix/' + id); await pd.waitForFunction(() => window.ED && window.ED.ready, null, { timeout: 40000 });
-        ok(await pd.isVisible('#secDecor #bDecAdd') && /Aucune image/.test(await pd.textContent('#decorBox')), 'decors : section « Décors images », aucune image au départ');
+        ok(await pd.isVisible(await vuBloc(pd, '#secDecor #bDecAdd')) && /Aucune image/.test(await pd.textContent('#decorBox')), 'decors : section « Décors images », aucune image au départ');
         await pd.setInputFiles('#decFile', tmp); await pd.waitForFunction(() => /Cliquer sur la carte/.test((document.getElementById('decMsg') || {}).textContent || ''), null, { timeout: 10000 });
         const src = 'img/decors/' + nom, fdst = path.join(DIR, nom);
         ok(fs.existsSync(fdst) && fs.readFileSync(fdst, 'utf8') === svg, 'decors : fichier copié tel quel dans ' + src + ' du dépôt de jeu');
@@ -1111,7 +1059,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         { const v = await vu(); ok(Math.abs(v.ang - d.angle) < .01 && v.vivant === 1, 'decors : angle dessiné par le jeu affiché = angle glissé, sans recharger ' + v.ang); }
         await pd.setInputFiles('#decFile', tmp); await pd.waitForFunction(() => /Cliquer sur la carte/.test((document.getElementById('decMsg') || {}).textContent || ''), null, { timeout: 10000 });
         ok(fs.readdirSync(DIR).filter(f => f.startsWith('essai-decor-' + process.pid)).length === 1, 'decors : même fichier choisi deux fois : un seul fichier dans img/decors/');
-        await pd.click('#bDecAdd'); await sleep(100);
+        await pd.click(await vuBloc(pd, '#bDecAdd')); await sleep(100);
         ok(!/Cliquer/.test(await pd.textContent('#bDecAdd')) && (await ed(pd, `ED.decors.list()`)).length === 1, 'decors : pose annulée par le bouton');
         const post = (name, data) => ed(pd, `fetch('/api/decors',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:${JSON.stringify(name)},data:${JSON.stringify(data)}})}).then(r=>r.status)`);
         const b64 = s => Buffer.from(s).toString('base64');
