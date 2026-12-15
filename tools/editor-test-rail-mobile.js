@@ -16,13 +16,20 @@ module.exports = async function railMobile(T) {
   const way = (id, nodes, tags) => { E.push({ type: 'way', id, version: 1, nodes, tags }); return id; };
   const ring = []; for (let x = 0; x < 120; x += 10) ring.push([x, 0]); for (let z = 0; z < 40; z += 10) ring.push([120, z]); for (let x = 120; x > 0; x -= 10) ring.push([x, 40]); for (let z = 40; z > 0; z -= 10) ring.push([0, z]);
   const ids = ring.map(q => nd(q)); ids.push(ids[0]);
-  const cut = [0, 3, 12, 22, 28, ids.length - 1], role = ['station', 'lift_hill', null, 'brake_run', 'moving'], W = [];
-  for (let i = 0; i < 5; i++) W.push(way(100 + i, ids.slice(cut[i], cut[i + 1] + 1), Object.assign({ roller_coaster: 'track' }, role[i] ? { 'roller_coaster:track': role[i] } : {})));
-  const g = [[-5, -8], [30, -8], [30, 8], [-5, 8]].map(q => nd(q)); g.push(g[0]); W.push(way(120, g, { building: 'yes', height: '6' }));
-  const q1 = nd([-40, -20]), q2 = nd([-10, -20], { entrance: 'main' }); W.push(way(121, [q1, q2], { highway: 'footway', oneway: 'yes' }));
-  const x1 = nd([40, -20], { entrance: 'exit' }), x2 = nd([60, -20]); W.push(way(122, [x1, x2], { highway: 'footway', oneway: 'yes' }));
-  E.push({ type: 'relation', id: 9100, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })), tags: { type: 'site', name: 'Vol d\'Essai' } });
+  // circuit : gare, lift, parcours, freins, moving ; variante « avant » (propriétaire 15/12, Vol d'Icare réel : moving entre la gare et le lift) : gare, moving, lift, parcours, freins
+  const g = [[-5, -8], [30, -8], [30, 8], [-5, 8]].map(q => nd(q)); g.push(g[0]);
+  const q1 = nd([-40, -20]), q2 = nd([-10, -20], { entrance: 'main' }), x1 = nd([40, -20], { entrance: 'exit' }), x2 = nd([60, -20]);
+  const circuit = (base, rel, cut, role) => { const W = [];
+    for (let i = 0; i < role.length; i++) W.push(way(base + i, ids.slice(cut[i], cut[i + 1] + 1), Object.assign({ roller_coaster: 'track' }, role[i] ? { 'roller_coaster:track': role[i] } : {})));
+    W.push(way(base + 30, g, { building: 'yes', height: '6' }), way(base + 31, [q1, q2], { highway: 'footway', oneway: 'yes' }), way(base + 32, [x1, x2], { highway: 'footway', oneway: 'yes' }));
+    E.push({ type: 'relation', id: rel, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })), tags: { type: 'site', name: 'Vol d\'Essai' } }); };
+  circuit(100, 9100, [0, 3, 12, 22, 28, ids.length - 1], ['station', 'lift_hill', null, 'brake_run', 'moving']);
+  circuit(200, 9200, [0, 3, 4, 6, 7, 12, 26, ids.length - 1], ['station', null, 'moving', null, 'lift_hill', null, 'brake_run']);
   const els = IMP.mergeElements([E]), D = IMP.deduceSpec(els, { rel: 9100 }), spec = D.spec, data = IMP.text(IMP.merge(null, IMP.build(els, JSON.stringify(spec)), null));
+  const D2 = IMP.deduceSpec(els, { rel: 9200 }), spec2 = D2.spec, data2 = IMP.text(IMP.merge(null, IMP.build(els, JSON.stringify(spec2)), null)), P2 = IMP.parseData(data2);
+  const rep = k => P2.cps.findIndex(c => c[4] === k), RP = ['tr0', 'tr1', 'lift0'].map(rep); // repères dans OSM.cps (rang du point)
+  ok(RP[0] > 0 && RP[1] > RP[0] && RP[2] > RP[1], 'import : moving entre la gare et le lift = repères tr0 → tr1 (avant : aucun, rail ni dessiné ni cliquable) ' + JSON.stringify(RP));
+  const C2 = CR.configTexte({ el: 'vol-d-essai-2', nom: 'Vol d\'Essai', kind: 'steel', data: P2, spec: spec2, date: '2026-12-15' });
   ok(D.yard && D.yard.device === 'switch' && D.yard.mobile && Array.isArray(D.yard.lanes) && !D.yard.lanes.length && !spec.note_garage, 'import : moving du circuit sans voie de garage = rail mobile du circuit (deduceYard ' + JSON.stringify(D.yard) + ')');
   const el = 'vol-d-essai', C = CR.configTexte({ el, nom: 'Vol d\'Essai', kind: 'steel', data: IMP.parseData(data), spec, date: '2026-12-08' }), cfg = C.text;
   ok(/"lanes": \[\]/.test(cfg) && !/"a": 1/.test(cfg) && C.lu.some(t => /rail mobile du circuit/.test(t)), 'création : SITE.yard sans voie ni a / b inventés, rail mobile listé parmi ce qui est lu dans OSM');
@@ -31,6 +38,7 @@ module.exports = async function railMobile(T) {
   fs.writeFileSync(path.join(TMP, 'lieux', 'index.js'), "const TYPES=[{id:'parc',nom:\"Parcs d'attractions\"}];\nconst LIEUX=[{type:'parc',id:'asterix',nom:'Lieu',elements:[{id:'" + el + "',nom:'Vol d\\'Essai'}]}];\n");
   fs.writeFileSync(path.join(LA, 'lieu.js'), "const LIEU={hours:{open:'10:00',close:'19:00'}};\n");
   fs.writeFileSync(path.join(LA, el + '.data.js'), data); fs.writeFileSync(path.join(LA, el + '.js'), cfg); fs.writeFileSync(path.join(LA, el + '.fiche.json'), JSON.stringify(spec));
+  fs.writeFileSync(path.join(LA, 'vol-d-essai-2.data.js'), data2); fs.writeFileSync(path.join(LA, 'vol-d-essai-2.js'), C2.text); fs.writeFileSync(path.join(LA, 'vol-d-essai-2.fiche.json'), JSON.stringify(spec2));
   const si = lancer({ T2Z_ROOT: TMP });
   try {
     await si.pret;
@@ -72,6 +80,16 @@ module.exports = async function railMobile(T) {
       ok(await p.evaluate(() => window.__page === 1), 'page de l\'éditeur jamais rechargée (jeu affiché : ' + ((await ed(p, 'ED.chargements()')) - n0) + ' reconstruction(s) discrète(s), yard)');
     }
     await p.close();
+    { // variante : moving entre la gare et le lift (Vol d'Icare) : rail mobile réglable et clic = fenêtre
+      const p2 = await browser.newPage({ viewport: { width: 1280, height: 800 } }); p2.on('pageerror', e => errors.push(String(e.message || e)));
+      await p2.goto(BASE + '/editor/?site=parc/asterix/vol-d-essai-2'); await p2.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(800);
+      const R2 = await ed(p2, `ED.E('railsEd()')`), r2 = R2 && R2.rails[0];
+      ok(R2 && R2.mob && r2 && r2.id === 'circuit', 'moving avant le lift : rail mobile du circuit réglable dans le moteur');
+      if (r2) { const F = R2.frame, k = Math.floor(r2.pts.length / 2), m = [F.x + F.tx * r2.pts[k][0] + F.vx * r2.pts[k][1], F.z + F.tz * r2.pts[k][0] + F.vz * r2.pts[k][1]];
+        await ed(p2, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${m[0]};cam.z=${m[1]};cam.s=9;0')`); await sleep(200);
+        const a = await ed(p2, `ED.toScr(${m[0]},${m[1]})`); await p2.mouse.click(a[0], a[1]); await sleep(300);
+        ok((await ed(p2, 'ED.sel()&&ED.sel().id')) === 'circuit' && await ed(p2, 'ED.modal()') && /Rail mobile du circuit/.test(await p2.textContent('#mSel')), 'moving avant le lift : clic sur le rail = fenêtre « Rail mobile »'); }
+      await p2.close(); }
   } catch (e) { ok(false, 'rail-mobile : ' + String(e && e.message || e).split('\n')[0]); }
   finally { await (async () => { if (si.exitCode === null && !si.signalCode) { const w = new Promise(r => si.once('exit', r)); si.kill('SIGTERM'); await w; } })(); fs.rmSync(TMP, { recursive: true, force: true }); }
   ok(!errors.length, 'rail-mobile : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));

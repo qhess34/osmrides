@@ -223,6 +223,10 @@
         else if (nm === 'tr' || nm === 'pre') { auto.set(nm + '0', a); auto.set(nm + '1', b); }
         else if (nm !== 'skip') throw new Stop('osm_brakes : nom inconnu ' + nm);
       });
+      // tronçon moving AVANT le lift (entre la gare et le lift : Vol d'Icare, propriétaire 15/12) : écarté des zones de freinage ci-dessus, il donne quand même les repères
+      // tr0 → tr1 (rail mobile du circuit, engine/voies/garage.js MOB) ; sans eux, le rail n'était ni dessiné ni cliquable dans l'éditeur. Seulement sans voie de garage
+      // dans la fiche (clés garage, switch, gar…) : avec un garage (Zeus), ce tronçon appartient à l'aiguillage et rien ne change
+      if (!auto.has('tr0') && !Object.keys(spec.paths || {}).some(k => /^(garage|switch|gar[AB]|gar\d+|gS)$/.test(k))) { const mv0 = osm_iv.find(v => v[0] === 'brake' && !bkv.includes(v) && tags(W(v[3]))['roller_coaster:track'] === 'moving'); if (mv0) { auto.set('tr0', pyRound(mv0[1], 1)); auto.set('tr1', pyRound(mv0[2], 1)); } }
       const T = new Map(auto), stags = spec.tags || {};
       for (const k of Object.keys(stags)) if (stags[k] !== null) T.set(k, stags[k]);
       for (const k of Object.keys(stags)) if (stags[k] === null) T.delete(k);
