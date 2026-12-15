@@ -1,18 +1,15 @@
-// Micro-test : étiquettes de la carte (engine/noyau/etiquettes.js). Les noms OSM sont des étiquettes MASQUÉES par défaut (règle : aucun nom sur la carte, sauf au synoptique),
-// SITE.labels (Origine) reste affichée, GAME.labels règle chaque étiquette (texte, position, afficher / masquer), clé sans origine = étiquette propre au jeu ; helpGarage / hideNames ne sont plus lus.
+// Micro-test : étiquettes de la carte RETIRÉES (propriétaire 15/12 : « supprime l'affichage des étiquettes et leur gestion »). Ni les noms OSM, ni SITE.labels, ni GAME.labels
+// ne sont dessinés ; d'anciennes données (SITE.labels, GAME.labels) sont lues sans erreur et ignorées, y compris par applyGame. helpGarage / hideNames ne sont plus lus.
 require('./lib.js').essai('etiquettes', async ({ ouvrir, ok }) => {
   const page = await ouvrir({ noms: [['Boutique Test', [20, -30, 30, -24], 'w81'], ['Zeus', [-30, -60, -20, -52], 'w82']], siteLabels: [['Quai Origine', -4, -6]] });
+  const err = []; page.on('pageerror', e => err.push(e.message));
   const vus = () => page.evaluate(() => { const T = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { T.push(t); return f.call(this, t, ...a); };
-    cam.s = 5; render(0); CanvasRenderingContext2D.prototype.fillText = f; return T; });
-  const a = await page.evaluate(() => etiquettes().map(e => [e.k, e.t, e.src, e.hide, e.mod]));
-  ok('noms OSM = étiquettes masquées (clé osm:<id>), SITE.labels = Origine affichée', JSON.stringify(a) === '[["osm:w81","Boutique Test","osm",true,false],["osm:w82","Zeus","osm",true,false],["s1","Quai Origine","site",false,false]]', a);
+    for (const s of [3, 5, 12]) { cam.s = s; render(0); } CanvasRenderingContext2D.prototype.fillText = f; return T; });
   let t = await vus();
-  ok('carte : aucun nom OSM, l\'étiquette d\'origine « Quai Origine » est dessinée', !t.includes('Boutique Test') && !t.includes('Zeus') && t.includes('Quai Origine'), t);
-  await page.evaluate(() => { GM.labels = { 'osm:w81': { hide: false, t: 'Boutique' }, s1: { hide: true }, c1: { t: 'Rocher', x: 40, z: 8 } }; reEtiq(); });
+  ok('carte : aucun nom OSM ni étiquette de SITE.labels dessinés', !t.includes('Boutique Test') && !t.includes('Zeus') && !t.includes('Quai Origine'), t);
+  const r = await page.evaluate(() => { GM.labels = { 'osm:w81': { hide: false, t: 'Boutique' }, c1: { t: 'Rocher', x: 40, z: 8 } }; const a = applyGame(GM); return { a, f: typeof etiquettes }; });
   t = await vus();
-  ok('GAME.labels : nom OSM affiché et renommé, Origine masquée, étiquette propre au jeu dessinée', t.includes('Boutique') && !t.includes('Boutique Test') && !t.includes('Quai Origine') && t.includes('Rocher') && !t.includes('Zeus'), t);
-  const b = await page.evaluate(() => { GM.labels = { 'osm:w82': { x: 5, z: 6 } }; reEtiq(); const e = etiquettes().find(q => q.k === 'osm:w82'); const c = cen(OSM.feats.find(f => f.id === 'w82').p); return { x: e.x, z: e.z, o: e.o, c }; });
-  ok('position par défaut = centroïde de l\'objet OSM ; GAME.labels la replace, origine gardée', Math.abs(b.o.x - b.c[0]) < .01 && Math.abs(b.o.z - b.c[1]) < .01 && b.x === 5 && b.z === 6, b);
+  ok('ancien GAME.labels : lu sans erreur, rien dessiné, aucune reconstruction ; plus de fonction etiquettes()', !t.includes('Boutique') && !t.includes('Rocher') && !r.a.reconstruire.length && r.f === 'undefined' && !err.length, { t, r, err });
   const c = await page.evaluate(() => ({ h: typeof SITE.hideNames, hg: !!document.getElementById('helpGarage') }));
   ok('hideNames et helpGarage ne sont plus lus par le moteur (pas d\'élément helpGarage)', c.h === 'undefined' && !c.hg, c);
   await page.close();

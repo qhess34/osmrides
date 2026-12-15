@@ -1,5 +1,5 @@
 // Micro-test : applyGame (engine/noyau/applique.js, éditeur sans rechargement) : une partie en cours (train en ligne, temps de jeu, file) reçoit des modifications de GAME
-// (étiquette, barrière, entrée de la file, noms et couleurs des trains, zone de freinage, physique, cadrage, horaires du lieu) appliquées à chaud, sans rien réinitialiser ;
+// (étiquette ignorée, barrière, entrée de la file, noms et couleurs des trains, zone de freinage, physique, cadrage, horaires du lieu) appliquées à chaud, sans rien réinitialiser ;
 // une clé qui exige une reconstruction (sous-type) est signalée et rien n'est appliqué.
 require('./lib.js').essai('apply-game', async ({ ouvrir, ok }) => {
   const p = await ouvrir({ freins: true });
@@ -14,7 +14,7 @@ require('./lib.js').essai('apply-game', async ({ ouvrir, ok }) => {
     n.site = Object.assign({}, n.site, { trains: SITE.trains.map((c, i) => Object.assign({}, c, { name: 'Essai ' + i, col: '#223344' })), zones: { [ZF]: { trim: { v: 3 }, stop: false } }, phys: { roll: .12 },
       view: { x: VIEW.x + 5, z: VIEW.z, w: VIEW.w, h: VIEW.h, bounds: VIEW.bounds.slice() } });
     const res = applyGame(n);
-    return { res, lab: etiquettes().some(e => e.k === 'c1' && e.t === 'Essai' && !e.hide), bars: BARS.length, qe: queueEntry(), noms: trains.map(t => [t.name, t.col]), ZFR: Object.assign({}, ZFR), roll: PH.roll, vx: VIEW.x, cx: CAMS.vue.x, qwp: QWP.length };
+    return { res, lab: typeof etiquettes === 'undefined', bars: BARS.length, qe: queueEntry(), noms: trains.map(t => [t.name, t.col]), ZFR: Object.assign({}, ZFR), roll: PH.roll, vx: VIEW.x, cx: CAMS.vue.x, qwp: QWP.length };
   });
   const b = await etat();
   ok('modifications appliquées à chaud, aucune reconstruction demandée', r.res.reconstruire.length === 0 && ['labels', 'barriers', 'queueEntry', 'site.trains', 'site.zones', 'site.phys', 'site.view'].every(k => r.res.chaud.includes(k)), r.res);
@@ -23,8 +23,8 @@ require('./lib.js').essai('apply-game', async ({ ouvrir, ok }) => {
   const c = await p.evaluate(() => { GM.labels.c1.t = 'Autre'; const r1 = applyGame(GM); const h = applyGame(GM, { lieu: { hours: { open: '09:00', close: '18:00' } } });
     const n = JSON.parse(JSON.stringify(GM)); n.site.kind = SITE.kind === 'wood' ? 'steel' : 'wood'; const k0 = SITE.kind, r2 = applyGame(n);
     for (let i = 0; i < 100; i++) step(.05);
-    return { r1, t: etiquettes().find(e => e.k === 'c1').t, h, T: [T_OPEN, T_CLOSE], r2, kind: SITE.kind === k0 && GM.site.kind === undefined, time: G.time, tr: trains[0].st }; });
-  ok('GAME modifié en place (comme l\'éditeur) : étiquette relue', c.r1.chaud.join() === 'labels' && c.t === 'Autre', c.r1);
+    return { r1, t: GM.labels.c1.t, h, T: [T_OPEN, T_CLOSE], r2, kind: SITE.kind === k0 && GM.site.kind === undefined, time: G.time, tr: trains[0].st }; });
+  ok('GAME modifié en place (comme l\'éditeur) : ancienne étiquette lue sans reconstruction', c.r1.chaud.join() === 'labels' && c.t === 'Autre', c.r1);
   ok('horaires du lieu à chaud (9:00 à 18:00), heure gardée dans la plage', c.h.chaud.includes('lieu.hours') && c.T[0] === 540 && c.T[1] === 1080 && b.time >= 540, c);
   ok('sous-type changé : reconstruction demandée, rien d\'appliqué', c.r2.reconstruire.join() === 'site.kind' && c.kind, c.r2);
   ok('la partie continue (temps de jeu qui avance)', c.time > b.time || c.time < 600, c);

@@ -165,12 +165,9 @@ Décision du propriétaire : « on doit pouvoir, via l'éditeur, importer des im
 - **À chaud** : aucun cache du rang ni de la position (liste triée refaite à chaque image, ombre invalidée par `src`, `w`, `h`, `angle`, `haut`) : tout réglage de l'éditeur sur un décor se voit à l'image suivante, sans recharger (bloc `decors` d'`tools/editor-test.js`).
 - **Éditeur** : `docs/ref/editeur.md` « Décors images ». Test : micro-test `decor-image` (`banc.md`), bloc `decors` d'`tools/editor-test.js`.
 
-## Étiquettes de la carte (propriétaire 3/12)
+## Étiquettes de la carte (retirées le 15/12)
 
-Règle générique : **les noms ne sont pas affichés sur la carte**, sauf au synoptique du pupitre (freins, lift, gare, voies : `dessin.js` `drawSyn`). `engine/noyau/etiquettes.js` tient la liste unique `etiquettes()` (`reEtiq()` la recalcule) :
-- **noms OSM** : un par nom, objet non `highway` de `OSM.feats` (`PLACES`, `decor.js`), position = centroïde de l'objet, clé `osm:<id OSM>` (`p<n>` sans id), **masqués par défaut** (italique, échelle < 9 s'ils sont affichés) ;
-- **`SITE.labels`** (liste `[texte, x, z]` ou fonction, facultatif) = « Origine » : clés `s1`, `s2`…, affichées (échelle < 16) ; `SITE.hideNames` et `SITE.helpGarage` ne sont plus lus (supprimés) ;
-- **`GAME.labels`** = `{<clé>: {t?, x?, z?, hide?}}` : chaque champ absent = origine ; clé `c<n>` sans origine = étiquette propre au jeu (`t`, `x`, `z` obligatoires). Priorité GAME > SITE > OSM ; absent = comportement d'avant. Réglage dans l'éditeur : `ref/editeur.md`. Micro-test : `etiquettes`.
+Propriétaire (15/12) : « étiquettes de la carte : supprime l'affichage des étiquettes et leur gestion ». **Aucune étiquette n'est dessinée sur la carte** : ni noms OSM, ni `SITE.labels`, ni `GAME.labels` (`engine/noyau/etiquettes.js` et la section de l'éditeur `editeur-etiquettes.js` supprimés). D'anciennes données restent lues sans erreur et ignorées : `SITE.labels` (liste ou fonction) n'est plus évaluée, `GAME.labels` reste validé par le schéma et gardé tel quel dans `game.js`, `applyGame` l'accepte à chaud sans rien faire. Restent : le synoptique du pupitre (noms des freins, du lift, de la gare) et l'étiquette « Poste de conduite » de la salle de contrôle (`boothLabelAt`). Micro-test : `etiquettes`.
 
 
 ## Voies et attractions dessinées par type (propriétaire 04/12 : « highway=* : dessine selon leur type » ; « dessin par type d'attraction=* : GO, ça servira pour les flat rides »)

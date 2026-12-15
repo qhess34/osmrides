@@ -88,7 +88,6 @@
         if (dp(C[top], C[il]) > 15) S.cams.sommet = { label: 'Sommet', x: r1(C[top][0]), z: r1(C[top][2]), s: 6 };
         let low = top; for (let i = top + 1; i < C.length; i++) { if (C[i][1] < C[low][1]) low = i; else if (C[i][1] > C[low][1] + 3) break; } // pied de la première descente : premier creux
         if (low > top && dp(C[low], C[top]) > 15) S.cams.descente = { label: 'Descente', x: r1(C[low][0]), z: r1(C[low][2]), s: 7 }; } }
-    S.labels = X + '()=>[]';
     // garage exigé par le moteur (SITE.yard) : aiguillage sans voie, aucun train garé (ESTIMÉ) ; un garage lu dans OSM se règle ensuite à la main (docs/manoeuvres.md)
     // tronçon roller_coaster:track=moving du circuit (repères tr0 → tr1) : rail mobile du circuit sans garage (osmrides#74), l'appareil EST ce tronçon (a, b, slide inutiles) ;
     // positions réglées dans l'éditeur (Rails mobiles, GAME.site.yard.rails) ; side = sens de coulissement (convention seulement)
