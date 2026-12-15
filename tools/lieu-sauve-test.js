@@ -22,7 +22,12 @@ ok('nombres arrondis à 4 décimales, rien de non fini écrit', /"money":4120\.4
 const ko = Math.round(texte.length / 100) / 10; ok('taille de la sauvegarde pour 40 attractions : ' + ko + ' Ko (cible < 200 Ko ; fiches chargées de 4 lois de risque chacune)', texte.length < 200000);
 // illisible
 ok('texte absent, vide, tronqué, pas du JSON : null', [null, '', '{"v":1,"time":', 'abc', '[]', '12', 'null'].every(t => lire(t, ids) === null));
-ok('version inconnue (0, 2, absente) : null', [0, 2, undefined].every(v => lire(JSON.stringify(Object.assign(JSON.parse(texte), { v })), ids) === null));
+ok('version inconnue (0, 2, absente) : null', [0, 3, undefined].every(v => lire(JSON.stringify(Object.assign(JSON.parse(texte), { v })), ids) === null));
+// étape 6 : objectifs du lieu (obj), version 1 de l'étape 5 toujours lue
+const o2 = JSON.parse(SAUVE.ecrire(Object.assign({}, s, { obj: { jour: 3, r: { passagers: { e: 'atteint', ok: 2, ko: 1 } } } })));
+ok('objectifs du lieu : écrits (version 2) puis relus', o2.v === 2 && o2.obj.r.passagers.ok === 2 && lire(JSON.stringify(o2), ids).obj.r.passagers.e === 'atteint');
+ok('sauvegarde de version 1 (étape 5, sans objectifs) : lue sans erreur, obj absent', (() => { const v1 = Object.assign(JSON.parse(texte), { v: 1 }); delete v1.obj; const x = lire(JSON.stringify(v1), ids); return x && x.day === 3 && x.obj === null; })());
+ok('sans objectifs : rien d\'écrit ; obj de mauvaise forme : ignoré', !('obj' in JSON.parse(texte)) && lire(JSON.stringify(Object.assign(JSON.parse(texte), { obj: 'x' })), ids).obj === null);
 ok('sans argent lisible : null (sauvegarde inutilisable)', lire(JSON.stringify(Object.assign(JSON.parse(texte), { money: 'beaucoup' })), ids) === null);
 // champs de mauvais type
 const mal = JSON.parse(texte); mal.sat = 'x'; mal.day = -4; mal.speed = 0; mal.time = 'midi'; mal.wx = { type: 'neige', t: 'a' }; mal.stats = 5; mal.el.f01.e.file = 'beaucoup'; mal.el.f01.e.pannes = { x: { y: 1 } }; mal.el.f02.e = 'rien'; mal.el.f03.p = { capacite: 0 }; mal.el.f04.p = null; mal.ouverte = 'inconnue';

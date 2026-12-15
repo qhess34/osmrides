@@ -27,14 +27,16 @@
   const LIEU_MIN = 120; // ouverture d'au moins 2 h (ESTIMÉ, même borne que le moteur : engine/noyau/base.js)
   const LIEU_DEF = { open: '10:00', close: '19:00' }; // horaires sans lieu.js (même valeur que engine/noyau/base.js T_OPEN, T_CLOSE)
   const ID = /^[a-z0-9-]{1,40}$/, EL_ID = ID, EL_RES = ['lieu', 'plan', 'index'], EL_MAX = 64, EL_NOM = 80, EL_RESUME = 120; // EL_RES : noms de fichiers du lieu (lieu.js, plan.data.js), jamais une attraction
-  const LIEU_KEYS = ['rel', 'bbox', 'hours', 'objectifs', 'postes', 'origines']; // relation OSM du lieu (facultative), emprise (degrés, lue dans OSM ou autour d'un point), horaires, page du lieu (ci-dessous)
+  const RL = typeof ROLE !== 'undefined' ? ROLE : typeof require === 'function' ? require('../engine/noyau/role.js') : null; // rôles et types d'objectifs du lieu (engine/noyau/role.js, étape 6 de docs/ref/lieu-complet.md) : une seule table pour la page du lieu et l'éditeur
+  const LIEU_KEYS = ['rel', 'bbox', 'hours', 'objectifs', 'postes', 'origines', 'role']; // relation OSM du lieu (facultative), emprise (degrés, lue dans OSM ou autour d'un point), horaires, page du lieu (ci-dessous)
   /* Page du lieu (osmrides#74, #57 point 1 ; docs/ref/editeur-general.md « Page du lieu ») : réglages communs à TOUTES les attractions du lieu, lus par le moteur (engine/noyau/base.js coucheLieu ;
      priorité : GAME.site de l'attraction > lieu > SITE).
-     - objectifs : [{pour, type, valeur}] ; seul lu aujourd'hui : pour 'attraction' (chaque attraction du lieu), type 'passagers' (passagers par plage d'ouverture, comme GAME.site.goal).
-       Rôles à venir (chef de parc, chef des pistes : autres `pour` et autres `type`) : format prêt, refusés tant qu'ils ne sont pas lus par le moteur.
+     - objectifs : [{pour, type, valeur}] ; pour 'attraction' (chaque attraction du lieu, lu par le moteur) : type 'passagers' (passagers par plage d'ouverture, comme GAME.site.goal) ;
+       pour 'lieu' (objectif du rôle du joueur, lu par la page du lieu seulement, étape 6) : un type de ROLE.OBJECTIFS (engine/noyau/role.js), valeur entière dans ses bornes ; si `role` est défini, un type de ce rôle seulement.
+     - role : type de lieu = clé de ROLE.LIEUX ('parc', 'station') : le libellé du rôle du joueur (« Chef de parc », « Chef de station ») et ses actions en dépendent ; absent = pas de rôle.
      - postes : [{nom, pos: [lon, lat]}] (postes de maintenance du lieu, degrés) ; chaque travail d'une attraction va au poste le plus proche de sa position dans SITE.
      - origines : {<attraction>: [lat, lon]} (origine du repère de chaque attraction, lue dans sa fiche d'import) : écrite par le serveur quand il y a des postes, jamais à la main. */
-  const LIEU_OBJ = { pour: ['attraction'], type: ['passagers'], valeur: [10, 20000], defaut: 400 }, LIEU_POSTES = 32, POSTE_NOMS = ['Atelier', 'Local technique', 'Poste de maintenance']; // bornes et défaut ESTIMÉS (mêmes que GAME.site.goal et le moteur)
+  const LIEU_OBJ = { pour: ['attraction', 'lieu'], type: ['passagers'], valeur: [10, 20000], defaut: 400 }, LIEU_POSTES = 32, POSTE_NOMS = ['Atelier', 'Local technique', 'Poste de maintenance']; // bornes et défaut ESTIMÉS (mêmes que GAME.site.goal et le moteur)
   const TYPES_LIEU = [['parc', 'Parcs d\'attractions']]; // types de lieu proposés à la création d'un lieu (docs/hierarchie.md) ; les autres viendront avec leur couche du moteur
   const IMG = /^img\/[a-z0-9_\/.-]{1,120}\.(jpg|jpeg|png|webp)$/; // vignette de l'écran de choix (fichier du dépôt de jeu)
   const r7 = v => Math.round(v * 1e7) / 1e7, relOk = v => Number.isInteger(v) && v > 0;
@@ -56,15 +58,23 @@
         if (E.length === E0) W.push('lieu.hours : vaut pour TOUTES les attractions du lieu (fichier lieu.js commun)');
       }
     }
+    if ('role' in L && !(RL && typeof L.role === 'string' && Object.prototype.hasOwnProperty.call(RL.LIEUX, L.role))) E.push('lieu.role : ' + (RL ? Object.keys(RL.LIEUX).join(', ') : 'rôles indisponibles') + ' attendu');
     if ('objectifs' in L) {
       const O = L.objectifs;
       if (!Array.isArray(O) || O.length > 8) E.push('lieu.objectifs : liste de 8 objectifs au plus attendue');
       else O.forEach((o, i) => { const p = 'lieu.objectifs.' + i;
         if (!o || typeof o !== 'object' || Array.isArray(o)) return E.push(p + ' : objet {pour, type, valeur} attendu');
         for (const k of Object.keys(o)) if (!['pour', 'type', 'valeur'].includes(k)) E.push(p + '.' + k + ' : clé refusée');
-        if (!LIEU_OBJ.pour.includes(o.pour)) E.push(p + '.pour : ' + LIEU_OBJ.pour.join(', ') + ' (seul lu aujourd\'hui)');
-        if (!LIEU_OBJ.type.includes(o.type)) E.push(p + '.type : ' + LIEU_OBJ.type.join(', ') + ' (seul lu aujourd\'hui)');
-        if (!(Number.isInteger(o.valeur) && o.valeur >= LIEU_OBJ.valeur[0] && o.valeur <= LIEU_OBJ.valeur[1])) E.push(p + '.valeur : entier de ' + LIEU_OBJ.valeur.join(' à '));
+        if (!LIEU_OBJ.pour.includes(o.pour)) E.push(p + '.pour : ' + LIEU_OBJ.pour.join(', ') + ' attendu');
+        else if (o.pour === 'lieu') { // objectif du rôle : type de la table des rôles, permis par le type de lieu s'il est défini, cible dans les bornes du type
+          const D = RL && Object.prototype.hasOwnProperty.call(RL.OBJECTIFS, o.type) ? RL.OBJECTIFS[o.type] : null, R = RL && typeof L.role === 'string' ? RL.LIEUX[L.role] : null;
+          if (!D) E.push(p + '.type : ' + (RL ? Object.keys(RL.OBJECTIFS).join(', ') : 'rôles indisponibles') + ' attendu');
+          else if (R && !R.objectifs.includes(o.type)) E.push(p + '.type : ' + R.objectifs.join(', ') + ' (types du rôle « ' + R.role + ' »)');
+          if (D && !(Number.isInteger(o.valeur) && o.valeur >= D.bornes[0] && o.valeur <= D.bornes[1])) E.push(p + '.valeur : entier de ' + D.bornes.join(' à '));
+        } else {
+          if (!LIEU_OBJ.type.includes(o.type)) E.push(p + '.type : ' + LIEU_OBJ.type.join(', ') + ' (seul lu pour une attraction)');
+          if (!(Number.isInteger(o.valeur) && o.valeur >= LIEU_OBJ.valeur[0] && o.valeur <= LIEU_OBJ.valeur[1])) E.push(p + '.valeur : entier de ' + LIEU_OBJ.valeur.join(' à '));
+        }
         if (O.findIndex(q => q && q.pour === o.pour && q.type === o.type) !== i) E.push(p + ' : objectif en double'); });
     }
     const deg = v => Array.isArray(v) && v.length === 2 && v.every(x => typeof x === 'number' && isFinite(x)) && Math.abs(v[0]) <= 180 && Math.abs(v[1]) <= 90;
@@ -86,7 +96,7 @@
   }
   const pad2 = n => String(n).padStart(2, '0'), hhmm = v => { const t = hm(v); return pad2(Math.floor(t / 60)) + ':' + pad2(t % 60); };
   const LIEU_HEAD = '// Réglages du lieu, écrits par l\'éditeur OSMrides (écran « Jeu ») : valent pour TOUTES les attractions du lieu. Facultatif ; absent = valeurs par défaut du moteur.\n';
-  const textLieu = L => { const o = {}; if (L && L.rel) o.rel = L.rel; if (L && L.bbox) o.bbox = L.bbox.map(r7); if (L && L.hours) o.hours = { open: hhmm(L.hours.open), close: hhmm(L.hours.close) };
+  const textLieu = L => { const o = {}; if (L && L.rel) o.rel = L.rel; if (L && L.bbox) o.bbox = L.bbox.map(r7); if (L && L.hours) o.hours = { open: hhmm(L.hours.open), close: hhmm(L.hours.close) }; if (L && L.role) o.role = L.role;
     if (L && Array.isArray(L.objectifs) && L.objectifs.length) o.objectifs = L.objectifs.map(q => ({ pour: q.pour, type: q.type, valeur: q.valeur }));
     if (L && Array.isArray(L.postes) && L.postes.length) { o.postes = L.postes.map(q => ({ nom: q.nom.trim(), pos: q.pos.map(r7) }));
       if (L.origines && Object.keys(L.origines).length) { o.origines = {}; for (const k of Object.keys(L.origines).sort()) o.origines[k] = L.origines[k].map(r7); } } // origines : seulement avec des postes
@@ -455,7 +465,7 @@
     return { errors: E, nom: base + '.' + ext };
   }
   const litteral = (src, i) => lit(src, i)[0]; // littéral JS de données (SITE.jobsites lu par le serveur pour « Reprendre dans le lieu »)
-  const api = { DEC, decorFile, sitePart, validateLieu, textLieu, parseLieu, litteral, LIEU_OBJ, LIEU_POSTES, POSTE_NOMS, LIEU_MIN, LIEU_DEF, EL_ID, EL_RES, TYPES_LIEU, LIEU_KEYS, parseCat, validateCat, textCat, osmDiff, OSM_TAGS, TUN_MAT, TUN_ID, ELE_TXT, eleRef, eleDiff, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
+  const api = { DEC, decorFile, sitePart, validateLieu, textLieu, parseLieu, litteral, LIEU_OBJ, LIEU_POSTES, POSTE_NOMS, LIEU_MIN, LIEU_DEF, EL_ID, EL_RES, TYPES_LIEU, LIEU_KEYS, ROLE: RL, parseCat, validateCat, textCat, osmDiff, OSM_TAGS, TUN_MAT, TUN_ID, ELE_TXT, eleRef, eleDiff, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     // Node (serveur, tests) : sections de chaque couche du moteur de cette version (engine/<couche>/schema.js) ; navigateur : chargées par editor/editor.js

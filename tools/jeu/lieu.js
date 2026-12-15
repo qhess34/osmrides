@@ -24,6 +24,11 @@
    pas ailleurs. Sauvegarde absente, illisible, d'une autre version ou stockage indisponible : partie neuve, sans erreur ; attractions ajoutées ou retirées du lieu : ignorées ou neuves.
    CARTE PAR NIVEAUX (étape 4, lieu-carte.js à copier avec cette page ; plan.data.js du lieu facultatif) : niveau « lieu » (zoom large : plan simplifié, un symbole par type de voie, nom, état en couleur, file en trait) puis « quartier »
    (tracé simplifié de chaque attraction, lu à la demande dans <el>.data.js quand son origine entre dans la vue) ; deux canevas déplacés par transformation CSS (couche statique figée, surcouche d'états à 4 images/s au plus) ; détail dans docs/ref/lieu-complet.md.
+   RÔLE ET OBJECTIFS (étape 6, engine/noyau/role.js chargé par lieu.html, facultatif : sans lui, comportement d'avant) : LIEU.role (type de lieu, écrit par l'éditeur : 'parc', 'station') donne le rôle du joueur
+   (ROLE.role : « Chef de parc », « Chef de station »), affiché sobrement dans l'en-tête, et les actions de la page qui sont les siennes : sous chaque attraction qui n'est pas à l'écran, des boutons agissent sur son état
+   estimé (ouvrir / fermer, débit = affluence par paliers, maintenance = pannes et usures remises à zéro, sécurité = fermer l'accès à la file, vitesse de la remontée pour une station). Sans LIEU.role : aucun bouton.
+   LIEU.objectifs {pour:'lieu', type, valeur} (ROLE.objectifs) sont évalués à chaque pas sur GL (passagers et abandons du jour, satisfaction, argent, débit et pannes dérivés), avec progression ; état atteint / manqué
+   conservé par jour de jeu (GL.obj, ROLE.avancer) et dans la sauvegarde du lieu (obj, version 2). Sans rôle ni objectifs : rien de plus à l'écran.
    Usage : const p = lieuPage({ carte: <div>, liste: <div>, titre: <élément>, sous: <élément>, etat: <élément>, cadre: <div caché>, retour: 'index.html' }) ; p.ouvrir(id), p.fermer(), p.ouverte() (id ou ''), p.points, p.GL.
    Rien de propre à un lieu ni à une attraction. */
 function lieuPage(o) {
@@ -56,6 +61,8 @@ function lieuPage(o) {
   const bilan0 = () => ({ riders: 0, quits: 0, income: 0, costs: 0, disp: 0, fines: 0, turned: 0 }); // mêmes compteurs que G.stats du moteur
   const GL = { time: T_OPEN, played: 0, day: 1, speed: 1, sandbox: mode === 'sandbox', money: 3000, sat: 75, wx: METEO_OK ? METEO.neuve() : { type: 'clear', t: 0, next: 1e6 }, stats: bilan0(), statsJour: bilan0(), horaires: heures, el: {} };
   // régime estimé (étape 3) : chaque attraction a son état (etat), ses paramètres (p : fiche lue dans ses données, puis profil mesuré en plein détail) et son dernier profil reçu
+  const ROLE_OK = typeof ROLE !== 'undefined', ROLEL = ROLE_OK ? ROLE.role(D) : null, OBJ = ROLE_OK ? ROLE.objectifs(D) : []; // rôle et objectifs du lieu (étape 6)
+  GL.obj = ROLE_OK ? ROLE.neuf() : null;
   for (const e of L.elements) GL.el[e.id] = { etat: ESTIME_OK ? ESTIME.neuf() : null, p: null, profil: null };
   const TICK_MS = 250;
   let t0 = performance.now();
@@ -65,14 +72,19 @@ function lieuPage(o) {
   function pasLieu() { // un pas de la page : horloge, météo, attractions estimées, puis état envoyé à l'attraction ouverte
     if (attente) { t0 = performance.now(); return; } // bandeau « Reprendre / Nouvelle partie » affiché : rien n'avance
     const now = performance.now(), dt = Math.min(1, (now - t0) / 1000) * GL.speed, m = dt * .5; t0 = now; // dt en secondes de simulation ; plafonné (onglet en arrière-plan)
-    GL.time += m; GL.played += m; if (GL.time >= T_CLOSE) { GL.time -= T_CLOSE - T_OPEN; GL.day++; GL.statsJour = bilan0(); }
+    GL.time += m; GL.played += m; if (GL.time >= T_CLOSE) { objectifs(true); GL.time -= T_CLOSE - T_OPEN; GL.day++; GL.statsJour = bilan0(); } // la journée se termine : objectifs conclus avant de remettre le bilan du jour à zéro
     if (GL.sandbox || !METEO_OK) { GL.wx.type = 'clear'; GL.wx.next = 1e6; } else METEO.pas(GL.wx, dt);
     if (ESTIME_OK) for (const id in GL.el) { const E = GL.el[id]; if (E.p && !enDetail(id)) ajoute(ESTIME.pas(E.etat, E.p, dt, GL)); } // l'attraction ouverte (ou qui se ferme) n'est pas estimée
-    envoyer(); afficher(); etats();
+    objectifs(false); envoyer(); afficher(); etats();
     if (now - dernier >= SAUVE_MS) sauver();
   }
+  // ── objectifs du lieu (étape 6) : mesures prises sur GL, évaluation pure dans ROLE
+  const panneProfil = pr => Object.values(pr.pannes || {}).some(Boolean) || (pr.trains || []).some(t => t && t.panne);
+  function enPanne() { let n = 0; for (const id in GL.el) { const E = GL.el[id]; if (!E.p) continue; const pr = enDetail(id) && E.profil; if (pr ? panneProfil(pr) : ESTIME_OK && E.etat && ESTIME.bloque(E.etat, E.p)) n++; } return n; }
+  const mesures = () => ({ passagers: GL.statsJour.riders, abandons: GL.statsJour.quits, satisfaction: GL.sat, argent: GL.money, heures: (GL.time - T_OPEN) / 60, pannes: enPanne(), bacASable: GL.sandbox });
+  function objectifs(fin) { if (!OBJ.length || attente) return; ROLE.avancer(GL.obj, OBJ, mesures(), GL.day, fin); }
   function afficher() { if (!o.etat) return;
-    o.etat.textContent = 'Jour ' + GL.day + ' · ' + fmt(GL.time) + ' · ' + (METEO_OK ? METEO.nom[GL.wx.type] : 'Beau temps') + (GL.sandbox ? ' · Bac à sable' : ' · ' + Math.round(GL.money).toLocaleString('fr-FR') + ' €') + ' · Satisfaction ' + Math.round(GL.sat) + ' %'; }
+    o.etat.textContent = 'Jour ' + GL.day + ' · ' + fmt(GL.time) + ' · ' + (METEO_OK ? METEO.nom[GL.wx.type] : 'Beau temps') + (GL.sandbox ? ' · Bac à sable' : ' · ' + Math.round(GL.money).toLocaleString('fr-FR') + ' €') + ' · Satisfaction ' + Math.round(GL.sat) + ' %'; objAff(); }
   function envoyer() { if (!cour || !cour.pret) return;
     try { cour.f.contentWindow.postMessage({ quoi: 'etat', el: cour.el, heure: GL.time, jour: GL.day, wx: Object.assign({}, GL.wx), argent: GL.money, satisfaction: GL.sat, vu: cour.vu }, '*'); } catch (x) { } }
   function recoit(c, d) { // variations envoyées par une attraction ouverte (numérotées par cadre)
@@ -95,18 +107,51 @@ function lieuPage(o) {
 
   // ── liste (une ligne par attraction : nom, état, partie en cours)
   o.liste.textContent = '';
-  const lignes = {};
+  const lignes = {}, texte = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  // rôle du joueur dans l'en-tête, panneau des objectifs en tête de la liste
+  if (ROLEL && o.etat && o.etat.parentNode) { const r = document.createElement('span'); r.id = 'role'; r.className = 'role'; r.title = 'Votre rôle'; r.textContent = ROLEL.nom; o.etat.after(r); }
+  const lObj = {};
+  if (OBJ.length) { const g = document.createElement('div'); g.className = 'objectifs'; g.id = 'objectifs'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Objectifs du lieu');
+    const h = document.createElement('b'); h.textContent = 'Objectifs du lieu'; g.appendChild(h);
+    for (const d of OBJ) { const r = document.createElement('div'); r.className = 'obj'; r.dataset.obj = d.type; r.innerHTML = '<span class="on"></span><span class="ov"></span><span class="barre" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></span><small class="oe"></small>';
+      r.querySelector('.on').textContent = d.libelle; g.appendChild(r); lObj[d.type] = r; }
+    o.liste.appendChild(g); }
+  const nb = v => Math.round(v).toLocaleString('fr-FR');
+  function objAff() { for (const d of OBJ) { const r = lObj[d.type], c = GL.obj.r[d.type] || { e: '', ok: 0, ko: 0 }, v = ROLE.mesure(d.type, mesures()), cible = d.valeur;
+      texte(r.querySelector('.ov'), (v === null ? '—' : nb(v) + d.unite) + ' sur ' + nb(cible) + d.unite);
+      const pr = Math.round(100 * ROLE.progression(d.sens, v, cible)), b = r.querySelector('.barre'); b.setAttribute('aria-valuenow', pr); b.firstChild.style.width = pr + '%';
+      r.dataset.etat = c.e || 'cours'; texte(r.querySelector('.oe'), (c.e === 'atteint' ? 'Atteint' : c.e === 'echoue' ? 'Manqué' : 'En cours') + (c.ok + c.ko ? ' · jours : ' + c.ok + ' atteint(s), ' + c.ko + ' manqué(s)' : '')); } }
+  // actions du rôle (sous chaque attraction qui n'est pas à l'écran) : elles agissent sur son état estimé, sans valeur à saisir ; sans rôle défini, aucune
+  const PALIERS = { debit: [.3, .6, 1, 1.5, 2], vitesse: [.75, 1, 1.25] }, pal = (P, v, s) => { let i = P.reduce((b, x, j) => Math.abs(x - v) < Math.abs(P[b] - v) ? j : b, 0); return P[Math.max(0, Math.min(P.length - 1, i + s))]; };
+  const BOUTONS = { ouvrir: [['ouvrir', 'Ouvrir']], debit: [['debit-', 'Débit −'], ['debit+', 'Débit +']], maintenance: [['maintenance', 'Réviser']], securite: [['securite', 'Fermer l\'accès']], reglages: [['vitesse-', 'Vitesse −'], ['vitesse+', 'Vitesse +']] };
+  const usé = e => Object.values(e.pannes).some(Boolean) || Object.values(e.usures).some(v => v > 0) || e.trains.some(t => t.panne || t.usure > 0 || t.hs);
+  function agir(id, a) { const E = GL.el[id]; if (!ESTIME_OK || !ROLEL || !E || !E.etat || enDetail(id) || attente || !ROLEL.actions.some(k => BOUTONS[k].some(b => b[0] === a))) return false; const e = E.etat;
+    if (a === 'ouvrir') e.ouvert = !e.ouvert; else if (a === 'securite') e.fileOuverte = e.fileOuverte === false;
+    else if (a === 'debit-' || a === 'debit+') e.affluence = pal(PALIERS.debit, e.affluence, a === 'debit+' ? 1 : -1);
+    else if (a === 'vitesse-' || a === 'vitesse+') e.vitesse = pal(PALIERS.vitesse, e.vitesse > 0 ? e.vitesse : 1, a === 'vitesse+' ? 1 : -1);
+    else if (a === 'maintenance') { e.pannes = {}; e.usures = {}; for (const t of e.trains) { t.panne = ''; t.usure = 0; t.hs = false; } } // révision complète : coût non modélisé (ESTIMÉ)
+    etats(); sauver(); return true; }
+  function majActions(id) { const d = lignes[id].nextSibling; if (!d || !d.classList.contains('act')) return; const E = GL.el[id], e = E.etat, plein = enDetail(id) || !ESTIME_OK || !e;
+    for (const b of d.querySelectorAll('button')) { const a = b.dataset.act; let t = null, off = plein;
+      if (a === 'ouvrir') t = !plein && e.ouvert ? 'Fermer' : 'Ouvrir'; else if (a === 'securite') t = !plein && e.fileOuverte === false ? 'Rouvrir l\'accès' : 'Fermer l\'accès';
+      else if (a === 'maintenance') off = plein || !usé(e); else if (a === 'debit-') off = plein || e.affluence <= PALIERS.debit[0] + 1e-9; else if (a === 'debit+') off = plein || e.affluence >= PALIERS.debit[PALIERS.debit.length - 1] - 1e-9;
+      else if (a === 'vitesse-') off = plein || e.vitesse <= PALIERS.vitesse[0] + 1e-9; else if (a === 'vitesse+') off = plein || e.vitesse >= PALIERS.vitesse[PALIERS.vitesse.length - 1] - 1e-9;
+      if (t) texte(b, t); if (b.disabled !== off) b.disabled = off; } }
   for (const p of points) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'el'; b.dataset.el = p.id; b.onclick = () => ouvrir(p.id);
     const n = document.createElement('b'); n.textContent = p.nom; b.appendChild(n);
     const s = document.createElement('small'); s.className = 'etat'; s.textContent = 'Dans le jeu' + (p.connu ? '' : ' · Position non renseignée'); b.appendChild(s);
     const pc = document.createElement('small'); pc.className = 'prog'; pc.textContent = partie(p.id); b.appendChild(pc);
     o.liste.appendChild(b); lignes[p.id] = b;
+    if (ROLEL && ESTIME_OK) { const d = document.createElement('div'); d.className = 'act'; d.dataset.el = p.id; d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Actions : ' + p.nom);
+      for (const k of ROLEL.actions) for (const [a, t] of BOUTONS[k]) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ac'; x.dataset.act = a; x.title = ROLE.ACTIONS[k]; x.textContent = t; x.onclick = () => agir(p.id, a); d.appendChild(x); }
+      o.liste.appendChild(d); }
   }
   // état de chaque attraction en texte sobre : estimé (ESTIME.libelle), ou ouverte à l'écran
   let sigO = '';
   function etats() { let sg = ''; for (const p of points) { const E = GL.el[p.id], s = lignes[p.id].querySelector('.etat');
-    const t = (enDetail(p.id) ? 'Ouverte à l\'écran' : ESTIME_OK && E.p ? ESTIME.libelle(E.etat, E.p) : 'Dans le jeu') + (p.connu ? '' : ' · Position non renseignée'); if (s.textContent !== t) s.textContent = t;
+    const t = (enDetail(p.id) ? 'Ouverte à l\'écran' : ESTIME_OK && E.p ? ESTIME.libelle(E.etat, E.p) + (ROLEL && ROLEL.actions.includes('reglages') ? ' · vitesse ' + Math.round((E.etat.vitesse > 0 ? E.etat.vitesse : 1) * 100) + ' %' : '') : 'Dans le jeu') + (p.connu ? '' : ' · Position non renseignée'); if (s.textContent !== t) s.textContent = t;
+      if (ROLEL) majActions(p.id);
       sg += etat(p.id) + (ESTIME_OK && E.p ? Math.floor(ESTIME.attente(E.etat)) : 0) + ','; }
     if (sg !== sigO) { sigO = sg; saleO = true; } if (saleO && R.ok && !naif) surcouche(); } // surcouche des états : redessinée seulement si un état ou une file a changé, à chaque pas de la page (4 par seconde au plus)
   // ── carte par niveaux (étape 4 ; fonctions pures dans lieu-carte.js : CARTE). Caméra cam = {x, y, s} : centre en mètres, échelle en pixels par mètre.
@@ -275,7 +320,7 @@ function lieuPage(o) {
     const el = {}; for (const id of ids) { const E = GL.el[id], c = [cour].concat(partants).find(c => c && c.el === id); let e = E.etat, p = E.p;
       if (ESTIME_OK && e && c && c.pret && c.profil) { e = JSON.parse(JSON.stringify(e)); p = Object.assign({}, p || {}); ESTIME.reprendre(e, p, c.profil); }
       el[id] = { e, p, k: E.kind }; }
-    return { time: GL.time, played: GL.played, day: GL.day, speed: GL.speed, money: GL.money, sat: GL.sat, wx: GL.wx, stats: GL.stats, statsJour: GL.statsJour, ouverte: cour ? cour.el : '', el };
+    return { time: GL.time, played: GL.played, day: GL.day, speed: GL.speed, money: GL.money, sat: GL.sat, wx: GL.wx, stats: GL.stats, statsJour: GL.statsJour, obj: GL.obj, ouverte: cour ? cour.el : '', el };
   }
   function sauver() { if (!stock || !SAUVE_OK || attente) return false; dernier = performance.now();
     try { stock.setItem(CLE, SAUVE.ecrire(etatCommun())); return true; } catch (x) { return false; } } // quota plein ou stockage refusé : on réessaiera au prochain pas
@@ -286,6 +331,7 @@ function lieuPage(o) {
   function reprendre() { const r = lue;
     Object.assign(GL, { time: r.time, played: r.played, day: r.day, speed: r.speed, money: r.money, sat: r.sat, wx: r.wx, stats: r.stats, statsJour: r.statsJour });
     for (const id in r.el) { const E = GL.el[id]; if (ESTIME_OK) E.etat = r.el[id].e; E.p = r.el[id].p; if (r.el[id].k) E.kind = r.el[id].k; }
+    if (ROLE_OK) GL.obj = ROLE.lire(r.obj); // objectifs du lieu : état conservé (sauvegarde de version 1 : neuf)
     attente = false; t0 = performance.now(); chargee = SAUVE.ecrire(etatCommun()); rafraichir(); if (r.ouverte) ouvrir(r.ouverte); demarrer(); }
   function nouvelle() { enleve(CLE); for (const id of ids) enleve('t2z.save.' + type + '.' + lieu + '.' + id + '.lieu-' + mode); attente = false; t0 = performance.now(); rafraichir(); demarrer(); }
   let chargee = ''; // essais : ce qui a été écrit juste après la reprise (doit être identique à la sauvegarde relue)
@@ -300,7 +346,7 @@ function lieuPage(o) {
   if (lue && q('reprise') === 'non') nouvelle(); else if (lue && q('reprise') === 'oui') reprendre(); else if (lue) { attente = true; bandeau(); } else demarrer();
   addEventListener('keydown', e => { if (e.key === 'Escape' && cour) fermer(); });
   const ecranDe = (id, f) => { const r = o.carte.getBoundingClientRect(), a = f(points.find(x => x.id === id)); return [r.left + a[0], r.top + a[1]]; };
-  return { points, GL, ouvrir, fermer, ouverte: () => cour ? cour.el : '',
+  return { points, GL, ouvrir, fermer, agir, role: () => ROLEL ? ROLEL.nom : '', objectifsLieu: () => OBJ.map(d => d.type), ouverte: () => cour ? cour.el : '',
     // sauvegarde (essais) : sauver() écrit tout de suite, photo() = ce qui serait écrit, cle, stockage (disponible ?), attend (bandeau affiché), chargee (écrit juste après une reprise)
     sauver, photo: () => SAUVE_OK ? SAUVE.ecrire(etatCommun()) : '', cle: CLE, stockage: () => !!stock, attend: () => attente, chargee: () => chargee,
     // essais : ecran = position d'un point dans la fenêtre ; niveau, vue({sur: id | x, y, s}), traces (attractions lues), stats (redessins, durées), memoire (tas et canevas en octets), ecranTrace (un sommet du tracé)

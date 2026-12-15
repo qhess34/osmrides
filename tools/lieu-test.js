@@ -24,8 +24,15 @@ function depot() { // le dépôt de jeu jetable
   fs.writeFileSync(path.join(tmp, 'lieux', 'index.js'), `'use strict';
 const TYPES=[{id:'parc',nom:'Parcs'}];
 const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:'Premier circuit'},{id:'a2',nom:'Second circuit'}]},
-  {type:'parc',id:'autre',nom:'Autre lieu',elements:[{id:'b1',nom:'Circuit seul'}]}];
+  {type:'parc',id:'autre',nom:'Autre lieu',elements:[{id:'b1',nom:'Circuit seul'}]},
+  {type:'parc',id:'chef',nom:'Parc du chef',elements:[{id:'a1',nom:'Premier circuit'},{id:'a2',nom:'Second circuit'}]},
+  {type:'parc',id:'ski',nom:'Domaine d\\'essai',elements:[{id:'a1',nom:'Premier circuit'},{id:'a2',nom:'Second circuit'}]},
+  {type:'parc',id:'nu',nom:'Lieu sans rôle',elements:[{id:'a1',nom:'Premier circuit'},{id:'a2',nom:'Second circuit'}]}];
 `);
+  for (const [l, role] of [['chef', 'parc'], ['ski', 'station'], ['nu', null]]) { // étape 6 : lieu avec rôle de parc, de station, et lieu sans rôle ni objectifs
+    const dl = path.join(tmp, 'lieux', 'parc', l); fs.mkdirSync(dl, { recursive: true }); for (const el of ['a1', 'a2']) fs.copyFileSync(path.join(d, el + '.js'), path.join(dl, el + '.js'));
+    const O = [{ pour: 'attraction', type: 'passagers', valeur: 300 }, { pour: 'lieu', type: 'passagers', valeur: 50 }, { pour: 'lieu', type: 'abandons', valeur: 0 }, { pour: 'lieu', type: 'satisfaction', valeur: 99 }, { pour: 'lieu', type: 'argent', valeur: 99999 }];
+    fs.writeFileSync(path.join(dl, 'lieu.js'), role ? 'const LIEU=' + JSON.stringify({ bbox: [2.57, 49.13, 2.58, 49.138], origines: { a1: [49.134, 2.573], a2: [49.136, 2.5775] }, role, objectifs: role === 'parc' ? O : O.slice(0, 4).concat([{ pour: 'lieu', type: 'securite', valeur: 0 }]) }) + ';\n' : "const LIEU={bbox:[2.5700,49.1300,2.5800,49.1380],origines:{a1:[49.1340,2.5730],a2:[49.1360,2.5775]}};\n"); }
   fs.writeFileSync(path.join(d, 'lieu.js'), `const LIEU={bbox:[2.5700,49.1300,2.5800,49.1380],origines:{a1:[49.1340,2.5730],a2:[49.1360,2.5775]}};\n`);
 }
 
@@ -156,7 +163,7 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     const pf = await f7.evaluate(() => lieuProfil());
     await p7.evaluate(() => PAGE_LIEU.fermer()); await p7.waitForFunction(() => !document.querySelector('#cadre iframe'), null, { timeout: 5000 });
     const sv = await p7.evaluate(c => { const t = localStorage.getItem(c); return t && JSON.parse(t); }, CLE);
-    ok('fermer le cadre écrit tout de suite la sauvegarde du lieu (clé t2z.lieu.parc.test.career, version 1), état réel de a1 repris (file, panne)', sv && sv.v === 1 && sv.el.a1.e.ouvert === true && Math.abs(sv.el.a1.e.file - pf.file) <= 3 && sv.el.a1.p.mesure === true && sv.ouverte === '', sv && [sv.el.a1.e.file, pf.file]);
+    ok('fermer le cadre écrit tout de suite la sauvegarde du lieu (clé t2z.lieu.parc.test.career, version 2), état réel de a1 repris (file, panne)', sv && sv.v === 2 && sv.el.a1.e.ouvert === true && Math.abs(sv.el.a1.e.file - pf.file) <= 3 && sv.el.a1.p.mesure === true && sv.ouverte === '', sv && [sv.el.a1.e.file, pf.file]);
     await p7.evaluate(() => { PAGE_LIEU.GL.speed = 0; }); await sleep(350); // horloge figée : la sauvegarde de la page rechargée doit être celle de cet instant
     const [x1, ph] = await p7.evaluate(() => [PAGE_LIEU.sauver() && localStorage.getItem(PAGE_LIEU.cle), PAGE_LIEU.photo()]);
     ok('sauver() écrit exactement l\'état de la page ; taille de la clé ' + Math.round(x1.length / 100) / 10 + ' Ko (deux attractions)', x1 === ph && x1.length < 20000);
@@ -222,6 +229,73 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     const p3 = await browser.newPage(); p3.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
     await p3.goto('file://' + path.join(tmp, 'lieu.html') + '?type=parc&lieu=nexistepas' + MOT); await p3.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 10000 });
     ok('lieu inconnu : message, pas d\'erreur', /Lieu inconnu/.test(await p3.textContent('#carte')));
+
+    // ── étape 6 : rôle du joueur selon le type de lieu, actions du rôle, objectifs du lieu évalués sur GL et conservés (docs/ref/lieu-complet.md)
+    const U6 = l => 'file://' + path.join(tmp, 'lieu.html') + '?type=parc&lieu=' + l + MOT, C6 = l => 't2z.lieu.parc.' + l + '.career';
+    const pr6 = await browser.newPage({ viewport: { width: 1000, height: 700 } }); pr6.on('pageerror', e => errors.push('rôle : ' + String(e.message || e).slice(0, 200)));
+    await pr6.goto(U6('chef')); await pr6.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 15000 });
+    ok('parc : rôle « Chef de parc » affiché sobrement dans l\'en-tête', await pr6.textContent('header #role') === 'Chef de parc' && await pr6.evaluate(() => PAGE_LIEU.role() === 'Chef de parc'));
+    const acts = async l => pr6.evaluate(id => [...document.querySelectorAll('.act[data-el="' + id + '"] button')].map(b => b.dataset.act), l);
+    ok('actions du chef de parc : ouvrir, débit, maintenance, sécurité ; aucun réglage de remontée ; aucune valeur à saisir', (await acts('a1')).join() === 'ouvrir,debit-,debit+,maintenance,securite' && !(await pr6.$('.act input')) && !(await pr6.$('#objectifs input')), await acts('a1'));
+    ok('objectifs du lieu : 3 affichés (l\'objectif d\'attraction et l\'argent hors du rôle ignorés ici : argent permis au parc), avec progression', await pr6.evaluate(() => PAGE_LIEU.objectifsLieu().join()) === 'passagers,abandons,satisfaction,argent'
+      && (await pr6.$$('#objectifs .obj')).length === 4 && await pr6.evaluate(() => [...document.querySelectorAll('#objectifs .barre')].every(b => b.getAttribute('role') === 'progressbar' && b.getAttribute('aria-valuenow') !== null)), await pr6.evaluate(() => PAGE_LIEU.objectifsLieu()));
+    // actions : ouvrir / fermer, débit, révision, sécurité agissent sur l'état estimé de l'attraction
+    await pr6.click('.act[data-el="a1"] [data-act="ouvrir"]');
+    ok('« Ouvrir » : l\'attraction passe en marche (état estimé), le bouton devient « Fermer »', await pr6.evaluate(() => PAGE_LIEU.GL.el.a1.etat.ouvert === true) && await pr6.textContent('.act[data-el="a1"] [data-act="ouvrir"]') === 'Fermer' && /Ouverte|En panne/.test(await pr6.textContent('#liste button.el[data-el="a1"] .etat')));
+    await pr6.click('.act[data-el="a1"] [data-act="debit+"]'); await pr6.click('.act[data-el="a1"] [data-act="debit+"]');
+    ok('« Débit + » : affluence par paliers (1 → 1,5 → 2), le bouton se bloque au maximum', await pr6.evaluate(() => PAGE_LIEU.GL.el.a1.etat.affluence === 2) && await pr6.isDisabled('.act[data-el="a1"] [data-act="debit+"]') && !(await pr6.isDisabled('.act[data-el="a1"] [data-act="debit-"]')));
+    ok('« Réviser » inutile (grisé) tant que rien n\'est usé ni en panne', await pr6.isDisabled('.act[data-el="a1"] [data-act="maintenance"]'));
+    await pr6.evaluate(() => { const e = PAGE_LIEU.GL.el.a2.etat; e.pannes = { liftBroken: true }; e.usures = { lift: 40 }; });
+    await sleep(450); await pr6.click('.act[data-el="a2"] [data-act="maintenance"]');
+    ok('« Réviser » : panne et usures remises à zéro, bouton grisé de nouveau', await pr6.evaluate(() => { const e = PAGE_LIEU.GL.el.a2.etat; return Object.values(e.pannes).every(v => !v) && Object.values(e.usures).every(v => !v); }) && await pr6.isDisabled('.act[data-el="a2"] [data-act="maintenance"]'));
+    await pr6.click('.act[data-el="a1"] [data-act="securite"]');
+    ok('« Fermer l\'accès » (sécurité) : file fermée, bouton « Rouvrir l\'accès » ; l\'attraction à l\'écran n\'a plus d\'actions', await pr6.evaluate(() => PAGE_LIEU.GL.el.a1.etat.fileOuverte === false) && /Rouvrir/.test(await pr6.textContent('.act[data-el="a1"] [data-act="securite"]')));
+    ok('action hors rôle refusée (vitesse pour un chef de parc)', await pr6.evaluate(() => PAGE_LIEU.agir('a1', 'vitesse+') === false && !(PAGE_LIEU.GL.el.a1.etat.vitesse > 1)));
+    // objectifs évalués : passagers (bilan du jour), satisfaction, abandons ; état conservé dans la sauvegarde puis après rechargement
+    await pr6.evaluate(() => { const g = PAGE_LIEU.GL; g.statsJour.riders = 60; g.sat = 80; }); await sleep(600);
+    const eo = () => pr6.evaluate(() => Object.fromEntries([...document.querySelectorAll('#objectifs .obj')].map(r => [r.dataset.obj, r.dataset.etat])));
+    ok('objectif « passagers » (≥ 50) atteint à 60 passagers, « satisfaction » (≥ 99) en cours à 80 %, « abandons » (≤ 0) en cours', JSON.stringify(await eo()) === JSON.stringify({ passagers: 'atteint', abandons: 'cours', satisfaction: 'cours', argent: 'cours' }), await eo());
+    await pr6.evaluate(() => { PAGE_LIEU.GL.statsJour.riders = 10; }); await sleep(450);
+    ok('objectif atteint conservé même si le chiffre du jour retombe', (await eo()).passagers === 'atteint');
+    await pr6.evaluate(() => { PAGE_LIEU.GL.speed = 0; }); await sleep(350); await pr6.evaluate(() => PAGE_LIEU.sauver());
+    const sv6 = await pr6.evaluate(c => JSON.parse(localStorage.getItem(c)), C6('chef'));
+    ok('sauvegarde de version 2 : objectifs du lieu écrits (état atteint, jour 1)', sv6.v === 2 && sv6.obj && sv6.obj.jour === 1 && sv6.obj.r.passagers.e === 'atteint' && sv6.obj.r.passagers.ok === 1, sv6.obj);
+    await pr6.goto(U6('chef')); await pr6.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.attend(), null, { timeout: 15000 }); await pr6.click('.reprise [data-choix="reprendre"]'); await sleep(450);
+    ok('rechargement : objectif toujours « atteint », état de l\'attraction gardé (ouverte, affluence 2, accès fermé)', (await eo()).passagers === 'atteint' && await pr6.evaluate(() => { const e = PAGE_LIEU.GL.el.a1.etat; return e.ouvert && e.affluence === 2 && e.fileOuverte === false; }), await eo());
+    // fin de journée : les objectifs sont conclus, les jours atteints / manqués comptés
+    await pr6.evaluate(() => { const g = PAGE_LIEU.GL; g.speed = 1; g.time = 1139.97; }); await pr6.waitForFunction(() => PAGE_LIEU.GL.day === 2, null, { timeout: 5000 }); await sleep(450);
+    const j2 = await pr6.evaluate(() => PAGE_LIEU.GL.obj);
+    ok('fin de journée : passagers atteint (1 jour), satisfaction manquée (1), abandons atteint (aucun parti), nouveau jour « en cours »', j2.jour === 2 && j2.r.passagers.ok === 1 && j2.r.satisfaction.ko === 1 && j2.r.abandons.ok === 1 && JSON.stringify(await eo()) === JSON.stringify({ passagers: 'cours', abandons: 'cours', satisfaction: 'cours', argent: 'cours' }), j2);
+    ok('compteurs de jours affichés (« jours : 1 atteint(s), 0 manqué(s) »)', /jours : 1 atteint\(s\), 0 manqué\(s\)/.test(await pr6.textContent('#objectifs [data-obj="passagers"]')));
+    await pr6.evaluate(() => { PAGE_LIEU.GL.speed = 0; }); await sleep(350); await pr6.evaluate(() => PAGE_LIEU.sauver());
+    await pr6.goto(U6('chef')); await pr6.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.attend(), null, { timeout: 15000 }); await pr6.click('.reprise [data-choix="reprendre"]'); await sleep(450);
+    ok('rechargement : compteurs de jours gardés (jour 2)', await pr6.evaluate(() => { const o = PAGE_LIEU.GL.obj; return o.jour === 2 && o.r.passagers.ok === 1 && o.r.satisfaction.ko === 1; }));
+    // sauvegarde de l'étape 5 (version 1, sans objectifs) : lue sans erreur
+    await pr6.goto(U6('chef')); await pr6.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.attend(), null, { timeout: 15000 }); // bandeau affiché : la page n'écrit rien, on peut abîmer la clé
+    await pr6.evaluate(c => { const o = JSON.parse(localStorage.getItem(c)); o.v = 1; delete o.obj; localStorage.setItem(c, JSON.stringify(o)); }, C6('chef'));
+    await pr6.goto(U6('chef')); await pr6.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.attend(), null, { timeout: 15000 }); await pr6.click('.reprise [data-choix="reprendre"]'); await sleep(450);
+    ok('sauvegarde de version 1 : reprise sans erreur, objectifs repartis à neuf', await pr6.evaluate(() => PAGE_LIEU.GL.day === 2 && PAGE_LIEU.GL.obj.jour === 2 && Object.values(PAGE_LIEU.GL.obj.r).every(c => c.ok === 0 && c.ko === 0)), await pr6.evaluate(() => [PAGE_LIEU.GL.day, PAGE_LIEU.GL.obj]));
+    // domaine skiable : rôle « Chef de station », réglage de la vitesse des remontées, types d'objectifs du rôle
+    await pr6.goto(U6('ski')); await pr6.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 15000 });
+    ok('domaine skiable : rôle « Chef de station » (autre libellé, mêmes pages)', await pr6.textContent('header #role') === 'Chef de station');
+    ok('actions du chef de station : ouvrir, vitesse des remontées, sécurité, débit, maintenance', (await acts('a1')).join() === 'ouvrir,vitesse-,vitesse+,securite,debit-,debit+,maintenance', await acts('a1'));
+    ok('objectifs du chef de station : l\'argent n\'est pas un objectif de ce rôle, la sécurité si', await pr6.evaluate(() => PAGE_LIEU.objectifsLieu().join()) === 'passagers,abandons,satisfaction,securite');
+    await pr6.click('.act[data-el="a1"] [data-act="vitesse+"]'); await sleep(300);
+    ok('« Vitesse + » : remontée à 125 %, affichée dans la liste ; plus au maximum', await pr6.evaluate(() => PAGE_LIEU.GL.el.a1.etat.vitesse === 1.25) && /vitesse 125 %/.test(await pr6.textContent('#liste button.el[data-el="a1"] .etat')) && await pr6.isDisabled('.act[data-el="a1"] [data-act="vitesse+"]'));
+    // sécurité : une panne en cours compte contre l'objectif « au plus 0 attraction en panne »
+    await pr6.evaluate(() => { PAGE_LIEU.GL.el.a2.etat.pannes = { liftBroken: true }; }); await sleep(600);
+    ok('objectif de sécurité manqué dès qu\'une attraction est en panne (conservé)', await pr6.evaluate(() => PAGE_LIEU.GL.obj.r.securite && PAGE_LIEU.GL.obj.r.securite.e) === 'echoue');
+    await pr6.close();
+    // lieu sans rôle ni objectifs : comportement d'avant (aucun rôle, panneau ni bouton d'action), sans erreur ; sans moteur de rôle (role.js absent) idem
+    const pn6 = await browser.newPage({ viewport: { width: 1000, height: 700 } }); pn6.on('pageerror', e => errors.push('sans rôle : ' + String(e.message || e).slice(0, 200)));
+    await pn6.goto(U6('test')); await pn6.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 15000 }); await sleep(700);
+    ok('lieu sans rôle ni objectifs : ni rôle, ni objectifs, ni boutons d\'action ; les deux attractions et la barre d\'état comme avant', await pn6.evaluate(() => !document.getElementById('role') && !document.getElementById('objectifs') && !document.querySelector('.act') && PAGE_LIEU.role() === '' && PAGE_LIEU.objectifsLieu().length === 0 && PAGE_LIEU.points.length === 2) && /^Jour 1/.test(await pn6.textContent('#etat')));
+    ok('lieu sans rôle : aucune action possible par programme non plus', await pn6.evaluate(() => PAGE_LIEU.agir('a1', 'ouvrir') === false));
+    await pn6.close();
+    const pm6 = await browser.newPage({ viewport: { width: 1000, height: 700 } }); pm6.on('pageerror', e => errors.push('sans role.js : ' + String(e.message || e).slice(0, 200)));
+    await pm6.route('**/noyau/role.js', r => r.abort()); await pm6.goto(U6('chef')); await pm6.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 15000 }); await sleep(500);
+    ok('moteur sans role.js (version plus ancienne) : page normale, ni rôle ni objectifs, sans erreur', await pm6.evaluate(() => typeof ROLE === 'undefined' && !document.getElementById('role') && !document.getElementById('objectifs') && !document.querySelector('.act') && PAGE_LIEU.points.length === 2));
+    await pm6.close();
   } catch (e) { fails++; out.push('FAIL exception ' + String(e && e.message || e).split('\n')[0]); }
   if (errors.length) { fails++; out.push('FAIL erreurs de page ' + errors.slice(0, 3).join(' | ')); }
   if (browser) await browser.close();
