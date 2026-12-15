@@ -18,6 +18,8 @@
    Attraction ouverte : la page lui envoie {quoi:'etat', el, heure, jour, wx, argent, satisfaction, vu} à chaque pas (vu : propre à chaque cadre) ; le moteur l'adopte (heure, météo) et renvoie {quoi:'delta', el, n, argent,
    satisfaction, bilan, vitesse} (variations, ajoutées ici ; vitesse choisie dans le jeu, reprise ici). Fermer l'attraction garde GL ; sa partie propre reste dans sa sauvegarde
    (t2z.save.<type>.<lieu>.<el>.lieu-<mode>, séparée de la partie « un élément »). GL n'est pas encore enregistré (étape 5) : recharger la page le remet au départ.
+   CARTE PAR NIVEAUX (étape 4, lieu-carte.js à copier avec cette page ; plan.data.js du lieu facultatif) : niveau « lieu » (zoom large : plan simplifié, un symbole par type de voie, nom, état en couleur, file en trait) puis « quartier »
+   (tracé simplifié de chaque attraction, lu à la demande dans <el>.data.js quand son origine entre dans la vue) ; deux canevas déplacés par transformation CSS (couche statique figée, surcouche d'états à 4 images/s au plus) ; détail dans docs/ref/lieu-complet.md.
    Usage : const p = lieuPage({ carte: <div>, liste: <div>, titre: <élément>, sous: <élément>, etat: <élément>, cadre: <div caché>, retour: 'index.html' }) ; p.ouvrir(id), p.fermer(), p.ouverte() (id ou ''), p.points, p.GL.
    Rien de propre à un lieu ni à une attraction. */
 function lieuPage(o) {
@@ -74,12 +76,12 @@ function lieuPage(o) {
   // fiche de chaque attraction jamais ouverte : ses données (<el>.data.js facultatif, <el>.js, <el>.game.js facultatif) lues une à une dans un cadre jetable, sans moteur ; ESTIME.fiche
   function fiches(ids) { if (!ESTIME_OK || !o.moteur || !ids.length) return; const id = ids[0], b = 'lieux/' + type + '/' + lieu + '/' + id, f = document.createElement('iframe');
     let fini = false; const suite = () => { if (fini) return; fini = true; removeEventListener('message', ecoute); f.remove(); fiches(ids.slice(1)); };
-    const ecoute = ev => { if (ev.source !== f.contentWindow || !ev.data || ev.data.quoi !== 'fiche') return; const E = GL.el[id]; if (!E.p && ev.data.fiche) { E.p = ev.data.fiche; E.etat.prochain = E.p.intervalle / 2; } suite(); };
+    const ecoute = ev => { if (ev.source !== f.contentWindow || !ev.data || ev.data.quoi !== 'fiche') return; const E = GL.el[id]; if (!E.p && ev.data.fiche) { E.p = ev.data.fiche; E.etat.prochain = E.p.intervalle / 2; } if (ev.data.kind) E.kind = ev.data.kind; suite(); };
     addEventListener('message', ecoute); setTimeout(suite, 8000);
     f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.dataset.fiche = id;
     f.srcdoc = '<!doctype html><meta charset="utf-8"><script>(function(){var c=function(s,n,opt){var e=document.createElement("script");e.src=s;e.onload=n;e.onerror=opt?n:function(){parent.postMessage({quoi:"fiche",fiche:null},"*");};document.head.appendChild(e);};'
       + 'c(' + JSON.stringify(b + '.data.js') + ',function(){c(' + JSON.stringify(b + '.js') + ',function(){c(' + JSON.stringify(b + '.game.js') + ',function(){c(' + JSON.stringify(o.moteur + 'noyau/estime.js') + ',function(){'
-      + 'parent.postMessage({quoi:"fiche",fiche:ESTIME.fiche(typeof SITE!=="undefined"?SITE:null,typeof OSM!=="undefined"?OSM:null,typeof GAME!=="undefined"?GAME:null)},"*");});},1);});},1);})();<\/script>';
+      + 'parent.postMessage({quoi:"fiche",kind:typeof SITE!=="undefined"&&SITE?SITE.kind:"",fiche:ESTIME.fiche(typeof SITE!=="undefined"?SITE:null,typeof OSM!=="undefined"?OSM:null,typeof GAME!=="undefined"?GAME:null)},"*");});},1);});},1);})();<\/script>';
     document.body.appendChild(f); }
 
   if (o.titre) o.titre.textContent = L.nom;
@@ -96,35 +98,134 @@ function lieuPage(o) {
     o.liste.appendChild(b); lignes[p.id] = b;
   }
   // état de chaque attraction en texte sobre : estimé (ESTIME.libelle), ou ouverte à l'écran
-  function etats() { for (const p of points) { const E = GL.el[p.id], s = lignes[p.id].querySelector('.etat');
-    const t = (enDetail(p.id) ? 'Ouverte à l\'écran' : ESTIME_OK && E.p ? ESTIME.libelle(E.etat, E.p) : 'Dans le jeu') + (p.connu ? '' : ' · Position non renseignée'); if (s.textContent !== t) s.textContent = t; } }
-  // ── carte (canevas 2D, redessinée à la demande ; rien d'animé à cette étape)
-  const cv = document.createElement('canvas'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Carte du lieu : ' + L.nom); o.carte.appendChild(cv);
-  const c2 = cv.getContext('2d'); let pm = 1, ox = 0, oy = 0, survol = '', cw = 0, ch = 0;
-  const px = p => [ox + (p.x - W) * pm, oy + (N - p.y) * pm];
-  const pas = (E - W) / pm > 600 ? 100 : 500; // grille : un trait tous les `pas` mètres, selon la largeur affichée (ESTIMÉ)
-  function dessiner() {
-    const r = o.carte.getBoundingClientRect(), d = window.devicePixelRatio || 1; cw = Math.max(200, Math.round(r.width)); ch = Math.max(160, Math.round(r.height));
-    cv.width = cw * d; cv.height = ch * d; cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; c2.setTransform(d, 0, 0, d, 0, 0);
-    const pad = 36; pm = Math.min((cw - 2 * pad) / (E - W), (ch - 2 * pad) / (N - S)); ox = (cw - (E - W) * pm) / 2; oy = (ch - (N - S) * pm) / 2;
-    c2.fillStyle = '#12161b'; c2.fillRect(0, 0, cw, ch);
-    c2.fillStyle = '#2a3326'; c2.fillRect(ox, oy, (E - W) * pm, (N - S) * pm); // sol : teinte sourde, sans pictogramme
-    c2.strokeStyle = 'rgba(255,255,255,.07)'; c2.lineWidth = 1; c2.beginPath();
-    for (let x = Math.ceil(W / pas) * pas; x < E; x += pas) { c2.moveTo(ox + (x - W) * pm, oy); c2.lineTo(ox + (x - W) * pm, oy + (N - S) * pm); }
-    for (let y = Math.ceil(S / pas) * pas; y < N; y += pas) { c2.moveTo(ox, oy + (N - y) * pm); c2.lineTo(ox + (E - W) * pm, oy + (N - y) * pm); }
-    c2.stroke(); c2.strokeStyle = '#6b7660'; c2.strokeRect(ox + .5, oy + .5, (E - W) * pm, (N - S) * pm);
-    c2.fillStyle = '#c9c4b6'; c2.fillRect(ox, oy + (N - S) * pm + 10, pas * pm, 3); c2.font = '11px system-ui,sans-serif'; c2.textBaseline = 'top'; c2.fillText(pas + ' m', ox, oy + (N - S) * pm + 15); // échelle
-    c2.font = '13px system-ui,sans-serif'; c2.textBaseline = 'middle';
-    for (const p of points) { const [x, y] = px(p), on = p.id === survol, w = c2.measureText(p.nom).width;
-      c2.beginPath(); c2.arc(x, y, on ? 8 : 6, 0, 7); if (p.connu) { c2.fillStyle = on ? '#e3c26a' : '#c9a24a'; c2.fill(); } else { c2.strokeStyle = '#c9a24a'; c2.lineWidth = 2; c2.stroke(); }
-      const lx = Math.min(Math.max(x + 11, 4), cw - w - 10); c2.fillStyle = 'rgba(18,22,27,.82)'; c2.fillRect(lx - 3, y - 10, w + 6, 20); c2.fillStyle = on ? '#fff' : '#e4e0d4'; c2.fillText(p.nom, lx, y); }
-  }
-  const sous = ev => { const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top; let best = null, bd = 22 * 22;
-    for (const p of points) { const [a, b] = px(p), d = (a - x) * (a - x) + (b - y) * (b - y); if (d < bd) { bd = d; best = p; } } return best; };
-  cv.addEventListener('pointermove', ev => { const p = sous(ev), id = p ? p.id : ''; if (id !== survol) { survol = id; cv.style.cursor = id ? 'pointer' : ''; dessiner(); } });
-  cv.addEventListener('click', ev => { const p = sous(ev); if (p) ouvrir(p.id); });
-  addEventListener('resize', dessiner); dessiner();
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { const r = o.carte.getBoundingClientRect(); if (Math.round(r.width) !== cw || Math.round(r.height) !== ch) dessiner(); }).observe(o.carte);
+  let sigO = '';
+  function etats() { let sg = ''; for (const p of points) { const E = GL.el[p.id], s = lignes[p.id].querySelector('.etat');
+    const t = (enDetail(p.id) ? 'Ouverte à l\'écran' : ESTIME_OK && E.p ? ESTIME.libelle(E.etat, E.p) : 'Dans le jeu') + (p.connu ? '' : ' · Position non renseignée'); if (s.textContent !== t) s.textContent = t;
+      sg += etat(p.id) + (ESTIME_OK && E.p ? Math.floor(ESTIME.attente(E.etat)) : 0) + ','; }
+    if (sg !== sigO) { sigO = sg; saleO = true; } if (saleO && R.ok && !naif) surcouche(); } // surcouche des états : redessinée seulement si un état ou une file a changé, à chaque pas de la page (4 par seconde au plus)
+  // ── carte par niveaux (étape 4 ; fonctions pures dans lieu-carte.js : CARTE). Caméra cam = {x, y, s} : centre en mètres, échelle en pixels par mètre.
+  // Deux canevas plus grands que la vue (marge M), déplacés par transformation CSS : un glissement ne redessine rien. COUCHE STATIQUE figée (sol, emprise, grille, plan du lieu s'il existe) :
+  // redessinée seulement si la vue sort de la marge, si l'échelle s'écarte de plus de × 1,25 de celle du dessin (comme FIGE_ECHELLE du moteur) ou si le niveau change. SURCOUCHE D'ÉTATS (tracés des
+  // circuits au niveau « quartier », symboles, noms, files) : redessinée au plus 4 fois par seconde (pas de la page), sauf quand la vue sort de la marge. Le niveau ne dessine et ne charge que ce qui est dans la vue.
+  const naif = q('naif') === '1'; // essai de mesure seulement : tout redessiné à chaque image, sans couche figée
+  const plan = typeof PARK !== 'undefined' && PARK && geo(PARK.origin) && (bb || connus.length) ? CARTE.planVers(PARK, (PARK.origin[1] - X0) * kx, (PARK.origin[0] - Y0) * M_LAT) : null;
+  const cvS = document.createElement('canvas'), cvO = document.createElement('canvas'), cS = cvS.getContext('2d'), cO = cvO.getContext('2d');
+  cvS.setAttribute('role', 'img'); cvS.setAttribute('aria-label', 'Carte du lieu : ' + L.nom); cvO.setAttribute('aria-hidden', 'true');
+  for (const c of [cvS, cvO]) { c.style.cssText = 'position:absolute;display:block;transform-origin:50% 50%;will-change:transform;pointer-events:none'; o.carte.appendChild(c); }
+  Object.assign(o.carte.style, { position: 'relative', overflow: 'hidden', touchAction: 'none' });
+  const ech = document.createElement('div'), zm = document.createElement('div'); ech.className = 'echelle'; zm.className = 'zoom';
+  for (const [t, n, f] of [['+', 'Zoom avant', 1.6], ['−', 'Zoom arrière', 1 / 1.6]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', n); b.onclick = () => zoomer(f, cw / 2, ch / 2); zm.appendChild(b); }
+  o.carte.appendChild(ech); o.carte.appendChild(zm);
+  const cam = { x: (W + E) / 2, y: (S + N) / 2, s: 1 }, R = { x: 0, y: 0, s: 1, niv: '', ok: false }; // R : vue de la dernière image des couches
+  let cw = 0, ch = 0, M = 0, sFit = 1, libre = false, saleO = true, survol = '', raf = 0, calme = 0;
+  const stats = { statique: 0, surcouche: 0, msStatique: 0, msSurcouche: 0, premier: 0 }, dpr = () => Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(PIXELS / ((cw + 2 * M) * (ch + 2 * M))))), clamp = (v, a, b) => Math.max(a, Math.min(b, v)); // dpr : densité des couches = celle de l'écran, au plus 2, et pas plus de PIXELS pixels par couche (10 Mo)
+  const PIXELS = 2.5e6, COUL = { ouverte: '#7f9a5c', fermee: '#8b9298', panne: '#b5683f', suspendue: '#b3a24e', ecran: '#e3c26a', inconnu: '#c9a24a' }; // états en teintes sourdes, sans pictogramme
+  const etat = id => { const E = GL.el[id]; if (enDetail(id)) return 'ecran'; if (!ESTIME_OK || !E.p || !(E.p.capacite > 0)) return 'inconnu';
+    return ESTIME.bloque(E.etat, E.p) ? 'panne' : !E.etat.ouvert ? 'fermee' : E.etat.suspendu ? 'suspendue' : 'ouverte'; };
+  const ecr = p => [cw / 2 + (p.x - cam.x) * cam.s, ch / 2 - (p.y - cam.y) * cam.s]; // position d'un point de la carte dans la vue (pixels)
+  const niv = () => CARTE.niveau(cam.s);
+  function mesure() { const r = o.carte.getBoundingClientRect(), w = Math.max(200, Math.round(r.width)), h = Math.max(160, Math.round(r.height)); if (w === cw && h === ch && cvS.width) return;
+    cw = w; ch = h; M = Math.round(clamp(Math.max(cw, ch) * .3, 100, 200)); /* marge des couches : un glissement ne redessine rien tant que la vue reste dans 80 % de la marge */ const pad = 36, d = dpr(); sFit = Math.min((cw - 2 * pad) / (E - W), (ch - 2 * pad) / (N - S));
+    for (const c of [cvS, cvO]) { c.width = Math.round((cw + 2 * M) * d); c.height = Math.round((ch + 2 * M) * d); c.style.width = (cw + 2 * M) + 'px'; c.style.height = (ch + 2 * M) + 'px'; c.style.left = c.style.top = -M + 'px'; }
+    if (!libre) { cam.s = sFit; cam.x = (W + E) / 2; cam.y = (S + N) / 2; } else borne(); R.ok = false; planifier(); }
+  function borne() { cam.s = clamp(cam.s, sFit * .6, Math.max(8, sFit * 2)); const mx = (E - W) * .25, my = (N - S) * .25; cam.x = clamp(cam.x, W - mx, E + mx); cam.y = clamp(cam.y, S - my, N + my); }
+  function planifier() { if (!raf) raf = requestAnimationFrame(maj); }
+  function poser(k, tx, ty) { const t = k === 1 && !tx && !ty ? 'none' : 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + k.toFixed(4) + ')'; cvS.style.transform = cvO.style.transform = t; }
+  function maj() { raf = 0; if (!cw) return; const k = cam.s / R.s, tx = (R.x - cam.x) * cam.s, ty = (cam.y - R.y) * cam.s;
+    if (naif || !R.ok || niv() !== R.niv || k > 1.25 || k < .8 || Math.abs(tx) > M * .8 || Math.abs(ty) > M * .8) redessiner();
+    else { poser(k, tx, ty); if (Math.abs(k - 1) > .02) { clearTimeout(calme); calme = setTimeout(redessiner, 160); } } // zoom en cours : image agrandie, nette dès que la molette s'arrête
+    chargerVue(); if (naif) planifier(); }
+  function redessiner() { clearTimeout(calme); R.x = cam.x; R.y = cam.y; R.s = cam.s; R.niv = niv(); R.ok = true; poser(1, 0, 0); statique(); surcouche(); if (!stats.premier) stats.premier = Math.round(performance.now()); }
+  // fenêtre de la couche, en mètres
+  const fen = () => { const w = (cw / 2 + M) / R.s, h = (ch / 2 + M) / R.s; return [R.x - w, R.y - h, R.x + w, R.y + h]; };
+  const SEUIL = { forest: 3, lawn: 3, plaza: 3, water: 3, rock: 3, bld: 3, canal: 6, roads: 30, paths: 30, steps: 30 }; // taille minimale (pixels) d'un élément du plan au niveau « lieu » ; au niveau « quartier » : 1
+  function statique() { const t0 = performance.now(), d = dpr(), Lw = cw + 2 * M, Lh = ch + 2 * M, rs = R.s, [x0, y0, x1, y1] = fen(), lieu = R.niv === 'lieu', c = cS;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#12161b'; c.fillRect(0, 0, cvS.width, cvS.height);
+    c.setTransform(d * rs, 0, 0, -d * rs, d * (Lw / 2 - R.x * rs), d * (Lh / 2 + R.y * rs)); // mètres → pixels de la couche
+    c.fillStyle = '#2a3326'; c.fillRect(W, S, E - W, N - S);
+    if (plan) { c.save(); c.beginPath(); c.rect(W, S, E - W, N - S); c.clip(); const par = {}, e = (lieu ? 4 : rs < 1 ? 1.5 : 1) / rs, fin = rs >= 1.5, // e : écart minimal des points gardés (pixels) ; fin : jonctions et bouts arrondis, seulement de près
+         mini = k => (lieu ? SEUIL[k] : 1) / rs;
+      plan.grille.chercher(x0, y0, x1, y1, id => { const f = plan.elts[id], b = f.b; if (Math.max(b[2] - b[0], b[3] - b[1]) >= mini(f.k)) (par[f.k] || (par[f.k] = [])).push(f); });
+      const chemin = (L, fermer, rect) => { const p = new Path2D(); for (const f of L) { if (rect && lieu) { p.rect(f.b[0], f.b[1], f.b[2] - f.b[0], f.b[3] - f.b[1]); continue; }
+        for (const a of f.p) { let lx = a[0], ly = a[1]; p.moveTo(lx, ly); const n = a.length - 2; for (let i = 2; i < n; i += 2) { const x = a[i], y = a[i + 1]; if ((x - lx) * (x - lx) + (y - ly) * (y - ly) < e * e) continue; p.lineTo(x, y); lx = x; ly = y; } p.lineTo(a[n], a[n + 1]); if (fermer) p.closePath(); } } return p; };
+      c.lineJoin = fin ? 'round' : 'bevel'; c.lineCap = fin ? 'round' : 'butt'; // zoom large : traits plus simples à rastériser (les tracés de routes et de chemins étaient l'essentiel du coût du dessin)
+      for (const [k, col] of [['forest', '#28331f'], ['lawn', '#314029'], ['plaza', '#47473d'], ['rock', '#4d493f'], ['water', '#34495a']]) if (par[k]) { c.fillStyle = col; c.fill(chemin(par[k], true), 'evenodd'); }
+      if (par.canal) { c.strokeStyle = '#34495a'; c.lineWidth = Math.max(3, 1.6 / rs); c.stroke(chemin(par.canal, false)); }
+      const trait = (k, col, w, px) => { if (!par[k]) return; c.strokeStyle = col; c.lineWidth = Math.max(w, px / rs); c.stroke(chemin(par[k], false)); };
+      if (!lieu) trait('roads', '#4b4b47', 7, 2.4); trait('roads', '#6a6a64', 5, lieu ? 1.6 : 1.4); trait('paths', '#7a735c', 2.4, 1); trait('steps', '#8a8470', 2, 1);
+      if (par.bld) { c.fillStyle = '#5c574d'; c.strokeStyle = '#3a372f'; c.lineWidth = .8 / rs; const p = chemin(par.bld, true, true); c.fill(p, 'evenodd'); if (fin) c.stroke(p); }
+      c.restore(); }
+    const pas = Math.pow(10, Math.ceil(Math.log10(70 / rs))); // grille : un trait tous les `pas` mètres (puissance de 10), environ 70 à 700 px d'écart
+    c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = 1 / rs; c.beginPath();
+    for (let x = Math.max(Math.ceil(x0 / pas), Math.ceil(W / pas)) * pas; x < Math.min(x1, E); x += pas) { c.moveTo(x, Math.max(y0, S)); c.lineTo(x, Math.min(y1, N)); }
+    for (let y = Math.max(Math.ceil(y0 / pas), Math.ceil(S / pas)) * pas; y < Math.min(y1, N); y += pas) { c.moveTo(Math.max(x0, W), y); c.lineTo(Math.min(x1, E), y); }
+    c.stroke(); c.strokeStyle = '#6b7660'; c.lineWidth = 1 / rs; c.strokeRect(W, S, E - W, N - S);
+    stats.statique++; stats.msStatique += performance.now() - t0; echelle(); }
+  function echelle() { const m = [10, 20, 50, 100, 200, 500, 1000, 2000].find(v => v * cam.s >= 50) || 2000; ech.style.width = Math.round(m * cam.s) + 'px'; ech.textContent = m >= 1000 ? m / 1000 + ' km' : m + ' m'; }
+  // symbole sobre par type de voie (SITE.kind lu dans la fiche de l'attraction) : acier = disque, bois = carré, inversé = losange, bobsleigh = triangle ; type inconnu = disque
+  function glyphe(c, kind, x, y, r) { c.beginPath();
+    if (kind === 'wood') c.rect(x - r, y - r, 2 * r, 2 * r);
+    else if (kind === 'inverted') { c.moveTo(x, y - 1.3 * r); c.lineTo(x + 1.3 * r, y); c.lineTo(x, y + 1.3 * r); c.lineTo(x - 1.3 * r, y); c.closePath(); }
+    else if (kind === 'bob') { c.moveTo(x, y - 1.25 * r); c.lineTo(x + 1.15 * r, y + r); c.lineTo(x - 1.15 * r, y + r); c.closePath(); }
+    else c.arc(x, y, r, 0, 7); }
+  const traces = {}, essais = {}; // traces[id] = {b : boîte (m), m : polyligne simplifiée à 1 m, s : {tolérance : polyligne simplifiée}} ; essais : tracés déjà demandés
+  const trace = (t, tol) => t.s[tol] || (t.s[tol] = tol <= 1 ? t.m : CARTE.simplifier(t.m, tol));
+  function surcouche() { const t0 = performance.now(), d = dpr(), Lw = cw + 2 * M, Lh = ch + 2 * M, rs = R.s, [x0, y0, x1, y1] = fen(), c = cO, quartier = R.niv === 'quartier';
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvO.width, cvO.height); c.setTransform(d, 0, 0, d, 0, 0); c.lineJoin = c.lineCap = 'round';
+    const lx = X => Lw / 2 + (X - R.x) * rs, ly = Y => Lh / 2 - (Y - R.y) * rs, vus = [];
+    for (const p of points) { if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) { const t = traces[p.id]; if (!(quartier && t && CARTE.touche(t.b, x0, y0, x1, y1))) continue; } vus.push(p); }
+    if (quartier) { const groupes = {}, tol = Math.pow(2, Math.max(0, Math.ceil(Math.log2(1.2 / rs)))); // tracé simplifié à 1 pixel près (puissance de 2, en mètres)
+      for (const p of vus) { const t = traces[p.id]; if (!t || !CARTE.touche(t.b, x0, y0, x1, y1)) continue; const a = trace(t, tol), g = groupes[etat(p.id)] || (groupes[etat(p.id)] = new Path2D());
+        g.moveTo(lx(a[0]), ly(a[1])); for (let i = 2; i < a.length; i += 2) g.lineTo(lx(a[i]), ly(a[i + 1])); }
+      for (const k in groupes) { c.strokeStyle = COUL[k]; c.globalAlpha = .85; c.lineWidth = 2.6; c.stroke(groupes[k]); } c.globalAlpha = 1; }
+    c.font = '13px system-ui,sans-serif'; c.textBaseline = 'middle'; const pris = [];
+    const ordre = vus.slice().sort((a, b) => (b.id === survol) - (a.id === survol) || (etat(b.id) === 'ecran') - (etat(a.id) === 'ecran')); // le survolé nomme en premier
+    for (const p of vus) { const x = lx(p.x), y = ly(p.y), k = etat(p.id), on = p.id === survol, E_ = GL.el[p.id], r = on ? 7 : quartier ? 6 : 5, ch_ = E_ ? Math.floor(ESTIME_OK && E_.p ? ESTIME.attente(E_.etat) : 0) : 0;
+      if (x < -20 || x > Lw + 20 || y < -20 || y > Lh + 20) continue;
+      if (ch_ >= 1 && k !== 'ecran') { c.fillStyle = '#bba67a'; c.fillRect(x - 9, y + r + 3, 18, Math.min(8, 1 + ch_ / 8)); } // file : trait d'épaisseur proportionnelle au nombre de visiteurs
+      glyphe(c, E_ && E_.kind, x, y, r); if (p.connu) { c.fillStyle = COUL[k]; c.fill(); c.strokeStyle = 'rgba(18,22,27,.85)'; c.lineWidth = 1.5; c.stroke(); } else { c.strokeStyle = COUL[k]; c.lineWidth = 2; c.stroke(); } }
+    for (const p of ordre) { const x = lx(p.x), y = ly(p.y), on = p.id === survol; if (x < -20 || x > Lw + 20 || y < -20 || y > Lh + 20) continue;
+      if (p.w == null) p.w = c.measureText(p.nom).width; const bx = x + 11, by = y - 10, bw = p.w + 6;
+      if (!on && pris.some(q => bx < q[0] + q[2] && bx + bw > q[0] && by < q[1] + 20 && by + 20 > q[1])) continue; pris.push([bx, by, bw]);
+      c.fillStyle = 'rgba(18,22,27,.82)'; c.fillRect(bx - 3, by, bw, 20); c.fillStyle = on ? '#fff' : '#e4e0d4'; c.fillText(p.nom, bx, y); }
+    saleO = false; stats.surcouche++; stats.msSurcouche += performance.now() - t0; }
+  // attractions lues à la demande : au niveau « quartier » seulement, et seulement celles dont l'origine est dans la vue (+ MARGE_CHARGE) ; une à la fois, tracé gardé en mémoire (quelques centaines d'octets)
+  let encours = null;
+  function chargerVue() { if (encours || niv() !== 'quartier') return; const hw = cw / 2 / cam.s + CARTE.MARGE_CHARGE, hh = ch / 2 / cam.s + CARTE.MARGE_CHARGE; let best = null, bd = Infinity;
+    for (const p of points) { if (!p.connu || essais[p.id] || Math.abs(p.x - cam.x) > hw || Math.abs(p.y - cam.y) > hh) continue; const dd = (p.x - cam.x) * (p.x - cam.x) + (p.y - cam.y) * (p.y - cam.y); if (dd < bd) { bd = dd; best = p; } }
+    if (best) chargerTrace(best); }
+  function chargerTrace(p) { essais[p.id] = 1; const b = 'lieux/' + type + '/' + lieu + '/' + p.id, f = document.createElement('iframe'); let fini = false; encours = p.id;
+    const suite = () => { if (fini) return; fini = true; removeEventListener('message', ecoute); clearTimeout(tm); f.remove(); encours = null; chargerVue(); };
+    const ecoute = ev => { if (ev.source !== f.contentWindow || !ev.data || ev.data.quoi !== 'trace') return; const a = ev.data.pts;
+      if (Array.isArray(a) && a.length >= 4) { const m = new Float32Array(a.length); for (let i = 0; i < a.length; i += 2) { m[i] = p.x + a[i]; m[i + 1] = p.y - a[i + 1]; } // mètres locaux (x est, z sud) → carte, depuis l'origine de l'attraction
+        const s = CARTE.simplifier(m, 1); traces[p.id] = { b: CARTE.boite(s), m: s, s: {} }; saleO = true; if (R.ok) surcouche(); } suite(); };
+    const tm = setTimeout(suite, 8000); addEventListener('message', ecoute);
+    f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.dataset.trace = p.id; // tracé de la voie : OSM.cps (x, hauteur, z), lu dans <el>.data.js, ou dans <el>.js si les données y sont
+    f.srcdoc = '<!doctype html><meta charset="utf-8"><script>(function(){var c=function(s,n){var e=document.createElement("script");e.src=s;e.onload=n;e.onerror=n;document.head.appendChild(e);};'
+      + 'var fin=function(){var a=[],P=typeof OSM!=="undefined"&&OSM&&OSM.cps||[];for(var i=0;i<P.length;i++)a.push(P[i][0],P[i][2]);parent.postMessage({quoi:"trace",pts:a},"*");};'
+      + 'c(' + JSON.stringify(b + '.data.js') + ',function(){if(typeof OSM!=="undefined")fin();else c(' + JSON.stringify(b + '.js') + ',fin);});})();<\/script>';
+    document.body.appendChild(f); }
+  // sous la souris : l'origine d'une attraction à moins de 22 px, sinon (niveau « quartier ») son tracé à moins de 12 px
+  const sous = ev => { const r = o.carte.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top; let best = null, bd = 22;
+    for (const p of points) { const [a, b] = ecr(p), dd = Math.hypot(a - mx, b - my); if (dd < bd) { bd = dd; best = p; } }
+    if (niv() === 'quartier') { const X = cam.x + (mx - cw / 2) / cam.s, Y = cam.y - (my - ch / 2) / cam.s, tol = Math.pow(2, Math.max(0, Math.ceil(Math.log2(1.2 / cam.s)))); bd = Math.min(bd, 12);
+      for (const p of points) { const t = traces[p.id]; if (!t || X < t.b[0] - 12 / cam.s || X > t.b[2] + 12 / cam.s || Y < t.b[1] - 12 / cam.s || Y > t.b[3] + 12 / cam.s) continue; const dd = CARTE.distPoly(X, Y, trace(t, tol)) * cam.s; if (dd < bd) { bd = dd; best = p; } } }
+    return best; };
+  function zoomer(f, mx, my) { const X = cam.x + (mx - cw / 2) / cam.s, Y = cam.y - (my - ch / 2) / cam.s; libre = true; cam.s *= f; borne(); cam.x = X - (mx - cw / 2) / cam.s; cam.y = Y + (my - ch / 2) / cam.s; borne(); planifier(); }
+  const doigts = new Map(); let depart = null, bouge = false, ecartDoigts = 0;
+  const pos = ev => { const r = o.carte.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+  o.carte.addEventListener('pointerdown', ev => { if (ev.target.closest('.zoom')) return; try { o.carte.setPointerCapture(ev.pointerId); } catch (x) { } doigts.set(ev.pointerId, pos(ev));
+    if (doigts.size === 1) { depart = pos(ev); bouge = false; } else { bouge = true; const [a, b] = [...doigts.values()]; ecartDoigts = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  o.carte.addEventListener('pointermove', ev => { const q = pos(ev);
+    if (!doigts.has(ev.pointerId)) { const p = sous(ev), id = p ? p.id : ''; if (id !== survol) { survol = id; o.carte.style.cursor = id ? 'pointer' : ''; saleO = true; } return; } // survol : pris en compte au prochain pas de la page (4 par seconde au plus)
+    const av = doigts.get(ev.pointerId); doigts.set(ev.pointerId, q);
+    if (doigts.size === 1) { if (!bouge && Math.hypot(q[0] - depart[0], q[1] - depart[1]) < 5) return; bouge = true; libre = true; cam.x -= (q[0] - av[0]) / cam.s; cam.y += (q[1] - av[1]) / cam.s; borne(); planifier(); }
+    else if (doigts.size === 2) { const [a, b] = [...doigts.values()], e = Math.hypot(a[0] - b[0], a[1] - b[1]); if (ecartDoigts > 0 && e > 0) zoomer(e / ecartDoigts, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); ecartDoigts = e; } });
+  const leve = ev => { if (!doigts.has(ev.pointerId)) return; const clic = doigts.size === 1 && !bouge && ev.type === 'pointerup'; doigts.delete(ev.pointerId); if (clic) { const p = sous(ev); if (p) ouvrir(p.id); } };
+  o.carte.addEventListener('pointerup', leve); o.carte.addEventListener('pointercancel', leve);
+  o.carte.addEventListener('wheel', ev => { ev.preventDefault(); const [mx, my] = pos(ev); zoomer(Math.exp(-ev.deltaY * .0016), mx, my); }, { passive: false });
+  addEventListener('resize', mesure);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(mesure).observe(o.carte);
 
   // ── cadre : une seule attraction ouverte à la fois, détruit à la fermeture
   // Fermer : la page demande au jeu de se fermer ({quoi:'fermer'}) ; le jeu envoie ses dernières variations, son profil puis 'ferme' ; la page reprend alors l'attraction en régime
@@ -157,7 +258,14 @@ function lieuPage(o) {
     else if (d.quoi === 'delta') recoit(c, d);
     else if (d.quoi === 'profil') { c.profil = d; GL.el[c.el].profil = d; }
     else if (d.quoi === 'ferme') { if (c === cour) { cour = null; c.f.style.display = 'none'; } detruire(c); } });
-  setInterval(pasLieu, TICK_MS); afficher(); etats(); fiches(L.elements.map(e => e.id));
+  setInterval(pasLieu, TICK_MS); afficher(); etats(); mesure(); fiches(L.elements.map(e => e.id));
   addEventListener('keydown', e => { if (e.key === 'Escape' && cour) fermer(); });
-  return { points, GL, ouvrir, fermer, ouverte: () => cour ? cour.el : '', ecran: id => { const r = cv.getBoundingClientRect(), a = px(points.find(x => x.id === id)); return [r.left + a[0], r.top + a[1]]; } }; // ecran : position d'un point dans la fenêtre (essais)
+  const ecranDe = (id, f) => { const r = o.carte.getBoundingClientRect(), a = f(points.find(x => x.id === id)); return [r.left + a[0], r.top + a[1]]; };
+  return { points, GL, ouvrir, fermer, ouverte: () => cour ? cour.el : '',
+    // essais : ecran = position d'un point dans la fenêtre ; niveau, vue({sur: id | x, y, s}), traces (attractions lues), stats (redessins, durées), memoire (tas et canevas en octets), ecranTrace (un sommet du tracé)
+    ecran: id => ecranDe(id, ecr), niveau: niv, cam, stats, redessiner, traces: () => Object.keys(traces), plan: () => !!plan,
+    vue: v => { const p = v.sur && points.find(x => x.id === v.sur); if (p) { cam.x = p.x; cam.y = p.y; } if (v.x != null) cam.x = v.x; if (v.y != null) cam.y = v.y; if (v.s) cam.s = v.s; libre = true; borne(); planifier(); },
+    memoire: () => ({ tas: performance.memory ? performance.memory.usedJSHeapSize : null, canevas: (cvS.width * cvS.height + cvO.width * cvO.height) * 4 }),
+    ecranTrace: (id, i) => { const t = traces[id], n = t ? t.m.length / 2 : 0; if (!t || i > n - 1) return null; const k = Math.floor(i), f = i - k, k2 = Math.min(k + 1, n - 1), m = t.m, // i fractionnaire : entre deux sommets
+      X = m[2 * k] + (m[2 * k2] - m[2 * k]) * f, Y = m[2 * k + 1] + (m[2 * k2 + 1] - m[2 * k + 1]) * f; return ecranDe(id, () => [cw / 2 + (X - cam.x) * cam.s, ch / 2 - (Y - cam.y) * cam.s]); } };
 }
