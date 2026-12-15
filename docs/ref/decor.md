@@ -165,6 +165,10 @@ Décision du propriétaire : « on doit pouvoir, via l'éditeur, importer des im
 - **À chaud** : aucun cache du rang ni de la position (liste triée refaite à chaque image, ombre invalidée par `src`, `w`, `h`, `angle`, `haut`) : tout réglage de l'éditeur sur un décor se voit à l'image suivante, sans recharger (bloc `decors` d'`tools/editor-test.js`).
 - **Éditeur** : `docs/ref/editeur.md` « Décors images ». Test : micro-test `decor-image` (`banc.md`), bloc `decors` d'`tools/editor-test.js`.
 
+## Chemins de la file au-dessus du sol (propriétaire 15/12, Vol d'Icare)
+
+Un chemin OSM de la file (`OSM.attrs` rôle `queue`) de rang > 0 (`layer` / `level`, file qui monte à la gare par un escalier) n'est plus redessiné en allée de sable à son rang (`QFEAT`, `decor.js`) : ce sable, dessiné après le sol de la file, la recouvrait en haut de l'escalier (bande claire arrondie, file « coupée » à l'angle de la gare). La file dessine elle-même ces tronçons (sol, bordures, garde-corps) ; le même chemin hors de la file reste une allée de son rang. Le petit décrochage de l'axe à l'angle de la gare (0,8 m vers l'est en z = −20,6) est la géométrie OSM du way 1590758106, pas le moteur. Micro-test : `file-etage` (option `fileEtage` du constructeur).
+
 ## Étiquettes de la carte (retirées le 15/12)
 
 Propriétaire (15/12) : « étiquettes de la carte : supprime l'affichage des étiquettes et leur gestion ». **Aucune étiquette n'est dessinée sur la carte** : ni noms OSM, ni `SITE.labels`, ni `GAME.labels` (`engine/noyau/etiquettes.js` et la section de l'éditeur `editeur-etiquettes.js` supprimés). D'anciennes données restent lues sans erreur et ignorées : `SITE.labels` (liste ou fonction) n'est plus évaluée, `GAME.labels` reste validé par le schéma et gardé tel quel dans `game.js`, `applyGame` l'accepte à chaud sans rien faire. Restent : le synoptique du pupitre (noms des freins, du lift, de la gare) et l'étiquette « Poste de conduite » de la salle de contrôle (`boothLabelAt`). Micro-test : `etiquettes`.
