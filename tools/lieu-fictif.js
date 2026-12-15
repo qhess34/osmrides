@@ -1,7 +1,7 @@
 'use strict';
 /* Lieu FICTIF pour essayer la page du lieu (docs/ref/lieu-complet.md, étape 4) : dépôt de jeu jetable, aucune donnée de parc.
      node tools/lieu-fictif.js <dossier> [--n=40] [--graine=1] [--jouables=3]      écrit le dépôt dans <dossier> ; ouvrir <dossier>/lieu.html?type=parc&lieu=fictif&moteur=<chemin relatif ../ du moteur>/
-   Contenu : lieu.html, lieu.js, lieu-carte.js (copies des modèles de tools/jeu/), jeu.html (chargeur minimal type / lieu / el, comme tools/lieu-test.js), lieux/index.js, lieux/parc/fictif/lieu.js
+   Contenu : lieu.html, lieu.js, lieu-carte.js, lieu-sauve.js (copies des modèles de tools/jeu/), jeu.html (chargeur minimal type / lieu / el, comme tools/lieu-test.js), lieux/index.js, lieux/parc/fictif/lieu.js
    (emprise de 2,2 km sur 2,2 km, une position par attraction, jitter sur une grille de 8 x 5, aléa à graine), plan.data.js (PARK synthétique : 376 bâtiments, 114 chemins, 189 routes, eau, pelouses, forêts,
    zones piétonnes : mêmes ordres de grandeur que le plan du Parc Astérix) et n attractions ; chaque attraction a un type de voie (acier, bois, inversé, bobsleigh) :
      - les `jouables` premières sont des attractions du banc d'essai (tools/banc/constructeur.js, circuit de 180 m) : le jeu s'ouvre vraiment dans le cadre ;
@@ -31,7 +31,7 @@ const KINDS = ['steel', 'wood', 'inverted', 'bob'], r1 = v => Math.round(v * 10)
 function fabriquer(dossier, { n = 40, graine = 1, jouables = 3 } = {}) {
   const { ecrire } = require('./banc/constructeur.js'), A = graineur(graine >>> 0);
   fs.mkdirSync(path.join(dossier, 'lieux', 'parc', 'fictif'), { recursive: true });
-  for (const f of ['lieu.html', 'lieu.js', 'lieu-carte.js']) fs.copyFileSync(path.join(JEU, f), path.join(dossier, f));
+  for (const f of ['lieu.html', 'lieu.js', 'lieu-carte.js', 'lieu-sauve.js']) fs.copyFileSync(path.join(JEU, f), path.join(dossier, f));
   fs.writeFileSync(path.join(dossier, 'jeu.html'), jeuHtml());
   const L0 = [49.130, 2.560], L1 = [49.150, 2.590], kx = 111320 * Math.cos(49.14 * Math.PI / 180), ky = 110574; // emprise : 2,2 km x 2,2 km
   const ids = [], origines = {}, els = [], cols = 8, rows = Math.ceil(n / cols);
