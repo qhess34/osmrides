@@ -1,6 +1,6 @@
 'use strict';
 /* ══════════ VISITEURS (chemins réels : accès, file, sortie) ══════════ */
-const SP=.42,QS=SITE.queue;
+const SP=ESTIME.PAS,QS=SITE.queue; // SP : écart entre deux visiteurs de la file (0,42 m), commun avec le régime estimé (noyau/estime.js)
 // Écart entre visiteurs de la file (propriétaire, issue #28, générique) : un visiteur est dessiné comme une ellipse de 0,54 x 0,34 m (engine/render.js person),
 // tourné face à sa marche dans la file (v.hd : épaules en travers) ; QPW = épaisseur dessinée (0,34 m) = écart minimal centre à centre exigé (mesure overlapQ de
 // tools/check.js) ; QD = garde appliquée par le moteur (0,40 m, marge). Pas le long du chemin SP = 0,42 m.
@@ -233,7 +233,8 @@ function qRoute(){BARV++;let dO=0,dA=0; // distance jusqu'à la gare : par des b
   for(let k=STAGES.length-1;k>=0;k--){const st=STAGES[k],B=st.seg?[st.seg]:[st.fork.short,st.fork.loop],o=B.map(e=>firstShut(e)<1e9?Infinity:e.len+dO),a=B.map(e=>e.len+dA);
     let j=0;if(Math.min(...o)<Infinity)j=o[1]<o[0]?1:0;else j=a[1]<a[0]?1:0;
     if(st.fork){st.fork.r=B[j];st.fork.on=B[j]===st.fork.loop;}dO=o[j];dA=Math.min(...a);}
-  if(QOK)buildQueue();}
+  QOUV=dO<Infinity;if(QOK)buildQueue();}
+var QOUV=true; // un trajet de l'entrée à la gare ne franchit que des barrières ouvertes (profil envoyé à la page du lieu, noyau/demarrage.js)
 // clic sur la carte (engine/render.js) : une barrière, seule
 function toggleBar(i){const b=BARS[i];if(!b)return;b.open=!b.open;if(b.open&&b.wq){b.wq.forEach((k,j)=>{k.hold=j*SP/(k.sp||3);k.bwb=null;});b.wq=null;}qRoute();log('Barrière '+b.key+(b.open?' ouverte':' fermée')+' — file : '+Math.floor(QLEN/SP)+' places.');}
 // premier vantail fermé franchi par le déplacement (x0, z0) → (x1, z1) d'un marcheur (arrivant, évacué) : vantail sans ses 0,3 premiers mètres (le poteau est sur la
@@ -352,6 +353,15 @@ function qBlocked(v,x,z){const cx=Math.floor(x/QC),cz=Math.floor(z/QC);for(let i
 const room=e=>!e.list.length||qBehind(e,e.list[e.list.length-1].r)<=e.len+1e-9; // place libre au début du tronçon (écart SP, plus dans un repli : qBehind)
 function removeVisitor(v){v.bwb=null;const i=G.queue.indexOf(v);if(i>=0)G.queue.splice(i,1);if(v.e){const l=v.e.list,j=l.indexOf(v);if(j>=0)l.splice(j,1);}}
 function clearQueue(){G.queue.length=0;for(const s of SEGS)s.list.length=0;}
+/* File refaite depuis le régime estimé (page du lieu, docs/ref/lieu-complet.md étape 3 ; lieuReprise, noyau/demarrage.js) : n visiteurs placés dans la file, de la gare vers l'entrée,
+   à l'écart normal (qBehind), sur l'allée suivie à chaque fourche ; s'il en reste (file géométrique plus courte), ils arrivent par l'accès, sans refus. Attente déjà faite : 0 (inconnue). */
+function fileRemplir(n){let k=0,pe=null;
+  for(let i=STAGES.length-1;i>=0&&k<n;i--){const st=STAGES[i],e=st.seg||st.fork.r||(st.fork.on?st.fork.loop:st.fork.short),t0=pe&&pe.list[pe.list.length-1];
+    let r=e.list.length?qBehind(e,e.list[e.list.length-1].r):t0?Math.max(0,SP-(pe.len-t0.r)):0;
+    while(k<n&&r<=e.len+1e-9){const v={ci:Math.floor(Math.random()*12),w:0,pat:rnd(220,420),mode:'q',side:Math.random()<.5?-1:1,jt:rnd(-.25,.25),sp:3.2,ph:rnd(0,6),pts:[],i:1,x:0,y:0,z:0,mv:false,e,r};
+      e.list.push(v);G.queue.push(v);qPlace(v);k++;r=qBehind(e,r);}
+    pe=e;}
+  for(;k<n;k++)joinQueue(true);}
 const P3=(a,j)=>a.map(p=>[p[0]+rnd(-j,j),0,p[1]+rnd(-j,j)]);
 function approach(){let r=Math.random()*SITE.approach.reduce((n,a)=>n+a.w,0);for(const a of SITE.approach){r-=a.w;if(r<=0)return a.pts;}return SITE.approach[0].pts;}
 function leavePath(v){return [[v.x,0,v.z]].concat(v.pts.slice(0,v.i).reverse().map(p=>[p[0],0,p[2]]));} // demi-tour : repart par où il est venu (jamais en ligne droite vers l'entrée)
@@ -375,11 +385,11 @@ function moveAlong(k,dt){
   }
   return k.i>=k.pts.length;
 }
-function joinQueue(){
-  if(G.queue.length*SP+1>QLEN){G.sat=clamp(G.sat-.01,0,100);G.stats.turned++;return;}
+function joinQueue(force){ // force : sans refus (file pleine, accès plein), pour refaire une file reprise du régime estimé (fileRemplir)
+  if(!force&&G.queue.length*SP+1>QLEN){G.sat=clamp(G.sat-.01,0,100);G.stats.turned++;return;}
   const LK=(QS.link||[]).concat([ENTRY0]),pts=approach().concat(QS.lead||[]).map(p=>{let j=.7*clamp(Math.hypot(p[0]-ENTRY0[0],p[1]-ENTRY0[1])/3,0,1);if(LK.length>1&&dPl(p[0],p[1],LK)<.05)j=Math.min(j,Math.max(0,qwAt(p[0],p[1])/2-.2)*.7); // dans la largeur du prolongement de l'entrée (issue #39)
   return [p[0]+rnd(-j,j),0,p[1]+rnd(-j,j)];});pts.push([ENTRY0[0],0,ENTRY0[1]]); // écart aléatoire nul près de la barrière : les arrivants attendent en ligne sur l'accès, pas sur la file (issue #28)
-  if(qStill(null,pts[0][0],pts[0][2])){G.stats.turned++;return;} // accès plein jusqu'à son début (barrière fermée, issue #40) : il renonce
+  if(!force&&qStill(null,pts[0][0],pts[0][2])){G.stats.turned++;return;} // accès plein jusqu'à son début (barrière fermée, issue #40) : il renonce
   G.queue.push({ci:Math.floor(Math.random()*12),w:0,pat:rnd(220,420),mode:'app',side:Math.random()<.5?-1:1,jt:rnd(-.25,.25),sp:3.2,ph:rnd(0,6),pts,i:1,x:pts[0][0],y:0,z:pts[0][2],mv:true});
 }
 const _qp={x:0,y:0,z:0,side:0};
@@ -415,9 +425,8 @@ function updateVisitors(dt){
   for(const b of BARS){b.t=clamp(b.t+(b.open?-dt:dt)/.9,0,1);if(b.wq)b.wq=b.wq.filter(m=>m.bwb===b);} // file devant la barrière : partis retirés
   const ev=evacOn(); // évacuation en cours (propriétaire, 20/11) : plus personne n'entre ni n'avance vers la gare
   if(G.open&&!ev){
-    const hourF=.6+.8*Math.sin(Math.PI*clamp((G.time-T_OPEN)/(T_CLOSE-T_OPEN-60),0,1)),wxF=w==='storm'?.25:w==='rain'?.6:1;
     // fréquentation réglable : au-delà de 100 %, les visiteurs viennent même si la file est déjà longue, jusqu'à la remplir
-    const rate=.42*G.crowd*hourF*wxF*(.5+G.sat/100)*Math.max(.1,1-Q.length*SP/QLEN/Math.max(1,G.crowd*G.crowd))*dt;
+    const rate=ESTIME.arrivees(G.crowd,G.time,T_OPEN,T_CLOSE,w,G.sat,Q.length,QLEN,dt); // affluence selon l'heure, la météo, la satisfaction et la file (noyau/estime.js, commun avec le régime estimé)
     for(let n=Math.floor(rate)+(Math.random()<rate%1?1:0);n>0;n--)joinQueue();
   }
   const imp=w==='storm'?3:w==='rain'?1.5:1;qRanks();
