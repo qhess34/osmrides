@@ -29,8 +29,11 @@ Object.assign(window,{G,act,step,cam,render,ui});
 const DELTA_MS=250,PROFIL_MS=1000;
 /* Profil de l'attraction pour la page du lieu : partie commune (entrée, file, barrières, affluence, patience) et ce que le type sait (fournit('profilLieu') : places, intervalle et tour mesurés,
    trains en service, usures, pannes et leurs lois ; fournit('attenteLieu') : visiteurs aux places d'attente, passagers assis). file = tous ceux qui attendent (file, accès, places d'attente). */
+// durée du trajet d'un arrivant jusqu'au quai, file libre : accès (longueur moyenne, pondérée comme approach()) à ESTIME.VACCES, puis la file (QLEN) à ESTIME.VFILE
+function lieuTrajet(){let l=0,w=0;for(const a of SITE.approach){const P=a.pts;let d=0;for(let i=1;i<P.length;i++)d+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);l+=a.w*d;w+=a.w;}
+  return (w?l/w:0)/ESTIME.VACCES+QLEN/ESTIME.VFILE;}
 function lieuProfil(){const q=fournit('attenteLieu',null)||{quai:0,abord:0},b={};for(const x of BARS)b[x.key]=!!x.open;
-  return Object.assign({ouvert:!!G.open,file:G.queue.length+q.quai,abord:q.abord,barrieres:b,fileOuverte:QOUV,longFile:QLEN,affluence:G.crowd,patience:G.patL,bacASable:!!G.sandbox},fournit('profilLieu',{}));}
+  return Object.assign({ouvert:!!G.open,file:G.queue.length+q.quai,abord:q.abord,barrieres:b,fileOuverte:QOUV,longFile:QLEN,trajet:lieuTrajet(),affluence:G.crowd,patience:G.patL,bacASable:!!G.sandbox},fournit('profilLieu',{}));}
 /* État tenu par la page du lieu, repris à l'ouverture (régime estimé → plein détail) : entrée, barrières, affluence, patience, usures et pannes (couche du type, repriseLieu) ; la file est
    REFAITE à e.file visiteurs (places d'attente et sièges vidés : videLieu), pour que personne ne soit créé ni perdu ; les trains restent où la partie de l'attraction les a laissés. */
 function lieuReprise(e){if(!e||typeof e!=='object')return;

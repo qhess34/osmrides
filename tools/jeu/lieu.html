@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lieu</title>
 <!-- MODÈLE pour un dépôt de jeu (comme tools/jeu/choix.js) : page du lieu, étape 1 de docs/ref/lieu-complet.md. À copier avec lieu.js à côté de index.html et jeu.html.
-     Adresse : lieu.html?type=<type>&lieu=<lieu>[&moteur=…]. Données : lieux/index.js et lieux/<type>/<lieu>/lieu.js (facultatif) ; du moteur, seulement la météo (engine/noyau/meteo.js, même version
+     Adresse : lieu.html?type=<type>&lieu=<lieu>[&moteur=…]. Données : lieux/index.js et lieux/<type>/<lieu>/lieu.js (facultatif) ; du moteur, seulement la météo et le régime estimé (engine/noyau/meteo.js et estime.js, même version
      que jeu.html : MOTEUR ci-dessous, ou ?moteur= comme jeu.html) ; le jeu lui-même est chargé dans le cadre, par jeu.html?…&dans=lieu. -->
 <style>
 :root{--bg:#12161b;--panel:#1a2027;--line:#2f3842;--txt:#e4e0d4;--dim:#9a9a8e;--gold:#c9a24a}
@@ -40,10 +40,10 @@ button.el{text-align:left;display:flex;flex-direction:column;gap:1px;width:100%}
   const ENGINE=mo==='local'?'engine/':mo.startsWith('.')?mo:'https://cdn.jsdelivr.net/gh/qhess34/osmrides@'+mo+'/engine/';
   const load=(src,next,opt)=>{const s=document.createElement('script');s.src=src;s.onload=next;s.onerror=opt?next:()=>{document.getElementById('carte').textContent='Introuvable : '+src;};document.body.appendChild(s);};
   // catalogue (obligatoire), réglages du lieu (facultatifs : bbox, origines, horaires), météo du moteur (facultative : sans elle, beau temps fixe), puis le script de la page
-  const page=()=>load(ENGINE+'noyau/meteo.js',()=>load('lieu.js',()=>{
+  const page=()=>load(ENGINE+'noyau/meteo.js',()=>load(ENGINE+'noyau/estime.js',()=>load('lieu.js',()=>{
     const L=LIEUX.find(l=>l.type===type&&l.id===lieu);if(L)document.title=L.nom;
-    window.PAGE_LIEU=lieuPage({carte:document.getElementById('carte'),liste:document.getElementById('liste'),titre:document.getElementById('titre'),sous:document.getElementById('sous'),etat:document.getElementById('etat'),cadre:document.getElementById('cadre')});
-  }),1);
+    window.PAGE_LIEU=lieuPage({carte:document.getElementById('carte'),liste:document.getElementById('liste'),titre:document.getElementById('titre'),sous:document.getElementById('sous'),etat:document.getElementById('etat'),cadre:document.getElementById('cadre'),moteur:ENGINE});
+  }),1),1);
   load('lieux/index.js',()=>/^[a-z0-9_-]+$/i.test(type)&&/^[a-z0-9_-]+$/i.test(lieu)?load('lieux/'+type+'/'+lieu+'/lieu.js',page,1):page());
 })();
 </script>
