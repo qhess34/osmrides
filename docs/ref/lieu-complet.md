@@ -1,6 +1,6 @@
 # Le lieu complet : un parc ou un domaine entier dans une page (note de conception)
 
-Quand la lire : lot 4 de `docs/ROADMAP.md` (« Le lieu complet »), suivi osmrides#74, décisions de #56 (fermée). Note de conception du 14/12 ; étapes 1 et 2 codées (« État d'avancement », §6). Les chiffres marqués ESTIMÉ sont calculés d'après le code, pas mesurés.
+Quand la lire : lot 4 de `docs/ROADMAP.md` (« Le lieu complet »), suivi osmrides#74, décisions de #56 (fermée). Note de conception du 14/12 ; étapes 1 à 3 codées (« État d'avancement », §6). Les chiffres marqués ESTIMÉ sont calculés d'après le code, pas mesurés.
 
 Décisions du propriétaire déjà prises (#56, 24/11 et 26/11) : le mode « un élément » reste ; les éléments non commandés restent dans l'état laissé par le joueur, qui peut les passer en automatique ; organisation en cinq points validée (état à plusieurs éléments, niveaux de détail, deux régimes de simulation, commande, chargement) ; **un rôle par lieu** (chef de parc, chef des pistes) avec des **types d'objectifs différents**.
 
@@ -161,6 +161,46 @@ L'éditeur propose les `type` du `ROLE` du lieu (choix, pas de saisie libre hors
 
   - **Limites** : `GL` n'est pas enregistré (étape 5 : recharger la page du lieu le remet au départ) ; ni salaires ni recettes sans attraction ouverte (régime estimé : étape 3) ; affluence (`crowd`) restée propre à chaque attraction ; fenêtres du jeu ouvertes (aide, bilan) : le jeu est en pause mais l'heure du lieu avance ; « Nouvelle partie » dans le cadre quitte le mode du lieu ; résumé par élément (`fournit('resume')`) et micro-test `lieu-hote` du plan non faits (le protocole est essayé par `tools/lieu-test.js`) ; horaires lus par une copie de `horaires()` dans `lieu.js` (page sans moteur).
   - Essai : `tools/lieu-test.js` vérifie en plus : météo du moteur chargée et barre d'état, horloge qui avance cadre fermé, heure et pluie de la page adoptées par le jeu, dépense de 100 € reportée dans `GL.money` et le bilan, état gardé après fermeture, argent du lieu repris à la réouverture (pas celui de la sauvegarde), clé `…lieu-career`, horloge propre hors lieu.
+
+- **Étape 3 faite (15/12, branche `lieu-etape3`) : régime estimé et passage entre régimes.**
+  - **Module** `engine/noyau/estime.js` (`ESTIME`, sans dépendance au moteur ; chargé par le moteur après `meteo.js` et par `lieu.html`). État d'une attraction estimée : `{ouvert, suspendu (orage), pannes, barrieres, fileOuverte, file, fileQ, route, affluence, patience, usures, trains:[{i, usure, hs, panne}], arrivees, passagers, abandons, refoules, departs, recettes, recettesJour}` ; paramètres `p = {capacite, placesQuai, trajet, intervalle, tour, enLigne, prix, longFile, risques, train, mesure}`.
+  - **Formules** (pas `dt` en secondes de simulation, comme le moteur) :
+
+| Grandeur | Régime estimé | Source dans le moteur |
+|---|---|---|
+| arrivées | `ESTIME.arrivees(crowd, heure, ouverture, fermeture, météo, sat, N, longueur de file, dt)` = `0,42·crowd·heure·météo·(0,5+sat/100)·max(0,1 ; 1 − N·0,42/longueur/max(1, crowd²))·dt` ; file pleine (`N·0,42+1 > longueur`) → refoulé | **la même fonction** est appelée par `updateVisitors` (micro-test `estime-identite` : identique sur 20 000 entrées et 5 000 pas) |
+| trajet | un arrivant met `trajet` = accès / 3,2 m/s + file / 4,5 m/s avant d'être au quai | vitesses de `joinQueue` et de la file |
+| abandons | attente prévue `W = max(0, file − placesQuai)/μ × impatience` (personne ne part une fois aux places d'attente du quai) ; part `(W − 220)/(420 − 220)` des arrivants partira, après sa patience moyenne ; sans départ de train, toute la file s'en va en 320 s en moyenne | `pat` tiré entre 220 et 420 s × `PAT_M`, attente comptée ×3 orage, ×1,5 pluie |
+| départs | un train toutes les `intervalle` s, avec `min(places, file)` ; aucun départ si panne, voie hors service, orage | intervalle **mesuré** (moyenne des 8 derniers écarts entre départs, `intervalleMes`), sinon `max(26 s ; tour / trains en service)` |
+| usure, pannes | à chaque départ, usures `parTour` et tirage `p·((u − seuil)/plage)²` (lift, freins) ou linéaire (lapbars), train hors service à 100 | table `RISQUES` de `montagnes-russes/exploitation.js`, lue par le moteur ET envoyée dans le profil |
+| argent | `+ prix` par passager ; salaire 350 € par plage tant que l'attraction est ouverte au public ; aucune amende (l'automate ne fait partir aucun train sous l'orage) | `PRIX`, `WAGE` (= `ESTIME.SALAIRE`) |
+| satisfaction | `+0,07 / 0,04 / 0,015` par passager selon `W` (< 80 s, < 180 s, au-delà), ×0,4 si voie usée > 75 ; −0,35 par abandon, −0,01 par refoulé | `updateStation`, `updateVisitors`, `joinQueue` |
+
+  - **Automate** : l'orage suspend départs et entrée, sa fin les rend ; entrée fermée hors de la plage d'ouverture (jamais aujourd'hui : l'horloge du lieu y reste) ; il ne change JAMAIS `ouvert`, pannes, barrières, affluence, patience (décision du propriétaire) : une panne tirée en estimé reste jusqu'à la réparation par le joueur, dans l'attraction ouverte.
+  - **Fiche sans profil** (attraction jamais ouverte, ESTIMÉ) : lue par la page dans un cadre jetable (`<el>.data.js` et `<el>.game.js` facultatifs, `<el>.js`), une attraction à la fois : places = wagons × places, trains en service = 1 s'il y a un garage (le moteur y range les autres), sinon tous ; tour = longueur du circuit / 9 m/s + 26 s à quai (ESTIMÉ d'après les mesures de Zeus et Hourra : 10,4 et 8,0 m/s, 31 et 22 s) ; places d'attente = places d'un train (réserve inconnue) ; aucune panne tirée tant que les lois du type ne sont pas connues (premier profil).
+  - **Protocole** (en plus de l'étape 2) :
+
+| Sens | Message | Quand | Effet |
+|---|---|---|---|
+| cadre → page | `{quoi:'profil', ouvert, file, abord, barrieres, fileOuverte, longFile, trajet, affluence, patience, capacite, placesQuai, prix, tour, tourMesure, intervalle, enLigne, usures, pannes, trains, risques, train}` (`lieuProfil()`) | chaque seconde, et juste avant `ferme` | gardé ; à la fermeture, `ESTIME.reprendre` : l'état réel devient l'état estimé, les passagers assis (`abord`) sont comptés transportés (recette comprise) |
+| page → cadre | `{quoi:'etat-attraction', etat}` (`ESTIME.versMoteur`) | juste après `pret`, avant le premier `etat` | `lieuReprise` : entrée, barrières, affluence, patience, usures, pannes (`repriseLieu` du type ; défaut de lapbars remis seulement sur le train à quai) ; places d'attente et sièges vidés (`videLieu`), file **refaite** à `file` visiteurs (`fileRemplir` : de la gare vers l'entrée, puis par l'accès) ; trains laissés où la partie de l'attraction les a laissés |
+| page → cadre | `{quoi:'fermer'}` | Échap sur la page, autre attraction ouverte, `fermer()` | le jeu fait comme « Retour au lieu » (sauvegarde, `delta`, `profil`, `ferme`) ; la page détruit le cadre au plus tard 2 s après |
+
+  - **Conservation** : au passage détail → estimé, file estimée = file + accès + places d'attente du moteur, assis = transportés ; estimé → détail, le moteur refait exactement cette file ; dans le régime estimé, `arrivés = transportés + abandons + Δ(file)` exactement (micro-test `estime-conservation`, 20 allers-retours). États gardés : `estime-etats` (panne et barrière fermée gardées dans les deux sens, panne non réparée par l'automate, orage qui suspend puis rend, entrée fermée, panne tirée avec les lois du moteur).
+  - **Écarts mesurés** (`node tools/lieu-ecart.js --jeu=<parcs> --type=parc --lieu=<lieu> --el=zeus,hourra --affluence=0.3,1,2 --chauffe=540 --mesure=1080` ; moteur local vérifié ; beau temps, AUTO stable sans panne, opérateur scripté ; 18 h de jeu mesurées après 9 h de chauffe ; graine 1) :
+
+| Attraction, affluence | Passagers détail / estimé (écart) | File moyenne détail / estimé (écart) | Fiche seule : passagers, file |
+|---|---|---|---|
+| Zeus 30 % | 398 / 389 (−2,3 %) | 37,4 / 27,1 (**−27,8 %**) | −7,3 %, −17,6 % |
+| Zeus 100 % | 448 / 448 (0 %) | 212,9 / 214,5 (+0,8 %) | −6,3 %, −41,6 % |
+| Zeus 200 % | 448 / 448 (0 %) | 256,7 / 273,9 (+6,7 %) | −6,3 %, −22,9 % |
+| Hourra 30 % | 252 / 252 (0 %) | 89,4 / 90,5 (+1,2 %) | +11,1 %, −30,0 % |
+| Hourra 100 % | 266 / 252 (−5,3 %) | 112,3 / 119,5 (+6,4 %) | +5,3 %, −14,9 % |
+| Hourra 200 % | 252 / 252 (0 %) | 175,3 / 204,4 (+16,6 %) | +11,1 %, +3,0 % |
+
+    Objectif atteint avec le profil mesuré (passagers ≤ 10 %, file ≤ 20 %) sauf **Zeus à 30 %** (file −28 %) : file courte, l'essentiel de l'attente est le trajet jusqu'au quai, plus long dans le jeu (escaliers, arrêts derrière les autres) que la marche libre comptée ici. Les abandons sont sous-estimés (Zeus 100 % : 70 contre 185) : non visé. Avec la seule fiche (attraction jamais ouverte), la file est fausse jusqu'à −42 % (réserve de la zone d'attente inconnue sans le moteur). Passagers égaux à 0 % : file saturée, le débit est celui de l'intervalle mesuré.
+  - **Limites** : un seul cas de file courte hors objectif (ci-dessus) ; régime estimé seulement en « AUTO stable » : ni manœuvres de garage, ni travaux, ni évacuation ; trains au garage ou en ligne non changés par l'automate (`enLigne` du dernier profil) ; attente déjà faite inconnue à la reprise (visiteurs refaits avec une attente nulle) ; passagers estimés comptés au départ du train (le moteur les compte à la descente) ; salaires payés seulement par une attraction ouverte au public (le moteur les paie toujours) ; `GL` toujours non enregistré (étape 5) ; la fiche lit les données de chaque attraction au chargement de la page (40 attractions : quelques Mo, une seule fois) ; « 20 ouvertures et fermetures » du plan faites au banc (`estime-conservation`), pas dans la page.
+  - Essai : `tools/lieu-test.js` vérifie en plus : fiches lues, état en texte dans la liste, ouverture d'une attraction estimée (file, panne, entrée, affluence reprises), l'autre attraction vit en estimé pendant ce temps et pas l'ouverte, fermeture : état réel repris.
 
 ## 7. Risques et points non décidés
 
