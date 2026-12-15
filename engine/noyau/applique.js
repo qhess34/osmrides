@@ -9,7 +9,7 @@
 const CHAUD={
   version:()=>true,
   look:()=>true,decors:()=>true,controlRooms:()=>true, // relus à chaque image (decor.js look(), decorList(), ctlRooms())
-  labels:()=>{reEtiq();return true;},
+  labels:()=>true, // étiquettes de la carte retirées (propriétaire 15/12) : un ancien GAME.labels est lu et ignoré
   barriers:()=>{reGates();return true;}, // état ouvert / fermé gardé tant que l'état initial ne change pas (reBars)
   boardAreas:()=>typeof reBoard==='function'&&(reBoard(),true),board:()=>typeof reBoard==='function'&&(reBoard(),true),
   queueEntry:()=>reQueueEntry()&&(reFile(),true), // entrée recalculée, file redessinée (decor.js reFile)

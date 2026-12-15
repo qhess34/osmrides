@@ -47,7 +47,8 @@
       if ('cams' in t) { const q = {}; for (const id of Object.keys(t.cams)) { const c = t.cams[id], r = {}; if (c === null) { q[id] = null; continue; } if ('label' in c) r.label = c.label; for (const f of ['x', 'z']) if (f in c) r[f] = S.r2(c[f]); if ('s' in c) r.s = S.r2(c.s); q[id] = r; } o.cams = q; }
       if ('jobsites' in t) { const q = {}; for (const id of Object.keys(t.jobsites).sort()) q[id] = t.jobsites[id].map(S.r2); o.jobsites = q; }
     } });
-  // GAME.labels (étiquettes de la carte, engine/noyau/etiquettes.js) : {<clé>: {t?, x?, z?, hide?}} ; clé d'une étiquette d'origine (osm:<id>, s<n>, p<n>) : chaque champ absent = valeur d'origine
+  // GAME.labels : étiquettes de la carte RETIRÉES le 15/12 (propriétaire) ; un ancien GAME.labels reste validé et gardé tel quel, le moteur l'ignore.
+  // Ancien format : {<clé>: {t?, x?, z?, hide?}} ; clé d'une étiquette d'origine (osm:<id>, s<n>, p<n>) : chaque champ absent = valeur d'origine
   // (nom OSM, SITE.labels) ; clé c<n> : étiquette propre au jeu, t, x et z obligatoires. Texte de 1 à 40 caractères, bornes ESTIMÉES (sûres pour le moteur).
   S.section({ cle: 'labels',
     validate(L, E) {

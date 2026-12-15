@@ -16,7 +16,7 @@ const cen=pts=>{let x=0,z=0;for(const p of pts){x+=p[0];z+=p[1];}return [x/pts.l
 // (Zeus : voie de maintenance OSM 938337765 / 938337766) : il n'est pas redessiné en gris par-dessus le garage et ses trains (issue #43, propriétaire 20/11).
 const onYard=P=>vrai('surVoieDeGarage',P.p||P); // couche du type
 let FIGE_GEN=0; // génération des couches figées (figee, plus bas) : augmentée à chaque changement de ce qu'elles dessinent (applyGame, file recalculée, apparence)
-const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],aire:[],sol:[],trait:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],part:[],pier:[],exc:[],str:[],attO:[]},trees=[],FOOT=[],PLACES=[],OSMBAR=[]; // OSMBAR : barrières OSM en ligne (fence, handrail, railing, wall), voir « Garde-corps ou barrière OSM » (osmFile)
+const LY={water:[],canal:[],lawn:[],forest:[],dirt:[],asph:[],aire:[],sol:[],trait:[],foot:[],footP:[],footA:[],road:[],hedge:[],bld:[],part:[],pier:[],exc:[],str:[],attO:[]},trees=[],FOOT=[],OSMBAR=[]; // OSMBAR : barrières OSM en ligne (fence, handrail, railing, wall), voir « Garde-corps ou barrière OSM » (osmFile)
 // Objets OSM sans dessin propre (propriétaire 3/12 : rien d'écarté, rendu sobre) : surface de sol teintée (landuse, leisure ; LY.sol, sous les zones piétonnes), aire (attraction, pilier, îlot, sans clé connue ;
 // LY.aire, après les eaux), contour discret ou ligne (boundary, power, amenity, tourism, grands polygones, lignes sans clé ; LY.trait). Teintes sourdes ESTIMÉES ; gris neutre sans information.
 const SOL_LAND={commercial:'#b3ad9f',retail:'#b3ad9f',residential:'#aaa699',industrial:'#9d9c96',farmland:'#b4ad86',orchard:'#8f9a6a',vineyard:'#8f9a6a',cemetery:'#8d9879',recreation_ground:'#7f9468',village_green:'#7f9468',brownfield:'#9a8e78'},
@@ -44,7 +44,7 @@ function autre(k,f,p,c){const v=k.split('=')[0],val=k.slice(v.length+1);
 const addFoot=(paths,pts,rk)=>{paths.forEach((q,i)=>{q.rk=rk||0;q.pts=pts[i];});LY.foot.push(...paths);LY.footP.push(...pts);}; // LY.foot[i] et ses points LY.footP[i] (largeur OSM, footGroups) ; rk : rang (ordre vertical commun)
 let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2D; // COV/COVP : chemins couverts OSM (passages sous la gare…), redessinés quand le toit s'efface
 (function scenery(){
-  const ROOFS=['#a9553f','#b0694a','#9d6350','#8a8f96','#b9ab93','#7f8a8f','#a35f47'],seen=new Set();
+  const ROOFS=['#a9553f','#b0694a','#9d6350','#8a8f96','#b9ab93','#7f8a8f','#a35f47'];
   const SPOLY=SITE.stationPoly||[],inSt=(x,z)=>{let c=false;for(let i=0,j=SPOLY.length-1;i<SPOLY.length;j=i++)if((SPOLY[i][1]>z)!==(SPOLY[j][1]>z)&&x<(SPOLY[j][0]-SPOLY[i][0])*(z-SPOLY[i][1])/(SPOLY[j][1]-SPOLY[i][1])+SPOLY[i][0])c=!c;return c;};
   const stroll0=pts=>{const C=[0];for(let j=1;j<pts.length;j++)C.push(C[j-1]+Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]));if(C[C.length-1]>45)FOOT.push({P:pts,C,len:C[C.length-1]});};
   // Chemins de la file RÉSERVÉS (propriétaire, OzIris, 2026-11-16, lot 5) : boucles, raccourcis, couloirs, escaliers et passerelles de la file ne servent qu'aux visiteurs de
@@ -88,7 +88,6 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     const k=f.k,c=f.c&&f.p.length>3,CL=c&&!f.h&&/^(building:part|man_made=pier|bridge:support|attraction)/.test(k)?cercleLisse(f.p):null,p=CL?mkCercle(CL):mkPath(f.p,c); // petit polygone quasi circulaire (colonne, pilier) : vrai cercle lisse (parties.js)
     if(c&&f.h)for(const h of f.h)p.addPath(mkPath(h,true));
     p.rk=rangOf(lvOf(f));p.pts=f.p;p.cl=c; // rang (layer / level > 0, ordre vertical commun : rangOf, carte.js), tracé et fermeture : surfaces de rang > 0 (UPS, plus bas) // anneaux intérieurs (lac dans une place…) : orientation opposée, trou
-    if(f.n&&!seen.has(f.n)&&!k.startsWith('highway')){seen.add(f.n);const m=cen(f.p);PLACES.push([f.n.replace(/ \(\d+\)/,''),m[0],m[1],f.id?'osm:'+f.id:'p'+(PLACES.length+1)]);} // noms OSM : étiquettes par défaut (centroïde), MASQUÉES sur la carte (etiquettes.js)
     if(k==='natural=water'||k==='landuse=reservoir'){if(c){LY.water.push(p);WATERPTS.push(f.p);}}
     else if(k.startsWith('waterway'))(c?LY.water:LY.canal).push(p);
     else if(k==='landuse=grass'||k==='landuse=meadow'){if(c)LY.lawn.push(p);}
@@ -851,7 +850,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   if(bolt&&G.flash>.3){const g=ctx.createRadialGradient(bolt.x,bolt.z,0,bolt.x,bolt.z,30);g.addColorStop(0,`rgba(255,255,220,${G.flash})`);g.addColorStop(1,'rgba(255,255,220,0)');ctx.fillStyle=g;ctx.fillRect(bolt.x-30,bolt.z-30,60,60);
     ctx.strokeStyle=`rgba(255,250,200,${G.flash})`;lw(.5,1.5);ctx.beginPath();for(const b of bolt.br)b.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();}
 }
-const LABELS=typeof SITE.labels==='function'?SITE.labels({tunnel:tunnelC}):SITE.labels; // « Origine » des étiquettes (SITE.labels, facultatif) ; GAME.labels les modifie : etiquettes.js
+// Étiquettes de la carte (noms OSM, SITE.labels, GAME.labels) : retirées (propriétaire 15/12 : « supprime l'affichage des étiquettes et leur gestion ») ; anciennes données ignorées.
 function drawOverlay(dt){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   const s=cam.s,X=x=>(x-cam.x)*s+VW/2,Z=z=>(z-cam.z)*s+VH/2,w=G.wx.type;
@@ -860,10 +859,8 @@ function drawOverlay(dt){
   ctx.fillStyle='rgba(255,236,190,.045)';ctx.fillRect(0,0,VW,VH);
   ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(10,16,28,.75)';
   ctx.font='italic 11px system-ui,sans-serif';ctx.fillStyle='#dfe8d2';
-  if(s<9)for(const e of etiquettes())if(!e.hide&&e.src==='osm'){ctx.strokeText(e.t,X(e.x),Z(e.z));ctx.fillText(e.t,X(e.x),Z(e.z));}
   ctx.font='600 12px system-ui,sans-serif';ctx.fillStyle='#fff';
   const bq=boothLabelAt();if(bq&&s>9&&s<26){ctx.strokeText('Poste de conduite',X(bq[0]),Z(bq[1]));ctx.fillText('Poste de conduite',X(bq[0]),Z(bq[1]));}
-  if(s<16)for(const e of etiquettes())if(!e.hide&&e.src!=='osm'){ctx.strokeText(e.t,X(e.x),Z(e.z));ctx.fillText(e.t,X(e.x),Z(e.z));}
   ctx.font=Math.round(clamp(s*1.3,14,24))+'px serif';
   for(let i=emos.length-1;i>=0;i--){const e=emos[i];e.life-=dt*Math.max(1,G.speed);if(e.life<=0){emos.splice(i,1);continue;}ctx.globalAlpha=Math.min(1,e.life);ctx.fillText(e.ch,X(e.x),Z(e.z)-10-(2.2-e.life)*10);}
   ctx.globalAlpha=1;
