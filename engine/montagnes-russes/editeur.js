@@ -21,9 +21,9 @@
   const pth = (o, p) => X.pth(o, p), same = (a, b) => X.same(a, b), siteChange = fn => X.siteChange(fn), setSite = (p, v) => X.setSite(p, v), delSite = (s, p) => X.delSite(s, p), prune = M => X.prune(M);
   const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), rgbHex = a => '#' + a.map(c => ('0' + clamp(Math.round(c), 0, 255).toString(16)).slice(-2)).join('');
   const SF = { // champs : chemin, libellé, type, défaut si SITE n'en donne pas (ESTIMÉ = valeur du moteur) ; nombres : curseurs bornés à pas fixe (aucune valeur à saisir)
-    car: [{ p: ['car', 'len'], l: 'Longueur d\'un wagon', t: 'num', st: .05, d: null, u: ' m' }, { p: ['car', 'n'], l: 'Wagons par train', t: 'int', d: null }, { p: ['car', 'seats'], l: 'Places par wagon', t: 'int', d: 2 }, { p: ['car', 'abreast'], l: 'Places côte à côte', t: 'int', d: 2 },
+    car: [{ p: ['car', 'len'], l: 'Longueur d\'un wagon', t: 'num', st: .05, d: null, u: ' m' }, { p: ['car', 'n'], l: 'Wagons par train', t: 'int', d: null }, { p: ['car', 'seats'], l: 'Places par wagon', t: 'int', d: 2 },
       { p: ['car', 'restraint'], l: 'Sécurités', t: 'enum', o: [['lapbar', 'lapbars'], ['otsr', 'harnais'], ['belt', 'ceintures']] },
-      { p: ['car', 'w'], l: 'Largeur d\'un wagon', t: 'num', st: .01, d: 1.24, lim: S.SL.w, u: ' m' }, { p: ['car', 'inline'], l: 'Places l\'une derrière l\'autre', t: 'bool', d: false }, { p: ['car', 'pitch'], l: 'Écart entre deux places en ligne', t: 'num', st: .05, d: null, dv: () => R2(E('CAR') * .45), lim: S.SL.pitch, u: ' m', orig: 'calculé (45 % de la longueur du wagon)' }],
+      { p: ['car', 'w'], l: 'Largeur d\'un wagon', t: 'num', st: .01, d: 1.24, lim: S.SL.w, u: ' m' }, { p: ['car', 'pitch'], l: 'Écart entre deux places en ligne', t: 'num', st: .05, d: null, dv: () => R2(E('CAR') * .45), lim: S.SL.pitch, u: ' m', orig: 'calculé (45 % de la longueur du wagon)' }],
     phys: [{ p: ['phys', 'roll'], l: 'Roulement (frottement)', t: 'num', st: .005, d: .098 }, { p: ['phys', 'drag'], l: 'Traînée (air)', t: 'num', st: .0001, d: .0006 }, { p: ['phys', 'vmin'], l: 'Vitesse minimale', t: 'num', st: .5, d: 3, u: ' m/s' }],
   };
   const lim = p => { const L = S.SL[p[1]]; return L ? { min: L[0], max: L[1] } : {}; };
@@ -60,11 +60,12 @@
   }
   function trainHTML() { // wagons et disposition des places
     const kind = SKIND(), h = [...SF.car.map(f => fieldHTML(f, kind))];
-    { // disposition des places (propriétaire 10/12) : rangées l'une derrière l'autre (liste 1 à 4), places par rangée déduites ; avec des lapbars, une lapbar par rangée
+    { // disposition des places (propriétaire 10/12, 15/12) : SEULE commande de la disposition (plus de « Places côte à côte » ni de case « l'une derrière l'autre », qui se contredisaient) :
+      // rangées l'une derrière l'autre (liste 1 à 4), places par rangée déduites ; avec des lapbars, une lapbar par rangée (4 places en 2 rangées = 2 lapbars)
       const D = E('({n:CSEATS,r:S_ROWS,c:S_COLS,rn:RES_N,rk:RES_NAME})'), pl = k => k + ' place' + (k > 1 ? 's' : ''), rg = k => k + ' rangée' + (k > 1 ? 's' : '');
       const o = [1, 2, 3, 4].filter(k => k <= D.n).map(k => [String(k), rg(k) + ' de ' + pl(Math.ceil(D.n / k))]); if (!o.some(q => +q[0] === D.r)) o.push([String(D.r), rg(D.r) + ' de ' + pl(D.c)]);
       h.push(fieldHTML({ p: ['car', 'rows'], l: 'Disposition des places', t: 'enumn', o, d: D.r, orig: 'déduite (places côte à côte) : ' + rg(D.r) + ' de ' + pl(D.c) }, kind),
-        `<p class="note">${esc(rg(D.r) + ' de ' + pl(D.c) + ' par wagon ; ' + D.rn + ' ' + D.rk + ' par wagon' + (pth(GM().site || {}, ['car', 'rows']) !== undefined && E('RES_PER') === 'row' ? ' (une par rangée)' : ''))}.</p>`); }
+        `<p class="note">${esc(rg(D.r) + ' de ' + pl(D.c) + ' par wagon ; ' + D.rn + ' ' + D.rk + ' par wagon' + (E('RES_PER') === 'row' ? ' (une par rangée)' : E('RES_PER') === 'car' ? ' (une par wagon)' : ' (une par place)'))}.</p>`); }
     const c = E('({len:CAR,n:NCARS})'), tl = c.len * c.n; h.push(`<p class="note${tl > S.SL.trainLen ? ' err' : ''}">Train : ${tl.toFixed(1).replace('.', ',')} m (${S.SL.trainLen} m au plus, ESTIMÉ). Les longueurs de wagon de SITE sont souvent ESTIMÉES.</p>`);
     return h.join('');
   }
@@ -109,6 +110,7 @@
       el.addEventListener('change', () => {
         const p = el.dataset.p.split('.'), t = el.dataset.t; let v = el.value;
         if (t === 'bool') v = el.checked; else if (t === 'enumn') v = +v;
+        if (el.dataset.p === 'car.rows') return siteChange(s => { s.car = s.car || {}; s.car.rows = v; delete s.car.inline; delete s.car.abreast; }); // seule commande de la disposition (propriétaire 15/12) : toujours écrite, anciens réglages « côte à côte » / « l'une derrière l'autre » retirés
         else if (t === 'num' || t === 'int') { if (v === '' || !isFinite(+v)) return; v = t === 'int' ? Math.round(+v) : +(+v).toFixed(6); } else if (t === 'rgb') v = hexRgb(v);
         setSite(p, v);
       }); }

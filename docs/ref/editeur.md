@@ -133,7 +133,7 @@ Maintenant (`engine/montagnes-russes/editeur.js`, sections `secProfil` et `haut`
 
 - `GAME.site.car.rows` (`SITE.car.rows`) : nombre de rangées de places l'une derrière l'autre (1 à 4, pas plus que de places) ; places par rangée déduites (arrondi au-dessus) ; prioritaire sur `abreast` / `inline`. Absent = comportement d'avant (rangées déduites de `abreast` / `inline` ; les 4 attractions ne changent pas).
 - Avec `rows` et des lapbars : **une lapbar par rangée** (`RES_PER = 'row'`, `RES_N` = lapbars par wagon ; 4 places en 2 rangées = 2 lapbars), barre en travers devant les places de la rangée (`dessin.js` `drawResRow`). Harnais et ceintures restent par place. Les lapbars d'un wagon s'ouvrent et se ferment ensemble (état `t.rc` par wagon, inchangé).
-- Éditeur, fenêtre « Attraction », onglet « Train » : liste « Disposition des places » (« 2 rangées de 2 places »…), note du nombre de sécurités par wagon ; changement = reconstruction discrète.
+- Éditeur, fenêtre « Attraction », onglet « Train » : liste « Disposition des places » (« 2 rangées de 2 places »…), **seule commande de la disposition** (propriétaire 15/12 : « 4 places, assis l'un derrière l'autre : toujours 4 lapbars » ; la case « Places l'une derrière l'autre » donnait 4 rangées d'une place, donc 4 lapbars, et contredisait « Places côte à côte ») : plus de champ `abreast` ni de case `inline` ; choisir une disposition écrit toujours `rows` et retire `inline` / `abreast` de `GAME.site.car` (ceux de SITE restent lus) ; note du nombre de sécurités par wagon et de la règle (une par place, par rangée ou par wagon) ; changement = reconstruction discrète. Test : `editor-test.js --seulement=lift`.
 
 ## Fluidité de la carte (propriétaire 11/12 : latence au glisser et au zoom)
 
