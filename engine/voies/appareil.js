@@ -92,3 +92,8 @@ function railsEd(){
 function railOSM(){if(railsEd()||TAG.tr0==null||TAG.tr1==null||!(TAG.tr1>TAG.tr0))return null;const f=mkF(),a=TAG.tr0,b=TAG.tr1,n=Math.max(2,Math.ceil(b-a)),P=[];
   for(let i=0;i<=n;i++){frameAt(a+(b-a)*i/n,f);P.push([+f.p.x.toFixed(2),+f.p.z.toFixed(2)]);}
   return {a:+a.toFixed(1),b:+b.toFixed(1),pts:P,lanes:LANES.length,device:YD.device||null};}
+/* Éditeur (propriétaire 15/12 : « Appareil de voie et garage : à gérer individuellement, via la fenêtre ouverte en cliquant dessus ») : appareil du garage sans rail mobile réglable
+   (aiguillage rotatif, entrée en marche arrière…) : tronçon SW_A → SW_B du circuit, cliquable (engine/voies/editeur.js) ; sa fenêtre porte les réglages de l'appareil. Lecture seule. */
+function appareilEd(){if(railsEd()||railOSM()||!SITE.yard||!(SW_B>SW_A))return null;const f=mkF(),a=SW_A,b=SW_B,n=Math.max(2,Math.ceil(b-a)),P=[];
+  for(let i=0;i<=n;i++){frameAt(a+(b-a)*i/n,f);P.push([+f.p.x.toFixed(2),+f.p.z.toFixed(2)]);}
+  return {a:+a.toFixed(1),b:+b.toFixed(1),pts:P,nom:DEVN};}

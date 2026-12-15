@@ -14,6 +14,11 @@
   // tronçon moving lu dans OSM sans rail mobile réglable (railOSM() du moteur, engine/voies/appareil.js) : cliquable, fenêtre d'explication (propriétaire 08/12)
   let ocache = null, ocacheT = 0, opan = null;
   function RO() { const t = Date.now(); if (!ocache || t - ocacheT > 300) { try { ocache = { v: X.E('typeof railOSM==="function"?railOSM():null') }; } catch (e) { ocache = { v: null }; } ocacheT = t; } return ocache.v; }
+  // appareil du garage sans rail mobile réglable (appareilEd() du moteur) : cliquable, fenêtre « Appareil de voie » avec ses réglages (propriétaire 15/12)
+  let acache = null, acacheT = 0;
+  function AP() { const t = Date.now(); if (!acache || t - acacheT > 300) { try { acache = { v: X.E('typeof appareilEd==="function"?appareilEd():null') }; } catch (e) { acache = { v: null }; } acacheT = t; } return acache.v; }
+  const devHTML = A => `<div><b>Appareil de voie : ${esc(A.nom)}</b></div><p class="note">Appareil du garage (contour orange en tirets sur la carte) : ses vitesses, la durée de la manœuvre et ses noms au pupitre se règlent ici.</p>${X.ongletHTML('garage')}`;
+  const enLigne = (P, p, w) => { for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / l2)); if (Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w) return true; } return false; };
   function osmHTML(O) {
     const fr1 = v => String(v).replace('.', ',');
     return `<div><b>Rail mobile (lu dans OSM)</b> <span class="tag t-osm">OSM</span></div><p class="note">Tronçon du circuit marqué <code>roller_coaster:track=moving</code> dans OSM, de ${fr1(O.a)} à ${fr1(O.b)} m après le début de la gare (contour orange en tirets).</p>
@@ -165,7 +170,7 @@
       if (s && s.pos != null && onPos(s.pos)) return onPos(s.pos); // position choisie : prioritaire (glisser = la redéplacer)
       for (const r of R.rails) if (near(R, r, dOf(r, curPlace(R, r)), p, w)) { lastHit = { p, id: r.id }; return { t: 'rails', id: r.id, m: r.id }; }
       for (let i = 0; i < P.length; i++) if (onPos(i)) return onPos(i); }, // positions dessinées du bloc choisi
-    drag(p, x) { X = x; const R = RD(); if (!R) { const s = S0(); if (s && s.id === 'osm') { if (!opan) { opan = s.p || p; X.E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = X.E('cam'); c.x -= p[0] - opan[0]; c.z -= p[1] - opan[1]; } return; } // rail lu dans OSM : glisser = déplacer la carte
+    drag(p, x) { X = x; const R = RD(); if (!R) { const s = S0(); if (s && (s.id === 'osm' || s.id === 'dev')) { if (!opan) { opan = s.p || p; X.E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = X.E('cam'); c.x -= p[0] - opan[0]; c.z -= p[1] - opan[1]; } return; } // rail lu dans OSM : glisser = déplacer la carte
       const s = S0(), r = s && railOf(R, s.id); if (!r) return;
       const k = mover(R, r);
       if (!drag0) { if (s.pos != null) { moveI = s.pos; ghost = { k, v: positions(R, r.id)[s.pos].place }; } drag0 = { p0: lastHit ? lastHit.p : p, v0: curPlace(R, r) }; }
@@ -177,7 +182,10 @@
       if ((was || (e && e.shiftKey)) && prev && prev.t === 'rails' && prev.id && R.lockable) { // rail de plus choisi sur la carte (sélection multiple)
         const D = groups(R), ids = [...new Set((prev.ids || grpOf(D, prev.id).rails).concat(grpOf(D, d.id).rails))];
         X.setSel({ t: 'rails', id: prev.id, ids: ids.every(id => grpOf(D, prev.id).rails.includes(id)) ? undefined : ids }); } },
-    draw(P, oc, x) { X = x; const R = RD(); if (!R) { const O = RO(); if (!O) return; const on = !!(S0() && S0().id === 'osm'), L = O.pts.map(q => P(q[0], q[1])), sc = X.E('cam').s;
+    draw(P, oc, x) { X = x; const R = RD(); if (!R && !RO()) { const A = AP(); if (!A) return; const on = !!(S0() && S0().id === 'dev'), L = A.pts.map(q => P(q[0], q[1])), sc = X.E('cam').s;
+        oc.setLineDash([6, 4]); oc.strokeStyle = on ? '#f2c14e' : '#d08a3a'; oc.globalAlpha = on ? .85 : .55; oc.lineWidth = Math.max(3, 1.1 * sc) * (on ? 1 : .8); oc.beginPath(); L.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); oc.globalAlpha = 1; oc.setLineDash([]);
+        if (sc > 2.2 || on) tag(oc, mid(L), A.nom, on ? '#f2c14e' : '#e0a060'); return; }
+      if (!R) { const O = RO(); if (!O) return; const on = !!(S0() && S0().id === 'osm'), L = O.pts.map(q => P(q[0], q[1])), sc = X.E('cam').s;
         oc.setLineDash([6, 4]); oc.strokeStyle = on ? '#f2c14e' : '#d08a3a'; oc.globalAlpha = on ? .85 : .55; oc.lineWidth = Math.max(3, 1.1 * sc) * (on ? 1 : .8); oc.beginPath(); L.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); oc.globalAlpha = 1; oc.setLineDash([]);
         if (sc > 2.2 || on) tag(oc, mid(L), 'Rail mobile (OSM)', on ? '#f2c14e' : '#e0a060'); return; }
       const s = S0(), sr = s && railOf(R, s.id), on = new Set(sr ? selIds(R) : []);
@@ -192,13 +200,15 @@
         if (snapL) { const q = mid(L); oc.strokeStyle = '#fff'; oc.lineWidth = 2; oc.beginPath(); oc.arc(q[0], q[1], 11, 0, 7); oc.stroke(); }
         tag(oc, L[L.length - 1], sr.name + (c ? ' — en face : ' + c : ' — non connecté'), c ? '#f2c14e' : '#e8b0a0'); }
       if (pick && sr) tag(oc, mid(strip(oc, P, R, sr, curPlace(R, sr), { col: '#fff', w: .15 })), 'Cliquer un autre rail', '#fff'); },
-    hitBas(p, tol, x) { X = x; if (RD()) return; const O = RO(); if (!O) return; const w = Math.max(tol, 1.2);
+    hitBas(p, tol, x) { X = x; if (RD()) return; const O = RO(); if (!O) { const A = AP(); return A && enLigne(A.pts, p, Math.max(tol, 1.2)) ? { t: 'rails', id: 'dev', m: 'dev', p } : undefined; } const w = Math.max(tol, 1.2);
       for (let i = 1; i < O.pts.length; i++) { const a = O.pts[i - 1], b = O.pts[i], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / l2));
         if (Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w) return { t: 'rails', id: 'osm', m: 'osm', p }; } },
-    selHTML(x) { X = x; const R = RD(); if (R) return modalHTML(R); const O = RO(); return O ? osmHTML(O) : ''; },
-    selBind(x) { X = x; const R = RD(); if (R) modalBind(R); },
+    selHTML(x) { X = x; const R = RD(); if (R) return modalHTML(R); const O = RO(); if (O) return osmHTML(O); const A = AP(); return A ? devHTML(A) : ''; },
+    selBind(x) { X = x; const R = RD(); if (R) return modalBind(R); if (!RO() && AP()) X.ongletBind('garage', $('selBox')); },
     panel(x) { X = x; const B = $('railsBox'); if (!B) return; drag0 = null; cache = null; ocache = null; const R = RD();
       if (R && keep && !X.getSel()) { const k = keep; keep = null; if (k.sel && railOf(R, k.sel.id)) { X.setSel(k.sel); if (k.open) X.openSel(); } } keep = null;
+      if (!R && !RO() && AP()) { const A = AP(); B.innerHTML = '<p class="note">Aucun rail mobile réglable ; l\'appareil du garage se règle dans sa fenêtre (cliquer le tronçon en tirets orange sur la carte).</p><div class="row"><button id="bRDev">' + esc(A.nom) + '</button></div>';
+        $('bRDev').onclick = () => { const m = A.pts[Math.floor(A.pts.length / 2)]; X.setSel({ t: 'rails', id: 'dev' }); X.focus(m[0], m[1]); X.panel(); X.openSel(); }; return; }
       if (!R) { const O = RO(); B.innerHTML = '<p class="note">Aucun rail mobile réglable sur cette attraction (pont transbordeur ou aiguillage coulissant).' + (O ? ' Un rail mobile est marqué dans OSM : cliquer le tronçon en tirets orange sur la carte.</p><div class="row"><button id="bROsm">Rail mobile (OSM)</button></div>' : '</p>');
         if (O) $('bROsm').onclick = () => { const m = O.pts[Math.floor(O.pts.length / 2)]; X.setSel({ t: 'rails', id: 'osm' }); X.focus(m[0], m[1]); X.panel(); X.openSel(); }; return; }
       const sid = selId(), on = new Set(sid ? selIds(R) : []);
