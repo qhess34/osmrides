@@ -20,6 +20,11 @@ require('./lib.js').essai('rail-mobile', async ({ ouvrir, ok }) => {
     return { r, pos: G.dev.pos, off: devOff(), hold: devHoldOn(), HZ: HOLD_Z, br: blockReason(t) || '', warn: L && L.className === 'warn', msg: L && L.textContent }; });
   ok('position « Coupé » (non connectée) : circuit coupé, départ bloqué en gare, avertissement au journal', e.r === true && e.pos === b.X && e.off && e.hold && e.HZ === 'St' && /hors de P, aucune zone/.test(e.br) && e.warn && /non connectée/.test(e.msg), e);
   await page.close();
+  // moving entre la gare et le lift (Vol d'Icare, propriétaire 15/12) : même rail mobile, le train le franchit
+  page = await ouvrir({ railMobile: 'avant', trains: 1 });
+  const g = await page.evaluate(() => { const t = trains[0], a = { MOB, A: SW_A, B: SW_B, lift: TAG.lift0 }; t.st = 'run'; t.s = SW_A - 5; t.v = 5; let max = 0; for (let i = 0; i < 120; i++) { step(.05); max = Math.max(max, dnS(SW_A - 5, t.s)); } return Object.assign(a, { past: max > SW_B - SW_A + 6 }); });
+  ok('moving entre la gare et le lift : rail mobile réglable, le train le franchit', g.MOB && g.A < g.B && g.B < g.lift && g.past, g);
+  await page.close();
   page = await ouvrir({});
   const f = await page.evaluate(() => ({ MOB, n: railsEd().rails.length, DEVN }));
   ok('aiguillage coulissant avec voie de garage : inchangé (pas de rail mobile sans garage)', !f.MOB && f.n === 2 && f.DEVN === 'Aiguillage', f);
