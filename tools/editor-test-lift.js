@@ -37,6 +37,22 @@ module.exports = async function lift(T) {
     await p.evaluate(() => document.querySelector('#siteBox [data-rev="car.rows"]').click());
     await p.waitForFunction(k => ED.chargements() > k && ED.ready && ED.isReady(), n2, { timeout: 60000 }); await sleep(500);
     ok(!(await site()).car && await ed(p, `ED.E('RES_PER')`) === 'seat', 'places : « Origine » retire le réglage');
+    { // propriétaire 15/12 : « wagon de 4 places, assis l'un derrière l'autre activé : toujours 4 lapbars » ; la liste « Disposition des places » est la seule commande
+      const attend = async k => { await p.waitForFunction(k => ED.chargements() > k && ED.ready && ED.isReady(), k, { timeout: 60000 }); await sleep(500); };
+      await ed(p, `ED.E('(GM.site=GM.site||{},GM.site.car=Object.assign(GM.site.car||{},{inline:true}),0)')`); // ancien réglage « l'une derrière l'autre » déjà écrit
+      await onglet('train'); let k = await ed(p, `ED.chargements()`);
+      await p.evaluate(() => { const s = document.querySelector('#siteBox [data-p="car.seats"]'); s.value = '4'; s.dispatchEvent(new Event('change')); }); await attend(k);
+      ok(await ed(p, `ED.E('S_ROWS+":"+RES_N')`) === '4:4', 'places : 4 places l\'une derrière l\'autre = 4 rangées d\'une place, 4 lapbars (défaut reproduit)');
+      await onglet('train');
+      ok(await p.evaluate(() => !document.querySelector('#siteBox [data-p="car.inline"]') && !document.querySelector('#siteBox [data-p="car.abreast"]')), 'places : plus de case « l\'une derrière l\'autre » ni de « côte à côte » (une seule commande)');
+      k = await ed(p, `ED.chargements()`);
+      await p.evaluate(() => { const s = document.querySelector('#siteBox [data-p="car.rows"]'); s.value = '2'; s.dispatchEvent(new Event('change')); }); await attend(k);
+      const c = (await site()).car || {};
+      ok(c.rows === 2 && c.seats === 4 && c.inline === undefined && await ed(p, `ED.E('S_ROWS+":"+S_COLS+":"+RES_PER+":"+RES_N')`) === '2:2:row:2', 'places : 2 rangées de 2 places = 2 lapbars, ancien « l\'une derrière l\'autre » retiré', c);
+      k = await ed(p, `ED.chargements()`); await onglet('train'); await p.evaluate(() => { document.querySelector('#siteBox [data-rev="car.rows"]').click(); }); await attend(k);
+      k = await ed(p, `ED.chargements()`); await onglet('train'); await p.evaluate(() => { document.querySelector('#siteBox [data-rev="car.seats"]').click(); }); await attend(k);
+      ok(!(await site()).car, 'places : Origine (rangées, places) : plus aucun réglage de wagon');
+    }
     ok(!errors.length, 'lift : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
     await p.close();
   } catch (e) { ok(false, 'lift : ' + (e && e.message || e)); }
