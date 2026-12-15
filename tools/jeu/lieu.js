@@ -153,7 +153,7 @@ function lieuPage(o) {
     const t = (enDetail(p.id) ? 'Ouverte à l\'écran' : ESTIME_OK && E.p ? ESTIME.libelle(E.etat, E.p) + (ROLEL && ROLEL.actions.includes('reglages') ? ' · vitesse ' + Math.round((E.etat.vitesse > 0 ? E.etat.vitesse : 1) * 100) + ' %' : '') : 'Dans le jeu') + (p.connu ? '' : ' · Position non renseignée'); if (s.textContent !== t) s.textContent = t;
       if (ROLEL) majActions(p.id);
       sg += etat(p.id) + (ESTIME_OK && E.p ? Math.floor(ESTIME.attente(E.etat)) : 0) + ','; }
-    if (sg !== sigO) { sigO = sg; saleO = true; } if (saleO && R.ok && !naif) surcouche(); } // surcouche des états : redessinée seulement si un état ou une file a changé, à chaque pas de la page (4 par seconde au plus)
+    if (sg !== sigO) { sigO = sg; saleO = true; } if (saleO && R.ok && !naif && !cour) surcouche(); } // surcouche des états : redessinée seulement si un état ou une file a changé, à chaque pas de la page (4 par seconde au plus), jamais pendant qu'une attraction est ouverte (la carte est cachée : le processeur est au jeu)
   // ── carte par niveaux (étape 4 ; fonctions pures dans lieu-carte.js : CARTE). Caméra cam = {x, y, s} : centre en mètres, échelle en pixels par mètre.
   // Deux canevas plus grands que la vue (marge M), déplacés par transformation CSS : un glissement ne redessine rien. COUCHE STATIQUE figée (sol, emprise, grille, plan du lieu s'il existe) :
   // redessinée seulement si la vue sort de la marge, si l'échelle s'écarte de plus de × 1,25 de celle du dessin (comme FIGE_ECHELLE du moteur) ou si le niveau change. SURCOUCHE D'ÉTATS (tracés des
