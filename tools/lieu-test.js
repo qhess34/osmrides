@@ -8,7 +8,7 @@
 // Vérifie : page sans erreur, 2 attractions (liste et carte), un clic ouvre UN cadre où le jeu démarre (window.G), message 'pret', Échap et bouton ferment (cadre détruit), ouverture d'une
 // autre attraction, ancien cadre détruit, 5 ouvertures de suite sans cadre en trop ; le lieu sans lieu.js ni position s'affiche aussi. Playwright : trouvé seul (comme tools/banc/lib.js).
 const fs = require('fs'), os = require('os'), path = require('path');
-const { pw } = require('./banc/lib.js'), { ecrire } = require('./banc/constructeur.js');
+const { pw } = require('./banc/lib.js'), { ecrire } = require('./banc/constructeur.js'), { fabriquer, jeuHtml, varier } = require('./lieu-fictif.js');
 const SHOT = (process.argv.find(a => a.startsWith('--shot=')) || '').slice(7);
 const LIB = path.resolve(__dirname, '..'), JEU = path.join(LIB, 'tools', 'jeu'), sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -16,19 +16,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lieu-')), out = [], errors = 
 const ok = (nom, c, info) => { if (!c) fails++; out.push((c ? 'ok   ' : 'FAIL ') + nom + (!c && info !== undefined ? ' ' + JSON.stringify(info) : '')); };
 
 function depot() { // le dépôt de jeu jetable
-  for (const f of ['lieu.html', 'lieu.js']) fs.copyFileSync(path.join(JEU, f), path.join(tmp, f));
-  const banc = fs.readFileSync(path.join(LIB, 'tools', 'banc', 'banc.html'), 'utf8'), i = banc.lastIndexOf('<script>');
-  fs.writeFileSync(path.join(tmp, 'jeu.html'), banc.slice(0, i) + `<script>
-(function(){ // chargeur d'un jeu : ?type=&lieu=&el=[&dans=lieu][&moteur=<dossier engine/>]
-  const q=n=>{const m=new RegExp('[?&]'+n+'=([^&]+)').exec(location.search);return m?decodeURIComponent(m[1]):'';};
-  const type=q('type'),lieu=q('lieu'),el=q('el'),moteur=q('moteur');
-  const load=(src,next)=>{const s=document.createElement('script');s.src=src;s.onload=next;s.onerror=()=>{document.body.innerHTML='<p>Introuvable : '+src+'</p>';};document.body.appendChild(s);};
-  load('lieux/'+type+'/'+lieu+'/'+el+'.js',()=>{SITE.id=el;SITE.type=type;SITE.lieu=lieu;load(moteur+'moteur.js');});
-})();
-</script>
-</body>
-</html>
-`);
+  for (const f of ['lieu.html', 'lieu.js', 'lieu-carte.js']) fs.copyFileSync(path.join(JEU, f), path.join(tmp, f));
+  fs.writeFileSync(path.join(tmp, 'jeu.html'), jeuHtml());
   const d = path.join(tmp, 'lieux', 'parc', 'test'); fs.mkdirSync(d, { recursive: true });
   for (const el of ['a1', 'a2', 'b1']) { const f = ecrire(path.join(tmp, 'x-' + el), {}); fs.copyFileSync(f, path.join(el === 'b1' ? path.join(tmp, 'lieux', 'parc') : d, el + '.js')); }
   fs.mkdirSync(path.join(tmp, 'lieux', 'parc', 'autre'), { recursive: true }); fs.renameSync(path.join(tmp, 'lieux', 'parc', 'b1.js'), path.join(tmp, 'lieux', 'parc', 'autre', 'b1.js'));
@@ -124,6 +113,35 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     await page.evaluate(() => PAGE_LIEU.fermer()); await page.waitForFunction(() => !document.querySelector('#cadre iframe'), null, { timeout: 5000 });
     const fz = await page.evaluate(() => { const E = PAGE_LIEU.GL.el.a1; return { file: E.etat.file, pf: E.profil && E.profil.file, lift: E.etat.pannes.liftBroken, ouvert: E.etat.ouvert, p: E.p.mesure }; });
     ok('fermer : l\'attraction repasse en estimé avec l\'état réel du jeu (file, panne, entrée)', fz.pf != null && Math.abs(fz.file - fz.pf) <= 2 && fz.lift === true && fz.ouvert && fz.p, fz);
+    // étape 4 : niveaux de dessin (lieu-carte.js) : zoom → niveau, rien n'est lu hors de la vue, glissement sans redessin de la couche figée, clic sur un tracé ouvre le cadre.
+    // Page neuve, fenêtre étroite (420 x 500, comme un téléphone) : la vue d'ensemble y est au niveau « lieu » dès l'ouverture.
+    const p6 = await browser.newPage({ viewport: { width: 420, height: 500 } }); p6.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
+    await p6.goto('file://' + path.join(tmp, 'lieu.html') + '?type=parc&lieu=test' + MOT); await p6.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.stats.premier, null, { timeout: 10000 }); await sleep(600);
+        ok('vue d\'ensemble : niveau « lieu », aucun tracé lu, aucun cadre de lecture', await p6.evaluate(() => PAGE_LIEU.niveau() === 'lieu' && PAGE_LIEU.traces().length === 0 && !document.querySelector('iframe[data-trace]')), await p6.evaluate(() => [PAGE_LIEU.niveau(), PAGE_LIEU.traces()]));
+    const bx = await p6.locator('#carte').boundingBox();
+    await p6.evaluate(() => PAGE_LIEU.vue({ sur: 'a1', s: 5 })); await p6.waitForFunction(() => PAGE_LIEU.traces().includes('a1'), null, { timeout: 10000 }); await sleep(600);
+    ok('niveau « quartier » : seule l\'attraction dans la vue est lue (a1), pas a2 (330 m plus loin)', await p6.evaluate(() => PAGE_LIEU.niveau() === 'quartier' && PAGE_LIEU.traces().join() === 'a1' && !document.querySelector('iframe[data-trace="a2"]')), await p6.evaluate(() => PAGE_LIEU.traces()));
+    const n0 = await p6.evaluate(() => PAGE_LIEU.stats.statique), s0 = await p6.evaluate(() => PAGE_LIEU.stats.surcouche), cx0 = await p6.evaluate(() => PAGE_LIEU.cam.x);
+    await p6.mouse.move(bx.x + 200, bx.y + 150); await p6.mouse.down(); await p6.mouse.move(bx.x + 230, bx.y + 160, { steps: 6 }); await p6.mouse.up(); await sleep(200);
+    ok('glissement de 30 px : la vue bouge, la couche figée n\'est pas redessinée (déplacée par transformation CSS)', await p6.evaluate(([n, x]) => PAGE_LIEU.cam.x < x - 1 && PAGE_LIEU.stats.statique === n && /translate/.test(document.querySelector('#carte canvas').style.transform), [n0, cx0]));
+    await sleep(2000); ok('surcouche des états : au plus 4 redessins par seconde au repos', await p6.evaluate(s => PAGE_LIEU.stats.surcouche - s <= 9, s0), await p6.evaluate(s => PAGE_LIEU.stats.surcouche - s, s0));
+    await p6.evaluate(() => PAGE_LIEU.vue({ sur: 'a2', s: 3 })); await p6.waitForFunction(() => PAGE_LIEU.traces().includes('a2'), null, { timeout: 10000 }); await sleep(600);
+    ok('vue déplacée sur a2 : son tracé est lu à la demande, celui de a1 reste en mémoire', await p6.evaluate(() => PAGE_LIEU.traces().sort().join() === 'a1,a2'));
+    const [ax, ay] = await p6.evaluate(() => PAGE_LIEU.ecran('a2')), box = await p6.locator('#carte').boundingBox(); let tr = null;
+    for (let i = 0; i < 400 && !tr; i += .25) { const q = await p6.evaluate(i => PAGE_LIEU.ecranTrace('a2', i), i); if (!q) break; if (Math.hypot(q[0] - ax, q[1] - ay) > 30 && q[0] > box.x + 10 && q[0] < box.x + box.width - 50 && q[1] > box.y + 10 && q[1] < box.y + box.height - 10) tr = q; }
+    ok('un point du tracé de a2, loin de son origine, est dans la vue', !!tr, tr);
+    if (tr) { await p6.mouse.move(tr[0], tr[1]); await p6.mouse.click(tr[0], tr[1]);
+      ok('niveau « quartier » : un clic sur le tracé (hors du symbole) ouvre l\'attraction dans le cadre', await p6.evaluate(() => PAGE_LIEU.ouverte() === 'a2'));
+      await p6.waitForFunction(() => document.getElementById('cadre').dataset.pret === '1', null, { timeout: 15000 }); await p6.evaluate(() => PAGE_LIEU.fermer()); await p6.waitForFunction(() => !document.querySelector('#cadre iframe'), null, { timeout: 5000 }); }
+    await p6.evaluate(() => PAGE_LIEU.vue({ s: .12 })); await sleep(300); for (let i = 0; i < 8; i++) { await p6.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p6.mouse.wheel(0, -100); await sleep(30); } await sleep(500); // molette : × 1,17 par cran, 8 crans
+    ok('molette : le zoom passe au niveau « quartier »', await p6.evaluate(() => PAGE_LIEU.niveau() === 'quartier' && PAGE_LIEU.cam.s > .35), await p6.evaluate(() => PAGE_LIEU.cam.s));
+    // lieu fictif de 40 attractions : un coin de la carte ne lit que ses voisines
+    const fic = fs.mkdtempSync(path.join(os.tmpdir(), 'lieu-fic-')), rf = fabriquer(fic, { n: 40, jouables: 0 }), p5 = await browser.newPage({ viewport: { width: 1000, height: 650 } }); p5.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
+    await p5.goto('file://' + path.join(fic, 'lieu.html') + '?type=parc&lieu=fictif' + MOT); await p5.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.stats.premier, null, { timeout: 15000 });
+    await p5.evaluate(() => PAGE_LIEU.vue({ x: 300, y: 300, s: .6 })); await p5.waitForFunction(() => PAGE_LIEU.traces().length >= 1, null, { timeout: 15000 }); await sleep(2500);
+    const lus = await p5.evaluate(() => PAGE_LIEU.traces().length); ok('lieu fictif, vue sur un coin (1,2 km sur 0,8 km) : moins de la moitié des 40 tracés lus', lus >= 1 && lus <= 16, lus);
+    ok('lieu fictif : plan synthétique lu et dessiné, symbole par type (fiche lue pour les 40)', await p5.evaluate(() => PAGE_LIEU.plan()) && await p5.waitForFunction(() => Object.values(PAGE_LIEU.GL.el).every(e => e.kind), null, { timeout: 30000 }).then(() => true, () => false));
+    await p5.close(); fs.rmSync(fic, { recursive: true, force: true });
     // hors lieu (sans dans=lieu) : le moteur garde sa propre horloge
     const p4 = await browser.newPage(); p4.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
     await p4.goto('file://' + path.join(tmp, 'jeu.html') + '?type=parc&lieu=test&el=a1&mode=career' + MOT); await p4.waitForFunction(() => window.G && typeof act === 'function', null, { timeout: 15000 });
