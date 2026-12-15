@@ -102,9 +102,28 @@
       <div class="fld${v ? ' mod' : ''}" style="display:block;max-width:440px"><div><span>Passagers par plage d'ouverture</span> : <b data-ov>${v || B.defaut}</b>${v ? '' : ' <span class="note">(aucun objectif commun)</span>'}</div>
       <input data-obj type="range" min="${B.valeur[0]}" max="${B.valeur[1]}" step="10" value="${v || B.defaut}" aria-label="Objectif commun" style="width:100%">
       <div class="row"><button data-orev ${v ? '' : 'disabled'} title="Plus d'objectif commun : chaque attraction garde le sien">Origine</button></div></div>
-      <p class="note">Vaut pour chaque attraction du lieu à la place de son objectif d'origine. Un objectif réglé dans l'attraction (fenêtre « Attraction », onglet Général) reste prioritaire. Bornes ${B.valeur[0]} à ${B.valeur[1]}, départ ${B.defaut} (ESTIMÉS, comme pour une attraction). Plus tard : objectifs propres au chef de parc ou au chef des pistes.</p>
+      <p class="note">Vaut pour chaque attraction du lieu à la place de son objectif d'origine. Un objectif réglé dans l'attraction (fenêtre « Attraction », onglet Général) reste prioritaire. Bornes ${B.valeur[0]} à ${B.valeur[1]}, départ ${B.defaut} (ESTIMÉS, comme pour une attraction).</p>
+      ${roleHTML(L)}
       <p class="note" data-msg>${msg[L.id] || ''}</p>`;
   }
+  // type de lieu et objectifs du joueur (étape 6, docs/ref/lieu-complet.md) : le type de lieu donne le rôle (« Chef de parc », « Chef de station ») ; chaque objectif = un type choisi dans une liste, sa cible au curseur
+  const RL = () => S.ROLE, objsRole = L => (RL() ? RL().objectifs(L.lieu.lieu || {}) : []);
+  const valObj = (d, v) => v.toLocaleString('fr-FR') + d.unite;
+  function roleHTML(L) {
+    const R = RL(); if (!R) return '<p class="warn">Rôles indisponibles (engine/noyau/role.js non chargé).</p>';
+    const LL = L.lieu.lieu || {}, r = R.role(LL), O = objsRole(L), pris = O.map(d => d.type), permis = (r ? r.objectifs : Object.keys(R.OBJECTIFS)).filter(t => !pris.includes(t));
+    return `<h3>Rôle du joueur et objectifs du lieu</h3>
+      <div class="fld${r ? ' mod' : ''}" style="display:block;max-width:440px"><div class="row"><span>Type de lieu</span>
+        <select data-role aria-label="Type de lieu"><option value=""${r ? '' : ' selected'}>Non précisé</option>${Object.keys(R.LIEUX).map(k => `<option value="${k}"${r && r.cle === k ? ' selected' : ''}>${esc(R.LIEUX[k].libelle)}</option>`).join('')}</select></div>
+        <p class="note">${r ? 'Le joueur est <b>' + esc(r.nom) + '</b> : à la page du lieu, il ouvre et ferme, règle le débit, fait la maintenance et veille à la sécurité' + (r.actions.includes('reglages') ? ' ; il règle aussi la vitesse des remontées' : '') + '.' : 'Sans type de lieu, la page du lieu n\'a ni rôle ni actions : elle se comporte comme avant.'}</p></div>
+      ${O.map(d => `<div class="fld mod" style="display:block;max-width:440px" data-lobjet="${d.type}"><div><span>${esc(d.libelle)}</span> : <b data-lov="${d.type}">${valObj(d, d.valeur)}</b> <span class="note">(${d.sens === 'max' ? 'au plus' : 'au moins'})</span></div>
+        <input data-lobj="${d.type}" type="range" min="${d.bornes[0]}" max="${d.bornes[1]}" step="${d.pas}" value="${d.valeur}" aria-label="${esc(d.libelle)}" style="width:100%">
+        <div class="row"><button data-ldel="${d.type}" title="Retirer cet objectif du lieu">Retirer</button></div></div>`).join('')}
+      <div class="row"><span>Ajouter un objectif</span><select data-ladd aria-label="Type d'objectif" ${permis.length ? '' : 'disabled'}>${permis.map(t => `<option value="${t}">${esc(R.OBJECTIFS[t].libelle)}</option>`).join('')}</select>
+        <button data-laddgo class="go" ${permis.length ? '' : 'disabled'}>Ajouter</button></div>
+      <p class="note">Le joueur les voit à la page du lieu, avec leur progression, jour après jour. La cible se règle au curseur (bornes et départ ESTIMÉS).</p>`;
+  }
+  const setObj = (n, pour, type, valeur) => { const O = (n.objectifs || []).filter(q => !(q.pour === pour && q.type === type)); if (valeur != null) O.push({ pour, type, valeur }); n.objectifs = O.length ? O : null; }; // un objectif ajouté, réglé ou retiré sans toucher aux autres
   // postes de maintenance du lieu : carte de situation (emprise du lieu, attractions en points), pose au clic, glisser, nom proposé ou libre, suppression, Origine, reprise des postes des attractions
   const PW = 640, PH = 400, PM = 24;
   function cadre(L) { // repère local en m (centre de l'emprise du lieu) ; emprise : bbox du lieu, sinon autour des attractions (300 m, ESTIMÉ)
@@ -156,8 +175,12 @@
     on('[data-retour]', () => { page = null; pSel = -1; pPose = false; render(); });
     for (const b of B.querySelectorAll('[data-ltab]')) b.onclick = () => { tab = b.dataset.ltab; pPose = false; render(); };
     const r = q('[data-obj]'); if (r) { r.oninput = () => { q('[data-ov]').textContent = r.value; };
-      r.onchange = () => writeLieu(lid, n => { n.objectifs = [{ pour: 'attraction', type: 'passagers', valeur: Math.round(+r.value) }]; }); }
-    on('[data-orev]', () => writeLieu(lid, n => { n.objectifs = null; }));
+      r.onchange = () => writeLieu(lid, n => { setObj(n, 'attraction', 'passagers', Math.round(+r.value)); }); }
+    on('[data-orev]', () => writeLieu(lid, n => { setObj(n, 'attraction', 'passagers', null); }));
+    const sr = q('[data-role]'); if (sr) sr.onchange = () => writeLieu(lid, n => { n.role = sr.value || null; });
+    for (const x of B.querySelectorAll('[data-lobj]')) { const t = x.dataset.lobj, d = S.ROLE.OBJECTIFS[t]; x.oninput = () => { q('[data-lov="' + t + '"]').textContent = valObj(d, Math.round(+x.value)); }; x.onchange = () => writeLieu(lid, n => { setObj(n, 'lieu', t, Math.round(+x.value)); }); }
+    for (const x of B.querySelectorAll('[data-ldel]')) x.onclick = () => writeLieu(lid, n => { setObj(n, 'lieu', x.dataset.ldel, null); });
+    on('[data-laddgo]', () => { const t = q('[data-ladd]').value; if (t) writeLieu(lid, n => { setObj(n, 'lieu', t, S.ROLE.OBJECTIFS[t].defaut); }); });
     on('[data-ppose]', () => { pPose = !pPose; render(); });
     on('[data-prep]', () => { const R = repris(L); ecrirePostes(lid, P => { P.push(...R); }).then(ok => { if (ok) msg[lid] = R.length + ' poste(s) repris des attractions, à la même place : rien ne change dans le jeu.'; render(); }); });
     on('[data-prev]', async () => { if (await T.ask('Retirer les postes du lieu ?', 'Chaque attraction revient à ses propres postes de maintenance.', 'Retirer')) { pSel = -1; ecrirePostes(lid, P => { P.length = 0; }); } });
@@ -205,7 +228,7 @@
   async function writeLieu(lid, fn, garder) {
     const L = lieuOf(lid); if (L.lieu.error) { msg[lid] = '<span class="err">Les réglages du lieu sont illisibles : rien n\'a été écrit.</span>'; return render(); }
     const o = L.lieu.lieu || {}, n = {}; for (const k of S.LIEU_KEYS) if (k in o) n[k] = JSON.parse(JSON.stringify(o[k]));
-    fn(n); for (const k of ['hours', 'objectifs', 'postes']) if (n[k] === null) delete n[k];
+    fn(n); for (const k of ['hours', 'objectifs', 'postes', 'role']) if (n[k] === null) delete n[k];
     let r; try { r = await put('/api/lieu/' + lid, { lieu: n }); } catch (e) { r = { errors: [e.message] }; }
     if (!garder) msg[lid] = r.errors && r.errors.some(x => /Écriture impossible/.test(x)) ? errLine(r.errors[0]) : lieuMsg(r);
     if (!r.errors && T.lieuChange) T.lieuChange(lid, r.lieu || n); // horaires, objectif commun et postes appliqués au jeu gardé, sans le recharger

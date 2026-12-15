@@ -66,11 +66,40 @@ module.exports = async function lieu(T) {
     await onglet('obj');
     await pj.evaluate(() => { const r = document.querySelector('[data-obj]'); r.value = 800; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); }); await idle(); L = lieuF();
     ok(JSON.stringify(L.objectifs) === JSON.stringify([{ pour: 'attraction', type: 'passagers', valeur: 800 }]) && await pj.isEnabled('[data-orev]'), 'objectif commun réglé au curseur (800), écrit dans lieu.js avec son type');
+    // 5 bis) étape 6 : type de lieu (rôle) et objectifs du lieu, en WYSIWYG (listes et curseurs, aucune valeur à saisir)
+    const chp = () => pj.$$eval('section.lpage input', a => a.filter(i => i.type !== 'range').length), curs = (t, v) => pj.evaluate(([t, v]) => { const r = document.querySelector('[data-lobj="' + t + '"]'); r.value = v; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); }, [t, v]);
+    ok(await chp() === 0 && await pj.isVisible('[data-role]') && /Non précisé/.test(await pj.textContent('[data-role]')) && /comporte comme avant/.test(await pj.textContent('section.lpage')), 'objectifs du lieu : aucun champ à saisir (listes et curseurs), type de lieu « Non précisé » au départ');
+    await pj.selectOption('[data-role]', 'parc'); await idle(); L = lieuF();
+    ok(L.role === 'parc' && /Chef de parc/.test(await pj.textContent('section.lpage')) && !/Chef de station/.test(await pj.textContent('section.lpage')), 'type de lieu « Parc d\'attractions » choisi : rôle « Chef de parc » annoncé, écrit dans lieu.js');
+    ok(await pj.$$eval('[data-ladd] option', a => a.map(o => o.value).join()) === 'passagers,debit,abandons,satisfaction,securite,argent', 'liste des types d\'objectifs du parc proposée (choix, pas de saisie libre)');
+    await pj.click('[data-laddgo]'); await idle(); L = lieuF();
+    ok(JSON.stringify(L.objectifs) === JSON.stringify([{ pour: 'attraction', type: 'passagers', valeur: 800 }, { pour: 'lieu', type: 'passagers', valeur: 500 }]), 'objectif du lieu ajouté (passagers, cible de départ 500) sans toucher à l\'objectif commun des attractions (800)', L.objectifs);
+    ok(!(await pj.$$eval('[data-ladd] option', a => a.map(o => o.value))).includes('passagers') && await chp() === 0, 'le type déjà choisi n\'est plus proposé ; toujours aucun champ à saisir');
+    await curs('passagers', 1200); await idle(); L = lieuF();
+    ok(L.objectifs.find(q => q.pour === 'lieu' && q.type === 'passagers').valeur === 1200 && /1\s?200/.test(await pj.textContent('[data-lov="passagers"]')), 'cible réglée au curseur (1 200), écrite dans lieu.js');
+    await pj.selectOption('[data-ladd]', 'argent'); await pj.click('[data-laddgo]'); await idle();
+    await pj.selectOption('[data-role]', 'station'); await idle(); L = lieuF();
+    ok(L.role === 'parc' && /Refusé/.test(await pj.textContent('section.lpage')) && /Chef de parc/.test(await pj.textContent('section.lpage')), 'type de lieu refusé tant qu\'un objectif n\'est pas permis par son rôle (argent hors du chef de station) : rien d\'écrit', L.role);
+    await pj.click('[data-ldel="argent"]'); await idle(); await pj.selectOption('[data-role]', 'station'); await idle(); L = lieuF();
+    ok(L.role === 'station' && /Chef de station/.test(await pj.textContent('section.lpage')) && /vitesse des remontées/.test(await pj.textContent('section.lpage')) && L.objectifs.length === 2 && !(await pj.$$eval('[data-ladd] option', a => a.map(o => o.value))).includes('argent'), 'domaine skiable : « Chef de station » (règle aussi la vitesse des remontées), types du rôle seulement', L);
+    await pj.selectOption('[data-role]', 'parc'); await idle(); await pj.selectOption('[data-ladd]', 'securite'); await pj.click('[data-laddgo]'); await idle(); L = lieuF();
+    ok(L.objectifs.some(q => q.pour === 'lieu' && q.type === 'securite' && q.valeur === 0), 'objectif de sécurité (au plus 0 panne en même temps) ajouté, cible 0 au curseur');
+    // Origine de l'objectif commun des attractions : ne retire pas les objectifs du lieu
+    await pj.click('[data-orev]'); await idle(); L = lieuF();
+    ok(!L.objectifs.some(q => q.pour === 'attraction') && L.objectifs.filter(q => q.pour === 'lieu').length === 2, 'Origine de l\'objectif commun des attractions : les objectifs du lieu sont gardés');
+    await pj.evaluate(() => { const r = document.querySelector('[data-obj]'); r.value = 800; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); }); await idle();
+    const mr = Object.assign({}, S.validateLieu({ role: 'parc', objectifs: [{ pour: 'lieu', type: 'vol', valeur: 3 }] }));
+    ok(mr.errors.length === 1 && /type/.test(mr.errors[0]) && S.validateLieu({ role: 'station', objectifs: [{ pour: 'lieu', type: 'argent', valeur: 500 }] }).errors.length === 1 && S.validateLieu({ objectifs: [{ pour: 'lieu', type: 'debit', valeur: 5 }] }).errors.length === 1, 'validation : type inconnu, type hors du rôle et cible hors bornes refusés');
     // 6) le jeu de deux attractions lit les postes et l'objectif du lieu ; l'attraction qui a son objectif le garde
     const Jz = await jeu('zeus'), Jg = await jeu('goudurix'), qz = loc('zeus', L.postes[0].pos), qg = loc('goudurix', L.postes[0].pos), tous = (r, q) => Object.values(r.J).every(v => Math.hypot(v[0] - q[0], v[1] - q[1]) < .05);
     ok(tous(Jz, qz) && tous(Jg, qg) && Math.hypot(qz[0] - qg[0], qz[1] - qg[1]) > 10, 'le jeu des deux attractions place tous ses travaux au poste du lieu (chacune dans son repère)', [Jz.J, qz, Jg.J, qg]);
     ok(Jz.goal === 800 && Jz.gB !== 800, 'objectif commun appliqué à l\'attraction sans objectif propre (' + Jz.gB + ' -> ' + Jz.goal + ')');
     ok(Jg.goal === 550, 'attraction avec son propre objectif : garde le sien (550)', Jg.goal);
+    // objectifs du lieu retirés (curseur et boutons), type de lieu remis à « Non précisé » : lieu.js revient à sans rôle
+    await onglet('obj');
+    for (const t of ['passagers', 'securite']) { await pj.click('[data-ldel="' + t + '"]'); await idle(); }
+    await pj.selectOption('[data-role]', ''); await idle(); L = lieuF();
+    ok(!L.role && JSON.stringify(L.objectifs) === JSON.stringify([{ pour: 'attraction', type: 'passagers', valeur: 800 }]), 'objectifs du lieu retirés, type de lieu retiré : lieu.js sans rôle, objectif commun gardé', L);
     // 7) suppression du poste ; Origine de l'objectif
     await onglet('postes'); await pj.click('[data-psel="0"]'); await sleep(150); await pj.click('[data-pdel]'); await idle(); L = lieuF();
     ok(!L.postes && !L.origines, 'poste supprimé (lieu sans poste : chaque attraction revient à ses propres postes)');

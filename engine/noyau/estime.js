@@ -32,7 +32,7 @@ const ESTIME={
     const ap=(S.approach||[]).reduce((a,x)=>[a[0]+(x.w||1)*plen(x.pts),a[1]+(x.w||1)],[0,0]),trajet=(ap[1]?ap[0]/ap[1]:0)/ESTIME.VACCES+lf/ESTIME.VFILE;
     const enLigne=gar?1:nt,tour=S.lap||(L>0?L/ESTIME.VMOY+ESTIME.QUAI:150); // 150 s : LAP_DEF du moteur
     return {capacite:(car.n||1)*(car.seats||2),trajet,placesQuai:(car.n||1)*(car.seats||2),trains:nt,enLigne,tour,intervalle:Math.max(ESTIME.QUAI,tour/enLigne),prix:ESTIME.PRIX,longFile:lf>1?lf:30,risques:[],train:null,mesure:false};},
-  neuf:()=>({ouvert:false,suspendu:false,pannes:{},barrieres:{},fileOuverte:true,file:0,affluence:1,patience:1,usures:{},trains:[],
+  neuf:()=>({ouvert:false,suspendu:false,vitesse:1,pannes:{},barrieres:{},fileOuverte:true,file:0,affluence:1,patience:1,usures:{},trains:[],
     fileQ:0,route:0,resteR:0,reste:0,resteAb:0,resteQ:0,resteF:0,salaire:0,prochain:0,k:0,arrivees:0,passagers:0,abandons:0,refoules:0,departs:0,recettes:0,recettesJour:0,jour:0}),
   // panne qui arrête les départs : panne en cours (pannes), défaut sur un train, usure au seuil d'arrêt (voie hors service)
   bloque(e,p){for(const k in e.pannes)if(e.pannes[k])return true;if(e.trains.some(t=>t.panne))return true;
@@ -47,7 +47,7 @@ const ESTIME={
     // e.ouvert (choix du joueur), pannes, barrières, affluence ne sont jamais changés par l'automate
     e.suspendu=wx==='storm';
     const horaire=GL.time>=o&&GL.time<c,entree=e.ouvert&&!e.suspendu&&horaire&&e.fileOuverte!==false;
-    const service=!e.suspendu&&p.enLigne>0&&!ESTIME.bloque(e,p),mu=service?p.capacite/p.intervalle:0;
+    const service=!e.suspendu&&p.enLigne>0&&!ESTIME.bloque(e,p),iv=p.intervalle/(e.vitesse>0?e.vitesse:1),mu=service?p.capacite/iv:0; // vitesse : réglage du joueur (page du lieu, étape 6), 1 = comme mesuré ; une remontée plus rapide dépose plus de monde par seconde
     const imp=ESTIME.impatience(wx),pm=ESTIME.PAT_M[e.patience>=0&&e.patience<=5?e.patience:1],[p0,p1]=ESTIME.PATIENCE;
     // attente d'un arrivant jusqu'aux places d'attente du quai (là, plus personne ne part : la patience ne compte que dans la file), comptée comme dans le moteur (× impatience)
     const W=mu>0?Math.max(0,e.file-(p.placesQuai||0))/mu*imp:Infinity;
@@ -66,7 +66,7 @@ const ESTIME={
       if(mu===0&&e.file>0){e.resteF+=e.file*dt*imp/((p0+p1)/2*pm);for(;e.resteF>=1&&e.file>=1;e.resteF--){e.file--;quitte();}}}
     // départs : un train toutes les `intervalle` s, plein ou avec la file entière ; usure et pannes tirées à chaque tour, comme le moteur
     if(service){e.prochain-=dt;
-      for(;e.prochain<=0&&!ESTIME.bloque(e,p);e.prochain+=p.intervalle){
+      for(;e.prochain<=0&&!ESTIME.bloque(e,p);e.prochain+=iv){
         const t=e.trains.length?e.trains[e.k++%e.trains.length]:null,n=t&&t.hs?0:Math.min(p.capacite,Math.floor(e.file+e.fileQ)),nq=Math.max(0,n-Math.floor(e.file));
         e.file-=n-nq;e.fileQ-=nq;e.passagers+=n;e.departs++;B.riders+=n;B.disp++;
         let g=W<80?.07:W<180?.04:.015;for(const r of p.risques||[])if(r.satSeuil!=null&&(e.usures[r.cle]||0)>r.satSeuil)g*=r.satFacteur;sat(g*n);
