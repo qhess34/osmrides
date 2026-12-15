@@ -361,6 +361,7 @@
   // ── panneau ──
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   function selHTML() {
+    if (sel && sel.t === 'bloc') { const d = SECS.find(x => x.id === sel.b); return d ? '<div><b>' + esc(d.sous || d.titreBouton || '') + '</b></div>' : ''; } // bloc du panneau ouvert en fenêtre (son élément est déplacé dedans, ci-dessous)
     if (!sel) return '<span class="note">Cliquer une barrière, la salle de contrôle ou la zone d\'attente sur la carte. Glisser : déplacer ; poignée A d\'une barrière : orienter et allonger ; poignées de la salle : redimensionner, rond : tourner. La carte se déplace et se zoome comme dans le jeu.</span>';
     if (sel.t === 'gate') {
       const g = gates().find(x => x.key === sel.key); if (!g) return '<span class="err">Barrière introuvable.</span>';
@@ -400,7 +401,14 @@
     if (!T.some(t => t.id === sel.tab)) sel.tab = T[0].id;
     return `<div><b>Attraction</b></div><div class="row onglets" role="tablist" aria-label="Onglets">${T.map(t => `<button role="tab" data-atab="${esc(t.id)}" aria-selected="${t.id === sel.tab}" aria-pressed="${t.id === sel.tab}">${esc(t.titre)}</button>`).join('')}</div><div id="siteBox" role="tabpanel">${ongletHTML(sel.tab)}</div>`; }
   function attrOpen(tab) { if (!ready) return; sel = { t: 'attr', tab: tab || lastTab }; if (tab) lastTab = tab; panel(); openSel(); }
-  function panelLite() { $('selBox').innerHTML = selHTML(); modalSync(); bindSel(); if (sel && secOf(sel.t) && secOf(sel.t).selBind) secOf(sel.t).selBind(X); for (const d of SECS) if (d.panelLite) d.panelLite(X); status(); }
+  /* Blocs du panneau en fenêtres (propriétaire 15/12 : « sur le menu de droite, des boutons qui lancent des modales plutôt que tout mettre en défilement vertical ») : chaque bloc
+     « Accès rapide » / « Ajouter » d'une couche n'est plus qu'un bouton ; son élément (contenu rendu par la couche dans son box, inchangé) est garé caché dans #blocs et déplacé dans la
+     fenêtre commune quand on l'ouvre (sélection {t:'bloc', b:<id>}), puis rendu à #blocs dès qu'une autre sélection s'affiche. */
+  function blocRendre() { for (const el of [...$('selBox').querySelectorAll(':scope > .bloc')]) $('blocs').appendChild(el); }
+  // bloc montré dans la fenêtre : celui de la sélection {t:'bloc'}, ou celui d'une section dont la sélection propre est un mode de réglage (fenetre: true : « Régler sur la carte » de la vue)
+  const blocVu = () => !sel ? null : sel.t === 'bloc' ? sel.b : SECS.some(d => d.id === sel.t && d.bloc && d.fenetre && d.fenetre(sel)) ? sel.t : null;
+  function blocOuvrir(id) { sel = { t: 'bloc', b: id }; panel(); openSel(); }
+  function panelLite() { blocRendre(); $('selBox').innerHTML = selHTML(); { const b = blocVu(); if (b && $(b)) $('selBox').appendChild($(b)); } modalSync(); bindSel(); if (sel && secOf(sel.t) && secOf(sel.t).selBind) secOf(sel.t).selBind(X); for (const d of SECS) if (d.panelLite) d.panelLite(X); status(); }
   /* Fenêtre modale commune (osmrides#69) : tout clic sur un objet de la carte (barrière, salle de contrôle, zone d'attente, rails mobiles, sections des couches) ouvre
      la même fenêtre centrée, qui ne contient que des actions (WYSIWYG : aucune valeur à saisir ; on règle en glissant sur la carte). Échap, « Fermer » ou un clic
      hors de la fenêtre la ferment ; la sélection reste (poignées sur la carte). Contenu : selHTML() (#selBox), boutons liés par bindSel() et selBind(X) des sections. */
@@ -417,7 +425,8 @@
   // Fenêtre flottante (propriétaire 04/12 : « pouvoir déplacer les modales ») : glissée par sa barre de titre (souris et tactile, pointeurs), gardée dans la fenêtre du navigateur,
   // dernière position gardée tant que la page reste ouverte (aucun stockage) ; double-clic sur la barre = recentrée. Hors de la fenêtre, la carte reste cliquable (elle ne ferme plus).
   let mPos = null;
-  function mPlace() { const m = $('mSel'), b = m.querySelector('.box'); if (m.hidden || !b) return; const w = b.offsetWidth, h = b.offsetHeight, p = mPos || { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2 };
+  function mPlace() { const m = $('mSel'), b = m.querySelector('.box'); if (m.hidden || !b) return; const w = b.offsetWidth, h = b.offsetHeight, sd = $('side').getBoundingClientRect(); // bloc du panneau : posé contre le panneau, à sa gauche (boutons du panneau et centre de la carte dégagés)
+    const p = mPos || (blocVu() && sd.width ? { x: sd.left - w - 6, y: sd.top + 6 } : { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2 });
     b.style.left = clamp(p.x, 0, Math.max(0, innerWidth - w)) + 'px'; b.style.top = clamp(p.y, 0, Math.max(0, innerHeight - h)) + 'px'; }
   { const hd = $('mSel').querySelector('.hd'); let mg = null;
     hd.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('button')) return; const r = $('mSel').querySelector('.box').getBoundingClientRect(); mg = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top }; try { hd.setPointerCapture(e.pointerId); } catch (x) { } hd.classList.add('drag'); e.preventDefault(); });
@@ -595,7 +604,7 @@
   // Outils passés aux sections des couches : cadre du jeu, brouillon, panneau, rechargement, sélection
   const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () => site, draft, panel, panelLite, reloadPreview, focus, pth, same, siteChange, setSite, delSite, prune: M => { if (M.site) { prune(M.site); if (!Object.keys(M.site).length) delete M.site; } }, pick: cb => { picking = cb; try { E('cv').style.cursor = 'crosshair'; } catch (e) { } }, getSel: () => sel, setSel: v => { sel = v; }, openSel: () => openSel(), closeSel: () => closeSel(), modalOn: () => mOpen, attr: tab => attrOpen(tab), ongletHTML: id => ongletHTML(id), ongletBind: (id, B) => ongletBind(id, B), setUndo: v => { siteUndo = v; }, ev: () => lastEv };
   // Accès pour les tests (tools/editor-test.js) : rien de plus que ce que fait l'interface.
-  window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, hit: (x, z) => hit([x, z]), quais: () => quaiPolys(), openSel: () => openSel(), closeSel: () => closeSel(), attr: tab => attrOpen(tab), onglets: () => onglets().map(t => t.id) };
+  window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, hit: (x, z) => hit([x, z]), quais: () => quaiPolys(), openSel: () => openSel(), closeSel: () => closeSel(), attr: tab => attrOpen(tab), onglets: () => onglets().map(t => t.id), bloc: id => blocOuvrir(id), montre: q => { const el = document.querySelector(q), b = el && el.closest('.bloc'); if (b && !(mOpen && $('selBox').contains(b))) blocOuvrir(b.id); } }; // montre : ouvre le bloc qui contient cet élément s'il est rangé (tests)
   window.T2ZEd = { open: id => open(id), showJeu, ask, api, esc, jeuUrl, modal: () => mOpen,
     // écran « Jeu » (editor/jeu.js) : horaires du lieu écrits (appliqués à chaud au jeu gardé du même lieu) ; fichiers d'une attraction réécrits (réimport : jeu gardé périmé)
     lieuChange: (lid, L) => { const id = site || garde; if (!id || id.split('/').slice(0, 2).join('/') !== lid) return; try { E('applyGame(GM,' + JSON.stringify({ lieu: L || {} }) + ')'); } catch (e) { } },
@@ -604,7 +613,9 @@
   (async () => { let C = []; try { C = await api('/api/couches'); } catch (e) { }
     for (const c of C) for (const f of c.fichiers) await new Promise(ok => { const sc = document.createElement('script'); sc.src = '/engine/' + c.nom + '/' + f; sc.onload = sc.onerror = ok; document.head.appendChild(sc); });
     for (const d of SECS) if (d.titre) { const el = document.createElement('section'); el.id = d.id; el.innerHTML = '<h2>' + d.titre + '</h2><div id="' + d.box + '"></div>'; $('side').insertBefore(el, $(d.avant) || null); }
-      else if (d.bloc && d.box) { const el = document.createElement('div'); el.id = d.id; el.innerHTML = (d.sous ? '<h3>' + d.sous + '</h3>' : '') + '<div id="' + d.box + '"></div>'; $(d.bloc === 'ajout' ? 'ajBox' : 'accBox').appendChild(el); } // bloc « Accès rapide » ou « Ajouter » (propriétaire 14/12)
+      else if (d.bloc && d.box) { const el = document.createElement('div'); el.id = d.id; el.className = 'bloc'; el.innerHTML = '<div id="' + d.box + '"></div>'; $('blocs').appendChild(el); // bloc « Accès rapide » ou « Ajouter » (propriétaire 14/12) : un bouton, contenu en fenêtre (15/12)
+        const b = document.createElement('button'); b.id = 'bBloc-' + d.id; b.textContent = d.sous || d.titreBouton || d.id; b.onclick = () => blocOuvrir(d.id);
+        $(d.bloc === 'ajout' ? 'ajBox' : 'accBox').appendChild(b); }
     for (const d of SECS) if (d.ed) Object.assign(window.ED, d.ed(X));
     loadSites(); })();
 })();

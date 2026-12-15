@@ -77,7 +77,7 @@
     $('bVueRev').onclick = () => { warn = ''; keep = on(); X.siteChange(s => X.delSite(s, ['view'])); };
     for (const el of $('cadrageBox').querySelectorAll('[data-cam]')) el.onclick = () => { warn = ''; adding = false; const k = el.dataset.cam, c = camGet(k); X.setSel({ t: 'secCadrage', cam: k });
       if (c) { E('cam.g=null;cam.follow=-1;cam.key="";0'); const q = E('cam'); q.x = c.x; q.z = c.z; q.s = Math.min(q.s, 6); } X.panel(); X.openSel(); }; // carte centrée sur la caméra, sa fenêtre ouverte
-    const ba = $('bCamAdd'); if (ba) ba.onclick = () => { warn = ''; adding = true; nom = ''; X.setSel({ t: 'secCadrage' }); X.closeSel(); X.panel(); };
+    const ba = $('bCamAdd'); if (ba) ba.onclick = () => { warn = ''; adding = true; nom = ''; X.setSel({ t: 'secCadrage' }); X.panel(); X.openSel(); }; // fenêtre gardée (bloc et « Enregistrer la caméra ici » dedans), la carte reste libre derrière
     const bn = $('bCamNom'); if (bn) bn.oninput = () => { nom = bn.value; };
     const bs = $('bCamSave'); if (bs) bs.onclick = () => { nom = $('bCamNom').value; enregistrer(); };
     const bc = $('bCamCancel'); if (bc) bc.onclick = () => { adding = false; nom = ''; X.panel(); };
@@ -101,7 +101,7 @@
     $('cRev').onclick = () => { const b = baseCams()[k]; if (b) { camSet(k, rc(b, k)); X.panel(); X.openSel(); } };
   }
 
-  T2ZEditeur.section({ id: 'secCadrage', bloc: 'acces', sous: 'Vue, limites et caméras', box: 'cadrageBox',
+  T2ZEditeur.section({ id: 'secCadrage', bloc: 'acces', sous: 'Vue, limites et caméras', box: 'cadrageBox', fenetre: s => !s.cam, // réglage sur la carte : le bloc reste dans la fenêtre (pas dans celle d'une caméra)
     panel(x) { X = x; if (keep) { keep = false; if (!X.getSel()) X.setSel({ t: 'secCadrage' }); } // sélection rendue après une reconstruction (limites agrandies) ; à chaud, elle n'a pas bougé
       try { $('cadrageBox').innerHTML = infoHTML(); bind(); } catch (e) { $('cadrageBox').innerHTML = '<p class="err">Section « Vue, limites et caméras » illisible : ' + String(e.message).replace(/</g, '&lt;') + '</p>'; console.error(e); } },
     selHTML(x) { X = x; const s = X.getSel(); if (s && s.cam) return camHTML(s.cam);

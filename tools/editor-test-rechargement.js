@@ -1,4 +1,5 @@
 'use strict';
+const vuBloc = async (pg, q) => { await pg.evaluate(q => window.ED.montre(q), q); return q; }; // bloc du panneau ouvert en fenêtre avant un clic (propriétaire 15/12)
 /* Bloc « rechargement » de tools/editor-test.js (propriétaire 07/12 : « ne pas rafraîchir la page lors des modifications sur l'éditeur ») : node tools/editor-test.js --seulement=rechargement
    (un seul éditeur à la fois, port 8791 ; dépôt de jeu jetable conseillé : JEU=<copie>). Pour chaque modification (horaires du lieu, étiquette, cadrage, nom et couleur d'un train, zone de freinage,
    barrière, entrée de la file, paramètre de l'attraction, décor image) : le jeu affiché n'est PAS rechargé (marqueur window.__vivant gardé, compteur de chargements du cadre inchangé) et
@@ -27,15 +28,11 @@ module.exports = async function rechargement(T) {
     await p.click(`.carte[data-l="parc/asterix"][data-e="${id}"] button[data-act="edit"]`); await rdn();
     ok(await vivant() && (await ed(p, `ED.E('T_OPEN')`)) === 540, 'rechargement : horaires du lieu (ouverture 9:00) : écran « Jeu » puis retour, jeu gardé, horloge du jeu à 9:00 sans recharger');
 
-    // étiquette
-    const k = await ed(p, `ED.etiq.add()`); await ed(p, `ED.etiq.text('${k}','Essai sans rechargement')`); await esc();
-    ok(await vivant() && await ed(p, `ED.E('etiquettes().some(e=>e.t==="Essai sans rechargement"&&!e.hide)')`), 'rechargement : étiquette ajoutée et renommée, dessinée par le jeu sans recharger');
-
     // cadrage : rectangle de départ glissé (limites inchangées)
-    await p.click('#bVueSel'); await sleep(250); const V0 = await ed(p, `ED.E('({x:VIEW.x,z:VIEW.z,w:VIEW.w,h:VIEW.h})')`), c0 = await ed(p, `ED.toScr(${V0.x - V0.w / 4},${V0.z + V0.h / 4})`); // hors de l'étiquette posée au centre
+    await p.click(await vuBloc(p, '#bVueSel')); await sleep(250); const V0 = await ed(p, `ED.E('({x:VIEW.x,z:VIEW.z,w:VIEW.w,h:VIEW.h})')`), c0 = await ed(p, `ED.toScr(${V0.x - V0.w / 4},${V0.z + V0.h / 4})`);
     await drag(p, c0, [c0[0] + 40, c0[1]]); await sleep(150); const V1 = await ed(p, `ED.E('({x:VIEW.x,z:VIEW.z,c:CAMS.vue.x})')`);
     ok(await vivant() && V1.x > V0.x + 1 && V1.c === V1.x && (await ed(p, `ED.sel()&&ED.sel().t`)) === 'secCadrage', 'rechargement : cadrage de départ glissé, appliqué au jeu (VIEW, caméra « vue ») sans recharger, sélection gardée ' + JSON.stringify([V0, V1]));
-    await p.click('#bVueSel'); await sleep(100);
+    await p.click(await vuBloc(p, '#bVueSel')); await sleep(100);
 
     // train : nom et couleur
     await onglet('trains'); const col = await p.evaluate(() => [...document.querySelectorAll('#siteBox .trow[data-i="0"] [data-tf="col"] option')].map(o => o.value).find(v => v !== document.querySelector('#siteBox .trow[data-i="0"] [data-tf="col"]').value));

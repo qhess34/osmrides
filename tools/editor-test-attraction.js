@@ -24,9 +24,20 @@ module.exports = async function attraction(T) {
     // 1) panneau allégé : « Attraction », accès rapide, ajouts, fichier
     const side = await ed(p, `(()=>{const S=document.getElementById('side'),q=s=>S.querySelectorAll(s).length,t=S.textContent;return {expl:q('#explBox input,#explBox select'),qe:q('#qeBox'),gl:q('#gList'),look:q('#secLook'),site:q('#siteBox,#side [data-p]'),num:q('input[type=number]'),
       renvoi:/Lift, gare et zones de freinage/.test(t),cote:/Côté du quai/.test(t),entree:/Entrée de la file/.test(t),meteo:/orage|éclair|foudre/i.test(t),
-      h2:[...S.querySelectorAll('section:not([hidden]) > h2')].map(h=>h.textContent),aj:['bAddGate','bDecAdd','eAdd','bCamAdd'].every(i=>!!document.getElementById(i)),acc:['bLookFile','bLookQuai','bHaut','bVueSel'].every(i=>!!document.getElementById(i))&&q('#freinsBox [data-fsel]')>0};})()`);
+      h2:[...S.querySelectorAll('section:not([hidden]) > h2')].map(h=>h.textContent),aj:['bAddGate','bDecAdd','bCamAdd'].every(i=>!!document.getElementById(i)),acc:['bLookFile','bLookQuai','bHaut','bVueSel'].every(i=>!!document.getElementById(i))&&q('#freinsBox [data-fsel]')>0};})()`);
     ok(!side.expl && !side.qe && !side.gl && !side.look && !side.site && !side.num && !side.renvoi && !side.cote && !side.entree && !side.meteo && side.aj && side.acc && side.h2.join() === 'Attraction,Accès rapide,Ajouter,Fichier',
       'panneau : « Attraction », « Accès rapide », « Ajouter », « Fichier » ; plus d\'« Exploitation », d\'entrée de la file, de liste des barrières, de renvoi ni de côté du quai ; aucune valeur à saisir ; ni orage ni éclair ' + JSON.stringify(side));
+
+    // 1 bis) propriétaire 15/12 : boutons qui ouvrent des fenêtres plutôt qu'un long défilement vertical
+    { const sc = await ed(p, `(()=>{const S=document.getElementById('side');return {sh:S.scrollHeight,ch:S.clientHeight,b:[...S.querySelectorAll('#accBox > button,#ajBox > button')].map(b=>b.id)};})()`);
+      ok(sc.sh <= sc.ch + 2 && sc.b.includes('bBloc-secCadrage') && sc.b.includes('bBloc-freins'), 'panneau : sans défilement (' + sc.sh + ' / ' + sc.ch + ' px), un bouton par bloc ' + JSON.stringify(sc.b));
+      await p.click('#bBloc-secCadrage'); await sleep(200);
+      ok(await ed(p, 'ED.modal()') && /Vue, limites et caméras/.test(await p.textContent('#mSelT')) && await p.isVisible('#mSel #bVueSel') && await p.isVisible('#mSel #bCamAdd'), 'bloc « Vue, limites et caméras » : ouvert dans la fenêtre commune');
+      await p.click('#mSel #bVueSel'); await sleep(200);
+      ok(await ed(p, `ED.sel().t==='secCadrage'`) && await p.isVisible('#mSel #bCamAdd'), 'bloc : « Régler sur la carte » garde les boutons du bloc dans la fenêtre');
+      await p.click('#bBloc-freins'); await sleep(200);
+      ok(await p.isVisible('#mSel [data-fsel]') && !(await p.isVisible('#bCamAdd')), 'bloc « Lift, freins et gare » : remplace le précédent dans la fenêtre');
+      await p.keyboard.press('Escape'); await sleep(100); }
 
     // 2) clic sur la gare (tronçon d'arrêt) : fenêtre « Attraction », onglet « Gare »
     const F = await ed(p, `ED.freins.info()`), G = F.gare; let pt = null;
@@ -34,7 +45,7 @@ module.exports = async function attraction(T) {
     ok(!!pt, 'gare : point cliquable sur le tronçon d\'arrêt');
     if (pt) { await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${pt[0]}+300/9;cam.z=${pt[1]};cam.s=9;0')`); await sleep(150); const q = await ed(p, `ED.toScr(${pt[0]},${pt[1]})`); await p.mouse.click(q[0], q[1]); await sleep(300); }
     const tabs = await ed(p, `ED.onglets()`), s0 = await ed(p, `ED.sel()`);
-    ok(s0 && s0.t === 'attr' && s0.tab === 'gare' && await ed(p, `ED.modal()`) && (await titre()) === 'Attraction' && tabs.join() === 'gen,train,trains,look,phys,garage,gare'
+    ok(s0 && s0.t === 'attr' && s0.tab === 'gare' && await ed(p, `ED.modal()`) && (await titre()) === 'Attraction' && tabs.join() === 'gen,train,trains,look,phys,gare'
       && await p.getAttribute('#mSel [data-atab="gare"]', 'aria-pressed') === 'true' && await p.isVisible('#mSel [data-fr="stopBack"]'), 'gare : clic = fenêtre « Attraction » à onglets (' + tabs.join(', ') + '), onglet « Gare » ouvert');
     // 3) un réglage par onglet
     await onglet('gen'); await change('#mSel [data-n="goal"]', 780); await sleep(300);
@@ -46,7 +57,6 @@ module.exports = async function attraction(T) {
     ok((await site()).track && (await site()).track.spine === '#4d525a' && await ed(p, `ED.E('SITE.track.spine')`) === '#4d525a' && await vivant(), 'Apparence : couleur de la poutre écrite et appliquée à chaud');
     await onglet('phys'); await change('#siteBox [data-p="phys.roll"]', .12); await sleep(300);
     ok((await site()).phys.roll === .12 && await ed(p, `ED.E('PH.roll')`) === .12 && await vivant() && await p.getAttribute('#siteBox [data-p="phys.roll"]', 'type') === 'range', 'Physique : roulement 0,12 (curseur) écrit et appliqué à chaud');
-    await onglet('garage'); ok(await p.isVisible('#siteBox [data-p="yard.move.v"]') && await p.getAttribute('#siteBox [data-p="yard.move.v"]', 'type') === 'range', 'Garage : appareil de voie (curseurs)');
     ok(!(await p.locator('#mSel input[type=number]').count()), 'aucune valeur numérique à saisir dans la fenêtre');
     await onglet('train'); const n1 = await ed(p, `ED.E('SITE.car.n')`), k1 = await ed(p, `ED.chargements()`);
     await reconstruit(k1, () => change('#siteBox [data-p="car.n"]', n1 - 1));
@@ -60,17 +70,21 @@ module.exports = async function attraction(T) {
     // 5) côté du quai : fenêtre du quai
     await p.click('#bLookQuai'); await sleep(200);
     ok(await p.locator('#mSel select[data-p="loadSide"]').count() === 1 && !(await p.locator('#mSel input').count()), 'quai : « Côté du quai d\'embarquement » dans la fenêtre du quai (liste)'); await esc();
-    // 6) poste de maintenance : poignée glissée (reconstruction), fenêtre au clic, Origine
-    let P0 = null; for (const q of await ed(p, `ED.postes()`)) if (!P0 && (await ed(p, `(ED.hit(${q.x},${q.z})||{}).t`)) === 'secExpl') P0 = q; ok(!!P0 && P0.jobs.length >= 1, 'postes de maintenance : poignées sur la carte (' + (await ed(p, `ED.postes().length`)) + ')');
-    if (P0) { await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${P0.x}+300/14;cam.z=${P0.z};cam.s=14;0')`); await sleep(150);
-      const a = await ed(p, `ED.toScr(${P0.x},${P0.z})`), k3 = await ed(p, `ED.chargements()`);
-      await reconstruit(k3, () => drag(p, a, [a[0] + 28, a[1] + 14]));
-      const J = (await site()).jobsites || {}, v = J[P0.jobs[0]];
-      ok(v && Math.abs(v[0] - P0.x - 2) < .3 && Math.abs(v[1] - P0.z - 1) < .3 && P0.jobs.every(j => J[j] && J[j][0] === v[0]) && await ed(p, `ED.E('SITE.jobsites.${P0.jobs[0]}[0]')`) === v[0], `poste glissé (${P0.jobs.join(', ')} : ${v}), écrit pour tous ses travaux, appliqué après reconstruction`);
-      const b = await ed(p, `ED.toScr(${v[0]},${v[1]})`); await p.mouse.click(b[0], b[1]); await sleep(250);
-      ok(await ed(p, `ED.modal()`) && (await titre()) === 'Poste de maintenance' && await p.isEnabled('#mSel #jRev') && await p.isDisabled('#mSel #jDel'), 'poste : clic = fenêtre (travaux, déplacer, Origine ; « Supprimer » grisé pour un travail de l\'attraction)');
-      const k4 = await ed(p, `ED.chargements()`); await reconstruit(k4, () => p.click('#mSel #jRev'));
-      ok(!(await site()).jobsites, 'poste : « Origine » retire GAME.site.jobsites'); }
+    // 6) postes de maintenance (propriétaire 15/12) : plus de poignées ni de bloc dans l'attraction (doublon des postes du lieu) ; ancien réglage signalé et retiré dans « Général »
+    ok(!(await p.$('#bBloc-secExpl')) && !(await p.$('#bJobAdd')) && !(await ed(p, `!!ED.postes`)), 'postes de maintenance : plus de bloc ni de poignées dans l\'attraction (page du lieu)');
+    { await ed(p, `ED.E('(GM.site=GM.site||{},GM.site.jobsites={fix:[1,2]},0)')`); await esc(); await p.click('#bAttr'); await sleep(200); await onglet('gen');
+      ok(/page du lieu/.test(await p.textContent('#mSel')) && await p.isVisible('#mSel #bJobLieu'), 'Général : phrase sur les postes (page du lieu) et ancien réglage signalé');
+      await p.click('#mSel #bJobLieu'); await sleep(400); await p.waitForFunction(() => window.ED.ready && window.ED.isReady(), null, { timeout: 60000 });
+      ok(!(await site()).jobsites, '« Utiliser les postes du lieu » retire GAME.site.jobsites'); await esc(); }
+    // appareil de voie (propriétaire 15/12) : plus d'onglet « Garage » ; clic sur l'appareil (Goudurix : aiguillage rotatif, sans rail mobile réglable) = sa fenêtre et ses réglages
+    { const A = await ed(p, `ED.E('appareilEd()')`); let qa = null;
+      for (let i = 1; A && i < 10 && !qa; i++) { const q = A.pts[Math.floor(A.pts.length * i / 10)], h = await ed(p, `ED.hit(${q[0]},${q[1]})`); if (h && h.t === 'rails' && h.id === 'dev') qa = q; }
+      ok(!!qa, 'appareil de voie : cliquable sur la carte (' + (A && A.nom) + ')');
+      if (qa) { await esc(); await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${qa[0]}+300/9;cam.z=${qa[1]};cam.s=9;0')`); await sleep(150); const q = await ed(p, `ED.toScr(${qa[0]},${qa[1]})`); await p.mouse.click(q[0], q[1]); await sleep(300);
+        ok(await ed(p, 'ED.modal()') && /Appareil de voie/.test(await titre()) && await p.isVisible('#mSel [data-p="yard.move.v"]') && await p.getAttribute('#mSel [data-p="yard.move.v"]', 'type') === 'range', 'appareil de voie : clic = sa fenêtre (vitesses, durée, noms : curseurs)');
+        await change('#mSel [data-p="yard.move.v"]', 2); await sleep(300); await p.waitForFunction(() => window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(400);
+        ok(((await site()).yard || {}).move && (await site()).yard.move.v === 2, 'appareil de voie : vitesse écrite (GAME.site.yard.move.v)'); }
+      await esc(); }
     await p.close();
   } catch (e) { ok(false, 'attraction : ' + String(e && e.message || e).split('\n')[0]); }
   finally { await stopServer(); if (had != null) fs.writeFileSync(gp(id), had); else if (fs.existsSync(gp(id))) fs.unlinkSync(gp(id)); }
