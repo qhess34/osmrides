@@ -711,7 +711,7 @@ function decorShadow(d,i){const H=+d.haut||0;if(!(H>0))return null;const h=decor
    pendant un glissement, un zoom ou un suivi de train, il est rendu une fois dans un canevas hors écran (la vue + FIGE_MARGE de chaque côté), puis recopié à chaque image
    (drawImage, décalé ou mis à l'échelle : léger lissage, invisible en mouvement). Il n'est redessiné que si sa clé change (FIGE_GEN : applyGame, file, apparence ; seuils
    de zoom du dessin ; météo), si la vue change de taille, sort du canevas ou si le zoom s'en écarte de plus de FIGE_ECHELLE. Ordre de dessin inchangé. Valeurs ESTIMÉES. */
-const FIGE={},FIGE_MARGE=.15,FIGE_ECHELLE=1.25,FIGE_ARRET=250;let figeT=null,figeMvT=-1e9,figeSuite=false,figeDirect=true;
+const FIGE={},FIGE_MARGE=.15,FIGE_ECHELLE=1.25,FIGE_ARRET=250;let FIGE_COPIE=null,figeT=null,figeMvT=-1e9,figeSuite=false,figeDirect=true;
 function figeCam(){const T=[DPR*cam.s,DPR*(VW/2-cam.x*cam.s),DPR*(VH/2-cam.z*cam.s)],p=figeT,t=performance.now(); // transformation de l'image ; mouvement suivi = deux déplacements à moins de FIGE_ARRET ms
   if(p&&(Math.abs(T[0]-p[0])>T[0]*1e-4||Math.abs(T[1]-p[1])>.05||Math.abs(T[2]-p[2])>.05)){figeSuite=t-figeMvT<FIGE_ARRET;figeMvT=t;}
   figeDirect=!figeSuite||t-figeMvT>FIGE_ARRET;figeT=T;} // figeDirect : caméra immobile, ou simple saut (vue choisie, test) : dessin direct
@@ -724,7 +724,10 @@ function figee(nom,cle,dessin){const T=figeT,W=cv.width,H=cv.height,s=cam.s;
     Object.assign(f,{k:T[0],tx:T[1]+m,ty:T[2]+m,cle,W,H});r=1;ox=oy=-m;
     const g=f.c.getContext('2d'),c0=ctx;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,f.c.width,f.c.height);g.setTransform(f.k,0,0,f.k,f.tx,f.ty);g.lineCap=ctx.lineCap;g.lineJoin=ctx.lineJoin;
     ctx=g;try{dessin(-f.tx/f.k,(f.c.width-f.tx)/f.k,-f.ty/f.k,(f.c.height-f.ty)/f.k);}finally{ctx=c0;}}
-  ctx.save();ctx.setTransform(r,0,0,r,ox,oy);ctx.drawImage(f.c,0,0);ctx.restore();}
+  // copie : glissement seul (même échelle) = décalage arrondi au pixel, copie exacte sans rééchantillonnage (sinon flou de toute la couche sous la voie nette, propriétaire 15/12) ;
+  // zoom : mise à l'échelle (au plus FIGE_ECHELLE)
+  if(Math.abs(r-1)<1e-6){r=1;ox=Math.round(ox);oy=Math.round(oy);}
+  ctx.save();ctx.setTransform(r,0,0,r,ox,oy);ctx.drawImage(f.c,0,0);ctx.restore();FIGE_COPIE=[r,ox,oy];}
 function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : application à chaud, issue #45)
   hideA=lerp(hideA,G.hideSt?0:1,Math.min(1,dt*5));if(hideA<.004)hideA=0;
   const s=cam.s,x0=cam.x-VW/2/s,x1=cam.x+VW/2/s,z0=cam.z-VH/2/s,z1=cam.z+VH/2/s,vis=(a,b,c,d)=>a<x1&&b>x0&&c<z1&&d>z0,dry=1-wet*.8,D={s,dt,dry,vis}; // D : passé aux dessins du type (appel('dessin', étape, D))
