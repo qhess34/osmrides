@@ -16,7 +16,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lieu-')), out = [], errors = 
 const ok = (nom, c, info) => { if (!c) fails++; out.push((c ? 'ok   ' : 'FAIL ') + nom + (!c && info !== undefined ? ' ' + JSON.stringify(info) : '')); };
 
 function depot() { // le dépôt de jeu jetable
-  for (const f of ['lieu.html', 'lieu.js', 'lieu-carte.js']) fs.copyFileSync(path.join(JEU, f), path.join(tmp, f));
+  for (const f of ['lieu.html', 'lieu.js', 'lieu-carte.js', 'lieu-sauve.js']) fs.copyFileSync(path.join(JEU, f), path.join(tmp, f));
   fs.writeFileSync(path.join(tmp, 'jeu.html'), jeuHtml());
   const d = path.join(tmp, 'lieux', 'parc', 'test'); fs.mkdirSync(d, { recursive: true });
   for (const el of ['a1', 'a2', 'b1']) { const f = ecrire(path.join(tmp, 'x-' + el), {}); fs.copyFileSync(f, path.join(el === 'b1' ? path.join(tmp, 'lieux', 'parc') : d, el + '.js')); }
@@ -116,7 +116,7 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     // étape 4 : niveaux de dessin (lieu-carte.js) : zoom → niveau, rien n'est lu hors de la vue, glissement sans redessin de la couche figée, clic sur un tracé ouvre le cadre.
     // Page neuve, fenêtre étroite (420 x 500, comme un téléphone) : la vue d'ensemble y est au niveau « lieu » dès l'ouverture.
     const p6 = await browser.newPage({ viewport: { width: 420, height: 500 } }); p6.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
-    await p6.goto('file://' + path.join(tmp, 'lieu.html') + '?type=parc&lieu=test' + MOT); await p6.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.stats.premier, null, { timeout: 10000 }); await sleep(600);
+    await p6.goto('file://' + path.join(tmp, 'lieu.html') + '?type=parc&lieu=test&reprise=non' + MOT); await p6.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.stats.premier, null, { timeout: 10000 }); await sleep(600);
         ok('vue d\'ensemble : niveau « lieu », aucun tracé lu, aucun cadre de lecture', await p6.evaluate(() => PAGE_LIEU.niveau() === 'lieu' && PAGE_LIEU.traces().length === 0 && !document.querySelector('iframe[data-trace]')), await p6.evaluate(() => [PAGE_LIEU.niveau(), PAGE_LIEU.traces()]));
     const bx = await p6.locator('#carte').boundingBox();
     await p6.evaluate(() => PAGE_LIEU.vue({ sur: 'a1', s: 5 })); await p6.waitForFunction(() => PAGE_LIEU.traces().includes('a1'), null, { timeout: 10000 }); await sleep(600);
@@ -142,6 +142,73 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     const lus = await p5.evaluate(() => PAGE_LIEU.traces().length); ok('lieu fictif, vue sur un coin (1,2 km sur 0,8 km) : moins de la moitié des 40 tracés lus', lus >= 1 && lus <= 16, lus);
     ok('lieu fictif : plan synthétique lu et dessiné, symbole par type (fiche lue pour les 40)', await p5.evaluate(() => PAGE_LIEU.plan()) && await p5.waitForFunction(() => Object.values(PAGE_LIEU.GL.el).every(e => e.kind), null, { timeout: 30000 }).then(() => true, () => false));
     await p5.close(); fs.rmSync(fic, { recursive: true, force: true });
+    // étape 5 : sauvegarde du lieu (t2z.lieu.<type>.<lieu>.<mode>) et reprise. Les pages précédentes sont fermées (elles écrivent la même clé).
+    await page.close(); await p6.close();
+    const URL5 = 'file://' + path.join(tmp, 'lieu.html') + '?type=parc&lieu=test' + MOT, CLE = 't2z.lieu.parc.test.career', att = (pg, id) => pg.waitForFunction(i => document.getElementById('cadre').dataset.pret === '1' && document.getElementById('cadre').dataset.el === i, id, { timeout: 15000 });
+    const p7 = await browser.newPage({ viewport: { width: 1000, height: 650 } }); p7.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
+    await p7.goto(URL5 + '&reprise=non'); await p7.waitForFunction(() => window.PAGE_LIEU && ['a1', 'a2'].every(id => PAGE_LIEU.GL.el[id].p), null, { timeout: 15000 });
+    ok('départ sans sauvegarde : pas de bandeau, stockage disponible, horloge en marche', await p7.evaluate(() => !document.querySelector('.reprise') && PAGE_LIEU.stockage() && !PAGE_LIEU.attend()));
+    await p7.evaluate(() => { const g = PAGE_LIEU.GL, a = g.el.a1.etat, b = g.el.a2.etat; g.money += 777; g.sat = 61; b.ouvert = true; b.file = 9; b.pannes = { liftBroken: true }; b.affluence = 1.7; b.barrieres = { x: false }; a.ouvert = true; a.file = 14; a.affluence = 1.5; });
+    await sleep(600);
+    // aller-retour avec le cadre : ouvrir a1, jouer, fermer ; l'état réel est reversé dans GL (une seule source) puis écrit
+    await p7.evaluate(() => PAGE_LIEU.ouvrir('a1')); await att(p7, 'a1'); let f7 = p7.frames().find(f => /el=a1/.test(f.url())); await f7.waitForFunction(() => window.G && typeof lieuProfil === 'function', null, { timeout: 15000 }); await sleep(500);
+    await f7.evaluate(() => { for (let i = 0; i < 100; i++) step(.05); }); await sleep(1300);
+    const pf = await f7.evaluate(() => lieuProfil());
+    await p7.evaluate(() => PAGE_LIEU.fermer()); await p7.waitForFunction(() => !document.querySelector('#cadre iframe'), null, { timeout: 5000 });
+    const sv = await p7.evaluate(c => { const t = localStorage.getItem(c); return t && JSON.parse(t); }, CLE);
+    ok('fermer le cadre écrit tout de suite la sauvegarde du lieu (clé t2z.lieu.parc.test.career, version 1), état réel de a1 repris (file, panne)', sv && sv.v === 1 && sv.el.a1.e.ouvert === true && Math.abs(sv.el.a1.e.file - pf.file) <= 3 && sv.el.a1.p.mesure === true && sv.ouverte === '', sv && [sv.el.a1.e.file, pf.file]);
+    await p7.evaluate(() => { PAGE_LIEU.GL.speed = 0; }); await sleep(350); // horloge figée : la sauvegarde de la page rechargée doit être celle de cet instant
+    const [x1, ph] = await p7.evaluate(() => [PAGE_LIEU.sauver() && localStorage.getItem(PAGE_LIEU.cle), PAGE_LIEU.photo()]);
+    ok('sauver() écrit exactement l\'état de la page ; taille de la clé ' + Math.round(x1.length / 100) / 10 + ' Ko (deux attractions)', x1 === ph && x1.length < 20000);
+    // rechargement : bandeau, rien n'avance, « Reprendre » relit le même état
+    await p7.goto(URL5); await p7.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 15000 });
+    const x2 = await p7.evaluate(c => localStorage.getItem(c), CLE), tm0 = await p7.evaluate(() => PAGE_LIEU.GL.time); await sleep(900);
+    ok('sauvegarde trouvée : bandeau sobre « Reprendre / Nouvelle partie » ; la page attend (heure et argent immobiles)', await p7.evaluate(t => { const b = document.querySelector('.reprise'); return !!b && PAGE_LIEU.attend() && /Reprendre/.test(b.textContent) && /Nouvelle partie/.test(b.textContent) && /jour 1/.test(b.textContent) && PAGE_LIEU.GL.time === t && PAGE_LIEU.GL.money === 3000; }, tm0));
+    ok('la sauvegarde n\'est pas écrasée pendant que le bandeau attend', await p7.evaluate(c => localStorage.getItem(c), CLE) === x2 && JSON.parse(x2).money > 3700);
+    await p7.click('.reprise [data-choix="reprendre"]');
+    const ch = await p7.evaluate(() => PAGE_LIEU.chargee()), n2 = JSON.parse(x2), nc = JSON.parse(ch);
+    ok('Reprendre : heure, argent, satisfaction, météo, bilans et résumés des 2 attractions identiques à la sauvegarde (vitesse 0 = pause ramenée à 1)', nc.speed === 1 && (nc.speed = 0, JSON.stringify(nc) === JSON.stringify(n2)) && n2.el.a2.e.pannes.liftBroken === true && n2.el.a2.e.affluence === 1.7 && n2.sat === 61, [ch.length, x2.length]);
+    ok('bandeau retiré, horloge repartie, fiches non relues (déjà sauvegardées)', await p7.evaluate(() => !document.querySelector('.reprise') && !PAGE_LIEU.attend()) && await p7.evaluate(() => PAGE_LIEU.GL.el.a1.p && PAGE_LIEU.GL.el.a1.p.mesure && PAGE_LIEU.GL.el.a2.p));
+    await sleep(700); ok('après la reprise, le lieu vit de nouveau (heure qui avance, a2 en panne reste en panne)', await p7.evaluate(t => PAGE_LIEU.GL.time > t + .1 && PAGE_LIEU.GL.el.a2.etat.pannes.liftBroken === true && /^En panne/.test(document.querySelector('#liste [data-el="a2"] .etat').textContent), tm0));
+    // page rechargée avec une attraction OUVERTE : son état est écrit (profil du cadre) et rouvert tel quel
+    await p7.evaluate(() => { PAGE_LIEU.GL.speed = 1; const a = PAGE_LIEU.GL.el.a1.etat; a.file = 11; a.pannes = { liftBroken: true }; a.affluence = 1.3; PAGE_LIEU.ouvrir('a1'); }); await att(p7, 'a1');
+    f7 = p7.frames().find(f => /el=a1/.test(f.url())); await f7.waitForFunction(() => window.G && typeof lieuProfil === 'function', null, { timeout: 15000 }); await sleep(500);
+    await f7.evaluate(() => { G.open = true; act('closeHelp'); }); await sleep(1300);
+    const pOuv = await f7.evaluate(() => lieuProfil()), sOuv = await p7.evaluate(() => JSON.parse(PAGE_LIEU.photo()));
+    ok('attraction ouverte : ce qui s\'écrit est son état réel (file, panne, affluence du cadre), l\'attraction ouverte est notée, pas de copie à part', sOuv.ouverte === 'a1' && Math.abs(sOuv.el.a1.e.file - pOuv.file) <= 3 && sOuv.el.a1.e.pannes.liftBroken === true && sOuv.el.a1.e.affluence === 1.3, [sOuv.el.a1.e.file, pOuv.file]);
+    await p7.evaluate(() => PAGE_LIEU.sauver()); await p7.goto(URL5); await p7.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.attend(), null, { timeout: 15000 });
+    await p7.click('.reprise [data-choix="reprendre"]'); await att(p7, 'a1');
+    f7 = p7.frames().find(f => /el=a1/.test(f.url())); await f7.waitForFunction(() => window.G && typeof lieuProfil === 'function', null, { timeout: 15000 }); await sleep(900);
+    const rOuv = await f7.evaluate(() => { const p = lieuProfil(); return { file: p.file, lift: G.liftBroken, crowd: G.crowd, open: G.open }; });
+    ok('recharger avec a1 ouverte puis Reprendre : a1 se rouvre, file, panne et affluence retrouvées (aucune perte à l\'aller-retour)', await p7.evaluate(() => PAGE_LIEU.ouverte() === 'a1') && Math.abs(rOuv.file - sOuv.el.a1.e.file) <= 3 && rOuv.lift && rOuv.crowd === 1.3 && rOuv.open, { rOuv, f: sOuv.el.a1.e.file });
+    await p7.evaluate(() => PAGE_LIEU.fermer()); await p7.waitForFunction(() => !document.querySelector('#cadre iframe'), null, { timeout: 5000 });
+    ok('fermer après la reprise : l\'état du cadre repasse dans GL (panne gardée, affluence gardée)', await p7.evaluate(() => { const e = PAGE_LIEU.GL.el.a1.etat; return e.pannes.liftBroken === true && e.affluence === 1.3; }));
+    // nouvelle partie : la clé du lieu et les parties des attractions dans le lieu sont effacées
+    await p7.evaluate(() => PAGE_LIEU.sauver()); await p7.goto(URL5); await p7.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.attend(), null, { timeout: 15000 });
+    const av = await p7.evaluate(() => Object.keys(localStorage).filter(k => /^t2z\.save\.parc\.test\..*\.lieu-career$/.test(k)).length);
+    await p7.click('.reprise [data-choix="nouvelle"]');
+    ok('Nouvelle partie : clé du lieu et parties …lieu-career des attractions effacées, argent 3 000 €, jour 1, partie « un élément » intacte', av >= 1 && await p7.evaluate(c => localStorage.getItem(c) === null && !Object.keys(localStorage).some(k => /\.lieu-career$/.test(k)) && PAGE_LIEU.GL.money === 3000 && PAGE_LIEU.GL.day === 1, CLE));
+    // sauvegarde abîmée, d'une version inconnue ou d'un autre format : partie neuve, sans bandeau, sans erreur
+    for (const [nom, txt] of [['JSON tronqué', '{"v":1,"time":7'], ['texte quelconque', 'abc'], ['version inconnue', '{"v":9,"time":700,"money":5000,"el":{}}'], ['sans argent', '{"v":1,"time":700,"el":{}}'], ['tableau', '[1,2]']]) {
+      await p7.goto(URL5.replace('lieu=test', 'lieu=zz')); await p7.evaluate(([c, t]) => localStorage.setItem(c, t), [CLE, txt]); await p7.goto(URL5); await p7.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 15000 }); await sleep(250);
+      ok('sauvegarde abîmée (' + nom + ') : ignorée, partie neuve, pas de bandeau', await p7.evaluate(() => !document.querySelector('.reprise') && !PAGE_LIEU.attend() && PAGE_LIEU.GL.money === 3000 && PAGE_LIEU.points.length === 2)); }
+    // lieu modifié depuis la sauvegarde : a2 retirée, a9 ajoutée (sans données)
+    await p7.evaluate(() => { PAGE_LIEU.GL.money += 123; const a = PAGE_LIEU.GL.el.a1.etat; a.file = 21; a.affluence = 1.9; a.pannes = { liftBroken: true }; PAGE_LIEU.sauver(); });
+    const sa = await p7.evaluate(c => JSON.parse(localStorage.getItem(c)), CLE), idx = path.join(tmp, 'lieux', 'index.js'), idx0 = fs.readFileSync(idx, 'utf8');
+    fs.writeFileSync(idx, idx0.replace("{id:'a2',nom:'Second circuit'}", "{id:'a9',nom:'Nouvelle attraction'}"));
+    await p7.goto(URL5); await p7.waitForFunction(() => window.PAGE_LIEU && PAGE_LIEU.attend(), null, { timeout: 15000 }); await p7.click('.reprise [data-choix="reprendre"]'); await sleep(600);
+    ok('lieu modifié (a2 retirée, a9 ajoutée) : reprise sans erreur, état de a1 gardé, a9 neuve, a2 ignorée', await p7.evaluate(([m]) => { const g = PAGE_LIEU.GL; return Object.keys(g.el).join() === 'a1,a9' && g.money >= m && g.el.a1.etat.affluence === 1.9 && g.el.a1.etat.pannes.liftBroken === true && g.el.a9.etat.file === 0 && !g.el.a9.etat.ouvert; }, [sa.money]));
+    ok('lieu modifié : la sauvegarde réécrite ne garde plus a2', await p7.evaluate(c => { PAGE_LIEU.sauver(); const o = JSON.parse(localStorage.getItem(c)); return !('a2' in o.el) && 'a1' in o.el; }, CLE));
+    fs.writeFileSync(idx, idx0);
+    await p7.close();
+    // stockage indisponible : le lieu et le jeu dans le cadre se jouent sans sauvegarde, sans erreur
+    const ctx = await browser.newContext({ viewport: { width: 1000, height: 650 } }); await ctx.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('refusé', 'SecurityError'); } }); });
+    const p8 = await ctx.newPage(); p8.on('pageerror', e => errors.push('stockage refusé : ' + String(e.message || e).slice(0, 200)));
+    await p8.goto(URL5); await p8.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 15000 }); const h8 = await p8.evaluate(() => PAGE_LIEU.GL.time); await sleep(800);
+    ok('stockage indisponible : pas de bandeau, horloge en marche, sauver() rend faux sans erreur', await p8.evaluate(h => !document.querySelector('.reprise') && !PAGE_LIEU.stockage() && PAGE_LIEU.GL.time > h && PAGE_LIEU.sauver() === false, h8));
+    await p8.evaluate(() => PAGE_LIEU.ouvrir('a2')); await att(p8, 'a2'); await p8.evaluate(() => PAGE_LIEU.fermer()); await p8.waitForFunction(() => !document.querySelector('#cadre iframe'), null, { timeout: 5000 });
+    ok('stockage indisponible : ouvrir et fermer une attraction fonctionne', await p8.evaluate(() => PAGE_LIEU.ouverte() === '' && PAGE_LIEU.GL.el.a2.profil !== undefined));
+    await ctx.close();
     // hors lieu (sans dans=lieu) : le moteur garde sa propre horloge
     const p4 = await browser.newPage(); p4.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
     await p4.goto('file://' + path.join(tmp, 'jeu.html') + '?type=parc&lieu=test&el=a1&mode=career' + MOT); await p4.waitForFunction(() => window.G && typeof act === 'function', null, { timeout: 15000 });

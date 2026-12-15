@@ -17,7 +17,11 @@
    (ESTIME.reprendre). Liste : état en texte sobre (« Ouverte · file 34 · affluence 100 % », « Fermée », « En panne », « Ouverte à l'écran »).
    Attraction ouverte : la page lui envoie {quoi:'etat', el, heure, jour, wx, argent, satisfaction, vu} à chaque pas (vu : propre à chaque cadre) ; le moteur l'adopte (heure, météo) et renvoie {quoi:'delta', el, n, argent,
    satisfaction, bilan, vitesse} (variations, ajoutées ici ; vitesse choisie dans le jeu, reprise ici). Fermer l'attraction garde GL ; sa partie propre reste dans sa sauvegarde
-   (t2z.save.<type>.<lieu>.<el>.lieu-<mode>, séparée de la partie « un élément »). GL n'est pas encore enregistré (étape 5) : recharger la page le remet au départ.
+   (t2z.save.<type>.<lieu>.<el>.lieu-<mode>, séparée de la partie « un élément »).
+   SAUVEGARDE DU LIEU (étape 5, lieu-sauve.js à copier avec cette page) : GL (heure, argent, météo, bilans, état et fiche de chaque attraction, attraction ouverte) est écrit sous t2z.lieu.<type>.<lieu>.<mode>
+   au plus toutes les 5 s, à la fermeture d'une attraction, à l'ouverture, et à la fermeture de la page. Une sauvegarde trouvée au chargement : bandeau « Reprendre / Nouvelle partie » (la page attend, rien n'avance
+   ni ne s'écrit) ; ?reprise=oui ou ?reprise=non (nouvelle partie) évite la question. Attraction ouverte : son état (profil reçu chaque seconde) fait foi et est versé dans ce qui s'écrit ; la page ne le copie
+   pas ailleurs. Sauvegarde absente, illisible, d'une autre version ou stockage indisponible : partie neuve, sans erreur ; attractions ajoutées ou retirées du lieu : ignorées ou neuves.
    CARTE PAR NIVEAUX (étape 4, lieu-carte.js à copier avec cette page ; plan.data.js du lieu facultatif) : niveau « lieu » (zoom large : plan simplifié, un symbole par type de voie, nom, état en couleur, file en trait) puis « quartier »
    (tracé simplifié de chaque attraction, lu à la demande dans <el>.data.js quand son origine entre dans la vue) ; deux canevas déplacés par transformation CSS (couche statique figée, surcouche d'états à 4 images/s au plus) ; détail dans docs/ref/lieu-complet.md.
    Usage : const p = lieuPage({ carte: <div>, liste: <div>, titre: <élément>, sous: <élément>, etat: <élément>, cadre: <div caché>, retour: 'index.html' }) ; p.ouvrir(id), p.fermer(), p.ouverte() (id ou ''), p.points, p.GL.
@@ -59,11 +63,13 @@ function lieuPage(o) {
     if (isFinite(d.argent)) GL.money += d.argent; if (isFinite(d.satisfaction)) GL.sat = Math.max(0, Math.min(100, GL.sat + d.satisfaction));
     for (const k in d.bilan || {}) if (k in GL.stats && isFinite(d.bilan[k])) { GL.stats[k] += d.bilan[k]; GL.statsJour[k] += d.bilan[k]; } }
   function pasLieu() { // un pas de la page : horloge, météo, attractions estimées, puis état envoyé à l'attraction ouverte
+    if (attente) { t0 = performance.now(); return; } // bandeau « Reprendre / Nouvelle partie » affiché : rien n'avance
     const now = performance.now(), dt = Math.min(1, (now - t0) / 1000) * GL.speed, m = dt * .5; t0 = now; // dt en secondes de simulation ; plafonné (onglet en arrière-plan)
     GL.time += m; GL.played += m; if (GL.time >= T_CLOSE) { GL.time -= T_CLOSE - T_OPEN; GL.day++; GL.statsJour = bilan0(); }
     if (GL.sandbox || !METEO_OK) { GL.wx.type = 'clear'; GL.wx.next = 1e6; } else METEO.pas(GL.wx, dt);
     if (ESTIME_OK) for (const id in GL.el) { const E = GL.el[id]; if (E.p && !enDetail(id)) ajoute(ESTIME.pas(E.etat, E.p, dt, GL)); } // l'attraction ouverte (ou qui se ferme) n'est pas estimée
     envoyer(); afficher(); etats();
+    if (now - dernier >= SAUVE_MS) sauver();
   }
   function afficher() { if (!o.etat) return;
     o.etat.textContent = 'Jour ' + GL.day + ' · ' + fmt(GL.time) + ' · ' + (METEO_OK ? METEO.nom[GL.wx.type] : 'Beau temps') + (GL.sandbox ? ' · Bac à sable' : ' · ' + Math.round(GL.money).toLocaleString('fr-FR') + ' €') + ' · Satisfaction ' + Math.round(GL.sat) + ' %'; }
@@ -235,6 +241,7 @@ function lieuPage(o) {
   const enDetail = id => (cour && cour.el === id) || partants.some(c => c.el === id);
   function detruire(c) { const i = partants.indexOf(c); if (i >= 0) partants.splice(i, 1); if (c === cour) cour = null; clearTimeout(c.minuterie);
     const E = GL.el[c.el]; if (ESTIME_OK && E && c.pret && c.profil) { if (!E.p) E.p = {}; ajoute(ESTIME.reprendre(E.etat, E.p, c.profil)); E.profil = c.profil; }
+    sauver(); // l'état réel de l'attraction est reversé dans GL : écrit tout de suite
     c.f.src = 'about:blank'; c.f.remove(); if (!cour) { o.cadre.hidden = true; o.cadre.removeAttribute('data-pret'); o.cadre.removeAttribute('data-el'); }
     if (lignes[c.el]) lignes[c.el].querySelector('.prog').textContent = partie(c.el); // la partie a pu avancer
     etats(); afficher(); }
@@ -248,7 +255,7 @@ function lieuPage(o) {
     const p = points.find(x => x.id === id); if (!p) return; fermer();
     const mo = q('moteur'), f = document.createElement('iframe'); f.title = p.nom; f.setAttribute('allow', 'fullscreen; autoplay');
     f.src = 'jeu.html?type=' + type + '&lieu=' + lieu + '&el=' + encodeURIComponent(id) + '&mode=' + mode + (/^[a-z0-9_.\/-]+$/i.test(mo) ? '&moteur=' + mo : '') /* sans encodage : jeu.html lit ../dossier/ tel quel */ + '&dans=lieu';
-    cour = { el: id, f, pret: false, vu: 0, profil: null }; o.cadre.dataset.el = id; o.cadre.hidden = false; o.cadre.appendChild(f); etats();
+    cour = { el: id, f, pret: false, vu: 0, profil: null }; o.cadre.dataset.el = id; o.cadre.hidden = false; o.cadre.appendChild(f); etats(); sauver();
   }
   addEventListener('message', ev => { const d = ev.data; if (!d || typeof d !== 'object') return;
     const c = [cour].concat(partants).find(c => c && ev.source === c.f.contentWindow && d.el === c.el); if (!c) return;
@@ -258,10 +265,44 @@ function lieuPage(o) {
     else if (d.quoi === 'delta') recoit(c, d);
     else if (d.quoi === 'profil') { c.profil = d; GL.el[c.el].profil = d; }
     else if (d.quoi === 'ferme') { if (c === cour) { cour = null; c.f.style.display = 'none'; } detruire(c); } });
-  setInterval(pasLieu, TICK_MS); afficher(); etats(); mesure(); fiches(L.elements.map(e => e.id));
+  // ── sauvegarde et reprise (étape 5) : une seule clé pour le lieu ; la partie propre à chaque attraction reste dans sa clé …lieu-<mode> (écrite par le jeu dans le cadre, relue seulement par lui)
+  const CLE = 't2z.lieu.' + type + '.' + lieu + '.' + mode, SAUVE_OK = typeof SAUVE !== 'undefined', SAUVE_MS = 5000, ids = L.elements.map(e => e.id);
+  let stock = null; try { stock = window.localStorage; stock.getItem(CLE); } catch (x) { stock = null; } // stockage indisponible (navigateur bloqué, mode privé) : jeu sans sauvegarde
+  let attente = false, dernier = performance.now();
+  const lit = () => { try { return stock ? stock.getItem(CLE) : null; } catch (x) { return null; } };
+  const enleve = k => { try { stock.removeItem(k); } catch (x) { } };
+  function etatCommun() { // GL tel qu'il serait si l'attraction ouverte se fermait à l'instant : son dernier profil fait foi (copie, GL n'est pas touché)
+    const el = {}; for (const id of ids) { const E = GL.el[id], c = [cour].concat(partants).find(c => c && c.el === id); let e = E.etat, p = E.p;
+      if (ESTIME_OK && e && c && c.pret && c.profil) { e = JSON.parse(JSON.stringify(e)); p = Object.assign({}, p || {}); ESTIME.reprendre(e, p, c.profil); }
+      el[id] = { e, p, k: E.kind }; }
+    return { time: GL.time, played: GL.played, day: GL.day, speed: GL.speed, money: GL.money, sat: GL.sat, wx: GL.wx, stats: GL.stats, statsJour: GL.statsJour, ouverte: cour ? cour.el : '', el };
+  }
+  function sauver() { if (!stock || !SAUVE_OK || attente) return false; dernier = performance.now();
+    try { stock.setItem(CLE, SAUVE.ecrire(etatCommun())); return true; } catch (x) { return false; } } // quota plein ou stockage refusé : on réessaiera au prochain pas
+  const lue = stock && SAUVE_OK ? (() => { const t = lit(); return t ? SAUVE.lire(t, { ids, horaires: heures, neufEl: () => ESTIME_OK ? ESTIME.neuf() : {}, bilan0, meteo: METEO_OK ? Object.keys(METEO.nom) : null,
+    wx0: () => METEO_OK ? METEO.neuve() : { type: 'clear', t: 0, next: 1e6 } }) : null; })() : null;
+  function rafraichir() { for (const p of points) lignes[p.id].querySelector('.prog').textContent = partie(p.id); etats(); afficher(); }
+  function demarrer() { fiches(ids.filter(id => !GL.el[id].p)); }
+  function reprendre() { const r = lue;
+    Object.assign(GL, { time: r.time, played: r.played, day: r.day, speed: r.speed, money: r.money, sat: r.sat, wx: r.wx, stats: r.stats, statsJour: r.statsJour });
+    for (const id in r.el) { const E = GL.el[id]; if (ESTIME_OK) E.etat = r.el[id].e; E.p = r.el[id].p; if (r.el[id].k) E.kind = r.el[id].k; }
+    attente = false; t0 = performance.now(); chargee = SAUVE.ecrire(etatCommun()); rafraichir(); if (r.ouverte) ouvrir(r.ouverte); demarrer(); }
+  function nouvelle() { enleve(CLE); for (const id of ids) enleve('t2z.save.' + type + '.' + lieu + '.' + id + '.lieu-' + mode); attente = false; t0 = performance.now(); rafraichir(); demarrer(); }
+  let chargee = ''; // essais : ce qui a été écrit juste après la reprise (doit être identique à la sauvegarde relue)
+  function bandeau() { const b = document.createElement('div'), t = document.createElement('span'); b.className = 'reprise'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Partie enregistrée');
+    b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;max-width:calc(100% - 24px);padding:10px 14px;background:#1a2027;border:1px solid #3b4753;border-radius:8px;color:#e4e0d4;font:14px/1.3 system-ui,sans-serif';
+    t.textContent = 'Partie enregistrée : jour ' + lue.day + ', ' + fmt(lue.time) + (GL.sandbox ? '' : ', ' + Math.round(lue.money).toLocaleString('fr-FR') + ' €') + '.'; b.appendChild(t);
+    for (const [n, f] of [['Reprendre', reprendre], ['Nouvelle partie', nouvelle]]) { const x = document.createElement('button'); x.type = 'button'; x.textContent = n; x.dataset.choix = n === 'Reprendre' ? 'reprendre' : 'nouvelle';
+      x.style.cssText = 'font:inherit;color:#e4e0d4;background:#27303a;border:1px solid #3b4753;border-radius:7px;padding:6px 12px;cursor:pointer'; x.onclick = () => { b.remove(); f(); }; b.appendChild(x); }
+    document.body.appendChild(b); }
+  addEventListener('pagehide', sauver); addEventListener('beforeunload', sauver); document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
+  setInterval(pasLieu, TICK_MS); afficher(); etats(); mesure();
+  if (lue && q('reprise') === 'non') nouvelle(); else if (lue && q('reprise') === 'oui') reprendre(); else if (lue) { attente = true; bandeau(); } else demarrer();
   addEventListener('keydown', e => { if (e.key === 'Escape' && cour) fermer(); });
   const ecranDe = (id, f) => { const r = o.carte.getBoundingClientRect(), a = f(points.find(x => x.id === id)); return [r.left + a[0], r.top + a[1]]; };
   return { points, GL, ouvrir, fermer, ouverte: () => cour ? cour.el : '',
+    // sauvegarde (essais) : sauver() écrit tout de suite, photo() = ce qui serait écrit, cle, stockage (disponible ?), attend (bandeau affiché), chargee (écrit juste après une reprise)
+    sauver, photo: () => SAUVE_OK ? SAUVE.ecrire(etatCommun()) : '', cle: CLE, stockage: () => !!stock, attend: () => attente, chargee: () => chargee,
     // essais : ecran = position d'un point dans la fenêtre ; niveau, vue({sur: id | x, y, s}), traces (attractions lues), stats (redessins, durées), memoire (tas et canevas en octets), ecranTrace (un sommet du tracé)
     ecran: id => ecranDe(id, ecr), niveau: niv, cam, stats, redessiner, traces: () => Object.keys(traces), plan: () => !!plan,
     vue: v => { const p = v.sur && points.find(x => x.id === v.sur); if (p) { cam.x = p.x; cam.y = p.y; } if (v.x != null) cam.x = v.x; if (v.y != null) cam.y = v.y; if (v.s) cam.s = v.s; libre = true; borne(); planifier(); },
