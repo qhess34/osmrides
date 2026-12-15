@@ -1,6 +1,6 @@
 'use strict';
-/* Sections de l'éditeur communes à tous les types (docs/ARCHITECTURE.md D9, D14, osmrides#53) : objectif (onglet « Général » de la fenêtre « Attraction »), postes de maintenance
-   (poignées sur la carte ; caméras : « Vue, limites et caméras », editeur-vue.js ; chaque réglage garde la valeur de SITE tant qu'on n'y touche pas, bouton « Origine »), « Décors images ». Les horaires du lieu sont dans l'écran « Jeu » (editor/jeu.js).
+/* Sections de l'éditeur communes à tous les types (docs/ARCHITECTURE.md D9, D14, osmrides#53) : objectif (onglet « Général » de la fenêtre « Attraction » ; postes de maintenance : page du lieu)
+   ( caméras : « Vue, limites et caméras », editeur-vue.js ; chaque réglage garde la valeur de SITE tant qu'on n'y touche pas, bouton « Origine »), « Décors images ». Les horaires du lieu sont dans l'écran « Jeu » (editor/jeu.js).
    Chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
 (function () {
   let X = null; const S = window.T2ZSchema, $ = id => document.getElementById(id), E = s => X.E(s), esc = s => X.esc(s), NL = () => S.NL;
@@ -20,42 +20,18 @@
     r.onchange = () => { const v = Math.round(+r.value); if (isFinite(v)) X.setSite(['goal'], v); };
     const o = B.querySelector('[data-rev="goal"]'); if (o) o.onclick = () => X.siteChange(s => X.delSite(s, ['goal']));
   }
-  /* Postes de maintenance (GAME.site.jobsites = {<travail>: [x, z]}, propriétaire 14/12 : plus de coordonnées à saisir) : un carré par poste sur la carte (les travaux au même endroit
-     partagent un poste), glissé pour le déplacer (écrit au lâcher : reconstruction discrète) ; origine = SITE, ou le poste du lieu le plus proche (page du lieu, écran « Jeu ») ; clic = fenêtre : travaux, « Déplacer au prochain clic »,
-     « Origine », « Supprimer le poste » (seulement un poste ajouté dans l'éditeur : un travail de SITE garde toujours un poste). Travail sans poste : « Poser un poste » (bloc « Ajouter »). */
-  let jHit = null, jTmp = null;
-  const jobs = () => { try { return E('Object.keys(JOBS)'); } catch (e) { return []; } };
-  const jLab = j => { try { return E('JOBS.' + j + '.label'); } catch (e) { return j; } };
-  function postes() { const P = []; for (const j of jobs()) { const v = eff(['jobsites', j], null); if (!Array.isArray(v)) continue; const k = v[0].toFixed(2) + ',' + v[1].toFixed(2);
-    let q = P.find(o => o.k === k); if (!q) P.push(q = { k, x: v[0], z: v[1], jobs: [] }); q.jobs.push(j); } return P; }
-  const posteOf = j => postes().find(q => q.jobs.includes(j));
-  const jSel = () => { const s = X.getSel(); return s && s.t === 'secExpl' ? posteOf(s.j) : null; };
-  function jWrite(L, q) { X.siteChange(s => { for (const j of L) { const b = base(['jobsites', j]), v = q && [X.R2(q[0]), X.R2(q[1])];
-    if (!v || (b && b[0] === v[0] && b[1] === v[1])) { if (s.jobsites) delete s.jobsites[j]; } else { s.jobsites = s.jobsites || {}; s.jobsites[j] = v; } } }); }
-  T2ZEditeur.section({ id: 'secExpl', bloc: 'ajout', box: 'explBox',
-    panel(x) { X = x; const B = $('explBox'); if (!B) return; const L = jobs().filter(j => !Array.isArray(eff(['jobsites', j], null)));
-      B.innerHTML = L.length ? `<div class="row"><button id="bJobAdd">Poser un poste de maintenance</button></div><p class="note">Sans poste : ${L.map(j => esc(jLab(j))).join(', ')}. Cliquer ensuite sur la carte.</p>` : '';
-      const b = $('bJobAdd'); if (b) b.onclick = () => { b.textContent = 'Cliquer la carte…'; X.pick(q => jWrite(L, q)); }; },
-    onglets(x) { X = x; return [{ id: 'gen', titre: 'Général', ordre: 11, si: true, html: goalHTML, bind: goalBind }]; },
-    hit(p, tol, x) { X = x; for (const q of postes()) if (Math.hypot(p[0] - q.x, p[1] - q.z) < tol * .8) { jHit = { p, j: q.jobs[0], x: q.x, z: q.z }; return { t: 'secExpl', j: q.jobs[0], m: 'move' }; } }, // poignée (carré) : avant les objets étendus
-    drag(p, x) { X = x; if (!jHit) return; jTmp = { j: jHit.j, x: jHit.x + p[0] - jHit.p[0], z: jHit.z + p[1] - jHit.p[1] }; },
-    end(d, x) { X = x; const t = jTmp, q = t && posteOf(t.j); jTmp = null; jHit = null; if (q) jWrite(q.jobs, [t.x, t.z]); },
-    tap(d, x) { X = x; jTmp = null; jHit = null; },
-    draw(P, oc, x) { X = x; const s = jSel(), sc = E('cam').s;
-      for (const q of postes()) { const on = s && s.k === q.k, t = jTmp && q.jobs.includes(jTmp.j) ? jTmp : q, c = P(t.x, t.z);
-        oc.fillStyle = on ? '#d9c08a' : '#a89470'; oc.strokeStyle = '#0b1120'; oc.lineWidth = 1.5; oc.fillRect(c[0] - 5, c[1] - 5, 10, 10); oc.strokeRect(c[0] - 5, c[1] - 5, 10, 10);
-        if (sc > 2.2 || on) { const n = 'maintenance' + (q.jobs.length > 1 ? ' (' + q.jobs.length + ')' : ''); oc.font = '600 11px system-ui'; oc.lineWidth = 3; oc.strokeText(n, c[0] + 8, c[1] + 14); oc.fillStyle = on ? '#d9c08a' : '#b8a888'; oc.fillText(n, c[0] + 8, c[1] + 14); } } },
-    selHTML(x) { X = x; const q = jSel(); if (!q) return '<span class="err">Poste introuvable.</span>';
-      const mod = q.jobs.some(j => cur(['jobsites', j]) !== undefined), site = q.jobs.some(j => base(['jobsites', j]));
-      return `<div><b>Poste de maintenance</b> <span class="tag ${mod ? 't-ovr">déplacé' : 't-est">origine'}</span></div>
-        <p class="note">Les techniciens s'y tiennent pendant : ${q.jobs.map(j => esc(jLab(j))).join(', ')}. Glisser le carré sur la carte pour le déplacer (le jeu se reconstruit au lâcher).</p>
-        <div class="row"><button id="jMove" class="go">Déplacer au prochain clic sur la carte</button><button id="jRev" ${mod ? '' : 'disabled'} title="Revenir à la position d'origine">Origine</button><button id="jDel" class="bad" ${site ? 'disabled title="Un travail de l\'attraction garde toujours un poste : le déplacer, ou Origine"' : ''}>Supprimer le poste</button></div>`; },
-    selBind(x) { X = x; const q = jSel(); if (!q) return; const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
-      on('jMove', () => { X.closeSel(); X.pick(p => jWrite(q.jobs, p)); });
-      on('jRev', () => X.siteChange(s => { for (const j of q.jobs) X.delSite(s, ['jobsites', j]); }));
-      on('jDel', () => { X.setSel(null); X.closeSel(); jWrite(q.jobs, null); }); },
-    contexte(x) { X = x; const c = {}; try { c.jobs = E('Object.keys(JOBS)'); } catch (e) { } return c; },
-    ed(x) { X = x; return { postes: () => postes() }; } });
+  /* Postes de maintenance (propriétaire 15/12 : « section Postes de maintenance : j'y comprends rien ») : retirés de l'éditeur d'une attraction. Ils faisaient doublon avec les postes
+     du LIEU (page du lieu, écran « Jeu » : carte, poser, glisser, nommer), que le moteur utilise déjà pour chaque travail (poste du lieu le plus proche, engine/noyau/base.js coucheLieu).
+     Un ancien réglage GAME.site.jobsites reste lu par le moteur (prioritaire) ; l'onglet « Général » le signale et le retire (« Utiliser les postes du lieu »). */
+  function postesHTML() {
+    const J = cur(['jobsites']), n = J && typeof J === 'object' ? Object.keys(J).length : 0;
+    return `<p class="note"><b>Postes de maintenance</b> : où se tiennent les techniciens pendant une réparation ou une révision. Ils se posent pour tout le lieu, sur la carte de la page du lieu (écran « Jeu », onglet « Postes de maintenance ») ; chaque travail va au poste le plus proche.</p>`
+      + (n ? `<div class="row"><span class="note" style="flex:1">${n} poste(s) réglé(s) dans cette attraction (ancien réglage, prioritaire sur le lieu).</span><button id="bJobLieu">Utiliser les postes du lieu</button></div>` : '');
+  }
+  function postesBind(B) { const b = B.querySelector('#bJobLieu'); if (b) b.onclick = () => X.siteChange(s => X.delSite(s, ['jobsites'])); }
+  T2ZEditeur.section({ id: 'secExpl',
+    onglets(x) { X = x; return [{ id: 'gen', titre: 'Général', ordre: 11, si: true, html: () => goalHTML() + postesHTML(), bind: B => { goalBind(B); postesBind(B); } }]; },
+    contexte(x) { X = x; const c = {}; try { c.jobs = E('Object.keys(JOBS)'); } catch (e) { } return c; } });
 
   // Horaires, objectif commun et postes de maintenance du lieu (lieux/<type>/<lieu>/lieu.js) : page du lieu, écran « Jeu » de l'éditeur (editor/jeu.js), plus dans l'éditeur d'une attraction.
 
