@@ -133,12 +133,12 @@
   T2ZEditeur.section({ id: 'secSite', titre: 'Attraction', avant: 'secAcces', box: 'attrBox',
     panel(x) { // panneau : un bouton qui ouvre la fenêtre (aussi : bouton de l'en-tête, clic sur la gare)
       X = x; const ov = GM().site || {}, n = Object.keys(ov).length;
-      $('attrBox').innerHTML = `<p class="note">Sous-type, objectif, wagons, trains, apparence, physique${ev('yard') ? ', garage' : ''} et gare : une fenêtre à onglets, ouverte aussi par un clic sur la gare (carte).${n ? ' Réglages modifiés : ' + n + '.' : ''}</p><div class="row"><button id="bAttr2" class="go">Ouvrir « Attraction »</button></div>`;
+      $('attrBox').innerHTML = `<p class="note">Sous-type, objectif, wagons, trains, apparence, physique et gare : une fenêtre à onglets, ouverte aussi par un clic sur la gare (carte).${n ? ' Réglages modifiés : ' + n + '.' : ''}</p><div class="row"><button id="bAttr2" class="go">Ouvrir « Attraction »</button></div>`;
       $('bAttr2').onclick = () => X.attr(); },
     onglets(x) { X = x; const kind = SKIND();
       return [piece('gen', 'Général', 10, true, genHTML), piece('train', 'Train', 20, true, trainHTML), piece('trains', 'Trains', 30, true, trainsHTML),
         piece('look', 'Apparence', 40, kind === 'inverted' || kind === 'steel' || kind === 'bob', lookHTML), piece('phys', 'Physique', 50, true, physHTML),
-        piece('garage', 'Garage', 60, !!ev('yard'), garageHTML), Object.assign(piece('quai', 'Quai', 90, true, quaiSideHTML), { hors: true })].concat(FE() && FE().gare ? [{ id: 'gare', titre: 'Gare', ordre: 70, si: true, html: () => gareHTML(FE().gare), bind: () => fBind('St') }] : []); },
+        Object.assign(piece('garage', 'Garage', 60, !!ev('yard'), garageHTML), { hors: true }) /* appareil de voie : dans sa propre fenêtre (clic sur le rail mobile ou l'appareil, propriétaire 15/12), plus un onglet de « Attraction » */, Object.assign(piece('quai', 'Quai', 90, true, quaiSideHTML), { hors: true })].concat(FE() && FE().gare ? [{ id: 'gare', titre: 'Gare', ordre: 70, si: true, html: () => gareHTML(FE().gare), bind: () => fBind('St') }] : []); },
     contexte(x) { X = x; const c = { trainMax: tMax() }; try { c.depthMax = E('boardDepth().max'); c.blocs = E('BLK.length+1+(PSB?1:0)'); c.blk = E('BLK.length'); c.lanes = E('LANES.length'); } catch (e) { } return c; } }); // validation : nombre de trains au plus, borne des travées (selon le quai), zones de freinage (toutes ; blk : suivies d'un canton)
   T2ZEditeur.section({ id: 'depth', // travées d'attente : poignée (losange orange) et champ ajouté à la section « Zone d'attente du quai »
     hit(p, tol, x) { X = x; const D = dep(), q = depthH(D); if (Math.hypot(p[0] - q[0], p[1] - q[1]) < tol) return { t: 'depth', m: 'depth' }; },
