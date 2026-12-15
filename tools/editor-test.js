@@ -1019,7 +1019,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           ok(r3.x + r3.w <= r3.W + .5 && r3.y + r3.h <= r3.H + .5 && r3.x + r3.w > r3.W - 2 && r3.y + r3.h > r3.H - 2, 'modale : glissée hors de l\'écran (bas droite) : gardée dans la fenêtre', r3);
           const sous = await pd.evaluate(() => { const e = document.elementFromPoint(40, 300); return e ? e.id || e.tagName : ''; });
           ok(sous !== 'mSel' && await pd.evaluate(() => !!document.elementFromPoint(40, 300).closest('#fr, iframe') || document.elementFromPoint(40, 300).tagName === 'IFRAME'), 'modale : la carte derrière n\'est pas bloquée (le clic atteint le jeu affiché) : ' + sous);
-          await pd.keyboard.press('Escape'); await sleep(80); await pd.click('#decList [data-dec="d1"]'); await sleep(150); const r4 = await R();
+          await pd.keyboard.press('Escape'); await sleep(80); await pd.click(await vuBloc(pd, '#decList [data-dec="d1"]')); await sleep(150); const r4 = await R();
           ok(Math.abs(r4.x - r3.x) < 1 && Math.abs(r4.y - r3.y) < 1, 'modale : réouverte à sa dernière position', [r3, r4]);
           await pd.dblclick('#mSelT'); const r5 = await R(); ok(Math.abs(r5.x + r5.w / 2 - r5.W / 2) < 2 && Math.abs(r5.y + r5.h / 2 - r5.H / 2) < 2, 'modale : double-clic sur la barre : recentrée', r5);
           await pd.evaluate(() => { const h = document.getElementById('mSelT'), f = (ty, x, y) => h.dispatchEvent(new PointerEvent(ty, { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX: x, clientY: y })); const r = h.getBoundingClientRect(), x = r.left + 20, y = r.top + 8; f('pointerdown', x, y); f('pointermove', x + 90, y - 60); f('pointermove', x + 140, y - 90); f('pointerup', x + 140, y - 90); });
@@ -1038,7 +1038,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
           + 'ctx.drawImage=function(i,...a){if(i===im&&!r.w){const T=this.getTransform();r={cx:(T.e/DPR-VW/2)/cam.s+cam.x,cz:(T.f/DPR-VH/2)/cam.s+cam.z,ang:Math.atan2(T.b,T.a)*180/Math.PI,w:a[2]};seq.push("d");}return di.call(this,i,...a);};'
           + 'try{render(1/30);}finally{appel=a0;ctx.fill=f;ctx.drawImage=di;}r.seq=seq.join("");r.vivant=window.__vivant;return r;})()')`);
         const apres = v => v.seq.includes('t') && v.seq.indexOf('d') > v.seq.lastIndexOf('t'), avant = v => v.seq.includes('t') && v.seq.indexOf('d') >= 0 && v.seq.indexOf('d') < v.seq.indexOf('t');
-        { await pd.click('#decList [data-dec="d1"]'); await sleep(200); await pd.selectOption('#mSel #decHaut', '0'); await sleep(150); const v0 = await vu();
+        { await pd.click(await vuBloc(pd, '#decList [data-dec="d1"]')); await sleep(200); await pd.selectOption('#mSel #decHaut', '0'); await sleep(150); const v0 = await vu();
           ok(avant(v0), 'decors : au sol, niveau 0, sous les toits (piliers de la statue) qu\'elle recouvre ' + JSON.stringify(v0));
           await pd.selectOption('#mSel #decRang', '1'); await sleep(150); const v1 = await vu();
           ok(apres(v1) && v1.vivant === 1 && await ed(pd, `window.ED.ready`), 'decors : niveau 1 choisi dans la fenêtre : dessinée au-dessus des toits aussitôt, sans recharger le jeu affiché ' + JSON.stringify(v1));
@@ -1073,7 +1073,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const G = S.parse(fs.readFileSync(gp(id), 'utf8')).decors;
         ok(G && G.length === 1 && G[0].src === src && G[0].haut === 8 && Math.abs(G[0].angle - 90) < 2, 'decors : enregistrés dans ' + id + '.game.js ' + JSON.stringify(G));
         await pd.click('#bCancel'); await sleep(80);
-        await pd.click('#decList [data-dec="d1"]'); await sleep(150); await pd.click('#mSel #bDecDel'); await sleep(100);
+        await pd.click(await vuBloc(pd, '#decList [data-dec="d1"]')); await sleep(150); await pd.click('#mSel #bDecDel'); await sleep(100);
         ok(!(await ed(pd, `'decors' in ED.draft()`)) && !(await ed(pd, `ED.modal()`)), 'decors : image supprimée (liste vide retirée de GAME)');
         await pd.close();
         const jd = await browser.newPage({ viewport: { width: 900, height: 600 } }); jd.on('pageerror', e => errors.push('decors jeu: ' + String(e.message || e)));
