@@ -1,4 +1,4 @@
-// Micro-test : niveaux et structures OSM (issue #68, tools/toits-niveaux-test.js C et D sur un site fabriqué) : tranchées man_made=excavation lues (niveau -2, béton),
+// Micro-test : niveaux et structures OSM (issue #68, sur un site fabriqué) : tranchées man_made=excavation lues (niveau -2, béton),
 // voie de niveau -1 à la profondeur d'affichage commune (PROF_AFF), structures man_made=structure (acier, niveaux -1 et 1) lues et dessinées ; sans objet OSM : rien de calculé.
 require('./lib.js').essai('niveaux', async ({ ouvrir, ok }) => {
   let page = await ouvrir({});

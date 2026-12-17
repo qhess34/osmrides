@@ -25,7 +25,7 @@ Gare : arrêt `S_ST` à `st1 - stopBack`, avancé si l'arrière du train dépass
 - **toit** = le bâtiment OSM (`building=roof` ou `building=*`) de la gare (`SITE.stationAt`), forme et couleur lues dans ses tags (`decor.md`) ; jamais la zone `railway=platform`.
 - import (`make_site.py` des jeux) : la zone `railway=platform` dans `OSM.feats` (`k`, `c`, `p`) ; le bâtiment de toit avec ses tags (`t`, `decor.md`, « Tags OSM transportés »).
 - places d'attente d'une zone d'attente éditée trop courte (places repliées, `reBoard`) : jamais à moins de `SLOT_P` - 5 cm d'une autre place ; point libre de la zone (grille de 0,2 m) le plus proche de la place calculée.
-- essai : `tools/gare-osm-test.js` (données de Goudurix transformées comme dans OSM au 27/11).
+- essai : micro-test `gare` du banc (`tools/banc/gare.test.js`).
 
 
 - toit : strictement le bâtiment OSM (modèle ci-dessus), forme et couleur lues dans OSM (`decor.md`, « Toits lus dans OSM »), jamais agrandi aux quais (décision du propriétaire 27/11, osmrides#68) ; un quai qui dépasse du bâtiment reste sans toit. Sol des quais, contrôle `offpath`, rails et poteaux exclus suivent l'emprise des quais (`PEDGE`, `plat.load` / `exit` / `back` / `front`), pas le bâtiment. File couverte, gare affichée : pointillé très discret de son tracé, **sauf** chemin souterrain (`layer` / `level` OSM < 0, `f.lv`) dans l'emprise de la gare : rien du tout (ni pointillé, ni visiteurs) tant que la gare est affichée (`COVD.ug`, issue #19)
