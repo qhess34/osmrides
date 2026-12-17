@@ -1,0 +1,23 @@
+{
+ "attraction": "OzIris",
+ "relation": 22231216,
+ "date": "2026-12-17",
+ "source": "https://api.openstreetmap.org",
+ "licence": "ODbL, © contributeurs OpenStreetMap",
+ "zone": [
+  2.5636182,
+  49.1323037,
+  2.5693298,
+  49.1362743
+ ],
+ "adresses": [
+  "/api/0.6/relation/22231216/full.json",
+  "/api/0.6/map.json?bbox=2.5636182,49.1323037,2.5693298,49.1362743",
+  "/api/0.6/relation/1069814/full.json",
+  "/api/0.6/relation/7883263/full.json",
+  "/api/0.6/relation/8427077/full.json",
+  "/api/0.6/relation/16490417/full.json",
+  "/api/0.6/relation/16490418/full.json"
+ ],
+ "objets": 7566
+}
