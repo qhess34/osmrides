@@ -7,7 +7,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), R2 = v => Math.round(v * 100) / 100;
   // profondeur des travées d'attente (issue #27) : GAME.board={depth} ; boardDepth() du moteur donne la valeur, le calcul, les bornes et le repère de la poignée
   // (ligne des portillons du portillon du milieu, direction vers l'arrière du quai)
-  const dep = () => E('boardDepth()'), depthEd = () => !!(GM().board && GM().board.depth != null);
+  const dep = () => E('boardDepth()');
   const depthH = D => [D.u.o[0] + D.u.r[0] * D.depth, D.u.o[1] + D.u.r[1] * D.depth];
   function setDepth(v) { const D = dep(); GM().board = { depth: R2(clamp(v, D.min, D.max)) }; E('reBoard()'); }
   function revertDepth() { delete GM().board; E('reBoard()'); panel(); }
