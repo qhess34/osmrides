@@ -20,7 +20,7 @@ const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU |
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
-const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : decors, jeu (alias fiche), import, serveur, freins, rails, rechargement, modales, hauteurs, perf, perf-carte, lift, cameras, entrainement, tunnel, ele, tunnel-ele (les deux) : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
+const ONLY = (args.find(a => a.startsWith('--seulement=')) || '').slice(12).replace(/^fiche$/, 'jeu'); // --seulement=<bloc> : base (lot 1 seul), decors, jeu (alias fiche), import, serveur, freins, rails, rechargement, modales, hauteurs, perf, perf-carte, lift, cameras, entrainement, tunnel, ele, tunnel-ele (les deux) : ce seul bloc (décors images, écran « Jeu », réimport OSM, robustesse du serveur, freins et gare, étiquettes)
 if (!SITES.length) SITES.push('goudurix', 'zeus');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = id => path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.game.js');
@@ -146,7 +146,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
   const LIEU_F = path.join(ROOT, 'lieux', 'parc', 'asterix', 'lieu.js'), lieuBak = fs.existsSync(LIEU_F) ? fs.readFileSync(LIEU_F, 'utf8') : null; // lieu.js du dépôt de jeu, rendu tel quel à la fin
   const browser = await chromium.launch(); let fail = 0;
   try {
-    for (const id of ONLY ? [] : SITES) {
+    for (const id of !ONLY || ONLY === 'base' ? SITES : []) { // lot 1 (barrières, salle, zone d'attente, cadrage…) : --seulement=base pour lui seul (recette)
       if (fs.existsSync(gp(id))) fs.unlinkSync(gp(id)); // part d'une attraction sans game.js
       const out = [], errors = [];
       const ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
