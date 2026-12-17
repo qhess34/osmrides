@@ -158,7 +158,18 @@
     const track = (spec.track_ways || []).map(String);
     // ── circuit ──
     let C = null;
-    if (!spec.base) try { C = circuit(); } catch (e) { if (e instanceof Missing || e instanceof Stop) warn('circuit non importé : ' + e.message + ' ; le circuit du fichier actuel est gardé'); else throw e; }
+    // fiche d'une attraction ajoutée depuis sa relation type=site (site_rel) : si ses tronçons ne forment plus un circuit (tronçons redécoupés ou ajoutés dans OSM depuis
+    // l'ajout, Vol d'Icare 07/12 : rail moving w1590758112 tracé après coup), la liste des tronçons est relue dans la relation (même règle que deduceSpec) ; B.fiche = fiche à jour
+    let fiche = null;
+    if (!spec.base) try { C = circuit(); } catch (e) {
+      if (!(e instanceof Missing || e instanceof Stop)) throw e;
+      let D = null; if (Number.isInteger(spec.site_rel)) try { D = deduceSpec(els, { rel: spec.site_rel, origin: spec.origin }).spec; } catch (e2) { }
+      const old = track.slice(), sw = spec.start_way, sr = spec.start_reversed;
+      if (D && D.track_ways.join() !== old.join()) { track.splice(0, track.length, ...D.track_ways.map(String)); spec.start_way = D.start_way; if (sw !== D.start_way) delete spec.start_reversed;
+        try { C = circuit(); fiche = Object.assign(plain(specRaw || spec), { track_ways: D.track_ways, start_way: D.start_way }); if (!('start_reversed' in spec)) delete fiche.start_reversed;
+          warn('tronçons du circuit changés dans OSM depuis l\'ajout de l\'attraction : liste relue dans la relation r' + spec.site_rel + ' (fiche d\'import mise à jour)'); }
+        catch (e3) { if (!(e3 instanceof Missing || e3 instanceof Stop)) throw e3; track.splice(0, track.length, ...old); spec.start_way = sw; if (sr !== undefined) spec.start_reversed = sr; } }
+      if (!C) warn('circuit non importé : ' + e.message + ' ; le circuit du fichier actuel est gardé'); }
     function circuit() {
       const ends = new Map(), push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
       const miss = track.filter(m => !WAY.has(m)); if (miss.length) throw new Stop('tronçon(s) de voie absent(s) d\'OSM (supprimé(s) ou hors de l\'extrait) : ' + miss.map(m => 'w' + m).join(', '));
@@ -563,7 +574,7 @@
     if (attrs.length) res.attrs = attrs;
     for (const k of spec.skip || []) delete res[k];
     if (opt.sansNouveaux) for (const f of feats) delete f.t;
-    return { res, ok: { circuit: !!C }, skipped, warnings, log };
+    return { res, ok: { circuit: !!C }, skipped, warnings, log, fiche };
   }
   class Missing extends Error { constructor(m) { super('tronçon w' + m + ' absent de l\'extrait OSM (supprimé ou hors zone)'); } }
   class Stop extends Error { }
