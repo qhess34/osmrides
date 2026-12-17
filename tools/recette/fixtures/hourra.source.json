@@ -1,0 +1,23 @@
+{
+ "attraction": "Trace du Hourra",
+ "relation": 22231220,
+ "date": "2026-12-17",
+ "source": "https://api.openstreetmap.org",
+ "licence": "ODbL, © contributeurs OpenStreetMap",
+ "zone": [
+  2.5656587,
+  49.1339335,
+  2.5716588,
+  49.1376345
+ ],
+ "adresses": [
+  "/api/0.6/relation/22231220/full.json",
+  "/api/0.6/map.json?bbox=2.5656587,49.1339335,2.5716588,49.1376345",
+  "/api/0.6/relation/1069814/full.json",
+  "/api/0.6/relation/6263886/full.json",
+  "/api/0.6/relation/8427024/full.json",
+  "/api/0.6/relation/8427026/full.json",
+  "/api/0.6/relation/8427168/full.json"
+ ],
+ "objets": 8981
+}

@@ -1,0 +1,20 @@
+{
+ "attraction": "Goudurix",
+ "relation": 22231193,
+ "date": "2026-12-17",
+ "source": "https://api.openstreetmap.org",
+ "licence": "ODbL, © contributeurs OpenStreetMap",
+ "zone": [
+  2.5687207,
+  49.1296246,
+  2.5738141,
+  49.1334514
+ ],
+ "adresses": [
+  "/api/0.6/relation/22231193/full.json",
+  "/api/0.6/map.json?bbox=2.5687207,49.1296246,2.5738141,49.1334514",
+  "/api/0.6/relation/8422549/full.json",
+  "/api/0.6/relation/8427026/full.json"
+ ],
+ "objets": 5190
+}

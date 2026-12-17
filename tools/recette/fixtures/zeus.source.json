@@ -1,0 +1,20 @@
+{
+ "attraction": "Tonnerre 2 Zeus",
+ "relation": 6267961,
+ "date": "2026-12-17",
+ "source": "https://api.openstreetmap.org",
+ "licence": "ODbL, © contributeurs OpenStreetMap",
+ "zone": [
+  2.5708445,
+  49.1290783,
+  2.5769675,
+  49.1326985
+ ],
+ "adresses": [
+  "/api/0.6/relation/6267961/full.json",
+  "/api/0.6/map.json?bbox=2.5708445,49.1290783,2.5769675,49.1326985",
+  "/api/0.6/relation/1069814/full.json",
+  "/api/0.6/relation/8422549/full.json"
+ ],
+ "objets": 6084
+}
