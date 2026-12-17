@@ -31,6 +31,7 @@ Aucune dépendance, aucun serveur pour le jeu : `file://`, sans `fetch` ni modul
 | `editor/` | éditeur local (`editor/README.md`) : sert `editor/` et `engine/` d'ici, `jeu.html` et `lieux/` du dépôt de jeu (`T2Z_ROOT`) |
 | `tools/jeu/compose.yaml`, `tools/editeur.sh` | lancer l'éditeur d'une version depuis un dépôt de jeu |
 | `tools/banc/`, `tools/batterie.js` | banc d'essai : mini-sites synthétiques et micro-tests du moteur, sans donnée de parc (`docs/ref/banc.md`) |
+| `tools/recette.js`, `tools/recette/` | recette automatique : orchestre tous les tests, objets OSM réels figés, gestes de carte (`docs/ref/recette.md`) |
 | `docs/` | `ARCHITECTURE.md` (décisions), `versions.md`, `ref/` (référence du moteur), `ROADMAP.md`, `journal/` |
 
 Repères du moteur : mètres, secondes ; `x` est, `z` sud ; `s` = abscisse le long de la voie. `OSM.cps` = `[x, hauteur, z, dévers, repère…]` (`docs/ref/voie.md`). État `G`, `trains[]`, `act(nom, arg)`, `step(dt)`, `render(dt)`.
@@ -40,7 +41,8 @@ Repères du moteur : mètres, secondes ; `x` est, `z` sud ; `s` = abscisse le lo
 Playwright et Chromium sont préinstallés. **Règle d'économie** (propriétaire, 27/11) :
 
 - **Un correctif ciblé se vérifie avec son micro-test du banc d'essai** (`docs/ref/banc.md`, sans aucune donnée de parc) : `node tools/batterie.js --seulement=<nom>` (quelques secondes, une ligne de sortie). Jamais avec la batterie complète ni avec les tests des parcs. Un défaut nouveau corrigé = un micro-test ajouté au banc (au besoin une option du constructeur `tools/banc/constructeur.js`).
-- **La batterie complète** (`node tools/batterie.js`) **et les tests des parcs** (`--parcs=<dépôt de jeu>` : `check.js`, `save.js`, `mobile.js` de chaque attraction, moteur local) sont réservés à l'adoption ou à la publication d'une version, lancés une seule fois par un testeur, une attraction après l'autre, sans sous-agent.
+- **Recette automatique** (propriétaire, 17/12 ; `docs/ref/recette.md`) : un correctif n'est déclaré « testé » que si `node tools/recette.js --rapide` passe (≈ 3 min, vraies données OSM figées, hors ligne) ; avant une étiquette : `--complete`. Elle remplace les vérifications manuelles. Un défaut réel trouvé et corrigé ailleurs : une ligne dans `tools/recette/defauts.js` (attendu en échec), jamais un test affaibli.
+- **La batterie complète** (`node tools/batterie.js`) **et les tests des parcs** (`--parcs=<dépôt de jeu>` : `check.js`, `save.js`, `mobile.js` de chaque attraction, moteur local) sont réservés à l'adoption ou à la publication d'une version (ils sont dans `tools/recette.js --complete`), une attraction après l'autre, sans sous-agent.
 - Pas de capture sauf point visuel : aucune pour la logique, une seule petite par point visuel (skill `captures-jeu`). Une ligne de sortie par test (`| tail -3` pour les tests de parcs).
 - Éditeur : `NODE_PATH=$(npm root -g) node tools/editor-test.js 2>&1 | tail -2` puis `tools/osm-sync-test.js` (variable `JEU=` pour un autre dépôt de jeu ; les parcs sont clonés à côté, `../osmrides_parks`).
 - Dire au propriétaire ce qui a été testé et non testé.
