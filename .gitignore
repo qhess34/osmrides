@@ -1,2 +1,3 @@
 editor/*.local.json
 !editor/*.local.example.json
+tools/recette-sortie/
