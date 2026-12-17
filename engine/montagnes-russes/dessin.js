@@ -124,7 +124,7 @@ function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
         let p=0;for(let u=0;u<=TL;u+=1)for(const v of [d0,d0+TWd])p+=pen(o.x+o.ux*u+o.nx*v,o.z+o.uz*u+o.nz*v,f.y,f.s,.3);if(!tb||p<tb.p)tb=Object.assign(o,{p});}
       if(tb)towers.push(tb);}}}
   // géométrie dessinée : morceaux de 8 points (alignés sur les tronçons de voie, même hauteur de tri)
-  for(const w of walks){w.segs=[];let rise=null;
+  for(const w of walks){w.segs=[];
     for(let a=w.i0;a<w.i1;a=(Math.floor(a/8)+1)*8){const b=Math.min(w.i1,(Math.floor(a/8)+1)*8),P=[],Q=[],R=[],tr=[],ld=[];
       for(let i=a;i<=b;i++){const f=fr(i);if(inTunS(f.s))continue;const d=md(f.s);P.push(at(f,w.sd,d));Q.push(at(f,w.sd,d+WW/2));R.push(at(f,w.sd,d-WW/2));
         if(i<b){const g=fr(i+1),dy=g.y-f.y,dh=Math.hypot(g.x-f.x,g.z-f.z)||DS;

@@ -222,8 +222,6 @@ function reBars(){const old=new Map(BARS.map(b=>[b.key,b]));BARS.length=0;for(co
 function reGates(){QHW_OK=0;reBars();} // nom gardé (engine/render.js, éditeur)
 function allGates(){return BARS;}
 function gateList(){return BARS.map((b,i)=>({key:b.key,i,g:b,open:b.open,from:b.from}));}
-LOOPS.forEach(l=>{l.kname=l.name||('part'+STAGES.findIndex(st=>st.fork===l));});
-function forkList(){return LOOPS.map((l,i)=>({fork:i,name:l.kname}));}
 // Itinéraire (propriétaire, issue #37 : plus de notion de boucle ni de raccourci pour le comportement) : le réseau des allées de file (graphe des chemins OSM
 // de queue.ways, nœuds communs et sens, mis en tronçons par deduceParts) est parcouru de la gare vers l'entrée ; à chaque embranchement, le visiteur prend le plus
 // court trajet jusqu'à la gare qui ne franchit que des barrières ouvertes ; s'il n'y en a aucun, le plus court trajet tout court, et il s'arrête devant la première
@@ -392,7 +390,6 @@ function joinQueue(force){ // force : sans refus (file pleine, accès plein), po
   if(!force&&qStill(null,pts[0][0],pts[0][2])){G.stats.turned++;return;} // accès plein jusqu'à son début (barrière fermée, issue #40) : il renonce
   G.queue.push({ci:Math.floor(Math.random()*12),w:0,pat:rnd(220,420),mode:'app',side:Math.random()<.5?-1:1,jt:rnd(-.25,.25),sp:3.2,ph:rnd(0,6),pts,i:1,x:pts[0][0],y:0,z:pts[0][2],mv:true});
 }
-const _qp={x:0,y:0,z:0,side:0};
 // barrière d'entrée occupée (dernier entré ou arrivant à moins de 0,6 m, QENT) : les arrivants attendent à 1 m, sans gêner celui qui s'engage dans la file
 const QENT=[];
 function turnAway(v){const j=G.queue.indexOf(v);if(j>=0)G.queue.splice(j,1);v.bwb=null;G.stats.turned++;walker(leavePath(v),v.ci,null,3,0,'turn');} // arrivant sans place pour attendre (issue #40) : il renonce
