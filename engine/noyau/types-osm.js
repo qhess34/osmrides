@@ -78,3 +78,14 @@ const attType=val=>ATT_TYPES[ATT_ALIAS[val]||val]||null;
 function drawAtt(c,p){const a=p.att,g=a.g;c.save();c.clip(p);c.translate(g.cx,g.cz);c.rotate(g.ang);c.lineCap='round';a.T.draw(c,a.o);c.restore();}
 // ombre d'un mât (tour de chute) : du pied au sommet dans la direction du soleil (height OSM seulement : rien sans elle)
 function ombreAtt(c,a,dry){c.save();c.strokeStyle=`rgba(12,28,14,${.3*dry})`;c.lineWidth=Math.max(.4,a.r*.1);c.lineCap='round';c.beginPath();c.moveTo(a.x,a.z);c.lineTo(a.x+a.h*SHX,a.z+a.h*SHZ);c.stroke();c.restore();}
+
+// ── Domaine skiable (docs/ref/domaine-skiable.md, étape S1) : remontées `aerialway=*` et pistes `piste:*`. AUCUNE forme dessinée ici (étape S2) : une catégorie par valeur OSM, rien d'inventé ;
+// une valeur inconnue reste lue (catégorie `autre`), jamais écartée. Teintes sourdes ESTIMÉES (convention française : vert, bleu, rouge, noir ; freeride = pointillé gris).
+const AERIAL_TYPES={chair_lift:{cat:'siege',nom:'Télésiège'},mixed_lift:{cat:'mixte',nom:'Télésiège et télécabine'},gondola:{cat:'cabine',nom:'Télécabine'},cable_car:{cat:'cabine',nom:'Téléphérique'},
+  funicular:{cat:'funiculaire',nom:'Funiculaire'},drag_lift:{cat:'perche',nom:'Téléski'},'t-bar':{cat:'perche',nom:'Téléski à ancre'},'j-bar':{cat:'perche',nom:'Téléski à perche'},platter:{cat:'perche',nom:'Téléski à enrouleur'},
+  rope_tow:{cat:'corde',nom:'Fil neige'},magic_carpet:{cat:'tapis',nom:'Tapis roulant'},zip_line:{cat:'tyrolienne',nom:'Tyrolienne'},goods:{cat:'marchandises',nom:'Transport de marchandises'}},
+  AERIAL_AUTRE={cat:'autre',nom:'Remontée'},
+  PISTES={novice:{nom:'Verte',teinte:'#6f8f6a'},easy:{nom:'Bleue',teinte:'#5b7fa3'},intermediate:{nom:'Rouge',teinte:'#a0564a'},advanced:{nom:'Noire',teinte:'#3f4144'},expert:{nom:'Noire',teinte:'#3f4144'},
+    freeride:{nom:'Hors-piste',teinte:'#8a8f96',pointille:[6,5]},inconnue:{nom:'Difficulté non donnée',teinte:'#8a8f96'}};
+function aerialType(v){return AERIAL_TYPES[v]||AERIAL_AUTRE;}
+if(typeof module!=='undefined'&&module.exports)module.exports={AERIAL_TYPES,AERIAL_AUTRE,PISTES,aerialType};
