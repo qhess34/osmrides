@@ -69,7 +69,7 @@ function avanceAppareils(dt){
    à la distance d du circuit (vers le garage) est en v = -d. pts = tracé du rail en d = 0 ; rail porté par le chariot (car) : d = -(c + vo), c = décalage du
    chariot ; axes = distances d où ce rail est en face du circuit ou d'une voie (l'aimant de l'éditeur s'y colle). */
 function railsEd(){
-  if(!(TRAV||(YD.device==='switch'&&!LBK&&!ROT))||!LANES.length&&!MOB)return null;
+  if(!(TRAV||MOB||(YD.device==='switch'&&!LBK&&!ROT))||!LANES.length&&!MOB)return null;
   const loc=(x,z)=>{const dx=x-SW0.x,dz=z-SW0.z;return [dx*SW0.tx+dz*SW0.tz,dx*SW0.vx+dz*SW0.vz];},r2=v=>Math.round(v*100)/100;
   const conn=p=>p===PG||(p===0&&!RM)?'circuit':posLane(p)?'voie '+p:null,lanes=LANES.map((l,j)=>({d:TRAV?l.d:-l.off,label:'voie '+(j+1)}));
   const rails=[];

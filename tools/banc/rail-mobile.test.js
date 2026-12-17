@@ -25,6 +25,12 @@ require('./lib.js').essai('rail-mobile', async ({ ouvrir, ok }) => {
   const g = await page.evaluate(() => { const t = trains[0], a = { MOB, A: SW_A, B: SW_B, lift: TAG.lift0 }; t.st = 'run'; t.s = SW_A - 5; t.v = 5; let max = 0; for (let i = 0; i < 120; i++) { step(.05); max = Math.max(max, dnS(SW_A - 5, t.s)); } return Object.assign(a, { past: max > SW_B - SW_A + 6 }); });
   ok('moving entre la gare et le lift : rail mobile réglable, le train le franchit', g.MOB && g.A < g.B && g.B < g.lift && g.past, g);
   await page.close();
+  // règle générale (propriétaire 17/12) : moving sans voie de garage = rail mobile réglable, quelle que soit la forme de SITE.yard (ancien fichier : pont, back, rotary…)
+  for (const y of [{ device: 'traverser' }, { back: true, rotary: true }]) {
+    page = await ouvrir({ railMobile: true, yard: y });
+    const h = await page.evaluate(() => { const R = railsEd(); return { MOB, A: SW_A, B: SW_B, t0: TAG.tr0, t1: TAG.tr1, osm: railOSM(), id: R && R.rails[0].id, n: R && R.rails.length }; });
+    ok('moving sans garage, SITE.yard ' + JSON.stringify(y) + ' : rail mobile réglable (avant : lecture seule ou erreur)', h.MOB && h.A === h.t0 && h.B === h.t1 && !h.osm && h.n === 1 && h.id === 'circuit', h);
+    await page.close(); }
   page = await ouvrir({});
   const f = await page.evaluate(() => ({ MOB, n: railsEd().rails.length, DEVN }));
   ok('aiguillage coulissant avec voie de garage : inchangé (pas de rail mobile sans garage)', !f.MOB && f.n === 2 && f.DEVN === 'Aiguillage', f);
