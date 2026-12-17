@@ -931,5 +931,164 @@
     return urls.slice(0, max || 40);
   }
 
-  return { build, deduceSpec, deduceQueues, profileFromEle, siteRelations, withAnswers, merge, summary, counts, text, parseData, parseRaw, dumps, plan, needed, mergeElements, xmlElements, CATS, catOfFeat, pyRound, pyRepr, pysum, Raw };
+  // ── Domaine skiable (docs/ref/domaine-skiable.md, étape S1) : remontées, pistes, emprise et décor d'un domaine → `const PARK={…}` du lieu (plan.data.js) + fiche d'import (domaine.fiche.json) ──
+  // Entrée : extrait(s) OSM du domaine (mêmes formats que build), fiche {origine?, osm_bbox?, tolerance?, max_octets?, nom?}. Sortie : { park, fiche, texte, log }.
+  // Rien n'est écarté de l'import sauf `demolished:building` (bâtiment démoli). Chaque objet OSM étiqueté tombe dans UNE catégorie et une seule (bilan de la fiche : entrées = sorties + écartés).
+  // Repère : mètres depuis PARK.origin (x est, z sud, comme le plan des parcs), précision 0,1 m ; pistes et décor simplifiés (Douglas-Peucker, écart maxi `tolerance`, 2 m par défaut, relevée par paliers
+  // si le plan dépasse `max_octets`, 1 Mo ESTIMÉ) ; remontées, gares et pylônes jamais simplifiés. Ce que le moteur ne sait pas (débit, durée absents d'OSM) n'est pas inventé : la fiche liste `manque`.
+  const DOM_TOL = [2, 3, 5, 8, 12], DOM_MAX = 1048576, DOM_PROX_GARE = 25, DOM_PROX_PYL = 10; // paliers de simplification (m) ; taille maxi du plan (octets, ESTIMÉ) ; rattachement par proximité (m, ESTIMÉ)
+  const noNum = v => { if (v == null) return null; const m = /^\s*(-?\d+(?:[.,]\d+)?)\s*(?:m|min|p|pers)?\s*$/.exec(String(v).split(';')[0]); return m ? Number(m[1].replace(',', '.')) : null; };
+  const noDuree = v => { if (v == null) return null; const m = /^\s*(\d+):(\d{1,2})\s*$/.exec(String(v)); return m ? +m[1] + (+m[2]) / 60 : noNum(v); }; // OSM : minutes (« 4 » ou « 4:30 »)
+  const r1d = v => Math.round(v * 10) / 10;
+  function simplifierDP(p, tol, anneau) { // p plat [x0, z0, …] ; l'écart maxi à l'original est tol ; extrémités gardées ; anneau : fermé, au moins 3 sommets distincts gardés
+    const n = p.length >> 1; if (n <= 2 || !(tol > 0)) return p;
+    const d2 = (i, a, b) => { const px = p[2 * i], pz = p[2 * i + 1], ax = p[2 * a], az = p[2 * a + 1], dx = p[2 * b] - ax, dz = p[2 * b + 1] - az, l = dx * dx + dz * dz; let t = l > 0 ? ((px - ax) * dx + (pz - az) * dz) / l : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = ax + t * dx - px, ez = az + t * dz - pz; return ex * ex + ez * ez; };
+    const garde = new Uint8Array(n), t2 = tol * tol; garde[0] = garde[n - 1] = 1; const pile = [];
+    if (anneau && n > 4) { let k = 1, dm = -1; for (let i = 1; i < n - 1; i++) { const d = (p[2 * i] - p[0]) ** 2 + (p[2 * i + 1] - p[1]) ** 2; if (d > dm) { dm = d; k = i; } } garde[k] = 1; pile.push(0, k, k, n - 1); } else pile.push(0, n - 1);
+    while (pile.length) { const b = pile.pop(), a = pile.pop(); let dm = -1, im = -1; for (let i = a + 1; i < b; i++) { const d = d2(i, a, b); if (d > dm) { dm = d; im = i; } } if (dm > t2) { garde[im] = 1; pile.push(a, im, im, b); } }
+    const o = []; for (let i = 0; i < n; i++) if (garde[i]) o.push(p[2 * i], p[2 * i + 1]); return o;
+  }
+  function domaine(input, ficheIn, opt) {
+    opt = opt || {}; const fi = typeof ficheIn === 'string' ? JSON.parse(ficheIn) : (ficheIn || {});
+    const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements(Array.isArray(input) ? input : [input]);
+    const { NODE, NTAG, WAY, RELS } = index(els), log = [], ecarts = [], ecartes = [];
+    let origin = fi.origine; if (!origin) { let a0 = 1e9, a1 = -1e9, o0 = 1e9, o1 = -1e9; for (const n of NODE.values()) { a0 = Math.min(a0, n.la); a1 = Math.max(a1, n.la); o0 = Math.min(o0, n.lo); o1 = Math.max(o1, n.lo); } origin = NODE.size ? [(a0 + a1) / 2, (o0 + o1) / 2].map(v => Math.round(v * 1e6) / 1e6) : [0, 0]; }
+    const [lat0, lon0] = origin, kx = 111320 * Math.cos(lat0 * RAD), pt = i => { const n = NODE.get(i); return [r1d((n.lo - lon0) * kx), r1d(-(n.la - lat0) * 111320)]; };
+    const flat = ids => { const o = []; for (const i of ids) { if (!NODE.has(i)) continue; const q = pt(i); if (o.length < 2 || o[o.length - 2] !== q[0] || o[o.length - 1] !== q[1]) o.push(q[0], q[1]); } return o; };
+    const ferme = ids => ids.length > 3 && ids[0] === ids[ids.length - 1];
+    const T = (typeof AERIAL_TYPES !== 'undefined') ? { AERIAL_TYPES, aerialType, PISTES } : (typeof require === 'function' ? require('../engine/noyau/types-osm.js') : null);
+    if (!T) throw new Error('table des remontées (engine/noyau/types-osm.js) introuvable');
+    const sortie = { remontees: [], pistes: [], emprise: [], pois: [], divers: [] }, couches = { forest: [], lawn: [], plaza: [], water: [], rock: [], bld: [], paths: [], roads: [], steps: [] };
+    const bilan = { entrees: { ways_etiquetes: 0, ways_sans_etiquette: 0, relations: 0, noeuds_etiquetes: 0 }, sorties: { remontees: 0, pistes: 0, emprise: 0, decor: 0, divers: 0, pois: 0, gares_et_pylones: 0, dans_une_relation: 0, sans_etiquette: 0, ecartes: 0 } };
+    const tg = w => w.t || {}, nomOf = t => t.name || t['name:fr'] || null;
+    // ── couche de décor d'un objet (premier critère rencontré) ──
+    const couche = (t, f) => { // f : fermé (surface possible) ; renvoie la clé de couches ou null
+      const hw = t.highway; if (hw) { if (hw === 'steps') return 'steps'; if ((f && (t.area === 'yes' || hw === 'pedestrian')) || t['area:highway']) return 'plaza'; return ['footway', 'path', 'pedestrian', 'cycleway', 'track', 'bridleway', 'corridor', 'via_ferrata'].includes(hw) ? 'paths' : 'roads'; }
+      if (t['area:highway']) return 'plaza';
+      if (t.building || t['building:part']) return 'bld';
+      if (t.natural === 'water' || t.water || ['reservoir', 'basin', 'riverbank'].includes(t.landuse) || t.waterway === 'riverbank' || t.waterway === 'dock' || (t.waterway && f)) return 'water';
+      if (t.landuse === 'forest' || t.natural === 'wood') return 'forest';
+      if (['scrub', 'heath', 'grassland', 'fell', 'wetland'].includes(t.natural) || ['grass', 'meadow', 'village_green', 'recreation_ground', 'orchard', 'farmland'].includes(t.landuse)) return 'lawn';
+      if (['bare_rock', 'scree', 'rock', 'stone', 'cliff', 'shingle'].includes(t.natural)) return 'rock';
+      return null;
+    };
+    const marque = t => { const K = ['piste:type', 'aerialway', 'landuse', 'natural', 'waterway', 'amenity', 'leisure', 'tourism', 'man_made', 'railway', 'barrier', 'power', 'boundary', 'route', 'place', 'sport']; const k = K.find(x => t[x] != null) || Object.keys(t).sort()[0]; return k + '=' + t[k]; };
+    // anneaux d'un multipolygone : chemins bout à bout (hors extrait : avertissement)
+    const anneaux = (ws, rid) => { const segs = ws.filter(m => WAY.has(m)).map(m => nds(m).slice()), done = []; const manque = ws.filter(m => !WAY.has(m));
+      if (manque.length) ecarts.push('relation ' + rid + ' : tronçon(s) absent(s) de l\'extrait : ' + manque.map(m => 'w' + m).join(', '));
+      while (segs.length) { let c = segs.shift(); for (let again = true; again && c[0] !== c[c.length - 1];) { again = false; for (let k = 0; k < segs.length; k++) { const s = segs[k]; if (s[0] === c[c.length - 1]) c = c.concat(s.slice(1)); else if (s[s.length - 1] === c[c.length - 1]) c = c.concat(s.slice(0, -1).reverse()); else if (s[s.length - 1] === c[0]) c = s.concat(c.slice(1)); else if (s[0] === c[0]) c = s.slice(1).reverse().concat(c); else continue; segs.splice(k, 1); again = true; break; } }
+        done.push(c); } return done; };
+    const nds = m => (WAY.get(m).nd || []).filter(i => NODE.has(i));
+    const consomme = new Set(), relOf = new Map();
+    for (const r of RELS) for (const mb of r.mem) if (mb.type === 'way') { if (!relOf.has(mb.ref)) relOf.set(mb.ref, []); relOf.get(mb.ref).push(r); }
+    const vide = t => !Object.keys(t).length;
+    // ── relations ──
+    for (const r of RELS) {
+      bilan.entrees.relations++; const t = r.t, id = 'r' + r.id, ws = r.mem.filter(m => m.type === 'way').map(m => m.ref), nm = nomOf(t);
+      if (t['demolished:building'] != null && !t.building) { ecartes.push({ id, motif: 'demolished:building' }); bilan.sorties.ecartes++; continue; }
+      const sansTag = ws.filter(m => WAY.has(m) && vide(tg(WAY.get(m)))), own = m => WAY.has(m) && !vide(tg(WAY.get(m)));
+      if (t['piste:type']) { // relation de piste : tronçons sans étiquette = sa géométrie ; tronçons étiquetés = leurs propres objets (référencés)
+        const g = sansTag.map(m => flat(nds(m))).filter(a => a.length >= 4); for (const m of sansTag) consomme.add(m);
+        const ref = ws.filter(own).map(m => 'w' + m); sortie.pistes.push(pisteDe(id, t, g, false, ref)); bilan.sorties.pistes++; continue; }
+      if (t.landuse === 'winter_sports' || t.site === 'piste') { // emprise : anneaux d'un multipolygone, sinon boîte de tous les tronçons membres
+        let L = []; if (t.landuse === 'winter_sports' && t.type === 'multipolygon') { L = anneaux(ws.filter(m => (r.mem.find(x => x.ref === m).role || 'outer') !== 'inner'), id).map(c => flat(c)).filter(a => a.length >= 6); for (const m of sansTag) consomme.add(m); }
+        const pts = []; for (const m of ws) if (WAY.has(m)) for (const i of nds(m)) pts.push(pt(i)); for (const mb of r.mem) if (mb.type === 'node' && NODE.has(mb.ref)) pts.push(pt(mb.ref));
+        if (!pts.length && !L.length) ecarts.push('emprise ' + id + ' : aucune géométrie dans l\'extrait');
+        sortie.emprise.push({ id, nom: nm, site: t.site || null, bbox: boite(pts.concat(L.flatMap(a => a.map((v, k) => k % 2 ? null : [a[k], a[k + 1]]).filter(Boolean)))), l: L, o: reste(t, ['name', 'landuse', 'site', 'type']) }); bilan.sorties.emprise++; continue; }
+      const cl = couche(t, true);
+      if (t.type === 'multipolygon' && cl) { const L = anneaux(ws.filter(m => m), id).map(c => flat(c)).filter(a => a.length >= 6); for (const m of sansTag) consomme.add(m); if (L.length) { couches[cl].push({ id, t: marque(t), r: L }); bilan.sorties.decor++; } else { sortie.divers.push({ id, t: marque(t), nom: nm }); bilan.sorties.divers++; } continue; }
+      for (const m of sansTag) consomme.add(m); sortie.divers.push({ id, t: marque(t), nom: nm, l: sansTag.map(m => flat(nds(m))).filter(a => a.length >= 4) }); bilan.sorties.divers++;
+    }
+    function boite(P) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of P) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); } return P.length ? [a, b, c, d] : null; }
+    function reste(t, pris) { const o = {}; for (const k of Object.keys(t).sort()) if (!pris.includes(k)) o[k] = t[k]; return Object.keys(o).length ? o : undefined; }
+    function pisteDe(id, t, L, poly, ref) {
+      const d0 = t['piste:difficulty'], d = d0 == null ? null : (d0 === 'extreme' ? 'expert' : d0);
+      if (d == null) ecarts.push('piste ' + id + (nomOf(t) ? ' (' + nomOf(t) + ')' : '') + ' : piste:difficulty absente (dessinée en gris neutre, jamais devinée)');
+      else if (!T.PISTES[d]) ecarts.push('piste ' + id + ' : piste:difficulty=' + d0 + ' inconnue (gris neutre)');
+      return { id, nom: nomOf(t), type: t['piste:type'], diff: d0 == null ? null : d0, grooming: t['piste:grooming'] || null, poly: poly ? 1 : 0, l: L, ref: ref && ref.length ? ref : undefined, o: reste(t, ['name', 'piste:type', 'piste:difficulty', 'piste:grooming']) };
+    }
+    // ── chemins ──
+    const idsRem = new Map(); // nœud → remontée (premier chemin qui le contient)
+    for (const [wid, w] of [...WAY].sort((a, b) => a[0] - b[0])) {
+      const t = tg(w), id = 'w' + wid;
+      if (vide(t)) { bilan.entrees.ways_sans_etiquette++; if (consomme.has(wid)) bilan.sorties.dans_une_relation++; else bilan.sorties.sans_etiquette++; continue; }
+      bilan.entrees.ways_etiquetes++;
+      if (t['demolished:building'] != null && !t.building) { ecartes.push({ id, motif: 'demolished:building' }); bilan.sorties.ecartes++; continue; }
+      const ids = nds(wid), pl = flat(ids), clos = ferme(ids);
+      if (t.aerialway && t.aerialway !== 'station' && t.aerialway !== 'pylon' && !clos) { const R = remonteeDe(id, t, wid, ids, pl); sortie.remontees.push(R); bilan.sorties.remontees++; for (const i of ids) if (!idsRem.has(i)) idsRem.set(i, R); continue; }
+      if (t['piste:type']) { sortie.pistes.push(pisteDe(id, t, [pl], clos && t.area === 'yes', null)); bilan.sorties.pistes++; continue; }
+      if (t.landuse === 'winter_sports') { sortie.emprise.push({ id, nom: nomOf(t), site: null, bbox: boite(ids.map(pt)), l: [pl], o: reste(t, ['name', 'landuse']) }); bilan.sorties.emprise++; continue; }
+      const cl = couche(t, clos);
+      if (cl) { if (cl === 'water' && !clos) couches.water.push({ id, t: marque(t), r: [], c: pl }); else couches[cl].push({ id, t: marque(t), r: [pl] }); bilan.sorties.decor++; continue; }
+      sortie.divers.push({ id, t: marque(t), nom: nomOf(t), l: [pl] }); bilan.sorties.divers++;
+    }
+    function remonteeDe(id, t, wid, ids, pl) {
+      const ty = T.aerialType(t.aerialway), cap = noNum(t['aerialway:capacity']), occ = noNum(t['aerialway:occupancy']), dur = noDuree(t['aerialway:duration']), det = t['aerialway:detachable'];
+      const bad = k => { if (t[k] != null) ecarts.push('remontée ' + id + ' : ' + k + '=' + t[k] + ' illisible (gardée telle quelle dans « o »)'); };
+      const pris = ['aerialway', 'name', 'oneway']; if (cap != null) pris.push('aerialway:capacity'); else bad('aerialway:capacity'); if (occ != null) pris.push('aerialway:occupancy'); else bad('aerialway:occupancy'); if (dur != null) pris.push('aerialway:duration'); else bad('aerialway:duration');
+      if (det === 'yes' || det === 'no') pris.push('aerialway:detachable');
+      const R = { id, nom: nomOf(t), t: t.aerialway, cat: ty.cat, l: pl, cap, pl: occ, dur, deb: det === 'yes' ? 1 : det === 'no' ? 0 : null, oneway: t.oneway || null, g: [], py: [], o: reste(t, pris) };
+      let L = 0; for (let k = 2; k < pl.length; k += 2) L += Math.hypot(pl[k] - pl[k - 2], pl[k + 1] - pl[k - 1]); R.long = Math.round(L);
+      R.manque = [['aerialway:capacity', cap], ['aerialway:occupancy', occ], ['aerialway:duration', dur], ['aerialway:detachable', det == null ? null : 1]].filter(q => q[1] == null).map(q => q[0]);
+      if (t.aerialway && !T.AERIAL_TYPES[t.aerialway]) ecarts.push('remontée ' + id + ' : aerialway=' + t.aerialway + ' sans catégorie connue (catégorie « autre », lue quand même)');
+      return R;
+    }
+    // ── nœuds étiquetés : gares, pylônes (rattachés à une remontée), autres = points d'intérêt ──
+    const distSeg = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz; let u = l > 0 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l : 0; u = u < 0 ? 0 : u > 1 ? 1 : u; return Math.hypot(a[0] + u * dx - p[0], a[1] + u * dz - p[1]); };
+    const proche = (q, maxD) => { let best = null, bd = maxD; for (const R of sortie.remontees) for (let k = 2; k < R.l.length; k += 2) { const d = distSeg(q, [R.l[k - 2], R.l[k - 1]], [R.l[k], R.l[k + 1]]); if (d <= bd) { bd = d; best = R; } } return best; };
+    const idxSur = (R, q) => { let bi = -1, bd = 1e9; for (let k = 0; k < R.l.length; k += 2) { const d = Math.hypot(R.l[k] - q[0], R.l[k + 1] - q[1]); if (d < bd) { bd = d; bi = k / 2; } } return bi; };
+    for (const [nid, t] of [...NTAG].sort((a, b) => a[0] - b[0])) {
+      if (!Object.keys(t).length) continue; bilan.entrees.noeuds_etiquetes++; const id = 'n' + nid, q = pt(nid), ele = noNum(t.ele);
+      if (t['demolished:building'] != null && !t.building) { ecartes.push({ id, motif: 'demolished:building' }); bilan.sorties.ecartes++; continue; }
+      if (t.aerialway === 'station' || t.aerialway === 'pylon') {
+        let R = idsRem.get(nid) || null, prox = false; if (!R) { R = proche(q, t.aerialway === 'station' ? DOM_PROX_GARE : DOM_PROX_PYL); prox = !!R; }
+        if (!R) { sortie.pois.push([q[0], q[1], 'aerialway=' + t.aerialway, nomOf(t), ele, id]); bilan.sorties.pois++; ecarts.push((t.aerialway === 'station' ? 'gare ' : 'pylône ') + id + ' : aucune remontée à moins de ' + (t.aerialway === 'station' ? DOM_PROX_GARE : DOM_PROX_PYL) + ' m (gardé comme point)'); continue; }
+        if (t.aerialway === 'station') R.g.push({ id, x: q[0], z: q[1], nom: nomOf(t), acc: t['aerialway:access'] || null, ele, i: idxSur(R, q), prox: prox ? 1 : undefined, o: reste(t, ['aerialway', 'name', 'aerialway:access', 'ele']) });
+        else { const e = reste(t, ['aerialway', 'ele']); R.py.push(e || prox ? [q[0], q[1], ele, e || null, prox ? 1 : 0] : [q[0], q[1], ele]); }
+        bilan.sorties.gares_et_pylones++; continue; }
+      const mk = marque(t), ex = reste(t, [mk.split('=')[0], 'name', 'ele']); sortie.pois.push(ex ? [q[0], q[1], mk, nomOf(t), ele, id, ex] : [q[0], q[1], mk, nomOf(t), ele, id]); bilan.sorties.pois++;
+    }
+    // ── sens, écarts de chaque remontée ──
+    for (const R of sortie.remontees) {
+      R.g.sort((a, b) => a.i - b.i);
+      const entree = R.g.filter(s => s.acc === 'entry' || s.acc === 'both');
+      let sens = 0, src = null;
+      if (R.oneway === 'yes') { sens = 1; src = 'oneway'; } else if (R.oneway === '-1') { sens = -1; src = 'oneway'; }
+      if (R.oneway === 'no') ecarts.push('remontée ' + R.id + (R.nom ? ' (' + R.nom + ')' : '') + ' : oneway=no, sens de marche non donné par OSM');
+      if (!sens) { const e = R.g.filter(s => s.acc === 'entry'); if (e.length === 1 && R.g.length >= 2) { const first = R.g[0] === e[0]; sens = first ? 1 : (R.g[R.g.length - 1] === e[0] ? -1 : 0); src = sens ? 'gare' : null; } else if (e.length > 1) ecarts.push('remontée ' + R.id + (R.nom ? ' (' + R.nom + ')' : '') + ' : ' + e.length + ' gares aerialway:access=entry, sens non tranché'); else if (R.oneway !== 'no') ecarts.push('remontée ' + R.id + (R.nom ? ' (' + R.nom + ')' : '') + ' : ni oneway ni gare d\'entrée, sens inconnu'); }
+      R.sens = sens; R.sensSource = src; R.entrees = entree.length;
+      if (R.g.length < 2) ecarts.push('remontée ' + R.id + (R.nom ? ' (' + R.nom + ')' : '') + ' : ' + R.g.length + ' gare(s) lue(s) (deux attendues)');
+      const e0 = R.g.length >= 2 && R.g[0].ele != null && R.g[R.g.length - 1].ele != null ? Math.abs(R.g[R.g.length - 1].ele - R.g[0].ele) : null; R.denivele = e0;
+    }
+    // ── plan : polylignes arrondies, simplifiées (paliers) ; taille mesurée ──
+    const max = fi.max_octets || opt.max || DOM_MAX, tol0 = fi.tolerance || opt.tolerance || DOM_TOL[0], paliers = DOM_TOL.filter(v => v >= tol0); if (!paliers.length || paliers[0] !== tol0) paliers.unshift(tol0);
+    const out = (tol) => {
+      const sp = (a, an) => simplifierDP(a, tol, an).map(r1d), ring = r => sp(r, true), line = l => sp(l, false), cut = (n) => n.filter(a => a.length >= (4));
+      const P = { origin, emprise: sortie.emprise.map(e => ({ id: e.id, nom: e.nom || undefined, site: e.site || undefined, bbox: e.bbox ? e.bbox.map(r1d) : undefined, l: e.l.map(ring), o: e.o })) };
+      for (const k of ['forest', 'lawn', 'plaza', 'water', 'rock', 'bld']) P[k] = couches[k].map(f => { const a = f.r.map(ring); if (f.c) a.push({ l: line(f.c) }); return a; });
+      for (const k of ['paths', 'roads', 'steps']) P[k] = couches[k].map(f => line(f.r[0]));
+      P.remontees = sortie.remontees.map(R => ({ id: R.id, nom: R.nom || undefined, t: R.t, cat: R.cat, l: R.l, cap: R.cap == null ? undefined : R.cap, pl: R.pl == null ? undefined : R.pl, dur: R.dur == null ? undefined : R.dur, deb: R.deb == null ? undefined : R.deb, oneway: R.oneway || undefined, sens: R.sens, g: R.g, py: R.py, long: R.long, o: R.o }));
+      P.pistes = sortie.pistes.map(s => ({ id: s.id, nom: s.nom || undefined, type: s.type, diff: s.diff || undefined, grooming: s.grooming || undefined, poly: s.poly || undefined, l: s.l.map(s.poly ? ring : line), ref: s.ref, o: s.o }));
+      P.pois = sortie.pois; P.divers = sortie.divers.map(d => ({ id: d.id, t: d.t, nom: d.nom || undefined, l: d.l ? d.l.map(line) : undefined }));
+      return P;
+    };
+    const HEAD = '/* Données © contributeurs OpenStreetMap (ODbL) — domaine skiable : remontées, pistes, emprise et décor. Repère en mètres depuis PARK.origin (x est, z sud), précision 0,1 m. Généré par tools/import-osm.js --domaine, ne pas éditer à la main. */\n';
+    let tol = paliers[0], P = out(tol), texte = HEAD + 'const PARK=' + JSON.stringify(P) + ';\n';
+    for (let k = 1; Buffer_len(texte) > max && k < paliers.length; k++) { tol = paliers[k]; P = out(tol); texte = HEAD + 'const PARK=' + JSON.stringify(P) + ';\n'; log.push('plan trop gros : tolérance relevée à ' + tol + ' m'); }
+    const taille = Buffer_len(texte); if (taille > max) ecarts.push('plan de ' + taille + ' octets, au-dessus de ' + max + ' (tolérance maximale ' + tol + ' m atteinte)');
+    const g = bilan.sorties; bilan.total_sorties = g.remontees + g.pistes + g.emprise + g.decor + g.divers + g.pois + g.gares_et_pylones + g.dans_une_relation + g.sans_etiquette + g.ecartes;
+    bilan.total_entrees = bilan.entrees.ways_etiquetes + bilan.entrees.ways_sans_etiquette + bilan.entrees.relations + bilan.entrees.noeuds_etiquetes;
+    const parDiff = {}; for (const s of sortie.pistes) { const k = s.diff || 'non donnée'; parDiff[k] = (parDiff[k] || 0) + 1; }
+    const centre = R => { const k = (R.l.length >> 2) * 2; return [r1d(lat0 - R.l[k + 1] / 111320), Math.round((lon0 + R.l[k] / kx) * 1e6) / 1e6]; };
+    const fiche = { version: 1, type_de_lieu: 'domaine-skiable', role: 'station', origine: origin, osm_bbox: fi.osm_bbox || undefined, nom: fi.nom || undefined, tolerance: tol, precision_m: 0.1, max_octets: max, taille_octets: taille,
+      remontees: sortie.remontees.map(R => ({ id: R.id, nom: R.nom || undefined, t: R.t, cat: R.cat, long_m: R.long, debit_h: R.cap, places: R.pl, duree_min: R.dur, debrayable: R.deb, sens: R.sens ? { valeur: R.sens, source: R.sensSource } : { valeur: 0, source: null }, gares: R.g.length, pylones: R.py.length, denivele_m: R.denivele, manque: R.manque })),
+      pistes: { total: sortie.pistes.length, par_difficulte: parDiff }, emprise: sortie.emprise.map(e => ({ id: e.id, nom: e.nom, site: e.site, bbox: e.bbox })),
+      elements: sortie.remontees.map(R => ({ id: R.id, nom: R.nom || (T.aerialType(R.t).nom + ' ' + R.id), rel: R.id })), origines: Object.fromEntries(sortie.remontees.map(R => [R.id, centre(R)])),
+      bilan, ecartes, ecarts };
+    if (!sortie.emprise.length) ecarts.push('aucune emprise (landuse=winter_sports ou relation site=piste) dans l\'extrait');
+    return { park: P, fiche, texte, log, decompte: { remontees: sortie.remontees.length, pistes: sortie.pistes.length, gares: sortie.remontees.reduce((a, R) => a + R.g.length, 0), pylones: sortie.remontees.reduce((a, R) => a + R.py.length, 0), emprise: sortie.emprise.length, decor: g.decor, divers: g.divers, pois: g.pois } };
+  }
+  const Buffer_len = s => typeof Buffer !== 'undefined' ? Buffer.byteLength(s, 'utf8') : new TextEncoder().encode(s).length;
+
+  return { domaine, simplifierDP, build, deduceSpec, deduceQueues, profileFromEle, siteRelations, withAnswers, merge, summary, counts, text, parseData, parseRaw, dumps, plan, needed, mergeElements, xmlElements, CATS, catOfFeat, pyRound, pyRepr, pysum, Raw };
 });

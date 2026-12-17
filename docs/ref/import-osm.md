@@ -87,3 +87,7 @@ Lus dans les tronçons de la relation `type=site` (membres `roller_coaster=track
 ## Éléments OSM écartés à l'import (diagnostic du 3/12)
 
 Même règle que `tools/make_site.py` (vérifiée sur un extrait récent de Zeus). Écartés : hors `bbox` de la fiche ; clés absentes de la liste `building highway natural landuse leisure water waterway barrier amenity tourism man_made railway` (donc `building:part` : 72 contours dans la zone de Zeus, `historic`, `shop`, `power`…) ; `landuse=commercial` ; `area:highway` autre que piéton ; `roller_coaster=*` (voie, pas décor) ; `drop_ways` ; nœuds autres que entrées, barrières, arbres, points nommés ; relations autres que `multipolygon`. **Salle de contrôle** : `OSM.ctl` ne retient qu'un bâtiment dont le **nom** contient « salle de contrôle » ou « control room » (way 148159968 : lu, `OSM.ctl` et `feats` ; avant la correction du nom du 20/11, « contôle » ne correspondait pas) ; l'éditeur (`GAME.controlRooms`) l'emporte sur `OSM.ctl`. `building:part` est le seul défaut probable : à traiter avec le moteur (hauteur `min_height`), pas ici.
+
+## Domaine skiable (17/12, S1)
+
+`node tools/import-osm.js --domaine <extrait> <dossier du lieu>` : remontées `aerialway=*`, pistes `piste:*`, emprise et décor d'un domaine entier → `plan.data.js` + `domaine.fiche.json` ; formats, tolérance et tailles dans `docs/ref/domaine-skiable.md` §7.

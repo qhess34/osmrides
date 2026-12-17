@@ -2,6 +2,8 @@
 'use strict';
 // Import OSM en ligne de commande (docs/ref/import-osm.md) : même calcul que l'éditeur (editor/import-osm.js), sans réseau.
 //   node tools/import-osm.js <extrait.osm|.json>[,<autre>…] <fiche.json> <sortie.data.js> [--actuel=<fichier.data.js>] [--cats=circuit,batiments,…] [--sans-nouveaux] [--log]
+//   node tools/import-osm.js --domaine <extrait.osm|.json>[,<autre>…] <dossier du lieu> [--origine=lat,lon] [--tolerance=2] [--max=<octets>] [--nom=<texte>]   domaine skiable (docs/ref/domaine-skiable.md, S1) :
+//      écrit <dossier>/plan.data.js (const PARK : remontées, pistes, emprise, décor) et <dossier>/domaine.fiche.json (fiche d'import : bilan, écarts, catalogue proposé) ; relit la fiche existante (origine, tolérance, nom)
 //   node tools/import-osm.js <extrait.osm|.json>[,<autre>…] <sortie.data.js> --site[=<id relation>] [--reponses=<fiche partielle.json>] [--ecrire-fiche=<fiche.json>] [...mêmes options]
 // --site : fiche déduite de la relation type=site de l'extrait (extrait de /relation/<id>/full.json + zone) ; --reponses : clés confirmées par l'utilisateur (profile, tags, keep…), prioritaires ;
 // --ecrire-fiche : écrit la fiche finale (déduite + réponses), à garder dans lieux/<type>/<lieu>/<el>.fiche.json (ancien emplacement : tools/specs/<el>.json, encore lu par l'éditeur).
@@ -9,6 +11,15 @@
 // --sans-nouveaux : sans f.t ni OSM.levels (comparaison avec un fichier de tools/make_site.py) ; --log : journal du calcul.
 const fs = require('fs'), I = require('../editor/import-osm.js');
 const a = process.argv.slice(2), pos = a.filter(x => !x.startsWith('--')), opt = k => (a.find(x => x.startsWith('--' + k + '=')) || '').slice(k.length + 3);
+if (a.includes('--domaine')) { // domaine skiable : un extrait, un dossier de lieu
+  if (pos.length < 2) { console.error('usage : node tools/import-osm.js --domaine <extrait.osm|.json>[,…] <dossier du lieu> [--origine=lat,lon] [--tolerance=2] [--max=octets] [--nom=texte]'); process.exit(2); }
+  const path = require('path'), dossier = pos[1], ff = path.join(dossier, 'domaine.fiche.json'); let fi = {}; try { fi = JSON.parse(fs.readFileSync(ff, 'utf8')); } catch (e) { /* première fois */ }
+  const o = { origine: fi.origine, osm_bbox: fi.osm_bbox, nom: fi.nom, tolerance: fi.tolerance_demandee, max_octets: fi.max_octets }; if (opt('origine')) o.origine = opt('origine').split(',').map(Number); if (opt('tolerance')) o.tolerance = +opt('tolerance'); if (opt('max')) o.max_octets = +opt('max'); if (opt('nom')) o.nom = opt('nom');
+  const R = I.domaine(I.mergeElements(pos[0].split(',').map(f => fs.readFileSync(f, 'utf8'))), o); fs.mkdirSync(dossier, { recursive: true });
+  R.fiche.tolerance_demandee = o.tolerance; fs.writeFileSync(path.join(dossier, 'plan.data.js'), R.texte); fs.writeFileSync(ff, JSON.stringify(R.fiche, null, 1) + '\n');
+  for (const l of R.log) console.log(l); for (const e of R.fiche.ecarts) console.log('ECART', e);
+  console.log('écrit', path.join(dossier, 'plan.data.js'), R.fiche.taille_octets + ' octets, tolérance ' + R.fiche.tolerance + ' m', JSON.stringify(R.decompte), '; fiche', ff); process.exit(0);
+}
 const site = a.find(x => x === '--site' || x.startsWith('--site=')), need = site ? 2 : 3;
 if (pos.length < need) { console.error('usage : node tools/import-osm.js <extrait.osm|.json>[,…] <fiche.json> <sortie.data.js> [--actuel=f] [--cats=…] [--sans-nouveaux] [--log]\n        ou : node tools/import-osm.js <extrait.osm|.json>[,…] <sortie.data.js> --site[=<relation>] [--reponses=f] [--ecrire-fiche=f]'); process.exit(2); }
 const els = I.mergeElements(pos[0].split(',').map(f => fs.readFileSync(f, 'utf8')));
