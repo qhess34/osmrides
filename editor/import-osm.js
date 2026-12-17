@@ -1079,7 +1079,7 @@
     const g = bilan.sorties; bilan.total_sorties = g.remontees + g.pistes + g.emprise + g.decor + g.divers + g.pois + g.gares_et_pylones + g.dans_une_relation + g.sans_etiquette + g.ecartes;
     bilan.total_entrees = bilan.entrees.ways_etiquetes + bilan.entrees.ways_sans_etiquette + bilan.entrees.relations + bilan.entrees.noeuds_etiquetes;
     const parDiff = {}; for (const s of sortie.pistes) { const k = s.diff || 'non donnée'; parDiff[k] = (parDiff[k] || 0) + 1; }
-    const centre = R => { const k = (R.l.length >> 2) * 2; return [r1d(lat0 - R.l[k + 1] / 111320), Math.round((lon0 + R.l[k] / kx) * 1e6) / 1e6]; };
+    const centre = R => { const k = (R.l.length >> 2) * 2; return [Math.round((lat0 - R.l[k + 1] / 111320) * 1e6) / 1e6, Math.round((lon0 + R.l[k] / kx) * 1e6) / 1e6]; };
     const fiche = { version: 1, type_de_lieu: 'domaine-skiable', role: 'station', origine: origin, osm_bbox: fi.osm_bbox || undefined, nom: fi.nom || undefined, tolerance: tol, precision_m: 0.1, max_octets: max, taille_octets: taille,
       remontees: sortie.remontees.map(R => ({ id: R.id, nom: R.nom || undefined, t: R.t, cat: R.cat, long_m: R.long, debit_h: R.cap, places: R.pl, duree_min: R.dur, debrayable: R.deb, sens: R.sens ? { valeur: R.sens, source: R.sensSource } : { valeur: 0, source: null }, gares: R.g.length, pylones: R.py.length, denivele_m: R.denivele, manque: R.manque })),
       pistes: { total: sortie.pistes.length, par_difficulte: parDiff }, emprise: sortie.emprise.map(e => ({ id: e.id, nom: e.nom, site: e.site, bbox: e.bbox })),

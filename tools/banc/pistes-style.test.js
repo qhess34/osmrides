@@ -1,0 +1,19 @@
+'use strict';
+// Micro-test Node pur : table difficulté → dessin des pistes (docs/ref/domaine-skiable.md, étape S2 ; engine/noyau/types-osm.js `pisteStyle`, `PISTES`). Convention française en teintes sourdes, freeride en pointillé gris,
+// ski de fond / luge / snowpark discrets, difficulté absente ou inconnue = gris plein (jamais devinée), teintes toutes sourdes (aucune couleur vive). Lancer : node tools/banc/pistes-style.test.js
+const T = require('../../engine/noyau/types-osm.js');
+let fails = 0; const ok = (n, c, info) => { if (!c) fails++; console.log((c ? 'ok   ' : 'FAIL ') + n + (!c && info !== undefined ? ' ' + JSON.stringify(info) : '')); };
+const st = T.pisteStyle, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), sat = h => { const c = rgb(h); return Math.max(...c) - Math.min(...c); };
+ok('novice = verte, easy = bleue, intermediate = rouge, advanced et expert = noire (convention française)', st('novice').libelle === 'piste verte' && st('easy').libelle === 'piste bleue' && st('intermediate').libelle === 'piste rouge' && st('advanced').libelle === 'piste noire' && st('expert').libelle === 'piste noire');
+const g = rgb(st('novice').teinte), b = rgb(st('easy').teinte), r = rgb(st('intermediate').teinte), n = rgb(st('advanced').teinte);
+ok('teintes cohérentes : vert dominé par le vert, bleu par le bleu, rouge par le rouge, noir sombre', g[1] > g[0] && g[1] > g[2] && b[2] > b[0] && b[2] > b[1] && r[0] > r[1] && r[0] > r[2] && Math.max(...n) < 90, { g, b, r, n });
+ok('quatre teintes distinctes, noire = expert', new Set(['novice', 'easy', 'intermediate', 'advanced'].map(d => st(d).teinte)).size === 4 && st('expert').teinte === st('advanced').teinte && st('expert').cle === st('advanced').cle);
+ok('teintes sourdes : aucune ne dépasse 90 d\'écart entre canaux (pas de couleur vive)', ['novice', 'easy', 'intermediate', 'advanced', 'freeride', undefined].every(d => sat(st(d).teinte) <= 90), ['novice', 'easy', 'intermediate'].map(d => sat(st(d).teinte)));
+ok('freeride : gris en pointillé, descente non discrète', st('freeride').pointille.length === 2 && sat(st('freeride').teinte) < 20 && !st('freeride').discret && st('freeride').libelle === 'hors-piste (freeride)');
+ok('difficulté absente, vide ou inconnue : gris plein, dit « non donnée dans OSM », jamais devinée', [undefined, '', 'inconnue', 'bizarre', 'novicee', 'constructor', 'toString'].every(d => { const s = st(d); return s.teinte === T.PISTES.inconnue.teinte && !s.pointille && s.cle === 'inconnue' && /non donnée dans OSM/.test(s.libelle); }));
+ok('type de piste absent = descente ; nordic, sled, snow_park = discrets, nommés (ski de fond, luge, snowpark) avec la teinte de leur difficulté',
+  !st('easy', undefined).discret && !st('easy', 'downhill').discret && ['nordic', 'sled', 'snow_park'].every(t => st('easy', t).discret && st('easy', t).teinte === st('easy').teinte) && /^ski de fond, difficulté bleue/.test(st('easy', 'nordic').libelle) && /^luge/.test(st('novice', 'sled').libelle) && /^snowpark/.test(st('intermediate', 'snow_park').libelle));
+ok('type inconnu (aerialway, nouveauté d\'OSM) : traité en descente, pas d\'erreur', !st('easy', 'ice_skate').discret && st('easy', 'ice_skate').libelle === 'piste bleue');
+ok('clés de regroupement : advanced et expert ensemble, discrètes à part (préfixe ~) ; une clé = un seul dessin', st('advanced').cle === st('expert').cle && st('easy', 'nordic').cle === '~easy' && new Set(['novice', 'easy', 'intermediate', 'advanced', 'freeride', undefined].map(d => st(d).cle)).size === 6);
+ok('les remontées ont une catégorie pour chaque valeur connue ; inconnue = « autre »', T.aerialType('chair_lift').cat === 'siege' && T.aerialType('gondola').cat === 'cabine' && T.aerialType('t-bar').cat === 'perche' && T.aerialType('magic_carpet').cat === 'tapis' && T.aerialType('teleporteur').cat === 'autre');
+console.log(fails ? 'FAIL (' + fails + ')' : 'PASS'); process.exit(fails ? 1 : 0);

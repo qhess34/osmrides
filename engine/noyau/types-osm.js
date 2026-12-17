@@ -88,4 +88,10 @@ const AERIAL_TYPES={chair_lift:{cat:'siege',nom:'Télésiège'},mixed_lift:{cat:
   PISTES={novice:{nom:'Verte',teinte:'#6f8f6a'},easy:{nom:'Bleue',teinte:'#5b7fa3'},intermediate:{nom:'Rouge',teinte:'#a0564a'},advanced:{nom:'Noire',teinte:'#3f4144'},expert:{nom:'Noire',teinte:'#3f4144'},
     freeride:{nom:'Hors-piste',teinte:'#8a8f96',pointille:[6,5]},inconnue:{nom:'Difficulté non donnée',teinte:'#8a8f96'}};
 function aerialType(v){return AERIAL_TYPES[v]||AERIAL_AUTRE;}
-if(typeof module!=='undefined'&&module.exports)module.exports={AERIAL_TYPES,AERIAL_AUTRE,PISTES,aerialType};
+// Style d'une piste sur la carte (S2) : UN SEUL ENDROIT, lu par la page du lieu (lieu-carte.js). `piste:type` : descente (défaut), ski de fond, luge, snowpark ; les trois derniers sont dessinés discrètement (trait fin, estompé).
+// `cle` regroupe les pistes de même dessin (un seul tracé par groupe) ; `libelle` = texte de la bulle (nom de la piste ajouté devant par la page). Difficulté absente ou inconnue : gris plein, jamais devinée.
+const PISTE_GENRES={downhill:{nom:'piste'},nordic:{nom:'ski de fond',discret:1},sled:{nom:'luge',discret:1},snow_park:{nom:'snowpark',discret:1}};
+function pisteStyle(diff,type){const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),vide=!own(PISTES,diff)||diff==='inconnue',d=vide?PISTES.inconnue:PISTES[diff],k=vide?'inconnue':diff==='expert'?'advanced':diff,g=own(PISTE_GENRES,type)?PISTE_GENRES[type]:PISTE_GENRES.downhill;
+  const libelle=g===PISTE_GENRES.downhill?(k==='freeride'?'hors-piste (freeride)':vide?'piste, difficulté non donnée dans OSM':'piste '+d.nom.toLowerCase()):g.nom+(vide?', difficulté non donnée dans OSM':', difficulté '+d.nom.toLowerCase());
+  return{teinte:d.teinte,pointille:d.pointille||null,discret:!!g.discret,cle:(g.discret?'~':'')+k,libelle};}
+if(typeof module!=='undefined'&&module.exports)module.exports={AERIAL_TYPES,AERIAL_AUTRE,PISTES,PISTE_GENRES,aerialType,pisteStyle};
