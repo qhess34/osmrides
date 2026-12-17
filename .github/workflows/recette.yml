@@ -1,0 +1,34 @@
+name: Recette rapide
+
+# Recette automatique (docs/ref/recette.md) : node tools/recette.js --rapide, hors ligne (données OSM figées dans tools/recette/fixtures/).
+# Playwright n'est pas dans l'image GitHub : il est installé ici (même version que dans les sessions cloud), avec Chromium.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recette:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright et Chromium
+        run: |
+          npm install -g playwright@1.63.0
+          npx -y playwright@1.63.0 install --with-deps chromium
+      - name: Recette rapide
+        run: node tools/recette.js --rapide
+      - name: Journal de la recette
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recette-sortie
+          path: tools/recette-sortie/
+          if-no-files-found: ignore
