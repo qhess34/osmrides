@@ -36,4 +36,17 @@ const pl = CARTE.planVers(PARK, 1000, 500), k = pl.elts.map(e => e.k).sort().joi
 ok('planVers : couches rangées, canal à part, ligne d\'un seul point et donnée invalide écartées', k === 'bld,canal,roads,water', k);
 const w = pl.elts.find(e => e.k === 'water'); ok('planVers : Y = dy − z, X = dx + x ; boîte exacte', w.p[0][0] === 1000 && w.p[0][1] === 500 && w.p[0][5] === 490 && w.b.join() === '1000,490,1010,500', w.b);
 let trouve = 0; pl.grille.chercher(1050, 440, 1100, 460, id => { if (pl.elts[id].k === 'canal') trouve++; }); ok('planVers : la grille retrouve le canal par sa boîte', trouve === 1);
+// domaine skiable (S2) : niveaux, conversion des pistes et remontées, grille de culling
+ok('niveauDomaine : « domaine » sous 0,06 px/m, « secteur » de 0,06 à 0,5, « détail » dès 0,5', CARTE.niveauDomaine(.03) === 'domaine' && CARTE.niveauDomaine(.0599) === 'domaine' && CARTE.niveauDomaine(.06) === 'secteur' && CARTE.niveauDomaine(.4999) === 'secteur' && CARTE.niveauDomaine(.5) === 'detail' && CARTE.niveauDomaine(8) === 'detail');
+ok('tolPow2 : puissance de 2 à 1 pixel près (1 m dès 1,2 px/m ; 64 m à 0,03 px/m)', CARTE.tolPow2(2) === 1 && CARTE.tolPow2(1.2) === 1 && CARTE.tolPow2(.03) === 64 && CARTE.tolPow2(.3) === 4);
+const T = require('../engine/noyau/types-osm.js');
+const DP = { origin: [45, 6], emprise: [{ id: 'w1', bbox: [-100, -100, 100, 100], l: [[-100, -100, 100, -100, 100, 100, -100, 100]] }],
+  pistes: [{ id: 'w10', nom: 'Bleue', type: 'downhill', diff: 'easy', l: [[0, 0, 10, 10, 20, 10]] }, { id: 'w11', type: 'nordic', diff: 'novice', l: [[500, 500, 600, 500]] }, { id: 'w12', nom: 'Sans tracé', l: [] }, { id: 'w13', l: [[1, 1]] }, { id: 'w14', diff: 'bizarre', poly: 1, l: [[0, 0, 5, 0, 5, 5, 0, 0]] }],
+  remontees: [{ id: 'w20', nom: 'Télésiège', cat: 'siege', l: [0, 0, 100, 0, 200, 50], g: [{ x: 0, z: 0 }, { x: 200, z: 50 }], py: [[100, 0, 1900]], long: 205 }, { id: 'w21', l: [1] }] };
+const dm = CARTE.domaineVers(DP, 1000, 500, T.pisteStyle), pis = dm.elts.filter(e => e.k === 'piste'), rem = dm.elts.filter(e => e.k === 'rem');
+ok('domaineVers : pistes sans tracé exploitable écartées (3 gardées), remontée sans tracé écartée, emprise reprise', pis.length === 3 && rem.length === 1 && dm.emprise.length === 1 && Object.keys(dm.rem).join() === 'w20', [pis.length, rem.length]);
+ok('domaineVers : X = dx + x, Y = dy − z (piste, gares, pylônes, milieu de la remontée)', pis[0].p[0][0] === 1000 && pis[0].p[0][1] === 500 && pis[0].p[0][3] === 490 && rem[0].g[1].join() === '1200,450' && rem[0].py[0].join() === '1100,500' && rem[0].mid.join() === '1100,500' && pis[0].b.join() === '1000,490,1020,500', [pis[0].p[0], rem[0]]);
+ok('domaineVers : style de chaque piste (bleue, discrète, gris neutre pour une difficulté inconnue) ; sans table de styles : gris', pis[0].st.cle === 'easy' && pis[1].st.discret && pis[2].st.cle === 'inconnue' && CARTE.domaineVers(DP, 0, 0).elts[0].st.cle === 'inconnue');
+let tr = [], loin = []; dm.grille.chercher(1000, 490, 1030, 505, id => tr.push(dm.elts[id].id)); dm.grille.chercher(5000, 5000, 5100, 5100, id => loin.push(id));
+ok('domaineVers : la grille retrouve par fenêtre (piste et remontée proches, rien au loin)', tr.sort().join() === 'w10,w14,w20' && loin.length === 0, tr);
 console.log(fails ? 'FAIL (' + fails + ')' : 'PASS'); process.exit(fails ? 1 : 0);

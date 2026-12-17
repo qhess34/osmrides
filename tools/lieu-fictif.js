@@ -67,7 +67,22 @@ function fabriquer(dossier, { n = 40, graine = 1, jouables = 3 } = {}) {
 }
 // états variés pour l'essai (dans la page, une fois les fiches lues) : un tiers ouvertes, un quart fermées, un dixième en panne, files de 0 à 60 visiteurs ; à appeler avec page.evaluate(varier, ids)
 function varier(ids) { ids.forEach((id, i) => { const e = PAGE_LIEU.GL.el[id].etat; e.ouvert = i % 4 !== 0; e.pannes = i % 10 === 3 ? { liftBroken: true } : {}; e.file = (i * 7) % 61; e.affluence = 1; }); }
-module.exports = { fabriquer, jeuHtml, varier };
+// DOMAINE SKIABLE fictif (docs/ref/domaine-skiable.md, étape S2) : dépôt de jeu jetable d'un lieu `station` (aucune donnée de station). Même chaîne que l'import S1 : extrait OSM synthétique de tools/banc/domaine-fictif.js
+// (`construire()` : 7 remontées, 15 pistes ; `grand()` : 50 remontées, 206 pistes de 300 à 600 sommets, 2000 forêts, 2500 bâtiments sur 10 x 11 km, taille de Vars ESTIMÉE) -> ImportOSM.domaine -> plan.data.js ;
+// lieux/index.js = une fiche par remontée (fiche.elements) ; lieu.js = rôle station, horaires, bbox de l'emprise (`bbox: false` : sans bbox, cadre pris dans le plan). Aucune donnée <el>.js : les remontées n'ont pas de fiche avant S3.
+function fabriquerDomaine(dossier, { grand = false, bbox = true } = {}) {
+  const I = require('../editor/import-osm.js'), D = require('./banc/domaine-fictif.js'), d = path.join(dossier, 'lieux', 'domaine-skiable', 'fictif');
+  fs.mkdirSync(d, { recursive: true }); for (const f of ['lieu.html', 'lieu.js', 'lieu-carte.js', 'lieu-sauve.js']) fs.copyFileSync(path.join(JEU, f), path.join(dossier, f));
+  fs.writeFileSync(path.join(dossier, 'jeu.html'), jeuHtml());
+  const X = grand ? D.grand() : D.construire(), R = I.domaine(X.elements, { origine: X.origine, nom: 'Domaine fictif' }), P = R.park, F = R.fiche;
+  fs.writeFileSync(path.join(d, 'plan.data.js'), R.texte); fs.writeFileSync(path.join(d, 'domaine.fiche.json'), JSON.stringify(F));
+  fs.writeFileSync(path.join(dossier, 'lieux', 'index.js'), "'use strict';\nconst TYPES=[{id:'domaine-skiable',nom:'Domaines skiables'}];\nconst LIEUX=[{type:'domaine-skiable',id:'fictif',nom:'Domaine fictif',elements:" + JSON.stringify(F.elements) + "}];\n");
+  const e = { bbox: P.emprise.filter(x => x.bbox).reduce((r, x) => r ? [Math.min(r[0], x.bbox[0]), Math.min(r[1], x.bbox[1]), Math.max(r[2], x.bbox[2]), Math.max(r[3], x.bbox[3])] : x.bbox.slice(), null) || [-2000, -1100, 2100, 1700] }, kx = 111320 * Math.cos(X.origine[0] * Math.PI / 180);
+  const bb = [X.origine[1] + e.bbox[0] / kx, X.origine[0] - e.bbox[3] / 111320, X.origine[1] + e.bbox[2] / kx, X.origine[0] - e.bbox[1] / 111320].map(v => +v.toFixed(6));
+  fs.writeFileSync(path.join(d, 'lieu.js'), 'const LIEU=' + JSON.stringify(Object.assign({ role: 'station', hours: { open: '09:00', close: '17:00' }, origines: F.origines }, bbox ? { bbox: bb } : {})) + ';\n');
+  return { park: P, fiche: F, ids: F.elements.map(x => x.id), url: '?type=domaine-skiable&lieu=fictif' };
+}
+module.exports = { fabriquer, fabriquerDomaine, jeuHtml, varier };
 if (require.main === module) { const d = process.argv[2], arg = (k, v) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? +a.slice(k.length + 3) : v; };
   if (!d) { console.error('usage : node tools/lieu-fictif.js <dossier> [--n=40] [--graine=1] [--jouables=3]'); process.exit(1); }
   const r = fabriquer(path.resolve(d), { n: arg('n', 40), graine: arg('graine', 1), jouables: arg('jouables', 3) }); console.log(r.ids.length + ' attractions écrites dans ' + path.resolve(d)); }
