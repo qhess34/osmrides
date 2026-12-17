@@ -121,7 +121,7 @@ const resUnit=p=>{if(p.u!=null)return p.u;const q=BRES.find(r=>Math.hypot(r[0]-p
 function boardInP(p){if(!BAREA){const V=(SITE.board.via||[]).map(q=>[q[0],0,q[1]]),w=bwalkAt(resUnit(p)),v=V[V.length-1],c=v&&BAYS[0]?atP(lonP(v),latP(w)):null; // issue #44 : jusqu'au couloir d'attente en face du bout de via, puis le long du couloir (pas en biais à travers les travées)
   return V.concat(c&&Math.hypot(c[0]-v[0],c[2]-v[2])>.3?[c]:[],[w,p]);}const e=BVIA.e||[p[0],p[2]];return BVIA.pre.concat([[e[0],0,e[1]]],routeA(e,[p[0],p[2]]).slice(0,-1).map(q=>[q[0],0,q[1]]),[p]);}
 function boardOutP(p){if(!BAREA)return [p,bwalkAt(resUnit(p))].concat((SITE.board.via||[]).slice().reverse().map(q=>[q[0],0,q[1]]));const e=BVIA.e||[p[0],p[2]];return [p].concat(routeA([p[0],p[2]],e).map(q=>[q[0],0,q[1]]),BVIA.pre.slice().reverse());}
-const boardIn=i=>boardInP(slotPos(i)),boardOut=i=>boardOutP(slotPos(i));
+const boardOut=i=>boardOutP(slotPos(i));
 function platOcc(p){const Q=[];G.plat.forEach((r,i)=>{if(r){const q=slotPos(i);if(Math.hypot(q[0]-p[0],q[2]-p[2])>.05)Q.push(q);}});
   (G.platR||[]).forEach((r,j)=>{const q=BRES[j];if(r&&q&&Math.hypot(q[0]-p[0],q[2]-p[2])>.05)Q.push(q);});return Q;}
 function boardInA(p){if(!BAREA)return boardInP(p);const e=BVIA.e,E=[e[0],0,e[1]],r=platPath(E,p,platOcc(p));return r?BVIA.pre.concat([E],r):boardInP(p);}
