@@ -42,6 +42,7 @@ function autre(k,f,p,c){const v=k.split('=')[0],val=k.slice(v.length+1);
   p.ed=1;p.sc=v==='bridge:support'?'#8a8a85':v==='place'?'#6a7c55':v==='attraction'?'#a9a596':'#8e8f8c';LY.aire.push(p);} // pilier : béton ; îlot : herbe ; attraction : emprise ; reste : gris neutre
 
 const addFoot=(paths,pts,rk)=>{paths.forEach((q,i)=>{q.rk=rk||0;q.pts=pts[i];});LY.foot.push(...paths);LY.footP.push(...pts);}; // LY.foot[i] et ses points LY.footP[i] (largeur OSM, footGroups) ; rk : rang (ordre vertical commun)
+let QDER=[]; // chemins de file déduits de la géométrie (voir scenery)
 let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2D; // COV/COVP : chemins couverts OSM (passages sous la gare…), redessinés quand le toit s'efface
 (function scenery(){
   const ROOFS=['#a9553f','#b0694a','#9d6350','#8a8f96','#b9ab93','#7f8a8f','#a35f47'];
@@ -56,6 +57,11 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     OSMWID=new Map((OSM.widths||[]).filter(w=>w[2]).map(w=>[w[2],w[0]])); // width OSM par identifiant (OSM.widths, make_site)
   const VT=voiesTrain(); // voies de train (garage, rails mobiles, voisines, circuit : base.js) : jamais dessinées comme route ni comme allée (propriétaire 04/12)
   const surLaFile=P=>P.filter(q=>onQ(q[0],q[1])||AXP.some(A=>dPl(q[0],q[1],A)<1.6)||VT.some(A=>dPl(q[0],q[1],A)<1.6)).length>=P.length*.8;
+  // Chemin OSM au-dessus du sol (layer / level > 0) posé sur l'axe de la file mais absent de OSM.attrs (données importées avant les attributs, ou chemin sorti de la file importée : Vol d'Icare, way 1590758100,
+  // propriétaire 17/12) : traité comme un chemin de file (jamais redessiné en allée de sable par-dessus la file, cliquable : fenêtre « Allée de file »). Largeur et surface restent lues dans OSM (OSM.widths, surface).
+  {const A0=new Set((Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='queue').map(a=>a.id));
+    QDER=OSM.feats.filter(f=>f.id&&!A0.has(f.id)&&!f.c&&!f.br&&f.p.length>1&&/^highway=(footway|path)$/.test(f.k)&&rangOf(lvOf(f))>0&&f.p.filter(q=>onQ(q[0],q[1])).length>=f.p.length*.8)
+      .map(f=>({role:'queue',id:f.id,p:f.p.map(q=>[q[0],q[1]]),l:+f.p.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-f.p[i][0],q[1]-f.p[i][1]),0).toFixed(1),t:tagOf(f,'surface')?{surface:tagOf(f,'surface')}:{},deduit:1}));}
   const stroll=pts=>{let run=[];const flush=()=>{if(run.length>1)stroll0(run);run=[];};for(let a=0;a+1<pts.length;a++){const A=pts[a],B=pts[a+1],n=Math.max(1,Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.5));for(let k=0;k<=n;k++){if(a&&!k)continue;const q=[A[0]+(B[0]-A[0])*k/n,A[1]+(B[1]-A[1])*k/n];if(inSt(q[0],q[1])||onQ(q[0],q[1]))flush();else run.push(q);}}flush();}; // les promeneurs ne traversent jamais la gare (voie, quais) ni la file
   // chemins couverts OSM (f.cv : tunnel, covered, indoor, layer<0, tools/make_site.py) : le bâtiment qui les recouvre s'efface au zoom, comme la gare
   COV.push(...OSM.feats.filter(f=>f.cv).map(f=>f.p));COVLV.push(...OSM.feats.filter(f=>f.cv).map(f=>f.lv||0)); // COVLV : niveau OSM (f.lv < 0 : souterrain)
@@ -86,7 +92,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     for(const q of [].concat(...appel('pointsAbri')))SHP.push(q);} // quais (couche du type)
   // chemins OSM de la file (OSM.attrs rôle queue) au-dessus du sol (layer / level > 0, file qui monte à la gare par un escalier : Vol d'Icare, propriétaire 15/12) : pas
   // redessinés en allée de sable à leur rang ; ce sable recouvrait le sol de la file (QWP) en haut de l'escalier et la coupait. La file les dessine (sol, bordures, garde-corps).
-  const QFEAT=new Set((Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='queue'&&a.id).map(a=>a.id));
+  const QFEAT=new Set((Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='queue'&&a.id).concat(QDER).map(a=>a.id));
   OSM.feats.forEach((f,i)=>{
     const k=f.k,c=f.c&&f.p.length>3,CL=c&&!f.h&&/^(building:part|man_made=pier|bridge:support|attraction)/.test(k)?cercleLisse(f.p):null,p=CL?mkCercle(CL):mkPath(f.p,c); // petit polygone quasi circulaire (colonne, pilier) : vrai cercle lisse (parties.js)
     if(c&&f.h)for(const h of f.h)p.addPath(mkPath(h,true));
@@ -175,7 +181,7 @@ function stairWidths(S){
 // Dégagement de la zone d'embarquement (couche du type : degagement(S), largeurs de la file rétrécies le long du quai)
 const FORKP=LOOPS.flatMap(l=>[l.loop.P[0],l.loop.P[l.loop.P.length-1],l.short.P[0],l.short.P[l.short.P.length-1]]);
 // Chemins de file d'OSM (OSM.attrs role queue, tracé p) : un sol par chemin (GAME.look.ways, issue #45) ; tronçon dessiné rattaché au chemin le plus proche (QWAYS, qWayAt), '' sinon (prolongement d'entrée).
-const QWAYS=(typeof OSM!=='undefined'&&Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='queue'&&Array.isArray(a.p)&&a.p.length>1),
+const QWAYS=(typeof OSM!=='undefined'&&Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='queue'&&Array.isArray(a.p)&&a.p.length>1).concat(QDER),
   qWayAt=(x,z)=>{let b='',bd=1.5;for(const a of QWAYS){const d=dPl(x,z,a.p);if(d<bd){bd=d;b=a.id;}}return b;};
 let OSMQB=[],QWS=[],QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[];const QMIDS=[],QW_MAX=2.2,QW_MIN=.9; // let : recalculés par reFile
 function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1),S=[];
@@ -530,7 +536,7 @@ const OSML=(()=>{const A=typeof OSM!=='undefined'&&Array.isArray(OSM.attrs)?OSM.
   for(const r of ['queue','plat']){let v=dom(r,a=>OSM_TEX[a.t.surface]);if(v)(o[r]=o[r]||{}).tex=v;v=dom(r,a=>a.h&&a.h.colour);if(v)(o[r]=o[r]||{}).col=v;}
   let v=dom('rail',a=>OSM_RAIL[a.t.material]||(a.t.barrier==='wall'&&!a.t.material?'stone':null));if(v)o.rail=v;
   v=dom('roof',a=>a.h&&a.h['roof:colour']);if(v)o.roof=v;
-  for(const a of A)if(a&&a.role==='queue'&&a.t){const w={};if(OSM_TEX[a.t.surface])w.tex=OSM_TEX[a.t.surface];if(a.h&&a.h.colour)w.col=a.h.colour;if(w.tex||w.col)(o.ways=o.ways||{})[a.id]=w;} // surface / colour de CHAQUE chemin de file (issue #45)
+  for(const a of A.concat(QDER))if(a&&a.role==='queue'&&a.t){const w={};if(OSM_TEX[a.t.surface])w.tex=OSM_TEX[a.t.surface];if(a.h&&a.h.colour)w.col=a.h.colour;if(w.tex||w.col)(o.ways=o.ways||{})[a.id]=w;} // surface / colour de CHAQUE chemin de file (issue #45)
   return o;})();
 function mkLook(L){const q=L.queue&&typeof L.queue==='object'?L.queue:{},p=L.plat&&typeof L.plat==='object'?L.plat:{};
   const qt=FLOOR_DEF[q.tex]?q.tex:null,qc=hexC(q.col),pt=FLOOR_DEF[p.tex]?p.tex:null,pc=hexC(p.col);
