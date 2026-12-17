@@ -8,8 +8,8 @@ Propriétaire, 17/12 : « mettre en place des tests via Playwright / code pour q
 
 | Commande | Quand | Durée (17/12, cette machine) |
 |---|---|---|
-| `node tools/recette.js --rapide` (ou `sh tools/recette-hook.sh`) | chaque correctif, avant de dire « testé » | ≈ 3 min |
-| `node tools/recette.js --complete [--parcs=<dépôt git osmrides_parks>]` | avant une étiquette | voir `tools/recette-sortie/dernier.json` |
+| `node tools/recette.js --rapide` (ou `sh tools/recette-hook.sh`) | chaque correctif, avant de dire « testé » | 2 min 30 |
+| `node tools/recette.js --complete [--parcs=<dépôt git osmrides_parks>]` | avant une étiquette | ≈ 32 min (éditeur 11 min, parcs 12 min) |
 | `--seulement=banc,objets` | un ou plusieurs domaines | |
 
 Sortie : une ligne par unité (PASS, FAIL, non testé), un tableau par domaine (résultat, unités, instables, défauts connus, durée), code 1 si un échec. Journal machine : `tools/recette-sortie/<date>-<mode>.json` et `dernier.json` (dossier ignoré par git ; fin de sortie de chaque unité en échec). Une règle d'usage seulement : `AGENTS.md`, « Vérifier avant de dire que c'est fait ».
@@ -28,7 +28,7 @@ Sortie : une ligne par unité (PASS, FAIL, non testé), un tableau par domaine (
 
 Le banc d'essai et le reste tournent en deux files parallèles ; dans chaque file, une unité après l'autre ; un seul éditeur par port (8791 blocs, 8793 objets, 8794 gestes).
 
-**Instables** : une unité en échec est relancée une fois ; ce qui passe alors est « instable » (pas un échec) et compté dans `tools/recette-sortie/historique.json` (essais, instables, échecs par unité : le taux est affiché). Connus instables avant la recette : `mobile-hourra` / `mobile-oziris` (tap à l'écran de choix), blocs `cameras` et `rechargement` de l'éditeur.
+**Instables** : une unité en échec est relancée une fois ; ce qui passe alors est « instable » (pas un échec) et compté dans `tools/recette-sortie/historique.json` (essais, instables, échecs par unité : le taux est affiché). Connus instables avant la recette : `mobile-hourra` / `mobile-oziris` (tap à l'écran de choix) : passés 1 fois sur 1 le 17/12 ; blocs `cameras` et `rechargement` de l'éditeur : échec CONSTANT (2 sur 2, pas instables), donc défauts connus. Une unité bloquée est arrêtée (7 min pour un bloc de l'éditeur, 15 min sinon).
 
 ## Données réelles figées
 
