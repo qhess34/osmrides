@@ -10,10 +10,11 @@
 const fs = require('fs'), os = require('os'), path = require('path');
 const { pw } = require('./banc/lib.js'), { ecrire } = require('./banc/constructeur.js'), { fabriquer, jeuHtml, varier } = require('./lieu-fictif.js');
 const SHOT = (process.argv.find(a => a.startsWith('--shot=')) || '').slice(7);
+const ARRET = (process.argv.find(a => a.startsWith('--arret=')) || '').slice(8); // --arret=<texte> : s'arrête après le premier cas dont le nom contient ce texte (essais ciblés)
 const LIB = path.resolve(__dirname, '..'), JEU = path.join(LIB, 'tools', 'jeu'), sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lieu-')), out = [], errors = []; let fails = 0, browser;
-const ok = (nom, c, info) => { if (!c) fails++; out.push((c ? 'ok   ' : 'FAIL ') + nom + (!c && info !== undefined ? ' ' + JSON.stringify(info) : '')); };
+const ok = (nom, c, info) => { if (!c) fails++; out.push((c ? 'ok   ' : 'FAIL ') + nom + (!c && info !== undefined ? ' ' + JSON.stringify(info) : '')); if (ARRET && nom.includes(ARRET)) throw new Error('ARRET'); };
 
 function depot() { // le dépôt de jeu jetable
   for (const f of ['lieu.html', 'lieu.js', 'lieu-carte.js', 'lieu-sauve.js']) fs.copyFileSync(path.join(JEU, f), path.join(tmp, f));
@@ -112,7 +113,8 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     await page.evaluate(() => PAGE_LIEU.ouvrir('a1')); await page.waitForFunction(() => document.getElementById('cadre').dataset.pret === '1', null, { timeout: 15000 });
     fr = page.frames().find(f => /el=a1/.test(f.url())); await fr.waitForFunction(() => window.G && typeof lieuProfil === 'function', null, { timeout: 15000 }); await sleep(400);
     const e1 = await page.evaluate(() => Object.assign({}, PAGE_LIEU.GL.el.a1.etat)), g1 = await fr.evaluate(() => { const p = lieuProfil(); return { file: p.file, abord: p.abord, open: G.open, lift: G.liftBroken, crowd: G.crowd }; });
-    ok('ouvrir l\'attraction estimée : le jeu reprend sa file (même nombre), sa panne, son entrée ouverte, son affluence', g1.file === e1.file && g1.file >= 1 && g1.abord === 0 && g1.open && g1.lift && g1.crowd === 1.5, { e1: e1.file, g1 });
+    // le jeu ouvert vit déjà quand on le lit (400 ms après l'état repris) : ses arrivées ajoutent 0 à 2 passagers à la file reprise ; la file de la page (GL, gelée dès l'ouverture) ne bouge plus. Jamais moins : rien ne part, la remontée est en panne.
+    ok('ouvrir l\'attraction estimée : le jeu reprend sa file (même nombre), sa panne, son entrée ouverte, son affluence', g1.file >= e1.file && g1.file <= e1.file + 2 && g1.file >= 1 && g1.abord === 0 && g1.open && g1.lift && g1.crowd === 1.5, { e1: e1.file, g1 });
     const b0 = await page.evaluate(() => [PAGE_LIEU.GL.el.a2.etat.arrivees, PAGE_LIEU.GL.el.a1.etat.arrivees]); await sleep(1500);
     const b1 = await page.evaluate(() => [PAGE_LIEU.GL.el.a2.etat.arrivees, PAGE_LIEU.GL.el.a1.etat.arrivees, document.querySelector('#liste [data-el="a1"] .etat').textContent]);
     ok('pendant ce temps : l\'autre attraction vit en estimé (arrivées), l\'ouverte n\'est pas estimée par la page', b1[0] > b0[0] && b1[1] === b0[1] && /^Ouverte à l'écran/.test(b1[2]), { b0, b1 });
@@ -296,7 +298,7 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     await pm6.route('**/noyau/role.js', r => r.abort()); await pm6.goto(U6('chef')); await pm6.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 15000 }); await sleep(500);
     ok('moteur sans role.js (version plus ancienne) : page normale, ni rôle ni objectifs, sans erreur', await pm6.evaluate(() => typeof ROLE === 'undefined' && !document.getElementById('role') && !document.getElementById('objectifs') && !document.querySelector('.act') && PAGE_LIEU.points.length === 2));
     await pm6.close();
-  } catch (e) { fails++; out.push('FAIL exception ' + String(e && e.message || e).split('\n')[0]); }
+  } catch (e) { if (!(ARRET && e && e.message === 'ARRET')) { fails++; out.push('FAIL exception ' + String(e && e.message || e).split('\n')[0]); } }
   if (errors.length) { fails++; out.push('FAIL erreurs de page ' + errors.slice(0, 3).join(' | ')); }
   if (browser) await browser.close();
   console.log(out.join('\n')); console.log(fails ? 'FAIL (' + fails + ')' : 'PASS');
