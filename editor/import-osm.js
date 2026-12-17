@@ -342,7 +342,9 @@
       const step = spec.cp_step ?? 3, inInv = s => inv_ground.some(g => g[2] - 6 <= s && s <= g[3] + 6);
       let CR = []; for (let i = 0; i < nr;) { CR.push(i); i += inInv(SG[i]) ? 1 : step; }
       const argS = s => { let b = 0; for (let r = 1; r < nr; r++) if (Math.abs(SG[r] - s) < Math.abs(SG[b] - s)) b = r; return b; };
-      if (T.has('stp')) { const ti = !inv_ground.length ? pyRoundInt(T.get('stp') * n / L0) : argS(T.get('stp')); if (!CR.includes(ti)) CR = CR.concat([ti]).sort((a, b) => a - b); }
+      // point de contrôle exactement au repère : arrêt en gare (stp) et bouts du rail mobile (tr0, tr1 : sinon posés sur le point de contrôle d'avant, pas de 3 m, le rail du jeu
+      // s'arrêtait jusqu'à 3 m avant le bout du tronçon moving d'OSM, propriétaire 17/12, Vol d'Icare w1590758112) ; repère au bout du circuit : dernier point
+      for (const k of ['stp', 'tr0', 'tr1']) if (T.has(k)) { const ti = Math.min(nr - 1, !inv_ground.length ? pyRoundInt(T.get(k) * n / L0) : argS(T.get(k))); if (!CR.includes(ti)) CR = CR.concat([ti]).sort((a, b) => a - b); }
       const tagr = new Map();
       for (const [k, s] of T) { const ti = !inv_ground.length ? pyRoundInt(s * n / L0) : argS(s); let c = -1; for (const q of CR) if (q <= ti && q > c) c = q; if (!tagr.has(c)) tagr.set(c, []); tagr.get(c).push(k); }
       const cps = [], cpsOut = [];

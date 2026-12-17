@@ -13,11 +13,12 @@ const B = I.build(X.actuel, JSON.stringify(fiche)), P = I.parseData(I.text(I.mer
 const rep = k => P.cps.find(c => c[4] === k), t0 = rep('tr0'), t1 = rep('tr1');
 ok(B.ok.circuit && !B.warnings.some(w => /circuit non importé/.test(w)) && B.warnings.some(w => /relue dans la relation r22754616/.test(w)), 'mise à jour : circuit relu (tronçons pris dans la relation), avertissement en clair');
 ok(B.fiche && B.fiche.track_ways.includes(MOV) && B.fiche.site_rel === REL && B.fiche.origin.join() === fiche.origin.join(), 'fiche à jour rendue (w' + MOV + ' dans le circuit, origine et relation gardées)');
-// repères du rail mobile : sur le tronçon moving réel (nœuds n14461112934 → n14461112935), à un pas des points de contrôle près (3 m)
+// repères du rail mobile : aux deux bouts du tronçon moving réel (nœuds n14461112934 → n14461112935), au rééchantillonnage près (1 m) : tout le rail est cliquable
+// (avant : posés sur le point de contrôle d'avant, pas de 3 m : le rail du jeu s'arrêtait 2,4 m avant le bout du way)
 const nd = new Map(X.actuel.filter(e => e.type === 'node').map(e => [e.id, e])), [lat0, lon0] = fiche.origin, kx = 111320 * Math.cos(lat0 * Math.PI / 180);
 const xz = id => { const n = nd.get(id); return [(n.lon - lon0) * kx, -(n.lat - lat0) * 111320]; }, d = (c, q) => Math.hypot(c[0] - q[0], c[2] - q[1]);
 const w = X.actuel.find(e => e.type === 'way' && e.id === MOV), a = xz(w.nodes[0]), b = xz(w.nodes[w.nodes.length - 1]);
-ok(t0 && t1 && d(t0, a) <= 3 && d(t1, b) <= 3, 'repères tr0 → tr1 = rail moving w' + MOV + ' (écarts ' + (t0 && t1 ? d(t0, a).toFixed(1) + ' / ' + d(t1, b).toFixed(1) : '?') + ' m)');
+ok(t0 && t1 && d(t0, a) <= .6 && d(t1, b) <= .6, 'repères tr0 → tr1 = rail moving w' + MOV + ' (écarts ' + (t0 && t1 ? d(t0, a).toFixed(1) + ' / ' + d(t1, b).toFixed(1) : '?') + ' m)');
 // sans relation dans la fiche (fiche écrite à la main) : rien ne change, circuit actuel gardé
 const Bm = I.build(X.actuel, JSON.stringify(Object.assign({}, fiche, { site_rel: undefined })));
 ok(!Bm.ok.circuit && !Bm.fiche && Bm.warnings.some(w => /circuit non importé/.test(w)), 'fiche sans relation : circuit actuel gardé comme avant');
