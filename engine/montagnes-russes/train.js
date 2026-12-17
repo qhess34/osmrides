@@ -73,7 +73,7 @@ if(PSB&&PSB_A<S_HOLD+1)throw new Error('Repères pre0/pre1 : pas de place entre 
 // Déclaration à la couche « voies » (engine/voies/reseau.js) : longueur des trains, hauteur du garage, zones d'attente dans l'ordre de marche, raccordement du garage.
 (()=>{const YD=SITE.yard;const YZ=(a=>a==null||a==='station'?'St':a==='brake'?ZF:String(a))(YD.at),k=/^B(\d+)$/.exec(YZ);
 if(YZ!=='St'&&!(k&&+k[1]>=1&&+k[1]<=BLK.length+(PSB?2:1)))throw new Error('SITE.yard.at : zone d\'attente inconnue « '+YD.at+' » (St, B1…B'+(BLK.length+(PSB?2:1))+', ou les alias station / brake)');
-if(YD.device==='traverser'&&YZ!==ZF)throw new Error('SITE.yard : pont transbordeur droit seulement sur la zone de freinage qui précède le pont (at:\'brake\')');
+if(YD.device==='traverser'&&(YD.lanes||[]).length&&YZ!==ZF)throw new Error('SITE.yard : pont transbordeur droit seulement sur la zone de freinage qui précède le pont (at:\'brake\')');
   const fr=(id,s,o)=>Object.assign({id,s,dit:'le frein '+id.slice(1)},o);
   Object.assign(VOIES,{long:TLEN,hauteur:ST_Y,raccord:YZ,
     attentes:[{id:'St',s:S_ST,dit:'la gare',conseil:' (passez au besoin un frein en MANU, serré, pour retenir l\'autre train).'}]
