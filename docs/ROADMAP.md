@@ -7,7 +7,7 @@ Vision : un moteur de simulation d'attractions réutilisable (plusieurs parcs, p
 - **Composants réutilisables hors attractions** : certaines briques (lecture et import OSM, voie et abscisse `s`, cantonnement et commande par zones, visiteurs sur chemins et files, éditeur, synchronisation OSM) devront pouvoir servir à d'autres simulations fondées sur OSM, par exemple des transports en commun ou des domaines skiables. Les garder génériques, sans vocabulaire propre aux montagnes russes dans leur cœur, quand on les touche.
 - **Hiérarchie du jeu** (propriétaire, 23/11, issue #48, à étudier) : type (parc d'attractions / transport en commun / domaine skiable) → lieu (Parc Astérix, une station…) → éléments (attractions, lignes, remontées).
 
-Architecture, séparation des données et décisions : `docs/ARCHITECTURE.md`. Historique et questions ouvertes de l'ancienne feuille de route : `docs/JOURNAL.md`.
+Architecture, séparation des données et décisions : `docs/ARCHITECTURE.md`. Historique : `docs/journal/<mois>.md` (l'ancienne feuille de route `docs/JOURNAL.md`, périmée, est retirée le 17/12 ; elle reste dans l'historique git).
 
 ## Principes
 
