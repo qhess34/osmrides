@@ -55,8 +55,8 @@ module.exports = async function railMobile(T) {
       const m0 = Wd(...r.pts[Math.floor(r.pts.length / 2)]);
       await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${m0[0]};cam.z=${m0[1]};cam.s=9;0')`); await sleep(200);
       const a = await scr(0); await p.mouse.click(a[0], a[1]); await sleep(300);
-      ok((await ed(p, 'ED.sel()&&ED.sel().id')) === 'circuit' && await ed(p, 'ED.modal()') && /Rail mobile du circuit/.test(await p.textContent('#mSel')) && await p.isVisible('#mSel #bRAdd') && !(await p.$('#mSel #bRPick')) && !(await p.$('#mSel #bRLockOff')),
-        'clic sur le rail moving = fenêtre « Rail mobile » commune (positions, « Ajouter une position ici ») ; un seul rail : ni groupe ni verrouillage');
+      ok((await ed(p, 'ED.sel()&&ED.sel().id')) === 'circuit' && await ed(p, 'ED.modal()') && /Rail mobile du circuit/.test(await p.textContent('#mSel')) && await p.isVisible('#mSel #bRAdd') && !(await p.$('#mSel #bRPick')) && !(await p.$('#mSel #bRLockOff')) && !(await p.$('#mSel [data-p="yard.move.v"]')),
+        'clic sur le rail moving = fenêtre « Rail mobile » commune (positions, « Ajouter une position ici ») ; un seul rail : ni groupe ni verrouillage ; aucun réglage de garage');
       await esc();
       // glisser le rail de 3 m : rien d'écrit, placement non connecté
       const b = await scr(-3); await drag(p, await scr(0), b); await sleep(200);

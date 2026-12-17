@@ -17,6 +17,10 @@
   // appareil du garage sans rail mobile réglable (appareilEd() du moteur) : cliquable, fenêtre « Appareil de voie » avec ses réglages (propriétaire 15/12)
   let acache = null, acacheT = 0;
   function AP() { const t = Date.now(); if (!acache || t - acacheT > 300) { try { acache = { v: X.E('typeof appareilEd==="function"?appareilEd():null') }; } catch (e) { acache = { v: null }; } acacheT = t; } return acache.v; }
+  // voies de garage (garageEd() du moteur) : clic = fenêtre du garage, seule à porter les réglages de l'appareil et du garage (propriétaire 17/12)
+  let gcache = null, gcacheT = 0;
+  function GA() { const t = Date.now(); if (!gcache || t - gcacheT > 300) { try { gcache = { v: X.E('typeof garageEd==="function"?garageEd():null') }; } catch (e) { gcache = { v: null }; } gcacheT = t; } return gcache.v; }
+  const voieHTML = s => `<div><b>Garage : ${esc(s.nom || 'voie de garage')}</b></div><p class="note">Voie de garage (rail de maintenance) : l'appareil qui y mène et le garage se règlent ici (vitesses, durée de la manœuvre, noms au pupitre). Les positions d'un rail mobile se règlent dans la fenêtre du rail.</p>${X.ongletHTML('garage')}`;
   const devHTML = A => `<div><b>Appareil de voie : ${esc(A.nom)}</b></div><p class="note">Appareil du garage (contour orange en tirets sur la carte) : ses vitesses, la durée de la manœuvre et ses noms au pupitre se règlent ici.</p>${X.ongletHTML('garage')}`;
   const enLigne = (P, p, w) => { for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / l2)); if (Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w) return true; } return false; };
   function osmHTML(O) {
@@ -145,7 +149,6 @@
       <div class="note"><b>Positions</b> (cliquer pour modifier, ou cliquer la position sur la carte)</div><div class="row">${P.map((q, j) => `<button data-rpos="${j}">${esc(q.name)} <span class="note">${q.conn ? esc(q.conn) : 'non connectée'}</span></button>`).join('')}</div>
       ${X.E('SITE.kind') === 'wood' ? `<div class="note"><b>Passerelle de service</b> : sans objet, une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office).</div>` : `<div class="note"><b>Passerelle de service</b> sur ${esc(r.name)} : solidaire du rail, elle bouge avec lui${lk ? ' (propre à chaque rail ; le groupe les déplace d\'un bloc)' : ''}. Côtés vus dans le sens de marche du rail.</div>
       <div class="row" role="group" aria-label="Passerelle de service du rail">${CWY.map(([v, n]) => `<button data-rcw="${v}" aria-pressed="${v === cwOf(r.id)}">${n}</button>`).join('')}</div>`}
-      ${X.ongletHTML('garage')}
       <div class="row">${lk ? '<button id="bRLockOff"' + (R.lockable ? '' : ' disabled title="' + esc(R.lockWhy || 'impossible sur cet appareil') + '"') + '>Défaire le groupe (rails indépendants)</button>' : ''}${R.lockable && out(G.rails) ? '<button id="bRPick">Ajouter un rail au groupe (sur la carte)</button>' : ''}<button id="bRRev" ${R.rec ? '' : 'disabled'} title="Revenir aux positions d'origine">Origine</button></div>`;
   }
   function modalBind(R) {
@@ -158,7 +161,7 @@
     on('bRRev', revert);
     on('bRPick', () => { pick = true; X.closeSel(); X.panel(); });
     for (const el of $('selBox').querySelectorAll('[data-rpos]')) el.onclick = () => { const i = +el.dataset.rpos; X.setSel({ t: 'rails', id: r.id, pos: i }); X.openSel(); };
-    if (s.pos == null) return X.ongletBind('garage', $('selBox')); // appareil de voie et garage (vitesses, durée de manœuvre, noms) : déplacé ici depuis le panneau (propriétaire 14/12)
+    if (s.pos == null) return; // réglages de l'appareil et du garage : fenêtre de la voie de garage (propriétaire 17/12)
     for (const el of $('selBox').querySelectorAll('[data-rnm]')) el.onclick = () => namePos(R, r.id, s.pos, el.dataset.rnm);
     on('bRName', () => namePos(R, r.id, s.pos, $('rName').value));
     on('bRDel', () => delPos(R, r.id, s.pos));
@@ -200,11 +203,12 @@
         if (snapL) { const q = mid(L); oc.strokeStyle = '#fff'; oc.lineWidth = 2; oc.beginPath(); oc.arc(q[0], q[1], 11, 0, 7); oc.stroke(); }
         tag(oc, L[L.length - 1], sr.name + (c ? ' — en face : ' + c : ' — non connecté'), c ? '#f2c14e' : '#e8b0a0'); }
       if (pick && sr) tag(oc, mid(strip(oc, P, R, sr, curPlace(R, sr), { col: '#fff', w: .15 })), 'Cliquer un autre rail', '#fff'); },
-    hitBas(p, tol, x) { X = x; if (RD()) return; const O = RO(); if (!O) { const A = AP(); return A && enLigne(A.pts, p, Math.max(tol, 1.2)) ? { t: 'rails', id: 'dev', m: 'dev', p } : undefined; } const w = Math.max(tol, 1.2);
+    hitBas(p, tol, x) { X = x; const h = this._bas0(p, tol); if (h) return h; const V = GA(), w = Math.max(tol, 1.2); for (const l of V || []) if (enLigne(l.pts, p, w)) return { t: 'rails', id: 'voie', m: 'voie', p, nom: l.name }; },
+    _bas0(p, tol) { if (RD()) return; const O = RO(); if (!O) { const A = AP(); return A && enLigne(A.pts, p, Math.max(tol, 1.2)) ? { t: 'rails', id: 'dev', m: 'dev', p } : undefined; } const w = Math.max(tol, 1.2);
       for (let i = 1; i < O.pts.length; i++) { const a = O.pts[i - 1], b = O.pts[i], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / l2));
         if (Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w) return { t: 'rails', id: 'osm', m: 'osm', p }; } },
-    selHTML(x) { X = x; const R = RD(); if (R) return modalHTML(R); const O = RO(); if (O) return osmHTML(O); const A = AP(); return A ? devHTML(A) : ''; },
-    selBind(x) { X = x; const R = RD(); if (R) return modalBind(R); if (!RO() && AP()) X.ongletBind('garage', $('selBox')); },
+    selHTML(x) { X = x; const sv = S0(); if (sv && sv.id === 'voie') return voieHTML(sv); const R = RD(); if (R) return modalHTML(R); const O = RO(); if (O) return osmHTML(O); const A = AP(); return A ? devHTML(A) : ''; },
+    selBind(x) { X = x; const sv = S0(); if (sv && sv.id === 'voie') return X.ongletBind('garage', $('selBox')); const R = RD(); if (R) return modalBind(R); if (!RO() && AP()) X.ongletBind('garage', $('selBox')); },
     panel(x) { X = x; const B = $('railsBox'); if (!B) return; drag0 = null; cache = null; ocache = null; const R = RD();
       if (R && keep && !X.getSel()) { const k = keep; keep = null; if (k.sel && railOf(R, k.sel.id)) { X.setSel(k.sel); if (k.open) X.openSel(); } } keep = null;
       if (!R && !RO() && AP()) { const A = AP(); B.innerHTML = '<p class="note">Aucun rail mobile réglable ; l\'appareil du garage se règle dans sa fenêtre (cliquer le tronçon en tirets orange sur la carte).</p><div class="row"><button id="bRDev">' + esc(A.nom) + '</button></div>';
@@ -212,7 +216,7 @@
       if (!R) { const O = RO(); B.innerHTML = '<p class="note">Aucun rail mobile réglable sur cette attraction (pont transbordeur ou aiguillage coulissant).' + (O ? ' Un rail mobile est marqué dans OSM : cliquer le tronçon en tirets orange sur la carte.</p><div class="row"><button id="bROsm">Rail mobile (OSM)</button></div>' : '</p>');
         if (O) $('bROsm').onclick = () => { const m = O.pts[Math.floor(O.pts.length / 2)]; X.setSel({ t: 'rails', id: 'osm' }); X.focus(m[0], m[1]); X.panel(); X.openSel(); }; return; }
       const sid = selId(), on = new Set(sid ? selIds(R) : []);
-      B.innerHTML = `<p class="note">Ou cliquer un rail mobile sur la carte (contour orange) : positions, groupe, passerelle et appareil de voie dans sa fenêtre.</p>${pick ? '<p class="note warn">Cliquer un autre rail sur la carte…</p>' : ''}${moveI >= 0 ? '<p class="note warn">Glisser le rail sur la carte : la position est enregistrée au lâcher.</p>' : ''}<div class="row">`
+      B.innerHTML = `<p class="note">Ou cliquer un rail mobile sur la carte (contour orange) : positions, groupe et passerelle dans sa fenêtre ; l'appareil et le garage : cliquer la voie de garage.</p>${pick ? '<p class="note warn">Cliquer un autre rail sur la carte…</p>' : ''}${moveI >= 0 ? '<p class="note warn">Glisser le rail sur la carte : la position est enregistrée au lâcher.</p>' : ''}<div class="row">`
         + R.rails.map(q => `<button data-rsel="${q.id}"${on.has(q.id) ? ' class="go"' : ''}>${esc(q.name)}</button>`).join('') + `<button id="bRRev2" ${R.rec ? '' : 'disabled'} title="Revenir aux positions d'origine">Origine</button></div>`;
       for (const el of B.querySelectorAll('[data-rsel]')) el.onclick = () => { const q = railOf(R, el.dataset.rsel), m = q.pts[Math.floor(q.pts.length / 2)]; X.setSel({ t: 'rails', id: q.id }); ghost = null; pick = false; moveI = -1; X.focus(...W(R, m[0], m[1] - q.d)); X.panel(); X.openSel(); };
       $('bRRev2').onclick = revert;
