@@ -717,6 +717,14 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         const R = await ed(pn, `ED.E('railsEd()')`);
         ok(R && R.rails.length >= 1 && R.car.length >= 2 && !R.rec, `rails ${id} : ${R.rails.map(r => r.name).join(', ')} ; positions ${R.car.map(q => q.name + (q.conn ? '' : ' (non connectée)')).join(', ')}`);
         if (typeof RAILS_UI === 'function') await RAILS_UI(id, pn, rdn, ok, R);
+        { // garage séparé du rail mobile (propriétaire 17/12) : fenêtre d'un rail = positions seulement ; réglages de l'appareil et du garage = clic sur la voie de garage
+          await ed(pn, `ED.rails.sel(${JSON.stringify(R.rails[0].id)})`); await ed(pn, 'ED.openSel()'); await sleep(200);
+          const sansG = await ed(pn, 'ED.modal()') && !(await pn.$('#mSel [data-p="yard.move.v"]')); await pn.keyboard.press('Escape'); await sleep(100);
+          const V = await ed(pn, `ED.E('garageEd()')`); let fen = false;
+          for (let i = 3; V && i < 10 && !fen; i++) { const L = V[0].pts, q = L[Math.floor(L.length * i / 10)];
+            await ed(pn, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${q[0]};cam.z=${q[1]};cam.s=9;0')`); await sleep(150); const c = await ed(pn, `ED.toScr(${q[0]},${q[1]})`); await pn.mouse.click(c[0], c[1]); await sleep(250);
+            fen = (await ed(pn, 'ED.sel()&&ED.sel().id')) === 'voie' && await ed(pn, 'ED.modal()') && /Garage/.test(await pn.textContent('#mSel')) && await pn.isVisible('#mSel [data-p="yard.move.v"]'); await pn.keyboard.press('Escape'); await sleep(100); }
+          ok(sansG && fen, `rails ${id} : fenêtre du rail sans réglages du garage ; clic sur la voie de garage = fenêtre « Garage » (vitesses, durée, noms)`); }
         // bornes (serveur) : rail inconnu, double pos/lock, distance hors bornes, nom vide ou en double, clé refusée ; champs de 0.6.0 tolérés (avertissement), non réécrits
         const bad = await ed(pn, `fetch('/api/diff/parc/asterix/${id}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:{site:{yard:{rails:{x:{pos:[]},garage:{pos:[{name:'a',d:99},{name:'a',d:0,z:1},{name:'',d:1}],lock:'circuit'},circuit:{lock:'circuit'}}}}}})}).then(r=>r.json()).then(j=>j.ok===false&&j.errors.length>=3)`);
         ok(bad === true, 'rails : rail inconnu, verrouillage invalide, valeurs hors bornes refusés par le serveur');
