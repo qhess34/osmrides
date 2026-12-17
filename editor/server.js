@@ -178,8 +178,9 @@ async function importRoute(id, act, req, res, nouveau) {
   if (act === 'preview') return send(res, 200, v.view);
   if (act === 'write') {
     if (v.view.same) return send(res, 200, Object.assign(v.view, { written: null }));
-    ecrire(dataPath(id), v.after); // seul fichier écrit par l'import
+    ecrire(dataPath(id), v.after); // fichier écrit par l'import ; plus la fiche quand la liste des tronçons du circuit a été relue dans la relation (IMP.build, B.fiche)
     console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, dataPath(id)));
+    if (imp.B.fiche && (!cats || cats.includes('circuit'))) { ecrire(ficheNouvelle(id), JSON.stringify(imp.B.fiche, null, 1) + '\n'); console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, ficheNouvelle(id))); }
     return send(res, 200, Object.assign(v.view, { written: v.view.file, same: true }));
   }
   return send(res, 404, { error: 'inconnu' });
