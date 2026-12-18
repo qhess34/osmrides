@@ -6,15 +6,26 @@ const ST_Y=OSM.cps[0][1],CAR=SITE.car.len,NCARS=SITE.car.n,TLEN=CAR*NCARS,CSEATS
 // car.abreast : nombre de places côte à côte par rangée (défaut 2 ; ex. 4 pour un wagon de coaster inversé, une seule rangée).
 // car.rows (propriétaire 10/12, éditeur : liste 1 à 4) : nombre de rangées de places, l'une derrière l'autre ; places par rangée déduites (arrondi au-dessus) ; prioritaire sur abreast et inline.
 // Absent : comportement d'avant (abreast / inline). Avec car.rows et des lapbars : une lapbar par rangée (RES_PER 'row', plus bas).
-const S_ROWS0=SITE.car.rows>=1?Math.min(Math.round(SITE.car.rows),CSEATS):0;
-const S_COLS=S_ROWS0?Math.ceil(CSEATS/S_ROWS0):SITE.car.inline?1:Math.min(SITE.car.abreast||2,CSEATS),S_ROWS=Math.ceil(CSEATS/S_COLS);
+// car.cols (propriétaire 18/12, éditeur : liste « Places côte à côte par rangée » 1 à 4) : places côte à côte dans une rangée ; rangées l'une derrière l'autre déduites (arrondi au-dessus) ;
+// prioritaire sur rows, abreast et inline. cols = 1 : places en ligne, l'une derrière l'autre (même géométrie que car.inline, Trace du Hourra).
+const S_COLS0=SITE.car.cols>=1?Math.min(Math.round(SITE.car.cols),CSEATS,4):0;
+const S_ROWS0=!S_COLS0&&SITE.car.rows>=1?Math.min(Math.round(SITE.car.rows),CSEATS):0;
+const S_COLS=S_COLS0||(S_ROWS0?Math.ceil(CSEATS/S_ROWS0):SITE.car.inline?1:Math.min(SITE.car.abreast||2,CSEATS)),S_ROWS=Math.ceil(CSEATS/S_COLS);
+const S_INL=S_COLS0?S_COLS0===1:!!SITE.car.inline; // places en ligne : car.cols = 1, sinon l'ancien car.inline (lu tel quel)
 // car.inline : places réparties sur la longueur utile du wagon (≈ 45 % chacune pour deux places), un peu en arrière pour laisser la lapbar devant le passager avant.
 // car.pitch : écart (m) d'axe à axe entre deux places l'une derrière l'autre (car.inline), centrées sur le wagon ; sans pitch : ≈ 45 % de la longueur.
-const seatOff=r=>{const c=r%S_COLS,w=Math.floor(r/S_COLS),d=Math.min(.66*(S_ROWS-1),CAR-.5);return [S_ROWS<2?0:SITE.car.inline?(SITE.car.pitch?SITE.car.pitch*((S_ROWS-1)/2-w):CAR*.45*(.5-w/(S_ROWS-1))*(S_ROWS>2?2*(S_ROWS-1)/S_ROWS:1)-.05):d/2*(1-2*w/(S_ROWS-1))-.03,S_COLS>2?(c-(S_COLS-1)/2)*.6:S_COLS>1?(c?.33:-.33):0];};
-// Sécurités des passagers : SITE.car.restraint = 'lapbar' | 'otsr' (harnais par-dessus les épaules) | 'belt' ; SITE.car.restraintPer = 'seat' | 'car' (une barre par place, ou une barre commune au wagon).
+// car.pitch ramené pour que toutes les places tiennent dans le wagon (0,5 m de marge ; sans effet sur 2 places en ligne de Hourra).
+const S_PITCH=SITE.car.pitch&&S_ROWS>1?Math.min(SITE.car.pitch,Math.max(.2,(CAR-.5)/(S_ROWS-1))):0;
+const seatOff=r=>{const c=r%S_COLS,w=Math.floor(r/S_COLS),d=Math.min(.66*(S_ROWS-1),CAR-.5);return [S_ROWS<2?0:S_INL?(S_PITCH?S_PITCH*((S_ROWS-1)/2-w):CAR*.45*(.5-w/(S_ROWS-1))*(S_ROWS>2?2*(S_ROWS-1)/S_ROWS:1)-.05):d/2*(1-2*w/(S_ROWS-1))-.03,S_COLS>2?(c-(S_COLS-1)/2)*.6:S_COLS>1?(c?.33:-.33):0];};
+// Sécurités des passagers : SITE.car.restraint = 'lapbar' | 'otsr' (harnais par-dessus les épaules) | 'belt' ; SITE.car.restraintPer = 'seat' | 'row' | 'group' | 'car' (une barre par place, par rangée, par groupe de car.group rangées à la suite, ou commune au wagon).
 // Défauts par SITE.kind : wood → lapbar par place (Zeus, propriétaire), bob → lapbar par wagon (Trace du Hourra, propriétaire), inverted → otsr par place (OzIris), steel → otsr par place (Goudurix, estimé, à confirmer).
 // car.rows donné avec des lapbars : une lapbar par rangée de places ('row', propriétaire 10/12 : 4 places en 2 rangées = 2 lapbars), ouverte et fermée avec son wagon (t.rc).
-const RES_KIND=SITE.car.restraint||({wood:'lapbar',bob:'lapbar',inverted:'otsr',steel:'otsr'})[SITE.kind]||'lapbar',RES_PER=SITE.car.restraintPer||(S_ROWS0&&RES_KIND==='lapbar'?'row':SITE.kind==='bob'?'car':'seat'),RES_N=RES_PER==='car'?1:RES_PER==='row'?S_ROWS:CSEATS,RES_T=1.5,RES_AIR=.5,RES_NAME={lapbar:'lapbars',otsr:'harnais',belt:'ceintures'}[RES_KIND]||'lapbars'; // RES_T : durée d'ouverture / de fermeture (s, estimée)
+// car.restraintPer 'group' + car.group = N (propriétaire 18/12, éditeur : liste « Une lap bar pour ») : une lapbar pour N rangées à la suite (N places en ligne quand cols = 1 :
+// « deux paires l'une derrière l'autre par wagon » = 4 places en ligne, group 2, 2 lapbars par wagon) ; barre devant la première place du groupe (dessin.js RES_BARS).
+// RES_GRP = rangées couvertes par une lapbar ('row' : 1 ; 'group' : N borné à 1…S_ROWS).
+const RES_KIND=SITE.car.restraint||({wood:'lapbar',bob:'lapbar',inverted:'otsr',steel:'otsr'})[SITE.kind]||'lapbar',RES_PER0=SITE.car.restraintPer||((S_ROWS0||S_COLS0)&&RES_KIND==='lapbar'?'row':SITE.kind==='bob'?'car':'seat');
+const RES_GRP=RES_PER0==='group'?Math.max(1,Math.min(S_ROWS,Math.round(SITE.car.group)||2)):1,RES_PER=RES_PER0==='group'&&RES_GRP===1?'row':RES_PER0;
+const RES_N=RES_PER==='car'?1:RES_PER==='row'||RES_PER==='group'?Math.ceil(S_ROWS/RES_GRP):CSEATS,RES_T=1.5,RES_AIR=.5,RES_NAME={lapbar:'lapbars',otsr:'harnais',belt:'ceintures'}[RES_KIND]||'lapbars'; // RES_T : durée d'ouverture / de fermeture (s, estimée)
 // Lift (propriétaire 10/12) : SITE.lift = {type, v} (GAME.site.lift, fenêtre du lift dans l'éditeur). type 'chain' (chaîne à taquets, cliquetis des anti-retours) ou 'tyre'
 // (roues de traction : pneus motorisés qui pincent le train, pas de chaîne ni d'anti-retour) ; v = vitesse du lift (m/s), plafond de la vitesse du train sur le lift.
 // Absent = chaîne à 5,5 m/s (comportement d'avant). OSM : aucun tag documenté pour le type de lift (wiki roller_coaster:track, 10/12) : chaîne par défaut.

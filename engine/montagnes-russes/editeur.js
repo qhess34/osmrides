@@ -23,7 +23,7 @@
   const SF = { // champs : chemin, libellé, type, défaut si SITE n'en donne pas (ESTIMÉ = valeur du moteur) ; nombres : curseurs bornés à pas fixe (aucune valeur à saisir)
     car: [{ p: ['car', 'len'], l: 'Longueur d\'un wagon', t: 'num', st: .05, d: null, u: ' m' }, { p: ['car', 'n'], l: 'Wagons par train', t: 'int', d: null }, { p: ['car', 'seats'], l: 'Places par wagon', t: 'int', d: 2 },
       { p: ['car', 'restraint'], l: 'Sécurités', t: 'enum', o: [['lapbar', 'lapbars'], ['otsr', 'harnais'], ['belt', 'ceintures']] },
-      { p: ['car', 'w'], l: 'Largeur d\'un wagon', t: 'num', st: .01, d: 1.24, lim: S.SL.w, u: ' m' }, { p: ['car', 'pitch'], l: 'Écart entre deux places en ligne', t: 'num', st: .05, d: null, dv: () => R2(E('CAR') * .45), lim: S.SL.pitch, u: ' m', orig: 'calculé (45 % de la longueur du wagon)' }],
+      { p: ['car', 'w'], l: 'Largeur d\'un wagon', t: 'num', st: .01, d: 1.24, lim: S.SL.w, u: ' m' }, { p: ['car', 'pitch'], l: 'Écart entre deux places en ligne', t: 'num', st: .05, d: null, dv: () => R2(E('Math.abs(seatOff(0)[0]-seatOff(S_COLS)[0])')), lim: S.SL.pitch, u: ' m', orig: 'calculé (places réparties sur la longueur du wagon)' }],
     phys: [{ p: ['phys', 'roll'], l: 'Roulement (frottement)', t: 'num', st: .005, d: .098 }, { p: ['phys', 'drag'], l: 'Traînée (air)', t: 'num', st: .0001, d: .0006 }, { p: ['phys', 'vmin'], l: 'Vitesse minimale', t: 'num', st: .5, d: 3, u: ' m/s' }],
   };
   const lim = p => { const L = S.SL[p[1]]; return L ? { min: L[0], max: L[1] } : {}; };
@@ -40,11 +40,14 @@
       return `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>${f.l}</span> : <b data-pv="${key}">${frn(v)}${f.u || ''}</b></div>`
         + `<input data-p="${key}" data-t="${f.t}" data-u="${f.u || ''}" type="range" min="${L.min}" max="${L.max}" step="${st}" value="${clamp(v, L.min, L.max)}" aria-label="${f.l}" style="width:100%">`
         + `<div class="row" style="margin-top:2px;align-items:center">${og.replace('class="orig"', 'class="orig" style="flex:1"')}${rv}</div></div>`; }
-    if (f.t === 'enum' || f.t === 'enumn') ctl = `<select data-p="${key}" data-t="${f.t}">${f.o.map(([v, n]) => `<option value="${v}"${String(v) === String(eff) ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
-    else if (f.t === 'bool') ctl = `<input data-p="${key}" data-t="bool" type="checkbox"${eff ? ' checked' : ''}>`;
+    if (f.t === 'enum' || f.t === 'enumn') return listeHTML(f.l, `<select data-p="${key}" data-t="${f.t}">${f.o.map(([v, n]) => `<option value="${v}"${String(v) === String(eff) ? ' selected' : ''}>${n}</option>`).join('')}</select>`, og, rv, mod);
+    if (f.t === 'bool') ctl = `<input data-p="${key}" data-t="bool" type="checkbox"${eff ? ' checked' : ''}>`;
     else ctl = `<input data-p="${key}" data-t="txt" type="text" maxlength="${S.SL.txt}" value="${esc(eff == null ? '' : eff)}" style="width:100%">`;
     return `<div class="fld${mod ? ' mod' : ''}"><span>${f.l}</span>${ctl}${og}${rv}</div>`;
   }
+  // liste de choix : libellé au-dessus, liste sur toute la largeur (libellés longs lisibles), origine et bouton « Origine » dessous (même mise en page que les curseurs)
+  const listeHTML = (l, sel, og, rv, mod) => `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>${l}</span></div>${sel.replace('<select ', '<select style="width:100%;min-height:32px" ')}`
+    + `<div class="row" style="margin-top:2px;align-items:center">${og.replace('class="orig"', 'class="orig" style="flex:1"')}${rv}</div></div>`;
   function colorHTML(p, l, cur, base, mod, rgb) {
     const key = p.join('.'), hex = rgb ? rgbHex(cur) : cur;
     return `<div class="fld${mod ? ' mod' : ''}"><span>${l}</span><input data-p="${key}" data-t="${rgb ? 'rgb' : 'col'}" type="color" value="${hex}"><span class="orig">origine : ${base === undefined ? 'défaut du type' : esc(rgb ? rgbHex(base) : base)}</span><button data-rev="${key}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div>`;
@@ -59,16 +62,55 @@
     return h.join('');
   }
   function trainHTML() { // wagons et disposition des places
-    const kind = SKIND(), h = [...SF.car.map(f => fieldHTML(f, kind))];
-    { // disposition des places (propriétaire 10/12, 15/12) : SEULE commande de la disposition (plus de « Places côte à côte » ni de case « l'une derrière l'autre », qui se contredisaient) :
-      // rangées l'une derrière l'autre (liste 1 à 4), places par rangée déduites ; avec des lapbars, une lapbar par rangée (4 places en 2 rangées = 2 lapbars)
-      const D = E('({n:CSEATS,r:S_ROWS,c:S_COLS,rn:RES_N,rk:RES_NAME})'), pl = k => k + ' place' + (k > 1 ? 's' : ''), rg = k => k + ' rangée' + (k > 1 ? 's' : '');
-      const o = [1, 2, 3, 4].filter(k => k <= D.n).map(k => [String(k), rg(k) + ' de ' + pl(Math.ceil(D.n / k))]); if (!o.some(q => +q[0] === D.r)) o.push([String(D.r), rg(D.r) + ' de ' + pl(D.c)]);
-      h.push(fieldHTML({ p: ['car', 'rows'], l: 'Disposition des places', t: 'enumn', o, d: D.r, orig: 'déduite (places côte à côte) : ' + rg(D.r) + ' de ' + pl(D.c) }, kind),
-        `<p class="note">${esc(rg(D.r) + ' de ' + pl(D.c) + ' par wagon ; ' + D.rn + ' ' + D.rk + ' par wagon' + (E('RES_PER') === 'row' ? ' (une par rangée)' : E('RES_PER') === 'car' ? ' (une par wagon)' : ' (une par place)'))}.</p>`); }
+    // ordre : wagon (longueur, nombre, places, sécurités), disposition des places et lap bars avec l'aperçu, largeur ; écart des places en ligne seulement quand les places sont en ligne
+    const kind = SKIND(), F = f => fieldHTML(f, kind), fl = k => SF.car.find(f => f.p[1] === k), h = ['len', 'n', 'seats', 'restraint'].map(k => F(fl(k)));
+    h.push(placesHTML(), F(fl('w'))); if (E('S_INL&&S_ROWS>1')) h.push(F(fl('pitch')));
     const c = E('({len:CAR,n:NCARS})'), tl = c.len * c.n; h.push(`<p class="note${tl > S.SL.trainLen ? ' err' : ''}">Train : ${tl.toFixed(1).replace('.', ',')} m (${S.SL.trainLen} m au plus, ESTIMÉ). Les longueurs de wagon de SITE sont souvent ESTIMÉES.</p>`);
     return h.join('');
   }
+  /* Disposition des places et lap bars (propriétaire 10/12, 15/12, 18/12 : « des places en ligne comme la Trace du Hourra mais avec deux paires l'une derrière l'autre par wagon ») :
+     deux listes, sans aucun chiffre à saisir, et un aperçu du wagon vu de dessus dessiné avec les positions du moteur (seatOff, RES_BARS) :
+     - « Places côte à côte par rangée » (GAME.site.car.cols, 1 à 4 ; 1 = en ligne, l'une derrière l'autre) : les rangées l'une derrière l'autre en sont déduites ; remplace car.rows,
+       car.abreast et car.inline du fichier (ceux de SITE restent lus tant que cols n'est pas écrit) ;
+     - « Une lap bar pour » (GAME.site.car.restraintPer 'seat' | 'row' | 'group' | 'car', car.group = rangées par lap bar) : seulement les choix possibles et distincts pour la disposition
+       (chaque place ; chaque rangée si plusieurs places côte à côte ; chaque groupe de N rangées à la suite si N divise le nombre de rangées ; tout le wagon). Harnais et ceintures : un par place. */
+  const pl = k => k + ' place' + (k > 1 ? 's' : ''), rg = k => k + ' rangée' + (k > 1 ? 's' : '');
+  const colsTxt = (k, n) => k === 1 ? `1 (en ligne : ${pl(n)} l'une derrière l'autre)` : `${k} côte à côte (${rg(Math.ceil(n / k))} l'une derrière l'autre)`;
+  function barOpts(n, cols) { // [valeur, libellé] des lap bars possibles pour n places, cols côte à côte
+    const r = Math.ceil(n / cols), o = [['seat', 'chaque place']];
+    if (cols > 1 && r > 1) o.push(['row', `chaque rangée (${pl(cols)} côte à côte)`]);
+    for (let g = 2; g < r; g++) if (r % g === 0) o.push(['g' + g, cols === 1 ? (g === 2 ? 'chaque paire de places à la suite' : `chaque groupe de ${g} places à la suite`) : `chaque groupe de ${g} rangées à la suite (${pl(g * cols)})`]);
+    if (n > 1) o.push(['car', cols > 1 && r === 1 ? 'tout le wagon (toute la rangée)' : 'tout le wagon']);
+    return o; }
+  const barVal = (per, g, cols) => per === 'group' ? 'g' + g : per === 'row' && cols === 1 ? 'seat' : per; // une place par rangée : « chaque rangée » = « chaque place »
+  function apercuSVG(D) { // wagon vu de dessus (avant à droite), places et lap bars à leur place dans le moteur ; échelle : 0,6 m de marge, 110 px/m au plus, 400 px de large au plus
+    const L = D.len, W = D.w, sc = Math.min(110, 400 / (L + .6)), pw = Math.round((L + .6) * sc), ph = Math.round((W + .5) * sc), X0 = pw / 2, Y0 = ph / 2, X = x => (X0 + x * sc).toFixed(1), Y = y => (Y0 + y * sc).toFixed(1), Sz = v => (v * sc).toFixed(1);
+    const bar = '#c8a35c', q = [];
+    q.push(`<rect x="${X(-L / 2)}" y="${Y(-W / 2)}" width="${Sz(L)}" height="${Sz(W)}" rx="${Sz(.16)}" fill="#5d6470" stroke="#3a3e46" stroke-width="1"/>`); // caisse
+    for (const [x, y] of D.P) q.push(`<rect x="${X(x - .2)}" y="${Y(y - .2)}" width="${Sz(.4)}" height="${Sz(.4)}" rx="${Sz(.07)}" fill="#1f2126" stroke="#8b8f97" stroke-width="1"/>`); // places
+    const tr = (x, y0, y1) => `<rect x="${X(x - .05)}" y="${Y(y0)}" width="${Sz(.1)}" height="${Sz(y1 - y0)}" rx="${Sz(.04)}" fill="${bar}"/>`, ln = (x0, y0, x1, y1) => `<line x1="${X(x0)}" y1="${Y(y0)}" x2="${X(x1)}" y2="${Y(y1)}" stroke="${bar}" stroke-width="${Math.max(1.5, .06 * sc).toFixed(1)}" stroke-linecap="round"/>`;
+    if (D.rk !== 'lapbar') for (const [x, y] of D.P) q.push(`<path d="M${X(x - .14)},${Y(y - .2)} L${X(x + .17)},${Y(y - .2)} Q${X(x + .3)},${Y(y - .2)} ${X(x + .3)},${Y(y)} Q${X(x + .3)},${Y(y + .2)} ${X(x + .17)},${Y(y + .2)} L${X(x - .14)},${Y(y + .2)}" fill="none" stroke="${bar}" stroke-width="${Math.max(1.5, .06 * sc).toFixed(1)}"/>`);
+    else if (D.per === 'seat') for (const [x, y] of D.P) q.push(tr(x + .22, y - .21, y + .21));
+    else if (D.per === 'car') { const xf = Math.max(...D.P.map(p => p[0])), x = Math.min(L / 2 - .13, xf + .22); q.push(tr(x, -.25, .25), ln(L / 2 - .06, -.25, x, -.25), ln(L / 2 - .06, .25, x, .25)); }
+    else for (const b of D.B) { const w0 = b.y0 - .21, w1 = b.y1 + .21; q.push(tr(b.x + .22, w0, w1)); if (b.xb < b.x - .01) q.push(ln(b.x + .22, w0, b.xb - .14, w0), ln(b.x + .22, w1, b.xb - .14, w1)); }
+    q.push(`<text x="${pw - 4}" y="${ph - 3}" text-anchor="end" font-size="10" fill="#9aa0a8">avant →</text>`);
+    return `<svg id="carApercu" role="img" aria-label="Aperçu d'un wagon vu de dessus" width="${pw}" height="${ph}" viewBox="0 0 ${pw} ${ph}" style="display:block;margin:4px 0;background:#2b2f36;border-radius:4px">${q.join('')}</svg>`; }
+  function placesHTML() {
+    const D = E('({n:CSEATS,r:S_ROWS,c:S_COLS,per:RES_PER,g:RES_GRP,rn:RES_N,rk:RES_KIND,rname:RES_NAME,len:CAR,w:CW,P:Array.from({length:CSEATS},(_,i)=>{const q=seatOff(i);return [q[0]+(INL?0:-.06),q[1]*.91];}),B:RES_BARS.map(b=>({x:b.x,xb:b.xb,y0:b.y0,y1:b.y1}))})');
+    const ov = (GM().site || {}).car || {}, bc = SB().car || {}, h = [];
+    const bCols = bc.cols || (bc.rows ? Math.ceil(D.n / bc.rows) : bc.inline ? 1 : Math.min(bc.abreast || 2, D.n)), cm = ['cols', 'rows', 'inline', 'abreast'].some(f => ov[f] !== undefined);
+    const co = []; for (let k = 1; k <= Math.min(4, D.n); k++) co.push([String(k), colsTxt(k, D.n)]); if (!co.some(o => +o[0] === D.c)) co.push([String(D.c), colsTxt(D.c, D.n)]);
+    const rev = (k, m) => `<button data-plrev="${k}" ${m ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button>`;
+    h.push(listeHTML('Places côte à côte par rangée', `<select data-pl="cols">${co.map(([v, t]) => `<option value="${v}"${+v === D.c ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`, `<span class="orig">origine : ${esc(colsTxt(Math.min(bCols, D.n), D.n))}</span>`, rev('cols', cm), cm));
+    if (D.rk === 'lapbar') {
+      const bo = barOpts(D.n, D.c), cur = barVal(D.per, D.g, D.c), bm = ov.restraintPer !== undefined; if (!bo.some(o => o[0] === cur)) bo.push([cur, cur === 'row' ? 'chaque rangée' : 'chaque groupe de ' + rg(D.g)]); // réglage du fichier hors des choix proposés : montré tel quel
+      const bDef = { seat: 'une par place', row: 'une par rangée', group: 'une par groupe', car: 'une par wagon' }[bc.restraintPer] || 'défaut du type';
+      h.push(listeHTML('Une lap bar pour', `<select data-pl="bar">${bo.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`, `<span class="orig">origine : ${esc(bDef)}</span>`, rev('bar', bm), bm)); }
+    const pitch = D.c === 1 && D.n > 1 ? Math.abs(D.P[0][0] - D.P[1][0]) : 1, lMin = Math.ceil(((D.r - 1) * .55 + .7) * 10) / 10; // place en ligne : 0,55 m d'axe à axe au moins (ESTIMÉ), 0,35 m devant et derrière
+    if (pitch < .5) h.push(`<p class="note warn">Wagon trop court pour ${esc(pl(D.n))} en ligne : places serrées (${pitch.toFixed(2).replace('.', ',')} m d'axe à axe). Allongez le wagon à ${String(lMin).replace('.', ',')} m au moins (curseur « Longueur d'un wagon »).</p>`);
+    const quoi = D.rk !== 'lapbar' ? `${pl(D.n)} ; ${D.rn} ${D.rname} par wagon (un par place)` : `${D.rn} lap bar${D.rn > 1 ? 's' : ''} par wagon`;
+    h.push(apercuSVG(D), `<p class="note" id="carNote">Un wagon vu de dessus : ${esc(D.c === 1 ? pl(D.n) + ' en ligne, l\'une derrière l\'autre' : rg(D.r) + ' de ' + pl(D.c) + ' côte à côte, l\'une derrière l\'autre')} ; ${esc(quoi)}. Une rangée = des places côte à côte.</p>`);
+    return h.join(''); }
   function trainsHTML() { // liste des trains (noms, couleurs, usure, voie de garage), nombre en circulation
     const ov = GM().site || {}, base = SB(), kind = SKIND(), h = [];
     const T = E('SITE.trains'), tm = ov.trains !== undefined, tmax = tMax(), full = T.length >= tmax, nL = E('LANES.length');
@@ -110,10 +152,14 @@
       el.addEventListener('change', () => {
         const p = el.dataset.p.split('.'), t = el.dataset.t; let v = el.value;
         if (t === 'bool') v = el.checked; else if (t === 'enumn') v = +v;
-        if (el.dataset.p === 'car.rows') return siteChange(s => { s.car = s.car || {}; s.car.rows = v; delete s.car.inline; delete s.car.abreast; }); // seule commande de la disposition (propriétaire 15/12) : toujours écrite, anciens réglages « côte à côte » / « l'une derrière l'autre » retirés
-        else if (t === 'num' || t === 'int') { if (v === '' || !isFinite(+v)) return; v = t === 'int' ? Math.round(+v) : +(+v).toFixed(6); } else if (t === 'rgb') v = hexRgb(v);
+        if (t === 'num' || t === 'int') { if (v === '' || !isFinite(+v)) return; v = t === 'int' ? Math.round(+v) : +(+v).toFixed(6); } else if (t === 'rgb') v = hexRgb(v);
         setSite(p, v);
       }); }
+    for (const el of B.querySelectorAll('[data-pl]')) el.addEventListener('change', () => { const v = el.value; // disposition des places et lap bars (placesHTML)
+      if (el.dataset.pl === 'cols') return siteChange(s => { const c = s.car = s.car || {}, n = E('CSEATS'), r = Math.ceil(n / +v); c.cols = +v; delete c.rows; delete c.inline; delete c.abreast; // seule commande de la disposition
+        const per = c.restraintPer || E('SITE.car.restraintPer'), g = c.group || E('SITE.car.group'); if (per === 'group' && !(g > 1 && g < r && r % g === 0)) { c.restraintPer = 'seat'; delete c.group; } }); // groupe devenu impossible : une lap bar par place
+      siteChange(s => { const c = s.car = s.car || {}; if (v[0] === 'g') { c.restraintPer = 'group'; c.group = +v.slice(1); } else { c.restraintPer = v; delete c.group; } }); });
+    for (const el of B.querySelectorAll('[data-plrev]')) el.onclick = () => siteChange(s => { const c = s.car; if (!c) return; if (el.dataset.plrev === 'cols') for (const f of ['cols', 'rows', 'inline', 'abreast']) delete c[f]; else { delete c.restraintPer; delete c.group; } });
     for (const el of B.querySelectorAll('[data-rev]')) el.onclick = () => { const p = el.dataset.rev.split('.'); siteChange(s => delSite(s, p)); };
     const trains = () => JSON.parse(JSON.stringify(E('SITE.trains')));
     const putTrains = (A, force) => { // couleurs, noms, usure : appliqués à chaud par le moteur (chaud.js) ; nombre de trains ou voie de garage : reconstruction discrète (état et vue gardés)

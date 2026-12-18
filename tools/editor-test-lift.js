@@ -1,7 +1,7 @@
 'use strict';
 /* Bloc « lift » de tools/editor-test.js (propriétaire 10/12) : node tools/editor-test.js --seulement=lift (un seul éditeur à la fois, port 8791 ; Zeus du dépôt de jeu lu, rien n'est enregistré).
    Vérifie : fenêtre du lift (clic sur le lift) : type « Chaîne » / « Roues de traction » (GAME.site.lift.type, appliqué à chaud, sans rechargement), curseur de vitesse borné
-   (GAME.site.lift.v), « Origine » ; section « Attraction » : disposition des places en liste (GAME.site.car.rows : 2 rangées => une lapbar par rangée, jeu reconstruit), Origine. */
+   (GAME.site.lift.v), « Origine » ; section « Attraction » : places côte à côte par rangée (GAME.site.car.cols), lap bars par place, rangée, groupe à la suite ou wagon (car.restraintPer, car.group), aperçu du wagon, Origine. */
 module.exports = async function lift(T) {
   const { browser, ROOT, BASE, lancer, ed, sleep } = T, fs = require('fs'), path = require('path');
   const out = [], errors = []; let fail = 0; const ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; if (process.env.DBG) console.log((c ? '' : 'FAIL ') + m); };
@@ -26,33 +26,45 @@ module.exports = async function lift(T) {
     // un bloc précédent (rechargement) laisse le type de voie changé dans le jeu : « une lapbar par rangée » suppose le type d'origine de Zeus (bois, lapbar) et non des harnais
     const onglet = async t => { await p.keyboard.press('Escape'); await p.click('#bAttr'); await p.click(`#mSel [data-atab="${t}"]`); await sleep(150); }; // fenêtre « Attraction » (14/12)
     if (await ed(p, `ED.E('RES_KIND')`) !== 'lapbar') { const k = await ed(p, `ED.chargements()`); await onglet('gen'); await p.evaluate(() => { const e = document.querySelector('#siteBox [data-p="kind"]'); e.value = 'wood'; e.dispatchEvent(new Event('change')); }); await p.waitForFunction(k => ED.chargements() > k && ED.ready && ED.isReady(), k, { timeout: 60000 }); await sleep(500); }
-    // disposition des places (Attraction) : liste, 2 rangées => une lapbar par rangée (reconstruction discrète)
-    await onglet('train'); const opts = await p.evaluate(() => Array.from(document.querySelectorAll('#siteBox [data-p="car.rows"] option')).map(o => o.value));
-    ok(opts.join() === '1,2' && await ed(p, `ED.E('RES_PER+":"+RES_N')`) === 'seat:2', 'places : liste « Disposition des places » (1 ou 2 rangées pour 2 places) ; Zeus inchangé (lapbar par place, 2 par wagon)');
-    const n1 = await ed(p, `ED.chargements()`);
-    await p.evaluate(() => { const s = document.querySelector('#siteBox [data-p="car.rows"]'); s.value = '2'; s.dispatchEvent(new Event('change')); });
-    await p.waitForFunction(k => ED.chargements() > k && ED.ready && ED.isReady(), n1, { timeout: 60000 }); await sleep(500);
-    ok((await site()).car && (await site()).car.rows === 2 && await ed(p, `ED.E('S_ROWS+":"+RES_PER+":"+RES_N')`) === '2:row:2', 'places : 2 rangées écrites (GAME.site.car.rows), une lapbar par rangée, jeu reconstruit');
-    const n2 = await ed(p, `ED.chargements()`);
-    await p.evaluate(() => document.querySelector('#siteBox [data-rev="car.rows"]').click());
-    await p.waitForFunction(k => ED.chargements() > k && ED.ready && ED.isReady(), n2, { timeout: 60000 }); await sleep(500);
-    ok(!(await site()).car && await ed(p, `ED.E('RES_PER')`) === 'seat', 'places : « Origine » retire le réglage');
-    { // propriétaire 15/12 : « wagon de 4 places, assis l'un derrière l'autre activé : toujours 4 lapbars » ; la liste « Disposition des places » est la seule commande
-      const attend = async k => { await p.waitForFunction(k => ED.chargements() > k && ED.ready && ED.isReady(), k, { timeout: 60000 }); await sleep(500); };
-      await ed(p, `ED.E('(GM.site=GM.site||{},GM.site.car=Object.assign(GM.site.car||{},{inline:true}),0)')`); // ancien réglage « l'une derrière l'autre » déjà écrit
-      await onglet('train'); let k = await ed(p, `ED.chargements()`);
+    // disposition des places (Attraction, propriétaire 18/12) : « Places côte à côte par rangée » (car.cols) et « Une lap bar pour » (car.restraintPer, car.group), aperçu du wagon
+    const attend = async k => { await p.waitForFunction(k => ED.chargements() > k && ED.ready && ED.isReady(), k, { timeout: 60000 }); await sleep(500); };
+    const choisir = async (pl, v) => { const k = await ed(p, `ED.chargements()`); await p.locator(`#siteBox select[data-pl="${pl}"]`).selectOption(v); await attend(k); await onglet('train'); }; // liste choisie dans la fenêtre (comme à la souris)
+    const apercu = () => p.evaluate(() => { const s = document.querySelector('#siteBox #carApercu'); return s ? { places: s.querySelectorAll('rect[fill="#1f2126"]').length, barres: s.querySelectorAll('rect[fill="#c8a35c"]').length, bras: s.querySelectorAll('line').length } : null; });
+    const opts = pl => p.evaluate(pl => Array.from(document.querySelectorAll(`#siteBox select[data-pl="${pl}"] option`)).map(o => o.value).join(), pl);
+    await onglet('train');
+    ok(await opts('cols') === '1,2' && await opts('bar') === 'seat,car' && await ed(p, `ED.E('RES_PER+":"+RES_N')`) === 'seat:2' && (await apercu() || {}).places === 2, 'places : listes « Places côte à côte par rangée » (1 ou 2) et « Une lap bar pour », aperçu de 2 places ; Zeus inchangé (lapbar par place, 2 par wagon)');
+    { let k = await ed(p, `ED.chargements()`); await p.evaluate(() => { const s = document.querySelector('#siteBox [data-p="car.seats"]'); s.value = '4'; s.dispatchEvent(new Event('change')); }); await attend(k); await onglet('train'); }
+    ok(await opts('cols') === '1,2,3,4', 'places : 4 places par wagon : 1 à 4 côte à côte proposés');
+    await choisir('cols', '1');
+    ok(await opts('bar') === 'seat,g2,car' && await ed(p, `ED.E('S_ROWS+":"+S_COLS+":"+S_INL')`) === '4:1:true', 'places : 1 côte à côte = 4 places en ligne ; lap bar pour : chaque place, chaque paire de places à la suite, tout le wagon (choix possibles seulement)');
+    await choisir('bar', 'g2');
+    const c = (await site()).car || {}, ap = await apercu() || {};
+    ok(c.seats === 4 && c.cols === 1 && c.restraintPer === 'group' && c.group === 2 && c.rows === undefined && await ed(p, `ED.E('RES_PER+":"+RES_GRP+":"+RES_N+":"+RES_BARS.map(b=>b.seats.join("")).join("|")')`) === 'group:2:2:01|23', 'places : « chaque paire de places à la suite » écrit (cols 1, restraintPer group, group 2) : 2 lap bars par wagon, places 1-2 et 3-4', c);
+    ok(ap.places === 4 && ap.barres === 2 && ap.bras === 4, 'places : aperçu du wagon : 4 places en ligne, 2 lap bars avec leurs bras', ap);
+    const vu = await ed(p, `ED.E('(()=>{let n=0;const o=drawResGroup;window.drawResGroup=function(){n++;return o.apply(this,arguments);};const t=trains.find(q=>q.st==="station")||trains[0];const f=frameAt(t.s-CAR/2,mkF());cam.g=null;cam.follow=-1;cam.x=f.p.x;cam.z=f.p.z;cam.s=14;render(1/30);window.drawResGroup=o;return n;})()')`);
+    ok(vu > 0 && vu % 2 === 0, 'places : dans le jeu, deux lap bars de paire par wagon dessiné (' + vu + ' barres)');
+    const avert = () => p.evaluate(() => !!Array.from(document.querySelectorAll('#siteBox .note.warn')).find(e => /trop court/.test(e.textContent)));
+    ok(await avert(), 'places : wagon de 1,25 m trop court pour 4 places en ligne : avertissement et longueur conseillée');
+    { const k = await ed(p, `ED.chargements()`); await p.evaluate(() => { const s = document.querySelector('#siteBox [data-p="car.len"]'); s.value = '2.5'; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); }); await attend(k); await onglet('train'); }
+    ok(!await avert() && (await site()).car.len === 2.5, 'places : wagon allongé à 2,5 m : plus d\'avertissement');
+    if (process.env.CAPT) { await p.locator('#siteBox #carNote').scrollIntoViewIfNeeded(); await sleep(200); await p.locator('#mSel .box').screenshot({ path: process.env.CAPT + '-fenetre.png' }); } // capture facultative de la fenêtre (CAPT=<préfixe>)
+    await choisir('cols', '2');
+    ok((await site()).car.restraintPer === 'seat' && (await site()).car.group === undefined && await opts('bar') === 'seat,row,car', 'places : 2 côte à côte (2 rangées) : la paire en ligne devenue impossible est remplacée par une lap bar par place ; choix : place, rangée, wagon');
+    await choisir('bar', 'row');
+    ok(await ed(p, `ED.E('S_ROWS+":"+S_COLS+":"+RES_PER+":"+RES_N')`) === '2:2:row:2' && (await apercu() || {}).barres === 2, 'places : 2 rangées de 2 côte à côte, une lap bar par rangée (2 par wagon)');
+    { let k = await ed(p, `ED.chargements()`); await p.click('#siteBox [data-plrev="bar"]'); await attend(k); await onglet('train');
+      k = await ed(p, `ED.chargements()`); await p.click('#siteBox [data-plrev="cols"]'); await attend(k); await onglet('train');
+      k = await ed(p, `ED.chargements()`); await p.evaluate(() => { document.querySelector('#siteBox [data-rev="car.seats"]').click(); }); await attend(k); await onglet('train');
+      k = await ed(p, `ED.chargements()`); await p.evaluate(() => { document.querySelector('#siteBox [data-rev="car.len"]').click(); }); await attend(k); }
+    ok(!(await site()).car && await ed(p, `ED.E('RES_PER+":"+RES_N')`) === 'seat:2', 'places : « Origine » (lap bars, disposition, places) : plus aucun réglage de wagon, Zeus d\'origine');
+    { // ancien fichier : « l'une derrière l'autre » (inline) sans cols : lu comme avant (4 rangées d'une place, une lapbar par place pour le bois)
+      await ed(p, `ED.E('(GM.site=GM.site||{},GM.site.car=Object.assign(GM.site.car||{},{inline:true}),0)')`);
+      await onglet('train'); const k = await ed(p, `ED.chargements()`);
       await p.evaluate(() => { const s = document.querySelector('#siteBox [data-p="car.seats"]'); s.value = '4'; s.dispatchEvent(new Event('change')); }); await attend(k);
-      ok(await ed(p, `ED.E('S_ROWS+":"+RES_N')`) === '4:4', 'places : 4 places l\'une derrière l\'autre = 4 rangées d\'une place, 4 lapbars (défaut reproduit)');
-      await onglet('train');
-      ok(await p.evaluate(() => !document.querySelector('#siteBox [data-p="car.inline"]') && !document.querySelector('#siteBox [data-p="car.abreast"]')), 'places : plus de case « l\'une derrière l\'autre » ni de « côte à côte » (une seule commande)');
-      k = await ed(p, `ED.chargements()`);
-      await p.evaluate(() => { const s = document.querySelector('#siteBox [data-p="car.rows"]'); s.value = '2'; s.dispatchEvent(new Event('change')); }); await attend(k);
-      const c = (await site()).car || {};
-      ok(c.rows === 2 && c.seats === 4 && c.inline === undefined && await ed(p, `ED.E('S_ROWS+":"+S_COLS+":"+RES_PER+":"+RES_N')`) === '2:2:row:2', 'places : 2 rangées de 2 places = 2 lapbars, ancien « l\'une derrière l\'autre » retiré', c);
-      k = await ed(p, `ED.chargements()`); await onglet('train'); await p.evaluate(() => { document.querySelector('#siteBox [data-rev="car.rows"]').click(); }); await attend(k);
-      k = await ed(p, `ED.chargements()`); await onglet('train'); await p.evaluate(() => { document.querySelector('#siteBox [data-rev="car.seats"]').click(); }); await attend(k);
-      ok(!(await site()).car, 'places : Origine (rangées, places) : plus aucun réglage de wagon');
-    }
+      ok(await ed(p, `ED.E('S_ROWS+":"+RES_N')`) === '4:4', 'places : ancien « l\'une derrière l\'autre » (inline) lu comme avant (4 rangées d\'une place, 4 lapbars)');
+      let k2 = await ed(p, `ED.chargements()`); await onglet('train'); await p.click('#siteBox [data-plrev="cols"]'); await attend(k2);
+      k2 = await ed(p, `ED.chargements()`); await onglet('train'); await p.evaluate(() => { document.querySelector('#siteBox [data-rev="car.seats"]').click(); }); await attend(k2);
+      ok(!(await site()).car, 'places : « Origine » retire aussi l\'ancien réglage inline'); }
     ok(!errors.length, 'lift : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
     await p.close();
   } catch (e) { ok(false, 'lift : ' + (e && e.message || e)); }
