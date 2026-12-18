@@ -88,11 +88,11 @@
         if (dp(C[top], C[il]) > 15) S.cams.sommet = { label: 'Sommet', x: r1(C[top][0]), z: r1(C[top][2]), s: 6 };
         let low = top; for (let i = top + 1; i < C.length; i++) { if (C[i][1] < C[low][1]) low = i; else if (C[i][1] > C[low][1] + 3) break; } // pied de la première descente : premier creux
         if (low > top && dp(C[low], C[top]) > 15) S.cams.descente = { label: 'Descente', x: r1(C[low][0]), z: r1(C[low][2]), s: 7 }; } }
-    // garage exigé par le moteur (SITE.yard) : aiguillage sans voie, aucun train garé (ESTIMÉ) ; un garage lu dans OSM se règle ensuite à la main (docs/manoeuvres.md)
-    // tronçon roller_coaster:track=moving du circuit (repères tr0 → tr1) : rail mobile du circuit sans garage (osmrides#74), l'appareil EST ce tronçon (a, b, slide inutiles) ;
-    // positions réglées dans l'éditeur (Rails mobiles, GAME.site.yard.rails) ; side = sens de coulissement (convention seulement)
-    if (tag('tr0') >= 0 && tag('tr1') > tag('tr0')) { S.yard = { at: 'station', device: 'switch', side: -1, lanes: [] }; lu.push('rail mobile du circuit (roller_coaster:track=moving : positions à régler dans l\'éditeur, Rails mobiles)'); }
-    else S.yard = { at: 'station', device: 'switch', a: 1, b: 9, slide: 3.4, side: -1, lanes: [] };
+    // garage (SITE.yard) : seulement les voies de garage (rails maintenance / storage d'OSM, propriétaire 17/12) ; la création n'en génère pas encore : aucune voie, donc AUCUN appareil
+    // de garage (engine/voies/garage.js NOGAR ; plus d'aiguillage « par défaut » posé 1 à 9 m après la gare, qui débordait du rail moving d'OSM). Les rails roller_coaster:track=moving
+    // du circuit sont des rails mobiles indépendants, lus dans OSM à chaque chargement (OSM.movs, engine/voies/rails-mobiles.js), positions réglées dans l'éditeur (GAME.site.movs)
+    S.yard = { at: 'station', lanes: [] };
+    if (O.movs && O.movs.length) lu.push('rail' + (O.movs.length > 1 ? 's' : '') + ' mobile' + (O.movs.length > 1 ? 's' : '') + ' du circuit (roller_coaster:track=moving : positions à régler dans l\'éditeur)');
     if (spec.note_garage) est.push('voie de garage présente dans OSM mais pas encore utilisée par le jeu');
     const body = JSON.stringify(S, null, 1).replace(/"@@((?:[^"\\]|\\.)*)"/g, (m, e) => JSON.parse('"' + e + '"'));
     const text = "'use strict';\n/* " + String(o.nom || o.el).replace(/\*\//g, '') + ' : configuration générée par l\'éditeur OSMrides (création depuis OSM, ' + (o.date || '') + ').\n'
