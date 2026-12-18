@@ -7,17 +7,24 @@
                 qui rend une liste de tracés [[x, z], …] ; null = non vérifié
      fenetre  : clic de souris réel sur l'objet dans l'éditeur (plusieurs points de l'objet essayés) : titre de la fenêtre attendu ({id} = id de l'objet) ;
                 null = le type n'a pas de fenêtre propre (ce qui s'ouvre est seulement relevé)
+     retenu   : (facultatif) retenu(texte de <el>.data.js, id) : garde l'objet (ex. chemin fondu dans une zone piétonne : non dessiné, pas de fenêtre)
      reglage  : sélecteurs essayés dans la fenêtre (le premier présent ; liste déroulante : option suivante) ; la modification doit changer GAME (brouillon),
                 `voit` vrai = elle doit aussi changer l'image de la carte autour de l'objet ; GAME enregistré est ensuite relu par le jeu seul (jeu.html)
    est(w, c) : w = way OSM (tags), c = { spec, role : rôle de la relation, membre : vrai si membre de la relation, circuit : vrai si tronçon du circuit }. */
 const tag = (w, k) => (w.tags || {})[k], rc = w => tag(w, 'roller_coaster') === 'track', role = w => tag(w, 'roller_coaster:track') || '';
 const ferme = w => w.nodes.length > 3 && w.nodes[0] === w.nodes[w.nodes.length - 1];
 const fileIds = c => new Set((c.spec.queue_paths || []).flatMap(k => [].concat((c.spec.paths || {})[k] || [])).map(Number));
-const PIETON = 'LY.footP.concat(STAIRS.map(s=>s.p),QWAYS.map(a=>a.p),Object.values(OSM.paths||{}))';
+const PIETON = 'LY.footP.concat(LY.road.map(p=>p.pts),STAIRS.map(s=>s.p),Object.values(OSM.paths||{}))'; // allées, routes et chemins (LY.road), escaliers, tracés de la file
+// chemin dessiné par le moteur comme allée ou route : pas fondu dans une zone piétonne (f.in), ni passerelle (f.br), ni couvert (f.cv) (dessins propres, sans fenêtre « Chemin ») ; lu dans les données importées
+const dessinable = (d, id) => { const i = d.indexOf('"id":"' + id + '"'); if (i < 0) return false; const j = d.indexOf('{"k":', i), f = d.slice(i, j < 0 ? undefined : j); return !/"(in|br|cv)":/.test(f); };
 const VOIE = '[TR.map(t=>[t.p.x,t.p.z])].concat((OSM.others||[]).map(P=>P.p||P))'; // circuit dessiné (TR) et voies hors circuit
 module.exports = [
-  { id: 'chemin', nom: 'chemin (highway, hors file)', est: (w, c) => c.membre && tag(w, 'highway') && tag(w, 'highway') !== 'steps' && !fileIds(c).has(w.id), dessin: PIETON, fenetre: null },
-  { id: 'allee-file', nom: 'allée de file', est: (w, c) => tag(w, 'highway') && tag(w, 'highway') !== 'steps' && fileIds(c).has(w.id), dessin: PIETON, fenetre: '^Allée de file {id}$',
+  // tout highway est un chemin (propriétaire 17/12, docs/ref/decor.md « Chemins ») : même fenêtre « Chemin <id> » (tags lus dans OSM, sol corrigé par identifiant), dans la file ou non
+  { id: 'chemin', nom: 'chemin (highway, membre de la relation, hors file)', est: (w, c) => c.membre && tag(w, 'highway') && tag(w, 'highway') !== 'steps' && !fileIds(c).has(w.id), retenu: dessinable, dessin: PIETON,
+    fenetre: '^Chemin {id}$', reglage: ['#mSel select[data-l$=".tex"]'], voit: true },
+  { id: 'chemin-ordinaire', nom: 'chemin ordinaire non listé (highway hors relation, dans la zone)', est: (w, c) => c.zone && !c.membre && tag(w, 'highway') && tag(w, 'highway') !== 'steps' && !ferme(w), retenu: dessinable, dessin: PIETON,
+    fenetre: '^Chemin {id}$', reglage: ['#mSel select[data-l$=".tex"]'], voit: true, max: 3 },
+  { id: 'allee-file', nom: 'allée de file', est: (w, c) => tag(w, 'highway') && tag(w, 'highway') !== 'steps' && fileIds(c).has(w.id), dessin: PIETON, fenetre: '^Chemin {id}$',
     reglage: ['#mSel select[data-l$=".tex"]'], voit: true },
   { id: 'escalier', nom: 'escalier (highway=steps)', est: (w, c) => c.membre && tag(w, 'highway') === 'steps', dessin: PIETON, fenetre: null },
   { id: 'quai', nom: 'quai (railway=platform)', est: (w, c) => c.membre && tag(w, 'railway') === 'platform', dessin: null, fenetre: '^Quai$', reglage: ['#mSel select[data-l="plat.tex"]'], voit: true },

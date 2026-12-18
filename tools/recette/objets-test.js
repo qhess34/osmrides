@@ -27,7 +27,7 @@ function points(P, ferme) {
   return [.5, .3, .7, .15, .85].map(f => { let t = L * f; for (let i = 1; i < P.length; i++) { if (t <= seg[i - 1] && seg[i - 1] > 0) { const k = t / seg[i - 1]; return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k]; } t -= seg[i - 1]; } return P[P.length - 1]; });
 }
 // objets d'un type dans une attraction : ways OSM de la relation (ou de la zone pour `zone`), ou objets du moteur (barrières)
-function objets(c, T) {
+function objets(c, T, data) { // data : texte de <el>.data.js (filtre `retenu` du type)
   const W = new Map(c.els.filter(e => e.type === 'way').map(e => [e.id, e])), N = new Map(c.els.filter(e => e.type === 'node').map(e => [e.id, e])), pr = R.projection(c.spec);
   const rel = c.els.find(e => e.type === 'relation' && e.id === c.rel), mem = new Map((rel.members || []).filter(m => m.type === 'way').map(m => [m.ref, m.role]));
   const circ = new Set(c.spec.track_ways || []), [x0, x1, z0, z1] = c.spec.bbox, out = [];
@@ -35,6 +35,7 @@ function objets(c, T) {
     const P = w.nodes.map(i => N.get(i)).filter(Boolean).map(pr); if (P.length < 2) continue;
     const zone = P.every(q => q[0] > x0 && q[0] < x1 && q[1] > z0 && q[1] < z1);
     if (!T.est(w, { spec: c.spec, membre: mem.has(w.id), role: mem.get(w.id), circuit: circ.has(w.id), zone })) continue;
+    if (T.retenu && data && !T.retenu(data, 'w' + w.id)) continue;
     out.push({ id: 'w' + w.id, n: w.id, P, ferme: w.nodes.length > 3 && w.nodes[0] === w.nodes[w.nodes.length - 1] });
   }
   out.sort((a, b) => a.n - b.n);
@@ -71,7 +72,7 @@ async function editer(b, d, c, base) { // éditeur ouvert sur l'attraction ; vé
         note(`${base} barriere ${g.key} : fenêtre`, !!r.titre && new RegExp(T.fenetre).test(r.titre), r.titre); }
       continue;
     }
-    const L = objets(c, T); if (!L.length) continue;
+    const L = objets(c, T, data); if (!L.length) continue;
     for (const o of L) {
       const nom = `${base} ${T.id} ${o.id}`;
       note(nom + ' : importé', T.importe ? T.importe(data, o.id) : data.includes('"' + o.id + '"') || data.includes(String(o.n)), 'absent de ' + c.el + '.data.js');
