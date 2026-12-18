@@ -359,8 +359,9 @@
   // ── Écarts GAME ↔ OSM.attrs (issue #46, D12) : ce que l'éditeur pourrait renvoyer vers OSM. Pur (serveur et interface). Un réglage absent de GAME = valeur OSM : aucun écart.
   // attrs = OSM.attrs (tools/make_site.py : [{role, id, v, l, t, h}]) ; ctx.plats = polygones [[x, z], …] du quai calculé (proposition de création, décochée par défaut dans l'interface).
   // Correspondances : textures du jeu <-> surface OSM (concrete, asphalt, sand <-> compacted | fine_gravel, pavers <-> paving_stones | sett, deck <-> wood), matériau des garde-corps <-> material.
-  const SURF_OUT = { concrete: 'concrete', asphalt: 'asphalt', sand: 'compacted', pavers: 'paving_stones', deck: 'wood' };
-  const SURF_IN = { concrete: 'concrete', asphalt: 'asphalt', compacted: 'sand', fine_gravel: 'sand', paving_stones: 'pavers', sett: 'pavers', wood: 'deck' };
+  // Table unique des surfaces (engine/noyau/surfaces.js, chargée aussi par le moteur) : SURF_IN = surface OSM -> texture du jeu, SURF_OUT = texture -> surface renvoyée
+  const SF = typeof SURF_OSM !== 'undefined' ? { SURF_OSM, SURF_ENVOI } : typeof require === 'function' ? require('../engine/noyau/surfaces.js') : { SURF_OSM: {}, SURF_ENVOI: {} };
+  const SURF_OUT = SF.SURF_ENVOI, SURF_IN = Object.fromEntries(Object.entries(SF.SURF_OSM).filter(([, e]) => e.tex).map(([k, e]) => [k, e.tex]));
   const MAT_IN = { metal: 'metal', steel: 'metal', iron: 'metal', wood: 'wood', stone: 'stone', brick: 'stone', concrete: 'stone' };
   const OSM_TAGS = { queue: ['surface', 'colour'], plat: ['surface', 'colour'], rail: ['material'], roof: ['roof:colour'], tunnel: ['material'], node: ['ele'] }; // clés que l'envoi peut écrire, par rôle
   // Matière des tunnels (#74, D12) : valeurs OSM de material connues de la table commune du moteur (ROOF_MAT, engine/noyau/carte.js), libellés français ; GAME.tunnels[<id OSM>] = {material}
