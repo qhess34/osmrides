@@ -52,7 +52,7 @@ Télésiège débrayable 4 places, 1367 m, 5,5 min, 2000 p/h, Leitner, 14 pylôn
 
 ## 6. Réutilisable du moteur actuel / nouveau
 
-Réutilisable tel quel ou presque : lecture et import OSM (`tools/make_site.py` à adapter), tracé et abscisse `s`, caméra, rendu des sols, chemins et visiteurs, files et barrières (`docs/ref/file.md`), portillons (`docs/ref/quai.md`), commande par zones, éditeur et envoi vers OSM, sauvegarde, tests (`tools/check.js`).
+Réutilisable tel quel ou presque : lecture et import OSM (`editor/import-osm.js`), tracé et abscisse `s`, caméra, rendu des sols, chemins et visiteurs, files et barrières (`docs/ref/file.md`), portillons (`docs/ref/quai.md`), commande par zones, éditeur et envoi vers OSM, sauvegarde, tests (`tools/check.js`).
 À adapter : `OSM.cps` suppose `st0`, `st1`, `lift0`, `lift1`, `brk` (voie de montagnes russes) ; une remontée est une boucle ouverte sans freins ni aiguillages.
 Nouveau : modèle de véhicules sur câble (sièges à intervalle fixe, vitesse du câble commune, pas de train), débrayage en gare (ralentissement dans la gare), météo (vent, neige), profil réel (MNT), bâtiments de gare à plusieurs niveaux, pylônes, skieurs qui embarquent sur le tapis / chargent le siège et qui descendent par des pistes (au minimum arrivée amont puis disparition). Vocabulaire propre au type dans `engine/types/ski.js` (`docs/hierarchie.md` §2.4), le cœur reste sans vocabulaire de parc.
 

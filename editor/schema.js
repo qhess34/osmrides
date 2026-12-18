@@ -152,7 +152,7 @@
         for (const k of Object.keys(e)) if (!['id', 'nom', 'rel', 'resume', 'img'].includes(k)) E.push(ae + '.' + k + ' : clé refusée (autorisées : id, nom, rel, resume, img)');
         if ('img' in e && !(typeof e.img === 'string' && IMG.test(e.img) && !e.img.includes('..'))) E.push(ae + '.img : vignette img/….jpg|png|webp du dépôt de jeu attendue');
         if (typeof e.id !== 'string' || !ID.test(e.id) || EL_RES.includes(e.id)) E.push(ae + '.id : identifiant de fichier attendu (a-z, 0-9, -), ni ' + EL_RES.join(', '));
-        else if (els.has(e.id)) E.push(ae + '.id : « ' + e.id + ' » déjà dans le jeu (les fiches d\'import <el>.fiche.json et tools/specs/<el>.json sont communes à tout le jeu)'); else els.add(e.id);
+        else if (els.has(e.id)) E.push(ae + '.id : « ' + e.id + ' » déjà dans le jeu (les identifiants des fiches d\'import <el>.fiche.json sont communs à tout le jeu)'); else els.add(e.id);
         if (!txt(e.nom, EL_NOM)) E.push(ae + '.nom : texte de 1 à ' + EL_NOM + ' caractères attendu');
         if ('rel' in e && !relOk(e.rel)) E.push(ae + '.rel : identifiant de relation OSM attendu');
         if ('resume' in e && !txt(e.resume, EL_RESUME)) E.push(ae + '.resume : texte de 1 à ' + EL_RESUME + ' caractères attendu');
@@ -357,7 +357,7 @@
 
 
   // ── Écarts GAME ↔ OSM.attrs (issue #46, D12) : ce que l'éditeur pourrait renvoyer vers OSM. Pur (serveur et interface). Un réglage absent de GAME = valeur OSM : aucun écart.
-  // attrs = OSM.attrs (tools/make_site.py : [{role, id, v, l, t, h}]) ; ctx.plats = polygones [[x, z], …] du quai calculé (proposition de création, décochée par défaut dans l'interface).
+  // attrs = OSM.attrs (import OSM, editor/import-osm.js : [{role, id, v, l, t, h}]) ; ctx.plats = polygones [[x, z], …] du quai calculé (proposition de création, décochée par défaut dans l'interface).
   // Correspondances : textures du jeu <-> surface OSM (concrete, asphalt, sand <-> compacted | fine_gravel, pavers <-> paving_stones | sett, deck <-> wood), matériau des garde-corps <-> material.
   // Table unique des surfaces (engine/noyau/surfaces.js, chargée aussi par le moteur) : SURF_IN = surface OSM -> texture du jeu, SURF_OUT = texture -> surface renvoyée
   const SF = typeof SURF_OSM !== 'undefined' ? { SURF_OSM, SURF_ENVOI } : typeof require === 'function' ? require('../engine/noyau/surfaces.js') : { SURF_OSM: {}, SURF_ENVOI: {} };

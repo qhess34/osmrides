@@ -102,16 +102,23 @@ function writeCat(C) { // { errors } ou { written }
   console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, catPath)); return { written: 'lieux/index.js', warnings: v.warnings };
 }
 // Écran « Jeu » (docs/ref/editeur-general.md) : chaque lieu, son lieu.js (horaires, registre `elements`), les fichiers de chaque attraction (<el>.js écrit à la main, .data.js, .game.js,
-// fiche tools/specs/<el>.json) et SITE.title lu dans <el>.js (nom proposé à l'ajout au registre) ; version du moteur = MOTEUR de jeu.html (même lecture que tools/jeu/compose.yaml).
+// fiche d'import <el>.fiche.json) et SITE.title lu dans <el>.js (nom proposé à l'ajout au registre) ; version du moteur = MOTEUR de jeu.html (même lecture que tools/jeu/compose.yaml).
 const lieuIds = () => dirs(LIEUX).flatMap(t => dirs(path.join(LIEUX, t)).map(l => t + '/' + l)).sort();
-// Fiche d'import : lieux/<type>/<lieu>/<el>.fiche.json (écrite là : dossier déjà écrit par l'éditeur) ; tools/specs/<el>.json (ancien emplacement) reste lu s'il existe, la nouvelle fiche prime.
-const ficheNouvelle = id => path.join(LIEUX, id + '.fiche.json'), ficheAncienne = id => path.join(ROOT, 'tools', 'specs', id.split('/')[2] + '.json');
-const elFiles = id => { const [t, l, el] = id.split('/'), d = path.join(LIEUX, t, l); return [path.join(d, el + '.js'), path.join(d, el + '.data.js'), path.join(d, el + '.game.js'), ficheNouvelle(id), ficheAncienne(id)]; };
+// Fiche d'import : un seul endroit, lieux/<type>/<lieu>/<el>.fiche.json (lue et écrite là par l'éditeur et tools/import-osm.js ; docs/ref/import-osm.md).
+// Migration de l'ancien emplacement tools/specs/<el>.json (dépôts de jeu d'avant le 18/12) : lu une seule fois, quand la fiche du lieu manque, recopié octet pour octet
+// au nouvel endroit, puis ignoré (le fichier ancien n'est ni relu ni effacé ; à retirer du dépôt de jeu). Dossier non écrivable : lu sur place et averti, jusqu'à correction.
+const fichePath = id => path.join(LIEUX, id + '.fiche.json'), ficheMigration = id => path.join(ROOT, 'tools', 'specs', id.split('/')[2] + '.json');
+function specPath(id) {
+  const f = fichePath(id), old = ficheMigration(id); if (fs.existsSync(f) || !fs.existsSync(old)) return f;
+  try { ecrire(f, fs.readFileSync(old)); console.log(new Date().toISOString(), 'migré', path.relative(ROOT, old), '->', path.relative(ROOT, f)); return f; }
+  catch (e) { console.warn(new Date().toISOString(), 'ATTENTION : fiche d\'import non migrée (' + e.message + ') ; lue dans', path.relative(ROOT, old)); return old; }
+}
+const elFiles = id => { const [t, l, el] = id.split('/'), d = path.join(LIEUX, t, l); return [path.join(d, el + '.js'), path.join(d, el + '.data.js'), path.join(d, el + '.game.js'), specPath(id)]; };
 function jeuView() {
   let moteur = null; try { const m = /const\s+MOTEUR\s*=\s*'([^']{1,40})'/.exec(fs.readFileSync(path.join(ROOT, 'jeu.html'), 'utf8')); moteur = m ? m[1] : null; } catch (e) { }
   return { moteur, lieux: lieuIds().map(id => {
     const ids = [...new Set(fs.readdirSync(path.join(LIEUX, id)).map(f => /^([a-z0-9-]{1,40})(\.data\.js|\.js|\.fiche\.json)$/.exec(f)).filter(m => m && !S.EL_RES.includes(m[1])).map(m => m[1]))].sort();
-    return { id, lieu: readLieu(id), els: ids.map(el => { const [js, data, game, fn, fa] = elFiles(id + '/' + el).map(f => fs.existsSync(f)), spec = fn || fa, specs = [fn && 'lieux/' + id + '/' + el + '.fiche.json', fa && 'tools/specs/' + el + '.json'].filter(Boolean); let title = null;
+    return { id, lieu: readLieu(id), els: ids.map(el => { const F = elFiles(id + '/' + el), [js, data, game, spec] = F.map(f => fs.existsSync(f)), specs = spec ? [path.relative(ROOT, F[3]).split(path.sep).join('/')] : []; let title = null;
       if (js) { const m = /\btitle\s*:\s*(['"])([^'"\n]{1,80})\1/.exec(fs.readFileSync(path.join(LIEUX, id, el + '.js'), 'utf8')); if (m) title = m[2]; }
       let rel = null, relNom = null; if (spec) { try { const f = JSON.parse(fs.readFileSync(specPath(id + '/' + el), 'utf8')); if (Number.isInteger(f.site_rel)) { rel = f.site_rel; relNom = typeof f.site_name === 'string' ? f.site_name : null; } } catch (e) { } }
       return { id: el, js, data, game, spec, specs, title, rel, relNom, origin: origineEl(id + '/' + el), jobsites: js ? postesSite(id + '/' + el) : null }; }) }; }), catalogue: readCat(), avertissements: avertissements() };
@@ -123,8 +130,8 @@ function postesSite(sid) { try { const t = fs.readFileSync(path.join(LIEUX, sid 
   for (const k of Object.keys(J || {})) if (Array.isArray(J[k]) && J[k].length === 2 && J[k].every(v => typeof v === 'number' && isFinite(v))) o[k] = J[k]; return o; } catch (e) { return null; } }
 function originesLieu(lid) { const o = {}; for (const el of fs.readdirSync(path.join(LIEUX, lid)).map(f => /^([a-z0-9-]{1,40})\.js$/.exec(f)).filter(m => m && !S.EL_RES.includes(m[1])).map(m => m[1]).sort()) { const g = origineEl(lid + '/' + el); if (g) o[el] = g; } return o;
 }
-// Réimport OSM (docs/ref/import-osm.md) : fiche lieux/<type>/<lieu>/<el>.fiche.json (ou tools/specs/<el>.json, ancien emplacement) ; le navigateur télécharge (le serveur n'a pas forcément de DNS), le serveur calcule et écrit.
-const specPath = id => fs.existsSync(ficheNouvelle(id)) || !fs.existsSync(ficheAncienne(id)) ? ficheNouvelle(id) : ficheAncienne(id), dataPath = id => path.join(LIEUX, id + '.data.js');
+// Réimport OSM (docs/ref/import-osm.md) : fiche lieux/<type>/<lieu>/<el>.fiche.json (specPath) ; le navigateur télécharge (le serveur n'a pas forcément de DNS), le serveur calcule et écrit.
+const dataPath = id => path.join(LIEUX, id + '.data.js');
 const importApi = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(process.env.OSM_CONFIG || path.join(__dirname, 'osm.local.json'), 'utf8')); } catch (e) { } return String(c.api || 'https://api.openstreetmap.org').replace(/\/+$/, ''); };
 // Recherche par nom (nouvelle attraction, nouveau lieu) : service Nominatim, faite par le navigateur ; `nominatim` de editor/osm.local.json (défaut : service public d'OSM)
 const nominatimApi = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(process.env.OSM_CONFIG || path.join(__dirname, 'osm.local.json'), 'utf8')); } catch (e) { } return String(c.nominatim || 'https://nominatim.openstreetmap.org').replace(/\/+$/, ''); };
@@ -157,7 +164,7 @@ async function ficheRoute(id, act, req, res, nouveau) {
   }
   const imp = FICHES.get(id);
   if (!imp || b.token !== imp.token) return send(res, 409, { error: 'aperçu à refaire' });
-  ecrire(ficheNouvelle(id), JSON.stringify(imp.spec, null, 1) + '\n'); // la nouvelle fiche prime sur tools/specs/<el>.json
+  ecrire(fichePath(id), JSON.stringify(imp.spec, null, 1) + '\n');
   console.log(new Date().toISOString(), 'écrit', file);
   if (!nouveau) return send(res, 200, { written: file });
   const v = importView(id, imp, null); ecrire(dataPath(id), v.after);
@@ -166,7 +173,7 @@ async function ficheRoute(id, act, req, res, nouveau) {
 }
 async function importRoute(id, act, req, res, nouveau) {
   if (act.startsWith('fiche-')) return ficheRoute(id, act, req, res, nouveau);
-  if (!fs.existsSync(specPath(id))) return send(res, 404, { error: 'fiche d\'import absente : lieux/' + id + '.fiche.json ou tools/specs/' + id.split('/')[2] + '.json (dépôt de jeu)' });
+  if (!fs.existsSync(specPath(id))) return send(res, 404, { error: 'fiche d\'import absente : lieux/' + id + '.fiche.json (dépôt de jeu)' });
   const specText = fs.readFileSync(specPath(id), 'utf8'), spec = JSON.parse(specText);
   if (act === 'plan' && req.method === 'GET') return send(res, 200, { api: importApi(), plan: IMP.plan(spec), spec: { track_ways: spec.track_ways, paths: spec.paths, polys: spec.polys, drop_ways: spec.drop_ways }, cats: IMP.CATS, file: 'lieux/' + id + '.data.js' });
   if (req.method !== 'POST') return send(res, 405, { error: 'méthode refusée' });
@@ -180,7 +187,7 @@ async function importRoute(id, act, req, res, nouveau) {
     if (v.view.same) return send(res, 200, Object.assign(v.view, { written: null }));
     ecrire(dataPath(id), v.after); // fichier écrit par l'import ; plus la fiche quand la liste des tronçons du circuit a été relue dans la relation (IMP.build, B.fiche)
     console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, dataPath(id)));
-    if (imp.B.fiche && (!cats || cats.includes('circuit'))) { ecrire(ficheNouvelle(id), JSON.stringify(imp.B.fiche, null, 1) + '\n'); console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, ficheNouvelle(id))); }
+    if (imp.B.fiche && (!cats || cats.includes('circuit'))) { ecrire(fichePath(id), JSON.stringify(imp.B.fiche, null, 1) + '\n'); console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, fichePath(id))); }
     return send(res, 200, Object.assign(v.view, { written: v.view.file, same: true }));
   }
   return send(res, 404, { error: 'inconnu' });

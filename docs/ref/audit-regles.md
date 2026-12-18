@@ -7,7 +7,7 @@ Précision du propriétaire (même jour) : « un rail moving est un rail mobile 
 
 | Couche | Fichiers | Taille (lignes / Ko) | Remarque |
 |---|---|---|---|
-| Import OSM | `editor/import-osm.js` (+ `tools/import-osm.js`) ; **double** : `make_site.py` du dépôt des parcs | 935 / 108 ; py 735 | deux importeurs tenus « octet pour octet » : ils ont déjà divergé (`yardLv`, `othersLv`, `f.t`, `levels`) |
+| Import OSM | `editor/import-osm.js` (+ `tools/import-osm.js`) ; seul importeur depuis le 18/12 (ancien script Python des parcs retiré, fiche à un seul endroit `lieux/…/<el>.fiche.json`) | 935 / 108 | reste : option `sansNouveaux` (tests seulement), à retirer |
 | Données | `<el>.data.js` (`OSM`), `<el>.js` (`SITE`), `<el>.game.js` (`GAME`), `<el>.fiche.json` (fiche d'import) | — | la fiche d'import et `OSM.attrs` décident encore de rôles qui devraient venir des tags |
 | Moteur, noyau | `engine/noyau/` dont **`decor.js` 891 / 125 Ko**, `personnes.js` 464 / 61 Ko, `carte.js`, `types-osm.js` | — | `decor.js` mélange au moins 6 métiers : sol et surfaces, allées et promenade, file (largeur, raccords, garde-corps), escaliers et passerelles, toits et structures, textures |
 | Moteur, voies | `engine/voies/` (`garage.js` 260 / 31 Ko, `appareil.js`) | — | rail mobile et garage |
@@ -31,7 +31,7 @@ Bonne nouvelle : aucun nom d'attraction ni identifiant OSM n'est **testé** dans
 5. `OSM.attrs` sert à la fois de traçabilité et de source de rôles (`tunnel` : `voie-dessin.js:35` ; couleur de voie : `montagnes-russes/extension.js:7` ; valeurs par défaut de l'apparence `decor.js:534`) : mêmes risques qu'en 1 après un réimport partiel.
 6. `SITE.stairsOut:false` (`quai.js:174-175`, posé pour OzIris) : réglage propre à un site, ni dans OSM ni dans l'éditeur.
 7. `SITE.draw.floor / stationRoof / shadows / underRoof` (`dessin.js:349`, `decor.js:495`, `:664-665`, `:791`, `:855`) : crochets de dessin propres à un site ; aucun parc ne s'en sert (à confirmer chez les stations), contraire à « rien d'inventé ».
-8. Deux importeurs (`make_site.py` et `import-osm.js`) : toute règle d'import est écrite deux fois ; `import-osm-test` avec extrait échoue déjà sur l'équivalence.
+8. ~~Deux importeurs : toute règle d'import écrite deux fois~~ (18/12 : un seul importeur, `import-osm.md`).
 
 ### B. Heuristiques documentées (ESTIMÉ) : acceptables, à rassembler en une table réglable (environ 30 dans `decor.js` seul)
 
@@ -58,7 +58,7 @@ Mesure : recherche de chaque nom déclaré dans tout le code (moteur, éditeur, 
 ## 4. Modularité : propositions classées (gain / risque), dans l'ordre conseillé
 
 1. **Table unique des tags OSM** (`engine/noyau/types-osm.js` étendu, chargée aussi par l'éditeur et l'import) : `surface`, `material`, `colour`, `highway`, `roller_coaster:track` → type, teinte, texture, largeur ESTIMÉE, envoi vers OSM. Gain fort (supprime C et A4), risque faible.
-2. **Un seul importeur** : `import-osm.js` devient la référence, `make_site.py` retiré des parcs. Gain fort, risque faible (décision du propriétaire).
+2. **Un seul importeur** : fait le 18/12 (convergence, étape 1) : `import-osm.js` seul, ancien script Python retiré des parcs, fiche d'import à un seul endroit (`import-osm.md`).
 3. **Rôles lus dans OSM à chaque import** (membres de la relation de l'attraction, `roller_coaster:track`) et plus dans la fiche ni dans `OSM.attrs` ; `OSM.attrs` ne garde que la traçabilité (id, version). Corrige A1, A2, A5 à la racine.
 4. **Chemins dessinés par tags** : un seul style pour `footway`, `path`, `steps`, `pedestrian` (surface, largeur, niveau), la file n'ajoutant que garde-corps et barrières. Supprime `QDER` et le « sable par défaut ».
 5. **Rail mobile = tout `moving`** ; garage = voies `maintenance` ; plus de forme `yard.lanes: []` ni de noms de zones par position.
