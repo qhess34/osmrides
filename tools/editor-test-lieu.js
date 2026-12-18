@@ -8,13 +8,14 @@ module.exports = async function lieu(T) {
   const { browser, ROOT, LIB, BASE, lancer, ed, sleep } = T, fs = require('fs'), path = require('path'), S = require(path.join(LIB, 'editor/schema.js'));
   const out = [], errors = []; let fail = 0; const ok = (c, m, info) => { out.push((c ? '' : 'FAIL ') + m + (!c && info !== undefined ? ' ' + JSON.stringify(info).slice(0, 400) : '')); if (!c) fail++; };
   const SRC = path.join(ROOT, 'lieux', 'parc', 'asterix'), ELS = ['zeus', 'goudurix'];
-  if (!ELS.every(e => fs.existsSync(path.join(SRC, e + '.js')) && fs.existsSync(path.join(ROOT, 'tools', 'specs', e + '.json')))) return 0;
+  const fiche = e => [path.join(SRC, e + '.fiche.json'), path.join(ROOT, 'tools', 'specs', e + '.json')].find(f => fs.existsSync(f)); // ancien emplacement tant que le dépôt de jeu n'est pas migré
+  if (!ELS.every(e => fs.existsSync(path.join(SRC, e + '.js')) && fiche(e))) return 0;
   const TMP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'jeu-lieu-')), LA = path.join(TMP, 'lieux', 'parc', 'asterix'), cp = (a, b) => { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(a, b); };
   cp(path.join(ROOT, 'jeu.html'), path.join(TMP, 'jeu.html'));
-  for (const e of ELS) { for (const x of ['.js', '.data.js']) cp(path.join(SRC, e + x), path.join(LA, e + x)); cp(path.join(ROOT, 'tools', 'specs', e + '.json'), path.join(TMP, 'tools', 'specs', e + '.json')); }
+  for (const e of ELS) { for (const x of ['.js', '.data.js']) cp(path.join(SRC, e + x), path.join(LA, e + x)); cp(fiche(e), path.join(LA, e + '.fiche.json')); }
   fs.writeFileSync(path.join(TMP, 'lieux', 'index.js'), S.textCat({ types: [{ id: 'parc', nom: 'Parcs d\'attractions' }], lieux: [{ type: 'parc', id: 'asterix', nom: 'Lieu d\'essai', elements: ELS.map(e => ({ id: e, nom: e.toUpperCase() })) }] }));
   fs.writeFileSync(path.join(LA, 'goudurix.game.js'), S.text({ site: { goal: 550 } })); // attraction avec son propre objectif (réglé dans l'éditeur)
-  const ORI = Object.fromEntries(ELS.map(e => [e, JSON.parse(fs.readFileSync(path.join(TMP, 'tools', 'specs', e + '.json'), 'utf8')).origin]));
+  const ORI = Object.fromEntries(ELS.map(e => [e, JSON.parse(fs.readFileSync(path.join(LA, e + '.fiche.json'), 'utf8')).origin]));
   const la = ELS.map(e => ORI[e][0]), lo = ELS.map(e => ORI[e][1]);
   fs.writeFileSync(path.join(LA, 'lieu.js'), S.textLieu({ bbox: [Math.min(...lo) - .004, Math.min(...la) - .0025, Math.max(...lo) + .004, Math.max(...la) + .0025], hours: { open: '10:00', close: '19:00' } }));
   const lieuF = () => S.parseLieu(fs.readFileSync(path.join(LA, 'lieu.js'), 'utf8'));

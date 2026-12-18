@@ -12,7 +12,7 @@ Hiérarchie voulue : **type (n) → lieu (n) → éléments (n)**.
 Tout est implicitement « Parc Astérix », avec un seul niveau : l'attraction, appelée `site`.
 
 - `jeu.html?site=zeus` : `jeu.html` lit `site` (défaut `zeus`), charge `sites/<site>.data.js`, `.js`, `.game.js` puis `engine/*.js`. Aucun lieu ni type dans l'URL.
-- `sites/` : 4 attractions à plat (zeus, hourra, oziris, goudurix), 3 fichiers chacune, plus `tools/specs/<site>.json`.
+- `sites/` : 4 attractions à plat (zeus, hourra, oziris, goudurix), 3 fichiers chacune, plus leur fiche d'import (alors `tools/specs/<site>.json`, aujourd'hui `lieux/<type>/<lieu>/<el>.fiche.json`).
 - `index.html` : écran titre « Parc Astérix » en dur ; 4 vignettes `a.card[data-site]` écrites à la main ; fond canvas = `parc/parc.data.js` (`PARK`).
 - `parc.html` + `parc/parc.data.js` : plan du Parc Astérix, généré par `tools/make_park.py` ; une attraction avec `site` ouvre `jeu.html?site=…`.
 - Sauvegarde : `t2z.save.<site>.<mode>` (`engine/save.js`, `SITE.id`) ; `t2z.mode` global.
@@ -61,7 +61,7 @@ Un élément garde ses 3 fichiers (`.data.js` généré, `.js` écrit à la main
 
 | Commun à tous les types | Propre au type |
 |---|---|
-| Lecture et import OSM, `make_site.py`, tracé et abscisse `s`, caméra, rendu des sols et chemins, visiteurs sur chemins et files, cantonnement et commande par zones, sauvegarde, éditeur, synchronisation vers OSM | Parc : gare, quai, portillons, lapbars, file, garage, météo, budget. Transports : arrêts, voyageurs, horaires, correspondances. Ski : télésièges, gares amont / aval, débit, neige, pistes |
+| Lecture et import OSM (`editor/import-osm.js`), tracé et abscisse `s`, caméra, rendu des sols et chemins, visiteurs sur chemins et files, cantonnement et commande par zones, sauvegarde, éditeur, synchronisation vers OSM | Parc : gare, quai, portillons, lapbars, file, garage, météo, budget. Transports : arrêts, voyageurs, horaires, correspondances. Ski : télésièges, gares amont / aval, débit, neige, pistes |
 
 Règle : on ne déplace rien tant qu'un second type n'existe pas. Quand il arrive, on sort du moteur actuel ce qui est du vocabulaire « parc » vers `engine/types/parc.js` (le moteur ne se coupe qu'au besoin, pas par avance).
 
@@ -85,7 +85,7 @@ Chaque étape est livrable seule ; vérification : `tools/check.js` ×4, `tools/
 
 1. **Lecture de l'URL** : `jeu.html` accepte `type/lieu/el` en plus de `site`, sans bouger de fichiers. Test : les deux URL ouvrent la même partie.
 2. **Sauvegarde à deux clés** : nouvelle clé + lecture de l'ancienne. Test : `tools/save.js`, plus une partie créée avant la migration reprise après.
-3. **Déplacer les fichiers** vers `lieux/parc/asterix/` (sites/ et parc/), mettre à jour `jeu.html`, `make_site.py`, `make_park.py`, éditeur, `pages.yml`, `sw.js`, `tools/*`. Test : les 4 attractions, éditeur compris.
+3. **Déplacer les fichiers** vers `lieux/parc/asterix/` (sites/ et parc/), mettre à jour `jeu.html`, le script d'import de l'époque, `make_park.py`, éditeur, `pages.yml`, `sw.js`, `tools/*`. Test : les 4 attractions, éditeur compris.
 4. **`lieu.js`** : liste des éléments et nom du lieu lus par `index.html` et le plan, vignettes générées au lieu d'être écrites à la main.
 5. **Écran titre à 3 niveaux** et `plan.html` générique (`parc.html` redirige). Test : mobile, `index` sans lieu supplémentaire = rendu actuel.
 6. **Premier second lieu du même type** (autre parc) : valide que le rangement tient, sans toucher au moteur.

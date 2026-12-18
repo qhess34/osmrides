@@ -8,13 +8,13 @@ Document de référence pour les sessions de développement (court, à tenir à 
 
 ```
 OSM (api.openstreetmap.org, extrait .osm non versionné)
-  │  tools/make_site.py extrait.osm tools/specs/<el>.json lieux/parc/asterix/<el>.data.js   (Python, sans dépendance)
+  │  node tools/import-osm.js extrait.osm lieux/parc/asterix/<el>.fiche.json lieux/parc/asterix/<el>.data.js   (ou éditeur : « Mettre à jour depuis OSM »)
   ▼
 lieux/parc/asterix/<el>.data.js   const OSM={cps, feats, others, paths, polys, trees, pois, widths, stairs, doors, barriers, tunnels, inversions}
                        GÉNÉRÉ, jamais édité à la main. Coordonnées locales en m (x est, z sud), origine propre au site.
 lieux/parc/asterix/<el>.js        const SITE={kind, car, trains, yard, zones, queue.parts, plat, booth, fade, cams, labels, draw.*…}
                        ÉCRIT À LA MAIN (JavaScript, avec fonctions draw.* et commentaires) : paramètres d'instance + corrections.
-tools/specs/<site>.json  spec d'import : ways de la voie, profil en hauteur ESTIMÉ, inversions, chemins/polygones nommés.
+lieux/<type>/<lieu>/<el>.fiche.json  fiche d'import : ways de la voie, profil en hauteur ESTIMÉ, inversions, chemins/polygones nommés.
 engine/*.js            moteur commun, scripts classiques à globales partagées, aucune donnée propre à un site.
 jeu.html?type=parc&lieu=asterix&el=<id>     charge data.js → site.js → engine/*.js (balises <script>, fonctionne en file://).
 ```

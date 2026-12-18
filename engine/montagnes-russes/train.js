@@ -24,7 +24,7 @@ const liftCfg=()=>{const o=SITE.lift||{},type=o.type==='tyre'?'tyre':'chain',d=L
 const LIFT=liftCfg();
 // Arrêt en gare : SITE.stopBack m avant la fin de gare ; si l'arrière du train dépasserait alors du bâtiment de gare (SITE.stationPoly), le train avance d'autant
 // (au plus jusqu'à la fin de gare TAG.st1) : un train long dans une gare courte reste sous le toit, portillons compris.
-// Arrêt en gare : st1 - SITE.stopBack ; repère OSM « stp » (tools/make_site.py : fin du dernier tronçon tagué station quand la gare est prolongée par des
+// Arrêt en gare : st1 - SITE.stopBack ; repère OSM « stp » (editor/import-osm.js : fin du dernier tronçon tagué station quand la gare est prolongée par des
 // tronçons d'un autre type, « moving » d'OzIris, issue #13) : la tête s'arrête là (SITE.stopBack ignoré) ; puis avancé si l'arrière dépasse du bâtiment.
 // Quai lu dans OSM (osmrides#57 point 3, #68 ; docs/ref/quai.md) : zone fermée railway=platform d'OSM.feats qui contient le milieu de la gare (st0-st1) ; null sans elle.
 const pinP=(P,x,z)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++)if((P[i][1]>z)!==(P[j][1]>z)&&x<(P[j][0]-P[i][0])*(z-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c;return c;};
@@ -53,7 +53,7 @@ const S_ST=stationStop(),S_LIFT0=TAG.lift0,S_LIFT1=TAG.lift1,S_REL=S_LIFT1+TLEN*
 function faisabilite(){if(S_LIFT1==null)return null;const end=typeof BZ0!=='undefined'&&BZ0.length?BZ0[0]:S_BRK!=null?S_BRK:L-4,ds=.25;let e=LIFT.v*LIFT.v/2,vm=LIFT.v,sm=S_REL;
   for(let s=S_REL;s<end;s+=ds){const v=Math.sqrt(Math.max(0,2*e)),a=-9.81*(hAt(s)-hAt(s-TLEN))/TLEN-(PH.roll+30*.0003)-PH.drag*v*v;e+=a*ds;if(e<0)e=0;const w=Math.sqrt(2*e);if(w<vm){vm=w;sm=s;}}
   return {vMin:+vm.toFixed(2),s:+sm.toFixed(1),sOrig:+(sm*PROF.L0/L).toFixed(1),bloque:vm<PH.vmin,vmin:PH.vmin,fin:+end.toFixed(1)};}
-// Repères lus dans OSM par tools/make_site.py (roller_coaster:track), zones de freinage dans l'ordre de marche : blkN / bzN = arrêt / début des zones suivies d'un canton,
+// Repères lus dans OSM par l'import (editor/import-osm.js) (roller_coaster:track), zones de freinage dans l'ordre de marche : blkN / bzN = arrêt / début des zones suivies d'un canton,
 // brk / fin = début / fin de la dernière zone avant la gare (ou avant le rail du pont) ; tr0/tr1 = rail de transfert (pont transbordeur) ; pre0/pre1 = zone entre le pont et la gare.
 const BLK=Object.keys(TAG).filter(k=>/^blk\d+$/.test(k)).map(k=>TAG[k]).sort((a,b)=>a-b); // freins de bloc en parcours
 const BZ0=BLK.map(b=>{const k=Object.keys(TAG).find(q=>/^blk\d+$/.test(q)&&TAG[q]===b),a=TAG['bz'+k.slice(3)];return a!=null&&a<b?a:b-9;}); // début de chaque zone de frein de bloc (OSM, sinon 9 m avant l'arrêt)

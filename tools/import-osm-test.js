@@ -2,7 +2,7 @@
 // Test de l'import OSM (editor/import-osm.js, docs/ref/import-osm.md) : node tools/import-osm-test.js — sans réseau.
 // 1. nombres comme Python (round, repr, sum, hypot) ; 2. extrait synthétique : circuit, repères, tags transportés f.t, OSM.levels, XML = JSON,
 //    réimport sélectif (catégorie non cochée gardée au caractère près), circuit ouvert (avertissement, circuit actuel gardé), compléments à télécharger, tuiles ;
-// 3. équivalence avec tools/make_site.py (si OSM_EXTRAIT=<extrait.osm> est donné, et python3) : chaque fiche de $JEU/tools/specs, même 2e ligne octet pour octet.
+// 3. ligne de commande : fiche d'import lue seulement à son emplacement (lieux/<type>/<lieu>/<el>.fiche.json), ancien emplacement tools/specs/ refusé.
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const I = require('../editor/import-osm.js');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
@@ -37,7 +37,7 @@ function extrait(o) {
 const FICHE = JSON.stringify({ origin: [LAT, LON], bbox: [-60, 160, -40, 60], track_ways: [10, 11, 12, 13], start_way: 10, profile: [[0, 4], [30, 4, 'lin'], [60, 20], [200, 4]], level: 4, flat: [25, 300], paths: { queue: 21 }, queue_paths: ['queue'], polys: { station: 20 } });
 const B = I.build(extrait(), FICHE), t1 = I.text(B.res), O = B.res;
 ok(B.ok.circuit && O.cps.length > 30 && O.cps[0].includes('st0') && O.cps.some(r => r.includes('lift1')) && O.cps.some(r => r.includes('brk')), 'circuit assemblé, repères gare / lift / frein lus dans OSM (' + O.cps.length + ' points)');
-ok(O.cps[0][1] === 4n && /"cps":\[\[-?[\d.]+,4,/.test(t1), 'hauteur de la gare écrite en entier comme make_site.py');
+ok(O.cps[0][1] === 4n && /"cps":\[\[-?[\d.]+,4,/.test(t1), 'hauteur de la gare écrite en entier (format des .data.js)');
 { const col = O.feats.find(f => f.id === 'w24'), gr = O.feats.find(f => f.id === 'w20'), dec = (P, n) => P.every(q => q.every(v => Math.abs(v * 10 ** n - Math.round(v * 10 ** n)) < 1e-6));
   const cx = col.p.slice(1).reduce((a, q) => a + q[0], 0) / (col.p.length - 1), cz = col.p.slice(1).reduce((a, q) => a + q[1], 0) / (col.p.length - 1), R = col.p.map(q => Math.hypot(q[0] - cx, q[1] - cz)), mR = R.reduce((a, b) => a + b) / R.length;
   ok(dec(col.p, 2) && !dec(col.p, 1) && Math.max(...R.map(r => Math.abs(r - mR) / mR)) < .05, 'petit polygone (colonne de 1,07 m, emprise < 8 m) : 2 décimales, cercle fidèle à 5 % près');
@@ -110,18 +110,12 @@ const P = I.plan(Object.assign(JSON.parse(FICHE), { bbox: [-2000, 2000, -1000, 1
 ok(P.urls.length === 4 * 3 && P.urls.every(u => /^\/api\/0\.6\/map\.json\?bbox=[\d.,-]+$/.test(u)), 'zone découpée en tuiles (' + P.urls.length + ')');
 ok(I.mergeElements([{ elements: [{ type: 'way', id: 5, version: 1 }] }, { elements: [{ type: 'way', id: 2, version: 1 }, { type: 'way', id: 5, version: 3 }] }]).map(e => e.id + ':' + e.version).join() === '2:1,5:3', 'extraits fusionnés : un objet par id, version la plus récente, par id croissant');
 
-// ── 3. équivalence avec tools/make_site.py sur un vrai extrait (facultatif) ──
-const EX = process.env.OSM_EXTRAIT, JEU = path.resolve(process.env.JEU || path.join(__dirname, '..', '..', 'osmrides_parks'));
-const MS = path.join(JEU, 'tools', 'make_site.py');
-if (!EX) console.log('--   équivalence avec make_site.py non vérifiée (donner OSM_EXTRAIT=<extrait .osm du lieu>)');
-else {
-  const els = I.mergeElements([fs.readFileSync(EX, 'utf8')]), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'import-osm-'));
-  for (const f of fs.readdirSync(path.join(JEU, 'tools', 'specs')).filter(f => f.endsWith('.json'))) {
-    const fiche = path.join(JEU, 'tools', 'specs', f), el = f.slice(0, -5), Bj = I.build(els, fs.readFileSync(fiche, 'utf8'), { sansNouveaux: true });
-    if (!Bj.ok.circuit) { console.log('--  ', el, ': circuit non relu (', Bj.warnings[0], ') : comparaison impossible'); continue; }
-    let py = null; try { execFileSync('python3', ['-I', MS, EX, fiche, path.join(tmp, el + '.py.js')], { stdio: 'ignore' }); py = fs.readFileSync(path.join(tmp, el + '.py.js'), 'utf8'); } catch (e) { console.log('--  ', el, ': make_site.py en échec ou python3 absent'); continue; }
-    ok(py.split('\n')[1] === I.text(Bj.res).split('\n')[1], el + ' : même fichier que make_site.py, octet pour octet');
-  }
-  fs.rmSync(tmp, { recursive: true, force: true });
-}
+// ── 3. fiche d'import à un seul endroit : la ligne de commande refuse l'ancien emplacement tools/specs/<el>.json (l'éditeur le migre, editor-test.js « serveur ») ──
+{ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'import-osm-')), sp = path.join(tmp, 'tools', 'specs'), ex = path.join(tmp, 'x.json'); fs.mkdirSync(sp, { recursive: true });
+  fs.writeFileSync(path.join(sp, 'x.json'), FICHE); fs.writeFileSync(ex, JSON.stringify(extrait())); let code = 0, err = '';
+  try { execFileSync(process.execPath, [path.join(__dirname, 'import-osm.js'), ex, path.join(sp, 'x.json'), path.join(tmp, 'x.data.js')], { stdio: 'pipe' }); } catch (e) { code = e.status; err = String(e.stderr); }
+  ok(code === 1 && /ancien emplacement/.test(err) && !fs.existsSync(path.join(tmp, 'x.data.js')), 'ligne de commande : fiche à l\'ancien emplacement tools/specs/ refusée');
+  fs.copyFileSync(path.join(sp, 'x.json'), path.join(tmp, 'x.fiche.json')); execFileSync(process.execPath, [path.join(__dirname, 'import-osm.js'), ex, path.join(tmp, 'x.fiche.json'), path.join(tmp, 'x.data.js')], { stdio: 'pipe' });
+  ok(fs.readFileSync(path.join(tmp, 'x.data.js'), 'utf8') === I.text(I.build(extrait().elements, FICHE).res), 'ligne de commande : fiche <el>.fiche.json lue, même fichier que l\'éditeur');
+  fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(fails ? 'ÉCHEC : ' + fails : 'PASS'); process.exit(fails ? 1 : 0);

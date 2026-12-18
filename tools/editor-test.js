@@ -17,6 +17,8 @@ const fs = require('fs'), path = require('path');
 const S = require('../editor/schema.js');
 // LIB = ce dépôt (éditeur, moteur) ; ROOT = dépôt de jeu cloné à côté (JEU=…, défaut ../osmrides_parks), ouvert avec le moteur de LIB (?moteur=, docs/versions.md)
 const LIB = path.resolve(__dirname, '..'), ROOT = path.resolve(process.env.JEU || path.join(LIB, '..', 'osmrides_parks')), PORT = 8791, BASE = 'http://127.0.0.1:' + PORT;
+// fiche d'import d'une attraction du dépôt de jeu : lieux/parc/asterix/<el>.fiche.json ; dépôt pas encore migré : ancien emplacement tools/specs/<el>.json (ce que l'éditeur migre)
+const ficheJeu = el => [path.join(ROOT, 'lieux', 'parc', 'asterix', el + '.fiche.json'), path.join(ROOT, 'tools', 'specs', el + '.json')].find(f => fs.existsSync(f)) || null;
 const MOT = '&moteur=' + path.relative(ROOT, path.join(LIB, 'engine')) + '/';
 const args = process.argv.slice(2), SITES = args.filter(a => !a.startsWith('--')), CHECK = args.includes('--check');
 const SHOT = (args.find(a => a.startsWith('--shot=')) || '').slice(7);
@@ -742,9 +744,9 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     }
     // ── réimport depuis OSM (osmrides#54, #57 point 7 ; docs/ref/import-osm.md) : FAUX serveur OSM local (CORS), aucun réseau ; le navigateur télécharge, aperçu par catégorie,
     //    « Bâtiments » seuls cochés : la gare rehaussée dans le faux OSM est réécrite, le circuit et le reste du décor restent au caractère près ; le jeu se recharge ; fichier rendu à la fin
-    for (const id of ['zeus'].filter(e => (!ONLY || ONLY === 'import') && SITES.includes(e) && fs.existsSync(path.join(ROOT, 'tools', 'specs', e + '.json')))) {
+    for (const id of ['zeus'].filter(e => (!ONLY || ONLY === 'import') && SITES.includes(e) && ficheJeu(e))) {
       const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
-      const I = require('../editor/import-osm.js'), dp = path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.data.js'), had = fs.readFileSync(dp, 'utf8'), O = I.parseData(had), spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'specs', id + '.json'), 'utf8'));
+      const I = require('../editor/import-osm.js'), dp = path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.data.js'), had = fs.readFileSync(dp, 'utf8'), O = I.parseData(had), spec = JSON.parse(fs.readFileSync(ficheJeu(id), 'utf8'));
       const [lat0, lon0] = spec.origin, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ll = q => ({ lat: +(lat0 - (+q[1]) / 111320).toFixed(7), lon: +(lon0 + (+q[0]) / kx).toFixed(7) });
       // faux extrait : la gare (polygone actuel, version + 1, hauteur 9 m) et le circuit de la fiche réduit à un anneau (sans rapport avec le vrai tracé)
       const E = []; let nid = 1e12; const nd = (q, tags) => { E.push(Object.assign({ type: 'node', id: ++nid, version: 1 }, ll(q), tags ? { tags } : {})); return nid; };
@@ -800,7 +802,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       E.push({ type: 'relation', id: 9001, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })), tags: { type: 'site', name: 'Essai' } });
       const spec = IMP.deduceSpec(IMP.mergeElements([E]), { rel: 9001 }).spec, U = BASE + '/api/import/parc/asterix/zeus/';
       const post = async (a, b) => { const r = await fetch(U + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { code: r.status, j: await r.json() }; };
-      const si = lancer({ T2Z_ROOT: R }, 'pipe', root ? { uid: 65534, gid: 65534 } : {}); let log = ''; si.stderr.on('data', c => log += c);
+      const si = lancer({ T2Z_ROOT: R }, 'pipe', root ? { uid: 65534, gid: 65534 } : {}); let log = '', slog = ''; si.stderr.on('data', c => log += c); si.stdout.on('data', c => slog += c);
       try {
         await si.pret;
         await sleep(300); ok(/ATTENTION : le dossier lieux\/parc\/asterix n'est pas écrivable par l'éditeur/.test(log), 'serveur : avertissement au démarrage dans la console (« ' + log.split('\n')[0].slice(0, 90) + '… »)');
@@ -815,8 +817,14 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         ouvert(0o777); const w2 = await post('fiche-ecrire', { token: a2.j.token });
         ok(w2.code === 200 && w2.j.written === 'lieux/parc/asterix/zeus.fiche.json' && JSON.parse(fs.readFileSync(path.join(D, 'zeus.fiche.json'), 'utf8')).start_way === spec.start_way, 'serveur : dossier rétabli, fiche écrite dans lieux/parc/asterix/zeus.fiche.json');
         const jv2 = await (await fetch(BASE + '/api/jeu')).json(); ok(!jv2.avertissements.some(w => w.dossier === 'lieux/parc/asterix') && jv2.lieux[0].els[0].spec && jv2.lieux[0].els[0].specs[0] === 'lieux/parc/asterix/zeus.fiche.json', 'serveur : avertissement levé, fiche reconnue par l\'écran « Jeu »');
-        fs.mkdirSync(path.join(R, 'tools', 'specs'), { recursive: true }); fs.writeFileSync(path.join(R, 'tools', 'specs', 'zeus.json'), JSON.stringify(Object.assign({}, spec, { start_way: 1 })));
-        const jv3 = await (await fetch(BASE + '/api/jeu')).json(); ok(jv3.lieux[0].els[0].specs.length === 2 && (await post('fiche-apercu', { spec, elements: E })).code === 200, 'serveur : l\'ancienne fiche tools/specs/<el>.json est encore reconnue (la nouvelle prime)');
+        // fiche à l'ancien emplacement tools/specs/<el>.json : ignorée si la fiche du lieu existe ; sinon lue une fois, recopiée octet pour octet dans le lieu, puis ignorée
+        const SP = path.join(R, 'tools', 'specs'), vieux = JSON.stringify(Object.assign({}, spec, { start_way: 1 })) + '\n'; fs.mkdirSync(SP, { recursive: true }); fs.writeFileSync(path.join(SP, 'zeus.json'), vieux);
+        fs.writeFileSync(path.join(SP, 'vieux.json'), vieux); fs.writeFileSync(path.join(D, 'vieux.js'), "const SITE={id:'vieux',title:'Vieux'};\n");
+        const jv3 = await (await fetch(BASE + '/api/jeu')).json(), e3 = el => jv3.lieux[0].els.find(e => e.id === el), fz = JSON.parse(fs.readFileSync(path.join(D, 'zeus.fiche.json'), 'utf8'));
+        ok(e3('zeus').specs.join() === 'lieux/parc/asterix/zeus.fiche.json' && fz.start_way === spec.start_way, 'serveur : fiche du lieu présente, ancienne fiche tools/specs/zeus.json ignorée');
+        ok(e3('vieux').specs.join() === 'lieux/parc/asterix/vieux.fiche.json' && fs.readFileSync(path.join(D, 'vieux.fiche.json'), 'utf8') === vieux && /migré tools\/specs\/vieux\.json -> lieux\/parc\/asterix\/vieux\.fiche\.json/.test(slog), 'serveur : fiche tools/specs/vieux.json migrée octet pour octet dans lieux/parc/asterix/vieux.fiche.json');
+        fs.writeFileSync(path.join(SP, 'vieux.json'), JSON.stringify(Object.assign({}, spec, { start_way: 2 }))); await fetch(BASE + '/api/jeu');
+        ok(fs.readFileSync(path.join(D, 'vieux.fiche.json'), 'utf8') === vieux && (await (await fetch(U.replace('/zeus/', '/vieux/') + 'fiche-contexte')).json()).exists, 'serveur : après migration, l\'ancienne fiche n\'est plus lue');
         ok(si.exitCode === null && !/Error: EEXIST/.test(log), 'serveur : processus jamais arrêté');
       } finally { await arreter(si); ouvert(0o777); fs.rmSync(R, { recursive: true, force: true }); }
       console.log('serveur (écriture impossible) :\n  ' + out.join('\n  '));
@@ -827,11 +835,11 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     //    aperçu, reconnu, type à choisir, alertes ; 3 Ajouter au jeu) : configuration <el>.js générée, au menu, jouable dans jeu.html ; attraction défectueuse par identifiant (alerte
     //    bloquante, Ignorer / Ne plus ignorer, Vérifier à nouveau) ; « Terminer l'ajout » d'une attraction importée sans configuration (type lu dans OSM) ; alertes d'une carte mémorisées ;
     //    nouveau lieu ; écran de choix modèle (tools/jeu/choix.js) ; --seulement=jeu. CAPTURE=<fichier.png> : capture de l'écran à l'étape 2.
-    for (const id of (!ONLY || ONLY === 'jeu' ? ['zeus'] : []).filter(e => SITES.includes(e) && fs.existsSync(path.join(ROOT, 'tools', 'specs', e + '.json')))) {
+    for (const id of (!ONLY || ONLY === 'jeu' ? ['zeus'] : []).filter(e => SITES.includes(e) && ficheJeu(e))) {
       const out = [], errors = [], ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; if (process.env.DBG) console.log((c ? '' : 'FAIL ') + m); };
       const TMP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'jeu-menu-')), LA = path.join(TMP, 'lieux', 'parc', 'asterix'), cp = (a, b) => { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(a, b); };
       const CATF = path.join(TMP, 'lieux', 'index.js'); fs.mkdirSync(LA, { recursive: true });
-      cp(path.join(ROOT, 'jeu.html'), path.join(TMP, 'jeu.html')); cp(path.join(ROOT, 'tools', 'specs', id + '.json'), path.join(TMP, 'tools', 'specs', id + '.json'));
+      cp(path.join(ROOT, 'jeu.html'), path.join(TMP, 'jeu.html')); cp(ficheJeu(id), path.join(LA, id + '.fiche.json'));
       fs.writeFileSync(CATF, "'use strict';\nconst TYPES=[{id:'parc',nom:\"Parcs d'attractions\"}];\nconst LIEUX=[{type:'parc',id:'asterix',nom:'Lieu',elements:[{id:'" + id + "',nom:'Z'}]}];\nconst lieuDir=(t,l)=>'lieux/'+t+'/'+l+'/';\n"); // catalogue avec du code
       for (const x of ['.js', '.data.js']) cp(path.join(ROOT, 'lieux', 'parc', 'asterix', id + x), path.join(LA, id + x));
       fs.writeFileSync(path.join(LA, 'lieu.js'), "// écrit à la main\nconst LIEU={hours:{open:'10:00',close:'19:00'}};\n"); // littéral JS (pas JSON) : lu sans eval
@@ -967,7 +975,8 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         ok(/Type lu dans OSM : Bois \(material=wood/.test(await txt(row('vol'))), 'jeu : Terminer l\'ajout : type lu dans OSM (material=wood des tronçons)');
         await pj.click(row('vol') + ' [data-tgo]'); await pj.waitForFunction(() => window.ED.termine, null, { timeout: 30000 }); await pj.waitForSelector(row('vol') + '.c-jeu');
         en = regF().find(e => e.id === 'vol');
-        ok(en && en.nom === 'Vol d\'Essai' && en.rel === 9002 && /"kind": "wood"/.test(fs.readFileSync(path.join(LA, 'vol.js'), 'utf8')) && /Dans le jeu/.test(await txt(row('vol'))), 'jeu : « Terminer l\'ajout » : configuration générée (bois), ajoutée au menu (fiche lue à l\'ancien emplacement tools/specs/vol.json), « Dans le jeu »');
+        ok(en && en.nom === 'Vol d\'Essai' && en.rel === 9002 && /"kind": "wood"/.test(fs.readFileSync(path.join(LA, 'vol.js'), 'utf8')) && /Dans le jeu/.test(await txt(row('vol'))), 'jeu : « Terminer l\'ajout » : configuration générée (bois), ajoutée au menu (fiche de l\'ancien emplacement tools/specs/vol.json migrée), « Dans le jeu »');
+        ok(fs.readFileSync(path.join(LA, 'vol.fiche.json'), 'utf8') === fs.readFileSync(path.join(TMP, 'tools', 'specs', 'vol.json'), 'utf8'), 'jeu : fiche tools/specs/vol.json migrée octet pour octet dans lieux/parc/asterix/vol.fiche.json');
         // attraction créée en bois : aucune passerelle de service (ni zone, ni tour, ni rail mobile), quel que soit SITE.catwalks (branche bois-sans-passerelle)
         const jw = await browser.newPage({ viewport: { width: 900, height: 600 } }), jwe = []; jw.on('pageerror', e => jwe.push(String(e.message || e)));
         await jw.goto('file://' + TMP + '/jeu.html?type=parc&lieu=asterix&el=vol&mode=sandbox' + MOTJ);
