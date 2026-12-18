@@ -59,7 +59,7 @@
     const ET = { jeu: '<span class="etat e-jeu">Dans le jeu</span>', todo: '<span class="etat e-todo">À terminer : il manque ses réglages de jeu ; « Terminer l\'ajout » les crée et l\'ajoute au menu.</span>', hors: '<span class="etat e-hors">Hors du jeu : absente du menu, rien n\'est effacé.</span>' }[etat];
     const nb = na ? na.filter(x => x.grav !== 'info').length : 0, nbq = na ? na.filter(x => x.grav === 'bloq').length : 0;
     const alh = !rel ? '' : `<div class="al">${!a || !a.liste ? 'Vérification OSM : pas encore faite.' : na.length ? (nbq ? '<b class="err">' + nbq + ' alerte(s) bloquante(s)</b>, ' : '') + nb + ' à corriger dans OSM' + (na.length - nb ? ', ' + (na.length - nb) + ' info(s)' : '') : 'OSM : rien à corriger.'} <button data-act="al" class="lien">${ouv[k] ? 'Masquer' : a && a.liste && a.liste.length ? 'Voir' : 'Vérifier'}</button></div>`;
-    const acts = etat === 'jeu' ? `<button data-act="edit" class="go">Modifier</button><button data-act="imp" ${f.spec ? '' : 'disabled title="Pas d\'import OSM pour cette attraction"'}>Mettre à jour depuis OSM</button><button data-act="del">Retirer du jeu</button><span class="ordre"><button data-act="up" ${i ? '' : 'disabled'} title="Monter dans le menu du jeu">Plus haut</button><button data-act="down" ${i < n - 1 ? '' : 'disabled'} title="Descendre dans le menu du jeu">Plus bas</button></span>`
+    const acts = etat === 'jeu' ? `<button data-act="edit" class="go">Modifier</button><button data-act="imp" ${f.spec || rel ? '' : 'disabled title="Attraction OSM inconnue : aucune relation type=site"'}>Mettre à jour depuis OSM</button><button data-act="del">Retirer du jeu</button><span class="ordre"><button data-act="up" ${i ? '' : 'disabled'} title="Monter dans le menu du jeu">Plus haut</button><button data-act="down" ${i < n - 1 ? '' : 'disabled'} title="Descendre dans le menu du jeu">Plus bas</button></span>`
       : etat === 'todo' ? `<button data-act="fin" class="go">Terminer l'ajout</button><button data-act="rm" class="bad">Supprimer définitivement</button>`
       : `<button data-act="add" class="go">Remettre dans le jeu</button><button data-act="edit">Modifier</button><button data-act="rm" class="bad">Supprimer définitivement</button>`;
     const fl = [f.js && e.id + '.js', f.data && e.id + '.data.js', f.game && e.id + '.game.js'].concat(f.specs || []).filter(Boolean).join(', ');
@@ -267,7 +267,10 @@
   async function act(lid, id, a) {
     const L = lieuOf(lid), e = liste(L).find(x => x.id === id) || {}, f = L.els.find(x => x.id === id) || {}, k = lid + '/' + id, nom = e.nom || f.relNom || id;
     if (a === 'edit') return T.open(k);
-    if (a === 'imp') return showImp(k, nom);
+    if (a === 'imp') { // toute attraction issue d'une relation OSM peut être mise à jour (propriétaire 18/12) : fiche d'import absente = déduite de la relation, comme à l'ajout
+      const rel = e.rel || f.rel; if (!f.spec && rel) { msg[lid] = 'Fiche d\'import absente : lecture de l\'attraction OSM ' + rel + '…'; render();
+        try { await ficheDepuisOsm(k, rel); } catch (er) { msg[lid] = errLine(er); return render(); } msg[lid] = ''; J = await api('/api/jeu'); render(); }
+      return showImp(k, nom); }
     if (a === 'up' || a === 'down') return writeReg(lid, A => { const i = A.findIndex(x => x.id === id), j = i + (a === 'up' ? -1 : 1); if (i < 0 || j < 0 || j >= A.length) return; [A[i], A[j]] = [A[j], A[i]]; });
     if (a === 'add') return writeReg(lid, A => { A.push(Object.assign({ id, nom: f.relNom || f.title || id }, f.rel ? { rel: f.rel } : {})); }, '« ' + esc(nom) + ' » est de nouveau dans le jeu.');
     if (a === 'al') { ouv[k] = !ouv[k]; const x = (AL[lid] || {})[id]; render(); if (ouv[k] && !(x && x.liste)) verifierCarte(lid, id); return; }
@@ -342,6 +345,15 @@
     if (f.rel) try { const els = (await getJson(J.api, '/api/0.6/relation/' + f.rel + '/full.json')).elements, tw = els.filter(e => e.type === 'way' && e.tags && e.tags.roller_coaster === 'track').map(e => e.id), Ty = CR.typeDepuisOSM(els, f.rel, tw);
       if (Ty.kind) Object.assign(term[k], { kind: Ty.kind, lu: Ty.lu }); } catch (e) { term[k].msg = 'OSM ne répond pas : choisissez le type de montagnes russes.'; }
     render();
+  }
+  // fiche d'import d'une attraction qui n'en a pas (créée avant que l'éditeur l'écrive, fichier perdu) : déduite de sa relation type=site (même analyse que l'ajout), écrite seule
+  // (lieux/<type>/<lieu>/<el>.fiche.json) ; les données <el>.data.js ne changent qu'à l'« Écrire » de la mise à jour qui suit
+  async function ficheDepuisOsm(k, rel) {
+    const R = await analyser(rel, () => { }); if (R.err) throw R.err;
+    const sp = Object.assign({}, R.D.spec, { site_rel: +R.D.site.id }, R.D.site.name ? { site_name: R.D.site.name } : {});
+    const v = await post('/api/import/' + k + '/fiche-apercu', { elements: R.els, spec: sp }); if (v.error) throw new Error(v.error);
+    const w = await post('/api/import/' + k + '/fiche-ecrire', { token: v.token }); if (!w.written) throw new Error(w.error || 'fiche non écrite');
+    ED().ficheDeduite = w; return w;
   }
   // création : configuration générée par le serveur (POST …/creer), puis ajout en dernier au menu du jeu (nom = name OSM de la relation)
   async function creer(lid, id, kind, kindLu) {

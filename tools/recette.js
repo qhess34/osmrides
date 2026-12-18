@@ -35,6 +35,7 @@ function unites(parcs) {
   for (const f of ['role-test.js', 'lieu-carte-test.js', 'lieu-sauve-test.js']) add('lieu', f.replace('.js', ''), node(f));
   add('objets', 'objets réels (types de objets.js)', node('recette/objets-test.js', ...(COMPLETE ? [] : ['--rapide'])));
   add('objets', 'chemins (règle générale, way 1590758100 réel)', node('recette/chemins-test.js'));
+  add('objets', 'création à la souris (écran « Jeu ») et mise à jour depuis OSM', node('recette/creation-test.js'));
   add('gestes', 'gestes de carte', node('recette/gestes-test.js', ...(COMPLETE ? [] : ['--rapide'])));
   if (!COMPLETE) return U;
   add('import', 'envoi vers OSM (faux serveur)', node('osm-sync-test.js'), { env: { JEU: parcs || '' }, besoin: parcs });
