@@ -5,7 +5,6 @@
      - passe : ÉCHEC « défaut corrigé : retirer la ligne de tools/recette/defauts.js » (la recette devient rouge tant que la ligne reste : elle vérifie alors le bon comportement).
    Une ligne = un défaut, avec sa raison et où il est suivi (branche, issue). */
 module.exports = [
-  { test: '^vol-d-icare-ancien après mise à jour : rail-mobile w1590758112 ', raison: 'mise à jour depuis OSM avec la fiche du 07/12 : circuit non relu (tronçons redécoupés), rail moving non réglable (seulement « Appareil de voie »)', suivi: 'branche corrige-rail-1590758112' },
   { test: '^vol-d-icare frein w1590758104 : clic', raison: 'voie waiting non lue comme zone de freinage (Zeus, Hourra : oui) et clic pris par l\'allée de file w1590758100 posée sur la voie', suivi: 'branche corrige-way-1590758100' },
   { test: ' garage w\\d+ : clic|^(hourra|oziris|goudurix) garage w\\d+ : dessiné', raison: 'voies maintenance de la relation ni dessinées ni réglables après « Ajouter une attraction » (editor/creation.js : aucun garage généré)', suivi: 'à ouvrir (création d\'un garage depuis OSM)' },
   { test: ' rail-mobile (w(1353118266|1582324008) : (dessiné|clic)|w(1353118267|1583729715) : clic)', raison: 'rail moving hors du circuit ou de garage : pas de fenêtre « Rail mobile » (positions) après création (rien, gare ou « Appareil de voie »)', suivi: 'à ouvrir (propriétaire 17/12 : un rail moving est toujours un rail mobile réglable)' },
