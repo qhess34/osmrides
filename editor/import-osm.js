@@ -133,7 +133,7 @@
     ['decor', 'Sol, végétation, rochers, arbres et points nommés'],
     ['tags', 'Attributs de traçabilité OSM (OSM.attrs : rôle, version) hors objets des autres catégories']];
   const catOfFeat = k => /^building/.test(k) ? 'batiments' : /^highway=/.test(k) ? 'chemins' : /^(natural=water|waterway=|water=)/.test(k) ? 'eau' : /^(man_made=|railway=)/.test(k) ? 'structures' : 'decor';
-  const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', trackNodes: 'circuit', levels: 'circuit', yardLv: 'circuit', others: 'circuit', othersLv: 'circuit', deco: 'circuit',
+  const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', trackNodes: 'circuit', levels: 'circuit', yardLv: 'circuit', movs: 'circuit', others: 'circuit', othersLv: 'circuit', deco: 'circuit',
     polys: 'batiments', ctl: 'batiments', paths: 'chemins', pathTags: 'chemins', stairs: 'chemins', widths: 'chemins', doors: 'chemins', barriers: 'chemins', trees: 'decor', pois: 'decor', attrs: 'tags' };
   const SRCCAT = { track: 'circuit', others: 'circuit', paths: 'chemins', polys: 'batiments', trees: 'decor' };
   const TKEYS = ['height', 'min_height', 'building:levels', 'roof:shape', 'roof:orientation', 'roof:height', 'roof:angle', 'roof:colour', 'roof:direction', 'roof:levels', 'roof:material', 'building:material', 'building:colour', 'colour', 'layer', 'level', 'material', 'tunnel:material', 'floor:material', 'surface', 'access', 'width'];
@@ -375,7 +375,10 @@
       const stN = new Set(nds(W(cur))), track_nodes = chain.slice(0, -1).map((i, k) => [pyRound(engine_s(cumr[k]), 1), 'n' + i, BigInt(NODE.get(i).v || 0), fnum((NTAG.get(i) || {}).ele), stN.has(i) ? 1n : 0n]);
       // ways du circuit tagués tunnel (#74, matière des tunnels de voie) : abscisses du moteur de chacun, pour OSM.attrs rôle 'tunnel'
       const tun_ways = []; for (let i = 0; i < N0; i++) { const m = ewy[i]; if (!tun_edges.has(ek(chain[i], chain[i + 1]))) continue; const L = tun_ways.find(t => t[0] === m && Math.abs(t[2] - cumr[i]) < 1e-6); if (L) L[2] = cumr[i + 1]; else tun_ways.push([m, cumr[i], cumr[i + 1]]); }
-      return { chain_ways, raw, cps, cpsOut, tunnels: tunOut, inversions, elements, stations, ele_out, levels, track_nodes, tun_ways: tun_ways.map(([m, a, b]) => [m, pyRound(engine_s(a), 1), pyRound(engine_s(b), 1)]), warnOpen: null };
+      // rails mobiles du circuit (propriétaire 17/12 : « un rail moving est un rail mobile où on règle ses positions, garage ou pas ») : chaque way roller_coaster:track=moving du circuit,
+      // abscisses du moteur de ses bouts et sa géométrie OSM -> OSM.movs (engine/voies/rails-mobiles.js : l'étendue du rail est EXACTEMENT ce way, projeté sur le circuit du moteur)
+      const mv_ways = []; for (let i = 0; i < N0; i++) { const m = ewy[i]; if (tags(W(m))['roller_coaster:track'] !== 'moving') continue; const L = mv_ways.find(t => t[0] === m && Math.abs(t[2] - cumr[i]) < 1e-6); if (L) L[2] = cumr[i + 1]; else mv_ways.push([m, cumr[i], cumr[i + 1]]); }
+      return { chain_ways, raw, cps, cpsOut, tunnels: tunOut, inversions, elements, stations, ele_out, levels, track_nodes, tun_ways: tun_ways.map(([m, a, b]) => [m, pyRound(engine_s(a), 1), pyRound(engine_s(b), 1)]), mv_ways: mv_ways.map(([m, a, b]) => ({ id: 'w' + m, s: [pyRound(engine_s(a), 1), pyRound(engine_s(b), 1)], p: nds(W(m)).map(i => xy(i, 1)) })), warnOpen: null };
     }
     // ── décor ──
     const [X0, X1, Z0, Z1] = spec.bbox, inb = q => X0 <= q[0] && q[0] <= X1 && Z0 <= q[1] && q[1] <= Z1;
@@ -575,6 +578,7 @@
     const near_queue = q => QP.some(P_ => P_.slice(0, -1).some((a, k) => dseg(q, a, P_[k + 1]) < 2.0));
     for (const [wid, w] of WAY) { const t = tags(w), n_ = nds(w); if (['fence', 'handrail', 'wall'].includes(t.barrier) && n_.length && QP.length && n_.every(i => near_queue(xy(i)))) { const a = attr_of('rail', wid, ['barrier', 'material']); if (a && ('material' in a.t || a.t.barrier === 'wall')) attrs.push(a); } }
     if (C) for (const m of C.chain_ways) attrs.push(attr_of('track', m, ['colour'], true));
+    if (C && !opt.sansNouveaux && C.mv_ways.length) res.movs = C.mv_ways; // rails mobiles du circuit (OSM.movs)
     if (C && !opt.sansNouveaux) for (const [m, a, b] of C.tun_ways) { const o = attr_of('tunnel', m, ['material', 'tunnel:material'], true); o.s = [a, b]; attrs.push(o); } // tunnels de voie : matière (#74)
     if (attrs.length) res.attrs = attrs;
     for (const k of spec.skip || []) delete res[k];
