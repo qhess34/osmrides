@@ -25,3 +25,13 @@ Zones toutes équivalentes (issue #36, `docs/manoeuvres.md` « Modèle ») : la 
 Règle de retenue : appareil hors de P (ou manœuvre de garage), la dernière zone d'attente avant l'appareil (`HOLD_Z`, `engine/voies/garage.js`) retient le train
 
 - si c'est la gare, départ vers le circuit refusé avec la raison (`docs/manoeuvres.md`) ; gare de raccordement à aiguillage en aval : Départ envoie le train vide au garage (`versGarage`, `departGarage`, `engine/montagnes-russes/exploitation.js`, issue #62).
+
+## Rails mobiles du circuit (règle générale, propriétaire 17/12)
+
+Verbatim : « un rail moving est un rail mobile où on règle ses positions, garage ou pas. L'aspect garage est géré par le rail maintenance uniquement. » ; « on se base sur OSM, ensuite le moteur interprète, l'éditeur corrige ».
+
+- **OSM** : chaque way `roller_coaster:track=moving` du circuit → `OSM.movs = [{id: 'w<id>', s: [s0, s1], p: [[x, z]…]}]` (import, catégorie « circuit » ; `s` estimé, `p` = géométrie du way). Données plus anciennes : repères `tr0`/`tr1`.
+- **Moteur** (`engine/voies/rails-mobiles.js`) : un appareil par way ; étendue = les deux bouts du way projetés sur le circuit du moteur (à moins de 1,5 m, ESTIMÉ), sans extension (recette : ± 0,5 m) ; positions `GAME.site.movs.<id>.pos = [{name, d}]` (`d` : décalage latéral en m, |d| < 0,3 m = sur le circuit ; une position sur le circuit est toujours présente) ; état `G.mv[<id>]` ; retenue et verrou : `docs/manoeuvres.md` « Rails mobiles du circuit ». Indépendant de `SITE.yard` : aucune forme exigée.
+- **Garage** : seulement les voies de garage (`SITE.yard.lanes`, rails `maintenance`/`storage`) et leur appareil (aiguillage, pont transbordeur). **Sans voie : aucun appareil de garage** (`NOGAR`, `SW_A = SW_B`, rien de dessiné ni de cliquable). Un way `moving` qui EST le rail porté par l'appareil du garage (même portion du circuit que le pont ou le tronçon de l'aiguillage : Hourra, OzIris) reste ce rail, réglé avec l'appareil (`railsEd`, fenêtre des rails du garage) ; jamais deux appareils sur un même rail. Les `moving` HORS du circuit (S de l'aiguillage de Zeus, rail du chariot de Hourra) sont des pièces de l'appareil du garage.
+- **Éditeur** : `engine/voies/editeur-rails-mobiles.js` (clic sur le rail : fenêtre « Rail mobile », positions, passerelle) ; format : `docs/ref/editeur.md` « Rails mobiles du circuit ».
+- **Création** (`editor/creation.js`) : `SITE.yard = {at: 'station', lanes: []}` (aucun garage généré : à faire, voir `tools/recette/defauts.js`) ; plus d'aiguillage « par défaut ».

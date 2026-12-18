@@ -16,7 +16,7 @@
     plat: { load: [1.5, 30], exit: [0, 30], back: [0, 10], front: [0, 10] }, // profondeurs des quais (m) : embarquement, sortie, au-delà de l'arrière du dernier wagon, devant le premier
     txt: 40 }; // les bornes ci-dessus sont ESTIMÉES (sûres pour le moteur, pas des mesures)
   const SITE_KEYS = { kind: 'enum', car: ['len', 'n', 'seats', 'abreast', 'restraint', 'w', 'inline', 'pitch', 'rows'], lift: ['type', 'v'], trains: 'list', track: ['spine', 'rail', 'support'], trough: ['lo', 'hi', 'edge', 'deck', 'rim', 'shine'], phys: ['roll', 'drag', 'vmin'],
-    lap: 'num', stopBack: 'num', maxRun: 'int', holdBack: 'num', dropAfter: 'num', loadSide: 'enum2', preBrake: 'old', zones: 'zones', yard: ['move', 'devName', 'devLabel', 'rails', 'catwalks'], catwalks: 'catwalks', plat: ['load', 'exit', 'back', 'front'], station: ['drive'] };
+    lap: 'num', stopBack: 'num', maxRun: 'int', holdBack: 'num', dropAfter: 'num', loadSide: 'enum2', preBrake: 'old', zones: 'zones', yard: ['move', 'devName', 'devLabel', 'rails', 'catwalks'], catwalks: 'catwalks', movs: 'movs', plat: ['load', 'exit', 'back', 'front'], station: ['drive'] };
   const YARD_OLD = ['post', 'laneGap', 'retract', 'laneD']; // réglages chiffrés du pont de 0.6.0 : tolérés en lecture (ignorés par le moteur), plus écrits (osmrides#64)
   const RAIL_IDS = ['circuit', 'garage']; // rails mobiles : rail du circuit, rail du chariot ou tronçon en S (engine/voies/garage.js)
   const YCATW = ['none', 'left', 'right', 'both']; // passerelle de service d'un rail mobile (yard.catwalks[<id de rail>]) : côté par rapport au sens de marche du rail (absent = aucune)
@@ -127,6 +127,17 @@
     sub('station', SITE_KEYS.station, (f, v, p) => { const e = drvErr(v); if (e) E.push(p + ' : ' + e); }); // entraînement de la gare (absent = comportement d'avant)
     sub('plat', SITE_KEYS.plat, (f, v, p) => { if (!S.num(v, SL.plat[f][0], SL.plat[f][1])) E.push(p + ' : profondeur de ' + SL.plat[f][0] + ' à ' + SL.plat[f][1] + ' m'); });
     if (T.yard && typeof T.yard === 'object' && !Array.isArray(T.yard) && YARD_OLD.some(f => f in T.yard)) W.push('site.yard : ' + YARD_OLD.filter(f => f in T.yard).join(', ') + ' (réglages chiffrés de 0.6.0) ignorés : les positions des rails se règlent sur la carte (rails)');
+    if ('movs' in T) { // rails mobiles du circuit (engine/voies/rails-mobiles.js) : {<id du way moving, w123>: {pos: [{name, d}], cw}}
+      const M = T.movs;
+      if (!M || typeof M !== 'object' || Array.isArray(M)) E.push('site.movs : objet {w<id>: {pos, cw}} attendu');
+      else for (const id of Object.keys(M)) { const p = 'site.movs.' + id, R = M[id];
+        if (!/^(w\d{1,12}|tr)$/.test(id)) { E.push(p + ' : identifiant de way OSM w<nombre> attendu'); continue; }
+        if (!R || typeof R !== 'object' || Array.isArray(R)) { E.push(p + ' : objet {pos, cw} attendu'); continue; }
+        for (const f of Object.keys(R)) if (!['pos', 'cw'].includes(f)) E.push(p + '.' + f + ' : clé refusée (pos, cw)');
+        if ('cw' in R && !YCATW.includes(R.cw)) E.push(p + '.cw : none, left, right ou both attendu');
+        if ('pos' in R) { if (!Array.isArray(R.pos) || R.pos.length < 1 || R.pos.length > SL.rails.n[1]) E.push(p + '.pos : de 1 à ' + SL.rails.n[1] + ' positions');
+          else R.pos.forEach((q, i) => { if (!q || typeof q !== 'object' || !txt(q.name) || !S.num(q.d, SL.rails.d[0], SL.rails.d[1])) E.push(p + '.pos[' + i + '] : {name, d} attendu (d de ' + SL.rails.d[0] + ' à ' + SL.rails.d[1] + ' m)'); }); } }
+    }
     sub('yard', SITE_KEYS.yard.concat(YARD_OLD), (f, v, p) => { // appareil de voie : vitesses, durée, noms, positions des rails mobiles (le reste décrit la voie)
       if (YARD_OLD.includes(f)) return; // toléré, ignoré
       if (f === 'move') {
@@ -195,6 +206,7 @@
           else if (key === 'catwalks') { if (v.side && Object.keys(v.side).length) o.catwalks = { side: Object.fromEntries(Object.keys(v.side).sort((a, b) => (a === 'Lift' ? -1 : b === 'Lift' ? 1 : +a.slice(1) - +b.slice(1))).map(id => [id, v.side[id]])) }; }
           else if (key === 'zones') { const q = {}; for (const id of Object.keys(v).sort((a, b) => +a.slice(1) - +b.slice(1))) { const z = {}; for (const f of ZKEYS) if (f in v[id]) z[f] = f === 'trim' ? { v: S.r2(v[id].trim.v) } : f === 'drive' ? drvNorm(v[id].drive) : typeof v[id][f] === 'number' ? S.r2(v[id][f]) : v[id][f]; q[id] = z; } o.zones = q; }
           else if (key === 'station') { if ('drive' in v) o.station = { drive: drvNorm(v.drive) }; }
+          else if (key === 'movs') { const q = {}; for (const id of Object.keys(v).sort()) { const R = v[id], r = {}; if (R.pos) r.pos = R.pos.map(x => ({ name: x.name, d: S.r2(x.d) })); if ('cw' in R) r.cw = R.cw; if (Object.keys(r).length) q[id] = r; } if (Object.keys(q).length) o.movs = q; }
           else if (key === 'yard') { const q = {}; for (const f of SITE_KEYS.yard) if (f in v) q[f] = f === 'catwalks' ? Object.fromEntries(RAIL_IDS.filter(id => id in v.catwalks).map(id => [id, v.catwalks[id]])) : f === 'move' ? Object.fromEntries(['v', 'vc', 't'].filter(m => m in v.move).map(m => [m, S.r2(v.move[m])]))
               : f === 'rails' && v.rails.groups ? { groups: v.rails.groups.map(g => ({ rails: g.rails.slice(), pos: g.pos.map(o => ({ name: o.name, d: Object.fromEntries(g.rails.map(id => [id, S.r2(o.d[id])])) })) })) }
               : f === 'rails' ? Object.fromEntries(RAIL_IDS.filter(id => id in v.rails).map(id => [id, 'lock' in v.rails[id] ? { lock: v.rails[id].lock } : { pos: v.rails[id].pos.map(o => ({ name: o.name, d: S.r2(o.d) })) }])) : v[f];

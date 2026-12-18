@@ -50,7 +50,7 @@ module.exports = async function modales(T) {
       ok(await ed(p, `(ED.draft().site||{}).catwalks&&ED.draft().site.catwalks.side.Lift==='both'`) && await vivant() && await modal(), 'lift : passerelle « Les deux » écrite (GAME.site.catwalks.side.Lift), appliquée à chaud, fenêtre gardée');
       await p.click('#selBox #bFRev'); await sleep(400); ok(await ed(p, `!ED.draft().site`), 'lift : « Origine » retire le réglage'); await esc(); }
     // 2) rail moving lu dans OSM, sans voie de garage : rail mobile du circuit réglable depuis osmrides#74 (fenêtre, positions : bloc « rail-mobile », tools/editor-test-rail-mobile.js)
-    ok(await ed(p, `ED.E('!!(railsEd()&&railsEd().mob)&&railOSM()===null')`), 'rail mobile : tronçon moving sans voie de garage = rail mobile du circuit réglable (railsEd), plus de fenêtre « lu dans OSM »');
+    ok(await ed(p, `ED.E('railsMobilesEd().length===1&&!railsMobilesEd()[0].gar&&!railsEd()')`), 'rail mobile : tronçon moving sans voie de garage = rail mobile du circuit réglable (railsMobilesEd), aucun appareil de garage');
     // repères du moteur (l'import recentre les coordonnées) : chemin de file lu dans OSM, point au tiers et aux deux tiers
     const QW = await ed(p, `ED.E('QWAYS.filter(a=>a.q).map(a=>({id:a.id,p:a.p}))')`), w0 = QW[0], at = (P, f) => { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); let r = L * f;
       for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (r <= d) return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * r / d, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * r / d]; r -= d; } return P[P.length - 1]; };

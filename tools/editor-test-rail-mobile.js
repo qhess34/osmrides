@@ -2,8 +2,8 @@
 /* Bloc « rail-mobile » de tools/editor-test.js (osmrides#74, propriétaire 08/12 : Vol d'Icare, « je ne peux pas cliquer sur le rail moving ») :
    node tools/editor-test.js --seulement=rail-mobile (un seul éditeur à la fois, port 8791).
    Attraction NOUVELLE créée comme par l'écran « Jeu » (editor/creation.js) sur un OSM simulé (gare, lift_hill, parcours, brake_run, moving SANS voie de garage), dépôt de jeu jetable.
-   Vérifie : le tronçon moving est un rail mobile réglable (railsEd, plus railOSM) ; clic sur le rail = fenêtre « Rail mobile » commune (un seul rail : pas de groupe) ; glisser
-   (sans rien écrire) ; « Ajouter une position ici » (non connectée pour le moteur : X1) ; nom proposé ; glisser aimanté sur le circuit ; enregistrement (game.js écrit) ;
+   Vérifie : le tronçon moving est un rail mobile réglable (railsMobilesEd, engine/voies/rails-mobiles.js) sans appareil de garage ; clic sur le rail = fenêtre « Rail mobile » ; glisser
+   (sans rien écrire) ; « Ajouter une position ici » (GAME.site.movs, position décalée) ; nom proposé ; enregistrement (game.js écrit) ;
    la page de l'éditeur n'est jamais rechargée (yard : reconstruction discrète du jeu affiché, docs/ref/editeur.md « Mise à jour sans rechargement »). */
 module.exports = async function railMobile(T) {
   const { browser, ROOT, BASE, lancer, ed, drag, sleep, LIB } = T, fs = require('fs'), path = require('path'), os = require('os');
@@ -47,48 +47,40 @@ module.exports = async function railMobile(T) {
     const rdn = async () => { for (;;) { await p.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(600); if (await p.evaluate(() => window.ED.ready && window.ED.isReady())) return; } };
     await rdn(); await p.evaluate(() => { window.__page = 1; }); const n0 = await ed(p, 'ED.chargements()');
     const esc = async () => { await p.keyboard.press('Escape'); await sleep(100); };
-    const R = await ed(p, `ED.E('railsEd()')`), osm = await ed(p, `ED.E('railOSM()')`), r = R && R.rails[0];
-    ok(R && R.mob && R.rails.length === 1 && r.id === 'circuit' && r.car && !R.lockable && osm === null && R.car.length === 1 && R.car[0].conn === 'circuit', 'moteur : rail mobile du circuit réglable (un rail, position d\'origine en face du circuit) ; plus de railOSM ' + JSON.stringify(R && R.car));
+    const M = await ed(p, `ED.E('railsMobilesEd()')`), r = M && M[0], gar = await ed(p, `ED.E('railsEd()||appareilEd()')`);
+    ok(M && M.length === 1 && !r.gar && r.pos.length === 1 && r.pos[0].conn === 'circuit' && !gar, 'moteur : rail mobile du circuit réglable (engine/voies/rails-mobiles.js : un rail, position sur le circuit) ; aucun appareil de garage sans voie de garage ' + JSON.stringify(M && M.map(x => [x.id, x.a, x.b])));
     if (r) {
-      const F = R.frame, Wd = (u, v) => [F.x + F.tx * u + F.vx * v, F.z + F.tz * u + F.vz * v];
-      const scr = (d, f = .5) => { const k = Math.min(r.pts.length - 2, Math.floor((r.pts.length - 1) * f)), a = r.pts[k], b = r.pts[k + 1], t = (r.pts.length - 1) * f - k; return ed(p, `ED.toScr(${Wd(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - d).join(',')})`); };
-      const m0 = Wd(...r.pts[Math.floor(r.pts.length / 2)]);
+      const at = (d, f = .5) => { const k = Math.min(r.pts.length - 1, Math.floor((r.pts.length - 1) * f)), q = r.pts[k]; return ed(p, `ED.toScr(${q[0] + r.vx * d},${q[1] + r.vz * d})`); };
+      const m0 = r.pts[Math.floor(r.pts.length / 2)];
       await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${m0[0]};cam.z=${m0[1]};cam.s=9;0')`); await sleep(200);
-      const a = await scr(0); await p.mouse.click(a[0], a[1]); await sleep(300);
-      ok((await ed(p, 'ED.sel()&&ED.sel().id')) === 'circuit' && await ed(p, 'ED.modal()') && /Rail mobile du circuit/.test(await p.textContent('#mSel')) && await p.isVisible('#mSel #bRAdd') && !(await p.$('#mSel #bRPick')) && !(await p.$('#mSel #bRLockOff')) && !(await p.$('#mSel [data-p="yard.move.v"]')),
-        'clic sur le rail moving = fenêtre « Rail mobile » commune (positions, « Ajouter une position ici ») ; un seul rail : ni groupe ni verrouillage ; aucun réglage de garage');
+      const a = await at(0); await p.mouse.click(a[0], a[1]); await sleep(300);
+      ok((await ed(p, 'ED.sel()&&ED.sel().t')) === 'mobiles' && await ed(p, 'ED.modal()') && /^Rail mobile/.test(await p.textContent('#mSelT')) && await p.isVisible('#mSel #bMvAdd') && !(await p.$('#mSel [data-p="yard.move.v"]')),
+        'clic sur le rail moving = fenêtre « Rail mobile » (positions, « Ajouter une position ici ») ; aucun réglage de garage');
       await esc();
-      // glisser le rail de 3 m : rien d'écrit, placement non connecté
-      const b = await scr(-3); await drag(p, await scr(0), b); await sleep(200);
-      const gh = await ed(p, 'ED.rails.ghost()'), cn = await ed(p, 'ED.rails.conn()');
-      ok(gh && Math.abs(gh.v - 3) < .3 && cn === null && !(await ed(p, '!!ED.draft().site')), 'rail glissé de 3 m (non connecté), rien d\'écrit ' + JSON.stringify(gh));
-      // ajouter une position ici : écrite (un groupe d'un rail), relue par le moteur (position X1 non connectée)
-      await ed(p, 'ED.openSel()'); await p.click('#mSel #bRAdd'); await rdn();
-      const G1 = await ed(p, 'ED.draft().site.yard.rails'), E1 = await ed(p, `ED.E('({o:POS_ORDER,x:PX0,c:railsEd().car.map(q=>q.conn),X:POSX})')`);
-      ok(G1 && G1.groups.length === 1 && JSON.stringify(G1.groups[0].rails) === '["circuit"]' && G1.groups[0].pos.length === 2 && Math.abs(G1.groups[0].pos[1].d.circuit + 3) < .3 && JSON.stringify(E1.o) === JSON.stringify([0, E1.x]) && E1.c[1] === null,
-        'position ajoutée (' + JSON.stringify(G1 && G1.groups[0].pos[1]) + '), moteur : P + X1 non connectée');
-      await p.click('#mSel [data-rnm="Retiré"]'); await rdn();
-      ok((await ed(p, `ED.E('railsEd().car[1].name')`)) === 'Retiré', 'position nommée par un nom proposé (« Retiré »)'); await esc();
-      // glisser aimanté : lâché à 0,4 m du circuit, il se colle exactement sur le circuit
-      await ed(p, 'ED.rails.sel("circuit")'); await drag(p, await scr(0), await scr(.4)); await sleep(200);
-      const g2 = await ed(p, 'ED.rails.ghost()');
-      ok(g2 && Math.abs(g2.v) < 1e-6 && (await ed(p, 'ED.rails.conn()')) === 'circuit', 'glisser aimanté : rail collé sur l\'axe du circuit ' + JSON.stringify(g2));
+      // glisser le rail de 3 m : rien d'écrit ; « Ajouter une position ici » : écrite (GAME.site.movs), relue par le moteur (position décalée)
+      await drag(p, await at(0), await at(3)); await sleep(200);
+      ok(!(await ed(p, '!!ED.draft().site')), 'rail glissé de 3 m, rien d\'écrit');
+      await ed(p, 'ED.openSel()'); await p.click('#mSel #bMvAdd'); await rdn();
+      const G1 = await ed(p, 'ED.draft().site.movs'), E1 = await ed(p, `ED.E('railsMobilesEd()[0].pos.map(q=>q.conn)')`), g1 = G1 && G1[r.id];
+      ok(g1 && g1.pos.length === 2 && Math.abs(g1.pos[1].d) > 1.5 && JSON.stringify(E1) === '["circuit",null]', 'position ajoutée (' + JSON.stringify(g1) + '), moteur : sur le circuit + décalée');
+      await ed(p, `ED.mobiles.sel(${JSON.stringify(r.id)}, 1)`); await sleep(200); await p.click('#mSel [data-mvnm="Retiré"]'); await rdn();
+      ok((await ed(p, `ED.E('railsMobilesEd()[0].pos[1].name')`)) === 'Retiré', 'position nommée par un nom proposé (« Retiré »)'); await esc();
       // enregistrement : game.js écrit
       await p.click('#bDiff'); await p.waitForSelector('#diff .a', { timeout: 30000 }); await p.click('#bSave'); await p.waitForFunction(() => window.ED.saved >= 1, null, { timeout: 30000 });
       const gj = path.join(LA, el + '.game.js'), sv = fs.existsSync(gj) && S.parse(fs.readFileSync(gj, 'utf8'));
-      ok(sv && sv.site && sv.site.yard && sv.site.yard.rails && sv.site.yard.rails.groups[0].pos.map(q => q.name).join() === 'P,Retiré', 'enregistrement : game.js écrit (site.yard.rails : ' + (sv && JSON.stringify(sv.site.yard.rails)) + ')');
-      ok(await p.evaluate(() => window.__page === 1), 'page de l\'éditeur jamais rechargée (jeu affiché : ' + ((await ed(p, 'ED.chargements()')) - n0) + ' reconstruction(s) discrète(s), yard)');
+      ok(sv && sv.site && sv.site.movs && sv.site.movs[r.id] && sv.site.movs[r.id].pos.map(q => q.name).join() === 'P,Retiré', 'enregistrement : game.js écrit (site.movs : ' + (sv && JSON.stringify(sv.site.movs)) + ')');
+      ok(await p.evaluate(() => window.__page === 1), 'page de l\'éditeur jamais rechargée (jeu affiché : ' + ((await ed(p, 'ED.chargements()')) - n0) + ' reconstruction(s) discrète(s))');
     }
     await p.close();
     { // variante : moving entre la gare et le lift (Vol d'Icare) : rail mobile réglable et clic = fenêtre
       const p2 = await browser.newPage({ viewport: { width: 1280, height: 800 } }); p2.on('pageerror', e => errors.push(String(e.message || e)));
       await p2.goto(BASE + '/editor/?site=parc/asterix/vol-d-essai-2'); await p2.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(800);
-      const R2 = await ed(p2, `ED.E('railsEd()')`), r2 = R2 && R2.rails[0];
-      ok(R2 && R2.mob && r2 && r2.id === 'circuit', 'moving avant le lift : rail mobile du circuit réglable dans le moteur');
-      if (r2) { const F = R2.frame, k = Math.floor(r2.pts.length / 2), m = [F.x + F.tx * r2.pts[k][0] + F.vx * r2.pts[k][1], F.z + F.tz * r2.pts[k][0] + F.vz * r2.pts[k][1]];
+      const M2 = await ed(p2, `ED.E('railsMobilesEd()')`), r2 = M2 && M2[0];
+      ok(r2 && !r2.gar, 'moving avant le lift : rail mobile du circuit réglable dans le moteur');
+      if (r2) { const m = r2.pts[Math.floor(r2.pts.length / 2)];
         await ed(p2, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${m[0]};cam.z=${m[1]};cam.s=9;0')`); await sleep(200);
         const a = await ed(p2, `ED.toScr(${m[0]},${m[1]})`); await p2.mouse.click(a[0], a[1]); await sleep(300);
-        ok((await ed(p2, 'ED.sel()&&ED.sel().id')) === 'circuit' && await ed(p2, 'ED.modal()') && /Rail mobile du circuit/.test(await p2.textContent('#mSel')), 'moving avant le lift : clic sur le rail = fenêtre « Rail mobile »'); }
+        ok((await ed(p2, 'ED.sel()&&ED.sel().t')) === 'mobiles' && await ed(p2, 'ED.modal()') && /^Rail mobile/.test(await p2.textContent('#mSelT')), 'moving avant le lift : clic sur le rail = fenêtre « Rail mobile »'); }
       await p2.close(); }
   } catch (e) { ok(false, 'rail-mobile : ' + String(e && e.message || e).split('\n')[0]); }
   finally { await (async () => { if (si.exitCode === null && !si.signalCode) { const w = new Promise(r => si.once('exit', r)); si.kill('SIGTERM'); await w; } })(); fs.rmSync(TMP, { recursive: true, force: true }); }

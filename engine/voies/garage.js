@@ -10,11 +10,12 @@
 const VL=VOIES.long,Y_GAR=VOIES.hauteur;
 /* Marge de garage (propriétaire, issue #11) : un train garé s'arrête à BUF m du butoir et à BUF m du train garé devant lui.
    BUF = SITE.yard.buffer, défaut 2 m : ESTIMÉ (pas de relevé). Voie trop courte : la marge est réduite à ce qui reste (le train doit avoir dégagé l'appareil). */
-/* Rail mobile du circuit sans voie de garage (MOB, plus bas) : règle générale (propriétaire 17/12, « un rail moving est un rail mobile dont on règle les positions ») : tronçon moving lu
-   dans OSM (repères tr0 → tr1) et aucune voie de garage = rail mobile réglable, QUELLE QUE SOIT la forme de SITE.yard (device, back, rotary sont alors sans objet : aucune voie où aller). */
-const YD=SITE.yard,YMOB=!(YD.lanes||[]).length&&TAG.tr0!=null&&TAG.tr1!=null&&TAG.tr1>TAG.tr0,TRAV=YD.device==='traverser'&&!YMOB,BUF=YD.buffer!=null?YD.buffer:2,GSTEP=VL+BUF,MV=Object.assign({v:2.4,t:3,vc:.6},YD.move),
-  DEVN=YD.devName||(YMOB?'Rail mobile':YD.device==='switch'?'Aiguillage':'Pont transbordeur'),
-  DEVL=YD.devLabel||(YMOB?'le rail mobile':YD.device==='switch'?'l\'aiguillage':'le pont transbordeur'); // nom au pupitre, nom dans une phrase
+/* Garage = voies de garage (yard.lanes : rails maintenance / storage d'OSM, propriétaire 17/12 : « l'aspect garage est géré par le rail maintenance uniquement »). Sans voie
+   (NOGAR : forme écrite par editor/creation.js, lanes: []), il n'y a AUCUN appareil de garage : SW_A = SW_B = ANCH, l'appareil reste en P, rien n'est dessiné ni cliquable.
+   Les rails roller_coaster:track=moving du circuit sont des rails mobiles indépendants (engine/voies/rails-mobiles.js), quelle que soit la forme de SITE.yard. */
+const YD=SITE.yard,NOGAR=!(YD.lanes||[]).length,TRAV=YD.device==='traverser'&&!NOGAR,BUF=YD.buffer!=null?YD.buffer:2,GSTEP=VL+BUF,MV=Object.assign({v:2.4,t:3,vc:.6},YD.move),
+  DEVN=YD.devName||(YD.device==='switch'||!YD.device?'Aiguillage':'Pont transbordeur'),
+  DEVL=YD.devLabel||(YD.device==='switch'||!YD.device?'l\'aiguillage':'le pont transbordeur'); // nom au pupitre, nom dans une phrase
 /* Réglages chiffrés du pont de 0.6.0 (GAME.site.yard.post, laneGap, retract.d, laneD) : remplacés par les positions des rails mobiles réglées sur la carte
    (osmrides#64, SITE.yard.rails ci-dessous) ; tolérés dans un GAME.site existant mais IGNORÉS : seules les valeurs d'origine de SITE comptent (SITE_BASE.yard). */
 const YB=typeof SITE_BASE!=='undefined'&&SITE_BASE.yard||YD;
@@ -39,17 +40,11 @@ const R0=TRAV?(YD.pre==null&&TAG.tr0!=null&&TAG.tr0<ANCH-VL?TAG.tr0:ANCH-VL-(YD.
    train = recul depuis la gare) ; seule la géométrie change (carFrame) : le wagon k est à q=(k+.5)·CAR+g en amont de l'arrêt, orienté vers l'avant du circuit ; la voie de garage
    recopie d'abord le circuit sur la longueur de l'appareil (b−a), puis suit yard.lanes[].pts (le premier point est remplacé par la pointe).
    yard.rotary : appareil rotatif (un rail qui tourne sur lui-même autour de l'axe du tube) au lieu du tronçon coulissant : vue du dessus, le tronçon se resserre puis s'ouvre (largeur ∝ cos θ). */
-const LBK=!TRAV&&!YMOB&&!!YD.back,ROT=!TRAV&&!YMOB&&!!YD.rotary;
-/* Rail mobile du circuit sans voie de garage (MOB, propriétaire 08/12, osmrides#66 → #74 : Vol d'Icare, Pégase Express, Toutatix) : aiguillage (device 'switch') SANS voie
-   (yard.lanes vide : forme écrite par editor/creation.js) dont le circuit porte un tronçon roller_coaster:track=moving lu dans OSM (repères tr0 → tr1 de l'import). L'appareil EST
-   ce tronçon : SW_A = tr0, SW_B = tr1 (yard.a, yard.b, yard.slide ignorés) ; un seul rail mobile, « circuit », porté par le chariot (G.dev), positions de yard.rails (un groupe d'un rail,
-   même format). Position à d = 0 (à RTOL près) = P, circuit raccordé ; toute autre = non connectée (X1, X2…) : circuit coupé, véhicules retenus par la règle de retenue (HOLD_Z).
-   Aucune branche n'existe sans voie : rien n'est inventé (docs/manoeuvres.md « Rail mobile du circuit sans garage »). */
-const MOB=YMOB;
-const LBKW=LBK&&(YZ==='St'||ANCH<YD.b)?L:0,SW_A=TRAV?R0:MOB?TAG.tr0:LBK?ANCH-YD.b+LBKW:ANCH+YD.a,SW_B=TRAV?R1:MOB?TAG.tr1:LBK?ANCH-YD.a+LBKW:ANCH+YD.b,SW_D=YD.slide||0;
+const LBK=!TRAV&&!NOGAR&&!!YD.back,ROT=!TRAV&&!NOGAR&&!!YD.rotary;
+const LBKW=LBK&&(YZ==='St'||ANCH<YD.b)?L:0,SW_A=TRAV?R0:NOGAR?ANCH:LBK?ANCH-YD.b+LBKW:ANCH+YD.a,SW_B=TRAV?R1:NOGAR?ANCH:LBK?ANCH-YD.a+LBKW:ANCH+YD.b,SW_D=YD.slide||0;
 const SW0=(()=>{const f=frameAt(SW_A,mkF()),l=Math.hypot(f.R.x,f.R.z)||1;let tx=f.T.x,tz=f.T.z;
   if(TRAV){const b=frameAt(SW_B,mkF()).p,d=Math.hypot(b.x-f.p.x,b.z-f.p.z);tx=(b.x-f.p.x)/d;tz=(b.z-f.p.z)/d;} // rail droit : corde du circuit
-  return {x:f.p.x,z:f.p.z,tx,tz,vx:-YD.side*f.R.x/l,vz:-YD.side*f.R.z/l};})(); // (vx,vz) : sens de coulissement du chariot (à l'opposé du garage)
+  return {x:f.p.x,z:f.p.z,tx,tz,vx:-(YD.side||-1)*f.R.x/l,vz:-(YD.side||-1)*f.R.z/l};})(); // (vx,vz) : sens de coulissement du chariot (à l'opposé du garage)
 /* Voies en arrière du chariot (traverser + YD.rev) : les voies partent du bord amont du chariot, parallèles au circuit, à contre-sens ;
    le train y entre en marche ARRIÈRE et en ressort en marche avant. Le moteur garde ses abscisses g (g croissant = vers le fond de la
    voie) ; seule la géométrie est retournée : l'avant du train est en u = 2·G_B − g (repère du chariot), son orientation ne change pas.
@@ -107,7 +102,7 @@ const railsPerRail=R=>{if(!R||!Array.isArray(R.groups))return R;const o={};
   for(const g of R.groups){if(!g||!Array.isArray(g.rails)||!g.rails.length||!Array.isArray(g.pos))continue;const h=g.rails.includes('circuit')?'circuit':g.rails[0];
     o[h]={pos:g.pos.map(q=>({name:q&&q.name,d:q&&q.d&&+q.d[h]}))};for(const id of g.rails)if(id!==h)o[id]={lock:h};}
   return o;};
-const RLS=YD.rails&&typeof YD.rails==='object'&&(TRAV||YMOB||(YD.device==='switch'&&!LBK&&!ROT))?railsPerRail(YD.rails):null;
+const RLS=YD.rails&&typeof YD.rails==='object'&&!NOGAR&&(TRAV||(YD.device==='switch'&&!LBK&&!ROT))?railsPerRail(YD.rails):null;
 const rPos=id=>RLS&&RLS[id]&&Array.isArray(RLS[id].pos)&&RLS[id].pos.length?RLS[id].pos.filter(q=>q&&isFinite(q.d)):null;
 const RLOCK=!!RLS&&(!!(RLS.circuit&&RLS.circuit.lock==='garage')||!!(RLS.garage&&RLS.garage.lock==='circuit'));
 const RA=TRAV&&!SG&&(RLS&&rPos('circuit')&&!RLOCK?true:RLS&&RLOCK?false:!!YB.retract); // rail du circuit indépendant du chariot (escamotable)
@@ -152,7 +147,9 @@ function trFrame(t,k,o){ // pont droit : voiture k d'un train sur le chariot ou 
    train est retenu avant le chariot quand aucun rail n'est en ligne (S_PRE, circIn), HOLD_Z = null. DEV_HOLD : indice du frein de bloc HOLD_Z, sinon -1 (compatibilité). */
 // distances mesurées vers l'aval depuis ANCH (dnS) : aiguillage en amont (yard.back), l'appareil est un tour de circuit plus loin, la zone de raccordement ne retient donc pas (issue #38)
 const HOLD_Z0=TRAV?null:WZ.reduce((h,z)=>{const d=dnS(ANCH,zStop(z));return z!==YZ&&d>(YZ==='St'?VL:0)&&d<dnS(ANCH,SW_A)-.5&&(h===YZ||d>dnS(ANCH,zStop(h)))?z:h;},YZ);const HOLD_Z=HOLD_Z0===YZ&&LBK&&YZ!=='St'?'St':HOLD_Z0,HOLD_S=HOLD_Z?zStop(HOLD_Z):null;
-const devHoldOn=()=>!!HOLD_Z&&(devOff()||VEHICULES.some(o=>yardBusy(o))),devHoldIn=z=>z===HOLD_Z&&devHoldOn();
+const devHoldOn=()=>!!HOLD_Z&&(devOff()||VEHICULES.some(o=>yardBusy(o)));
+// zone d'attente qui retient les véhicules : avant l'appareil du garage hors de P, ou avant un rail mobile du circuit qui coupe le circuit (mvHoldIn, engine/voies/rails-mobiles.js) ; holdNom : qui retient
+const devHoldIn=z=>(z===HOLD_Z&&devHoldOn())||mvHoldIn(z),holdNom=z=>z===HOLD_Z&&devHoldOn()?DEVL:mvHoldNom(z).toLowerCase(),cap1=t=>t?t[0].toUpperCase()+t.slice(1):t;
 const nearDev=o=>TRAV?onCar(o):o.st==='garage'&&o.g-VL<LANES[o.lane].dev+.5;   // train sur le circuit, la liaison ou l'appareil
 const yardBusy=o=>o.st==='garage'&&(nearDev(o)||(o.mv<0&&devOn(o.lane))); // train qui occupe ou va occuper le point de raccordement
 /* Cantonnement et garage (propriétaire, 2026-11-17 : « la présence d'un train sur le chariot doit bloquer les sections précédentes uniquement si le chariot est sur le parcours ») :

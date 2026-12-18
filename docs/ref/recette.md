@@ -48,7 +48,7 @@ Ajouter un type : une ligne `{ id, nom, est(w, c), dessin, tol, fenetre, reglage
 
 ## Création à la souris (`tools/recette/creation-test.js`)
 
-Flux du propriétaire : écran « Jeu », « Ajouter une attraction », numéro de la relation, « Ajouter au jeu », API OSM servie depuis les données figées (requêtes du navigateur interceptées). Vérifie la fiche d'import écrite, « Mettre à jour depuis OSM » actif et abouti, aussi après perte de la fiche (déduite de la relation).
+Flux du propriétaire : écran « Jeu », « Ajouter une attraction », numéro de la relation, « Ajouter au jeu », API OSM servie depuis les données figées (requêtes du navigateur interceptées). Vérifie la fiche d'import écrite, « Mettre à jour depuis OSM » actif et abouti, aussi après perte de la fiche (déduite de la relation), puis chaque rail moving du circuit de l'attraction créée : étendue = way OSM (± 0,5 m), clic = fenêtre « Rail mobile » avec ses positions, position ajoutée à la souris écrite dans GAME, jeu seul : rail décalé au pupitre = circuit coupé et train retenu, rail revenu = le train passe.
 
 ## Gestes de carte (`tools/recette/gestes-test.js`)
 
