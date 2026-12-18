@@ -657,18 +657,18 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
         await ed(pl, `ED.E('window.__mk=1')`);
         const chg = async (sel, v) => { await pl.selectOption(sel, v); await sleep(250); };
         await openF(pl); await chg('#mSel select[data-l="ways.*.tex"]', 'deck'); await chg('#mSel select[data-l="ways.*.col"]', '#7a5c40'); // « Tous » (issue #55) : écrit chaque chemin et look.queue
-        ok(await ed(pl, `ED.E('GM.look.queue.tex==="deck"&&GM.look.queue.col==="#7a5c40"&&(QWAYS.length===0||QWAYS.every(a=>GM.look.ways&&GM.look.ways[a.id]&&GM.look.ways[a.id].tex==="deck"))')`), 'apparence : « Tous » (défaut) écrit chaque chemin et look.queue');
+        ok(await ed(pl, `ED.E('GM.look.queue.tex==="deck"&&GM.look.queue.col==="#7a5c40"&&(!QWAYS.some(a=>a.q)||QWAYS.filter(a=>a.q).every(a=>GM.look.ways&&GM.look.ways[a.id]&&GM.look.ways[a.id].tex==="deck"))')`), 'apparence : « Tous » (défaut) écrit chaque chemin et look.queue');
         await chg('#mSel select[data-l="rail"]', 'stone'); await openQ(pl); await chg('#mSel select[data-l="plat.tex"]', 'pavers'); await chg('#mSel select[data-l="gate"]', '#3c5a78');
         const hot = await ed(pl, `ED.E('window.__mk===1&&LK.q!==TEX.stone&&typeof LK.pf==="object"&&!LK.prow&&LK.rail===RAILM.stone&&LK.gate==="#3c5a78"')`);
         ok(hot && await nMod(pl) === 5, 'apparence : platelage brun, pavés, pierre, portillons bleus appliqués à chaud (cadre non rechargé)');
         { // sol par chemin de file (issue #45, 23/11) : « Ce chemin » dans la fenêtre de l'allée, texture propre à ce way, Origine
-          const wid = await ed(pl, `ED.E('QWAYS[0]&&QWAYS[0].id')`);
+          const wid = await ed(pl, `ED.E('(QWAYS.find(a=>a.q)||{}).id')`);
           if (wid) { await openF(pl); await pl.click('#mSel [data-lall="0"]'); await sleep(150); await chg(`#mSel select[data-l="ways.${wid}.tex"]`, 'pavers');
             ok(await ed(pl, `ED.E('GM.look.ways&&GM.look.ways["${wid}"].tex==="pavers"&&LK.qw["${wid}"]&&LK.qw["${wid}"]!==TEX.stone')`), 'apparence : sol d\'un chemin de file (' + wid + ') appliqué à chaud');
             await pl.click(`#mSel button[data-lrev="ways.${wid}.tex"]`); await sleep(250);
             ok(await ed(pl, `ED.E('!(GM.look.ways&&GM.look.ways["${wid}"]&&GM.look.ways["${wid}"].tex==="pavers")')`), 'apparence : Origine retire le sol du chemin');
             await pl.click('#mSel [data-lall="1"]'); await sleep(150); await chg('#mSel select[data-l="ways.*.tex"]', 'pavers'); // « Tous »
-            ok(await ed(pl, `ED.E('QWAYS.length>0&&QWAYS.every(a=>GM.look.ways&&GM.look.ways[a.id]&&GM.look.ways[a.id].tex==="pavers")')`), 'apparence : « Tous » applique le sol à chaque chemin de file');
+            ok(await ed(pl, `ED.E('QWAYS.some(a=>a.q)&&QWAYS.filter(a=>a.q).every(a=>GM.look.ways&&GM.look.ways[a.id]&&GM.look.ways[a.id].tex==="pavers")')`), 'apparence : « Tous » applique le sol à chaque chemin de file');
             await pl.click('#mSel button[data-lrev="ways.*.tex"]'); await sleep(250);
             ok(await ed(pl, `ED.E('!Object.values(GM.look.ways||{}).some(w=>w.tex)&&!(GM.look.queue&&GM.look.queue.tex)')`), 'apparence : Origine de « Tous » remet chaque chemin et le sol des allées');
             await chg('#mSel select[data-l="ways.*.tex"]', 'deck'); await chg('#mSel select[data-l="ways.*.col"]', '#7a5c40'); } }

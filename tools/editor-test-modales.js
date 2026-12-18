@@ -52,7 +52,7 @@ module.exports = async function modales(T) {
     // 2) rail moving lu dans OSM, sans voie de garage : rail mobile du circuit réglable depuis osmrides#74 (fenêtre, positions : bloc « rail-mobile », tools/editor-test-rail-mobile.js)
     ok(await ed(p, `ED.E('!!(railsEd()&&railsEd().mob)&&railOSM()===null')`), 'rail mobile : tronçon moving sans voie de garage = rail mobile du circuit réglable (railsEd), plus de fenêtre « lu dans OSM »');
     // repères du moteur (l'import recentre les coordonnées) : chemin de file lu dans OSM, point au tiers et aux deux tiers
-    const QW = await ed(p, `ED.E('QWAYS.map(a=>({id:a.id,p:a.p}))')`), w0 = QW[0], at = (P, f) => { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); let r = L * f;
+    const QW = await ed(p, `ED.E('QWAYS.filter(a=>a.q).map(a=>({id:a.id,p:a.p}))')`), w0 = QW[0], at = (P, f) => { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); let r = L * f;
       for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (r <= d) return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * r / d, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * r / d]; r -= d; } return P[P.length - 1]; };
     ok(QW.length >= 1, 'file : chemins de file lus dans OSM (' + QW.length + ')');
     const dir = (k, h) => ed(p, `ED.E('(()=>{const L=${k === 'path' ? 'SEGS.map(e=>e.P)' : '[OSM.cps.map(c=>[c[0],c[2]])]'},h=[${h[0]},${h[1]}];let b=null,bd=1e9;for(const P of L)for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],vx=c[0]-a[0],vz=c[1]-a[1],l=vx*vx+vz*vz;if(l<1e-6)continue;const t=Math.max(0,Math.min(1,((h[0]-a[0])*vx+(h[1]-a[1])*vz)/l)),d=Math.hypot(a[0]+vx*t-h[0],a[1]+vz*t-h[1]);if(d<bd){bd=d;b=Math.atan2(vz,vx)*180/Math.PI;}}return b;})()')`);
@@ -78,13 +78,13 @@ module.exports = async function modales(T) {
     }
     // 4) allée de file : fenêtre (sol de ce chemin, « Tous les chemins », garde-corps)
     if (w0) { const q = at(w0.p, .3); await clic(q[0], q[1]); const s = await sel();
-      ok(s && s.t === 'file' && s.w === w0.id && await modal() && /Allée de file/.test(await titre()) && (await p.locator('#selBox input').count()) === 0, 'file : clic sur l\'allée = fenêtre « Allée de file ' + w0.id + ' » (aucun champ à saisir)' + (s && s.t === 'file' ? '' : ' ' + JSON.stringify(s)));
+      ok(s && s.t === 'file' && s.w === w0.id && await modal() && new RegExp('^Chemin ' + w0.id + '$').test(await titre()) && (await p.locator('#selBox input').count()) === 0, 'file : clic sur l\'allée = fenêtre « Chemin ' + w0.id + ' » (aucun champ à saisir)' + (s && s.t === 'file' ? '' : ' ' + JSON.stringify(s)));
       await p.selectOption(`#selBox select[data-l="ways.${w0.id}.tex"]`, 'pavers'); await sleep(250);
       ok(await ed(p, `ED.E('GM.look.ways["${w0.id}"].tex==="pavers"&&LK.qw["${w0.id}"]&&LK.qw["${w0.id}"]!==TEX.stone')`) && await modal(), 'file : sol de ce chemin (pavés) appliqué à chaud, fenêtre gardée');
       await p.click('#selBox [data-lall="1"]'); await sleep(150); await p.selectOption('#selBox select[data-l="ways.*.tex"]', 'deck'); await sleep(250);
       const col = await p.$eval('#selBox select[data-l="ways.*.col"] option:nth-child(3)', o => o.value); await p.selectOption('#selBox select[data-l="ways.*.col"]', col); await sleep(250);
       await p.selectOption('#selBox select[data-l="rail"]', 'wood'); await sleep(250);
-      ok(await ed(p, `ED.E('GM.look.queue.tex==="deck"&&GM.look.queue.col==="${col}"&&QWAYS.every(a=>GM.look.ways[a.id].tex==="deck")&&GM.look.rail==="wood"&&LK.rail===RAILM.wood')`), 'file : « Tous les chemins » (platelage, teinte de la liste) et garde-corps en bois, à chaud');
+      ok(await ed(p, `ED.E('GM.look.queue.tex==="deck"&&GM.look.queue.col==="${col}"&&QWAYS.filter(a=>a.q).every(a=>GM.look.ways[a.id].tex==="deck")&&!QWAYS.some(a=>!a.q&&GM.look.ways&&GM.look.ways[a.id])&&GM.look.rail==="wood"&&LK.rail===RAILM.wood')`), 'file : « Tous les chemins » (platelage, teinte de la liste) et garde-corps en bois, à chaud');
       await esc(); }
     // 5) quai : fenêtre (sol, portillons, zone d'attente)
     const QP = await ed(p, 'ED.quais()'); let qpt = null;
