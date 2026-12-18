@@ -49,6 +49,7 @@
      batBois      bâtiment en bois plat (05/12, Goudurix w1585388393) : herbe landuse=grass x -70..-20, z 140..170 ; w120 (x -60..-48, z 145..153) {building=yes, level=1, roof:shape=flat, roof:material=wood, roof:colour=white;red}, effaçable (SITE.fade) ; w121 identique à côté (x -44..-32), non effaçable
      remise       trois bâtiments OSM building=yes : w40 sur la voie de garage (x 2-9, z 12-22), w41 sans aucune voie (loin au nord-ouest, x -38 à -30), w42 sur une voie décorative OSM.deco immobile (x -30 à -18) ; w43 : voie décorative hors de tout bâtiment
      railMobile   rail mobile du circuit SANS voie de garage (osmrides#74) : repères tr0 → tr1 (tronçon moving de 8 m sur la descente C ; railMobile:'avant' : entre la gare et le lift, sur A), SITE.yard = {at:'station', device:'switch', lanes:[]} ; positions : option yard ({rails})
+     movs         rails moving d'OSM (OSM.movs, engine/voies/rails-mobiles.js) : liste de [x0, z0, x1, z1] (bouts du way, sur l'axe du circuit), ids w9001, w9002… ; abscisses estimées 0 (le moteur projette)
      (garage)     toujours déclaré (le moteur exige SITE.yard) : aiguillage coulissant et une voie
      railsS       aiguillage à deux groupes de rails (yard.rails, osmrides#72) : tronçon droit du circuit seul (en ligne / retiré) et tronçon en S seul (retiré, attente, voie 1)
      pont         pont transbordeur à la place de l'aiguillage : rail mobile sur la zone finale (SITE.yard device 'traverser', deux voies) ; pont:'deux' = deux rails (rail du circuit + rail du chariot)
@@ -252,6 +253,7 @@ function construire(opt) {
   // pont transbordeur (rail mobile qui emporte le train) sur la zone finale, deux voies droites parallèles (d = distance à l'axe du circuit)
   if (o.pont) site.yard = { at: 'brake', device: 'traverser', single: o.pont !== 'deux', railName: 'Rail du pont', side: 1, post: .6, laneGap: .8, move: { v: 1.5, vc: .5, t: 4 }, lanes: [{ name: 'Voie 1', d: 3, len: 9, cap: 1 }, { name: 'Voie 2', d: 7, len: 9, cap: 1 }] };
   if (o.railMobile) site.yard = { at: 'station', device: 'switch', lanes: [] }; // rail mobile du circuit sans voie de garage (forme d'editor/creation.js)
+  if (o.movs) OSM.movs = o.movs.map((m, k) => ({ id: 'w' + (9001 + k), s: [0, 0], p: [[m[0], m[1]], [m[2], m[3]]] })); // rails moving lus dans OSM (bouts du way)
   if (o.yard) site.yard = Object.assign({}, site.yard, o.yard); // fusion superficielle dans SITE.yard (tests des rails mobiles : retract, rails…)
   if (o.passerellesRails) site.yard.catwalks = o.passerellesRails; // passerelle de service par rail mobile : {circuit|garage: 'left'|'right'|'both'}
   return { OSM, site };

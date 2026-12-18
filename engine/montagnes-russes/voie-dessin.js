@@ -131,17 +131,20 @@ function strip(sm){
   return o;
 }
 const BZ=[],LCH=[]; // zones de freinage dessinées : {id, r0, r1, drive} ; LCH[j] : tronçon dessiné de la voie de garage j
+const grow=(o,e)=>{e=e!=null?e:CMAX+GAP+3;o.x0-=e;o.x1+=e;o.z0-=e;o.z1+=e;return o;}; // tronçons portés : visibles sur toute la course
 (function buildChunks(){
   for(let i=0;i<=N;i++){const p=TR[i%N].p;i?dirtP.lineTo(p.x,p.z):dirtP.moveTo(p.x,p.z);}
   const iA=Math.round(SW_A/DS),iB=Math.round(SW_B/DS),cuts=new Set([iA,iB,N]);for(let i=0;i<N;i+=8)cuts.add(i);
+  // rails mobiles du circuit (engine/voies/rails-mobiles.js) : tronçon propre, coupé aux bouts EXACTS du way OSM (aucune extension), décalé comme le rail (mvShift)
+  const MVI=MVR.map(r=>[Math.round(r.a/DS),Math.round(r.b/DS),r.i]);for(const [a,b] of MVI){cuts.add(((a%N)+N)%N);cuts.add(((b%N)+N)%N);}
   const cl=[...cuts].sort((a,b)=>a-b);
   for(let c=0;c<cl.length-1;c++){const sm=[];
     for(let i=cl[c];i<=cl[c+1];i++){const f=TR[i%N];sm.push({x:f.p.x,y:f.p.y,z:f.p.z,nx:f.R.x,nz:f.R.z,ux:f.U.x,uz:f.U.z,uy:f.U.y,i});} // R projeté (non normalisé) : vue du dessus, la voie qui pivote (dévers, vrilles, loopings) se resserre, largeur ∝ |cos θ|
-    sm.trk=1;sm.dev=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB;const o=strip(sm);o.h=hAff(cl[c]*DS,cl[c+1]*DS,o.h);o.r=rkAt((cl[c]+cl[c+1])/2*DS);o.sw=cl[c]>=iA&&cl[c+1]<=iB?1:0;chunks.push(o);
-    if(!o.sw&&cl[c+1]!==iA){const a=TR[cl[c+1]%N].p,f=TR[(cl[c+1]+1)%N].p;o.deck.lineTo((a.x+f.x)/2,(a.z+f.z)/2);}
+    const mi=MVI.find(([a,b])=>{const u=((cl[c]-a)%N+N)%N;return u+(cl[c+1]-cl[c])<=((b-a)%N+N)%N;});
+    sm.trk=1;sm.dev=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB||!!mi;const o=strip(sm);o.h=hAff(cl[c]*DS,cl[c+1]*DS,o.h);o.r=rkAt((cl[c]+cl[c+1])/2*DS);o.sw=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB?1:0;if(mi){o.mv=mi[2];grow(o,Math.max(...MVS[mi[2]].pos.map(q=>Math.abs(q.d)))+3);}chunks.push(o);
+    if(!o.sw&&o.mv==null&&cl[c+1]!==iA&&!MVI.some(m=>((m[0]%N)+N)%N===cl[c+1])){const a=TR[cl[c+1]%N].p,f=TR[(cl[c+1]+1)%N].p;o.deck.lineTo((a.x+f.x)/2,(a.z+f.z)/2);}
     for(let i=cl[c];i<cl[c+1];i++){chunkH[i]=o.h;chunkR[i]=o.r;}}
   // tronçon en S (mobile) et voie de garage
-  const grow=o=>{const e=CMAX+GAP+3;o.x0-=e;o.x1+=e;o.z0-=e;o.z1+=e;return o;}; // tronçons portés : visibles sur toute la course
   if(TRAV){ // pont droit : rail B porté par le chariot (décalé de devC()-GAP), voies droites fixes ; le rail A est le tronçon du circuit (sw)
     chunks.forEach(o=>{if(o.sw)grow(o);});
     const line=(u0,u1,v)=>{const q=[],n=Math.max(1,Math.ceil((u1-u0)/.5-.02));for(let k=0;k<=n;k++){const u=u0+(u1-u0)*k/n;q.push({x:SW0.x+SW0.tx*u-SW0.vx*v,y:ST_Y,z:SW0.z+SW0.tz*u-SW0.vz*v,nx:-SW0.tz,nz:SW0.tx,i:q.length});}return q;};
@@ -149,8 +152,7 @@ const BZ=[],LCH=[]; // zones de freinage dessinées : {id, r0, r1, drive} ; LCH[
     // Voies fixes dessinées jusqu'au bout du rail porté (issue #16, propriétaire : « pas continus ») : comme le circuit, la voie fixe s'arrête à 4 cm du rail du chariot
     // (u = R1-R0 ou 0) et le tablier passe dessous ; le jeu de la simulation (yard.laneGap, U_LANE) est inchangé, seul le dessin comble l'écart.
     LANES.forEach((ln,j)=>{const o=strip(LREV?line(laneU(ln.end),-.04,ln.d):line(R1-R0+.04,ln.end,ln.d));o.r=RK_YD;LCH[j]=o;chunks.push(o);}); // yard.rev : voies en amont du chariot
-  }else if(MOB)chunks.forEach(o=>{if(o.sw)grow(o);}); // rail mobile du circuit sans garage : tronçon du circuit porté, visible sur toute la course
-  else LANES.forEach((ln,j)=>{const GP=ln.path,gs=GP.map((q,i)=>{const a=GP[Math.max(0,i-1)],b=GP[Math.min(GP.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1;return {x:q.x,y:ST_Y,z:q.z,nx:-(b.z-a.z)/l,nz:(b.x-a.x)/l,i};});
+  }else LANES.forEach((ln,j)=>{const GP=ln.path,gs=GP.map((q,i)=>{const a=GP[Math.max(0,i-1)],b=GP[Math.min(GP.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1;return {x:q.x,y:ST_Y,z:q.z,nx:-(b.z-a.z)/l,nz:(b.x-a.x)/l,i};});
     const nl=LBK?Math.round(ln.link/.5):36,gl=gs.slice(0,nl+1);gl.dev=1;const sP=strip(gl);sP.lk=j+1;sP.r=RK_YD;LCH[j]=strip(gs.slice(nl));LCH[j].nl=nl;LCH[j].r=RK_YD;chunks.push(sP,LCH[j]);});
   // Voies décoratives (OSM.deco, tools/make_site.py, issue #33, propriétaire 20/11) : tronçons roller_coaster=track non reliés au circuit, dessinés comme la voie
   // du site (même kind), immobiles : aucun train, aucune zone, aucun frein ; posés à la hauteur de la gare (ESTIMÉ, OSM ne donne pas leur hauteur).
@@ -195,6 +197,7 @@ const devHide=o=>o.lk&&YD.device==='table'&&o.lk!==devShown()||ROT&&(o.sw===1?ro
 function swPush(o){
   if(ROT){const c=(o.sw===1?rotC():o.lk?-rotC():1);if(c===1)return false;const a=1+(c-1)*SW0.vx*SW0.vx,b=(c-1)*SW0.vx*SW0.vz,d=1+(c-1)*SW0.vz*SW0.vz;
     ctx.save();ctx.translate(SW0.x,SW0.z);ctx.transform(a,b,b,d,0,0);ctx.translate(-SW0.x,-SW0.z);return true;} // un rail qui tourne autour de son axe vu du dessus : largeur ∝ cos θ
+  if(o.mv!=null){const m=mvShift(o.mv);if(m&&(m[0]||m[1])){ctx.save();ctx.translate(m[0],m[1]);return true;}return false;} // rail mobile du circuit
   const k=swz(o);if(k){ctx.save();ctx.translate(SW0.vx*k,SW0.vz*k);return true;}return false;} // pont transbordeur : un seul tronçon de transfert, celui de la voie visée
 
 // Dégagement des portillons (propriétaire, OzIris, 2026-11-18, issue #19, générique) : le bord d'une allée de file visible (pas un couloir couvert) qui longe le quai

@@ -46,7 +46,8 @@ $('trains').innerHTML=trains.map(t=>`<div class="card">
   const sec=(t,k,x,h)=>`<div class="dsec"><span>${t}</span>${x||''}</div>`+(h?head:'')+ZONES.filter(Z=>Z.sec===k).map(row).join('');
   $('deskZones').innerHTML=sec('Gare','st')+sec('Lift','lift')
     +sec('Zones de freinage','brk','<button class="pb sq sm blue" id="zAuto" data-act="zauto" title="Toutes les zones de freinage en AUTO">TOUT AUTO</button>',1)
-    +`<div class="dsec"><span>Garage</span></div><div class="deskrow"><div class="ctl" style="flex:2"><div class="pair" id="yPos"></div><div class="plate"><span id="yName"></span><br><span id="yState"></span></div></div></div>`
+    +MVR.map(r=>`<div class="dsec"><span>${r.name}</span></div><div class="deskrow"><div class="ctl" style="flex:2"><div class="pair">${r.pos.map((q,p)=>`<button class="pb sq sm blue" id="mv${r.i}_${p}" data-act="mv" data-arg="${r.i}:${p}" title="${r.name} : « ${q.name} »${Math.abs(q.d)<RTOL?', sur le circuit':', circuit coupé'}">${q.name.slice(0,3)}</button>`).join('')}</div><div class="plate">${r.name}<br><span id="mvS${r.i}"></span></div></div></div>`).join('') // rails mobiles du circuit (engine/voies/rails-mobiles.js)
+    +`<div class="dsec"${NOGAR?' hidden':''}><span>Garage</span></div><div class="deskrow"${NOGAR?' hidden':''}><div class="ctl" style="flex:2"><div class="pair" id="yPos"></div><div class="plate"><span id="yName"></span><br><span id="yState"></span></div></div></div>`
     +ZONES.filter(Z=>Z.sec==='gar').map(lrow).join('');}
 $('yPos').innerHTML=POS_ORDER.map(p=>`<button class="pb sq sm blue" id="y${posId(p)}" data-act="pos" data-arg="${p}" title="${DEVN} : ${(POSN[p]&&POSN[p]!==posId(p)?'« '+POSN[p]+' », ':'')+(p===PG?'position G, rail de garage sur le circuit':p>=PX0?'position sans voie en face':p?'position voie '+p+' ('+LANES[p-1].name+')':'position P, circuit')}">${posId(p)}</button>`).join('');
 $('yName').textContent=DEVN;
@@ -92,6 +93,8 @@ extension({nom:'montagnes-russes',
   POS_ORDER.forEach(p=>{const b=$('y'+posId(p));b.classList.toggle('lit',!devMoving()&&G.dev.pos===p);b.classList.toggle('mv',devMoving()&&G.dev.to===p);});
   if(RM){[0,1].forEach(p=>{const b=$('yA'+p);b.classList.toggle('lit',!raMoving()&&G.ra.pos===p);b.classList.toggle('mv',raMoving()&&G.ra.to===p);});
     $('yAState').textContent=raMoving()?'En mouvement':(G.ra.pos?'Retiré':'Sur le circuit')+(raLock()?' — verrouillé':'');}
+  for(const r of MVR){const st=mvSt(r);r.pos.forEach((_,p)=>{const b=$('mv'+r.i+'_'+p);if(!b)return;b.classList.toggle('lit',st.pos===st.to&&st.pos===p);b.classList.toggle('mv',st.pos!==st.to&&st.to===p);});
+    const e=$('mvS'+r.i);if(e)e.textContent=st.pos!==st.to?'En mouvement vers « '+r.pos[st.to].name+' »':'« '+r.pos[st.pos].name+' »'+(mvLock(r)?' — verrouillé':'');}
   {const o=devLock();$('yState').textContent=devMoving()?'En mouvement vers '+posId(G.dev.to):'En place sur '+posId(G.dev.pos)+(o?' — verrouillé':'');}
   bar('wChain',G.wear.chain);bar('wTrack',G.wear.track);bar('wBrake',G.wear.brake);
   for(const [id,k] of [['bLiftFix','liftFix'],['bChainRev','chainRev'],['bTrackRev','trackRev'],['bBrakeFix','brakeFix'],['bBrakeRev','brakeRev']])

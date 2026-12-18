@@ -48,6 +48,7 @@ function blockReason(t){
   if(G.liftOff)return 'lift à l\'arrêt';
   if(HOLD_Z==='St'&&devOff())return versGarage()?DEVN.toLowerCase()+' hors de P : seul un train vide quitte la gare, vers le garage (bouton Départ)':DEVN.toLowerCase()+' hors de P, aucune zone de freinage entre la gare et '+DEVL+' pour retenir le train'; // règle de retenue : la gare est la dernière zone d'attente avant l'appareil (HOLD_Z, engine/garage.js)
   if(HOLD_Z==='St'&&trains.some(yardBusy))return 'manœuvre au garage';
+  {const r=mvHoldSt();if(r)return r;} // rail mobile du circuit hors du circuit, retenue en gare (engine/voies/rails-mobiles.js)
   if(G.liftBroken)return 'lift en panne';
   if(G.job&&G.job.lock)return 'maintenance en cours';
   if(G.wear.track>=100)return 'voie hors service';

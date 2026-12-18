@@ -80,10 +80,13 @@ async function editer(b, d, c, base) { // éditeur ouvert sur l'attraction ; vé
           const d=(q,a,b)=>{const vx=b[0]-a[0],vz=b[1]-a[1],l=vx*vx+vz*vz||1e-9,t=Math.max(0,Math.min(1,((q[0]-a[0])*vx+(q[1]-a[1])*vz)/l));return Math.hypot(a[0]+vx*t-q[0],a[1]+vz*t-q[1]);};
           let n=0;for(const q of O){let ok=false;for(const P of G){if(!P||!P.length)continue;const Q=P.map(x=>Array.isArray(x)?[x[0],x.length>2?x[2]:x[1]]:[x.x,x.z]);for(let i=0;i<Q.length&&!ok;i++)if(d(q,Q[i],Q[Math.min(i+1,Q.length-1)])<tol)ok=true;if(ok)break;}if(ok)n++;}return n/O.length;}catch(e){return 'erreur : '+e.message;}})()`);
         note(nom + ' : dessiné', typeof r === 'number' && r >= .6, typeof r === 'number' ? Math.round(r * 100) + ' % des points de l\'objet sous un tracé du moteur' : r); }
+      if (T.etendue) { const r = await ED(p, `(()=>{try{const m=(ED.E(${JSON.stringify(T.etendue)})||[]).find(r=>r.id===${JSON.stringify(o.id)});if(!m)return 'absent';const O=${JSON.stringify(o.P)},A=m.pts[0],B=m.pts[m.pts.length-1],a=O[0],b=O[O.length-1],d=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);return Math.max(Math.min(d(A,a),d(A,b)),Math.min(d(B,a),d(B,b)));}catch(e){return 'erreur : '+e.message;}})()`);
+        note(nom + ' : étendue = géométrie OSM (± 0,5 m)', typeof r === 'number' && r <= .5, typeof r === 'number' ? 'écart des bouts ' + r.toFixed(2) + ' m' : r); }
       const vus = []; let bon = null;
       for (const q of points(o.P, o.ferme).slice(0, T.fenetre ? 5 : 1)) { const r = await cliquer(p, q); /* sans fenêtre propre : un seul clic, relevé */ vus.push(r.titre); if (T.fenetre && r.titre && new RegExp(T.fenetre.replace('{id}', o.id)).test(r.titre)) { bon = { q, s: r.s }; break; } }
       if (!T.fenetre) { note(nom + ' : pas de fenêtre propre (relevé : ' + ([...new Set(vus.filter(Boolean))].join(', ') || 'rien') + ')', true); continue; }
       if (!note(nom + ' : clic = fenêtre « ' + T.fenetre.replace(/[\^$]/g, '').replace('{id}', o.id) + ' »', !!bon, 'ouvert : ' + (vus.map(v => v || 'rien').join(', ')))) continue;
+      if (T.positions) { let n = 0; for (const sel of T.positions) n += (await p.$$(sel)).length; note(nom + ' : positions réglables dans la fenêtre', n > 0, 'aucune position'); }
       if (T.reglage && T.reglage.length && !regles.has(T.id)) { regles.add(T.id);
         const g = await regler(p, T, bon.q, bon.s);
         if (g.fait) { note(nom + ' : réglage (' + g.fait.replace('#mSel ', '') + ') écrit dans GAME', g.change); if (T.voit) note(nom + ' : réglage visible sur la carte', g.voit); }
@@ -122,7 +125,9 @@ const trie = v => Array.isArray(v) ? v.map(trie) : v && typeof v === 'object' ? 
         const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); await p.goto(d.base + '/editor/?site=' + sid); await pret(p);
         for (const T of TYPES.filter(t => t.id === 'rail-mobile')) for (const o of objets(c, T)) {
           let bon = false; const vus = []; for (const q of points(o.P, o.ferme)) { const x = await cliquer(p, q); vus.push(x.titre); if (x.titre && new RegExp(T.fenetre).test(x.titre)) { bon = true; break; } }
-          note(`${c.el} après mise à jour : ${T.id} ${o.id} : clic = fenêtre « ${T.fenetre} »`, bon, 'ouvert : ' + vus.map(v => v || 'rien').join(', ')); }
+          note(`${c.el} après mise à jour : ${T.id} ${o.id} : clic = fenêtre « ${T.fenetre} »`, bon, 'ouvert : ' + vus.map(v => v || 'rien').join(', '));
+          if (T.etendue) { const m = ((await ED(p, `ED.E(${JSON.stringify(T.etendue)})`)) || []).find(r => r.id === o.id), A = m && m.pts[0], B = m && m.pts[m.pts.length - 1], a = o.P[0], b = o.P[o.P.length - 1], dd = (x, y) => Math.hypot(x[0] - y[0], x[1] - y[1]);
+            const e = m ? Math.max(Math.min(dd(A, a), dd(A, b)), Math.min(dd(B, a), dd(B, b))) : null; note(`${c.el} après mise à jour : ${T.id} ${o.id} : étendue = géométrie OSM (± 0,5 m)`, e != null && e <= .5, e == null ? 'absent' : 'écart ' + e.toFixed(2) + ' m'); } }
         await p.close(); continue;
       }
       await editer(b, d, c, c.el);

@@ -8,6 +8,8 @@
      fenetre  : clic de souris réel sur l'objet dans l'éditeur (plusieurs points de l'objet essayés) : titre de la fenêtre attendu ({id} = id de l'objet) ;
                 null = le type n'a pas de fenêtre propre (ce qui s'ouvre est seulement relevé)
      retenu   : (facultatif) retenu(texte de <el>.data.js, id) : garde l'objet (ex. chemin fondu dans une zone piétonne : non dessiné, pas de fenêtre)
+     etendue  : expression du jeu qui rend les rails [{id, pts}] : l'objet (id 'w123') y est, ses deux bouts à moins de 0,5 m des bouts du way OSM (aucune extension)
+     positions: sélecteurs : après le bon clic, la fenêtre montre au moins une position réglable (le premier présent suffit)
      reglage  : sélecteurs essayés dans la fenêtre (le premier présent ; liste déroulante : option suivante) ; la modification doit changer GAME (brouillon),
                 `voit` vrai = elle doit aussi changer l'image de la carte autour de l'objet ; GAME enregistré est ensuite relu par le jeu seul (jeu.html)
    est(w, c) : w = way OSM (tags), c = { spec, role : rôle de la relation, membre : vrai si membre de la relation, circuit : vrai si tronçon du circuit }. */
@@ -32,6 +34,7 @@ module.exports = [
   { id: 'building-part', nom: 'partie de bâtiment (building:part)', est: (w, c) => c.zone && tag(w, 'building:part') && ferme(w), dessin: 'LY.part.map(b=>b.pts)', tol: 1, fenetre: null, max: 3 },
   { id: 'rail', nom: 'rail du circuit (sans rôle)', est: (w, c) => c.circuit && rc(w) && !role(w) && tag(w, 'tunnel') !== 'yes', dessin: VOIE, tol: 2, fenetre: null },
   { id: 'rail-mobile', nom: 'rail mobile (roller_coaster:track=moving)', est: (w, c) => c.membre && rc(w) && role(w) === 'moving', dessin: VOIE, tol: 2, fenetre: '^Rail mobile(?! \\(lu dans OSM\\))', // propriétaire 17/12 : un rail moving est un rail mobile dont on règle les positions, garage ou non
+    etendue: 'railsMobilesEd()', positions: ['#mSel [data-mvpos]', '#mSel [data-rpos]'], // étendue = way OSM (± 0,5 m), fenêtre avec ses positions (engine/voies/rails-mobiles.js)
     reglage: ['#mSel [data-rcw="both"]', '#mSel [data-fb="cw"][data-v="both"]'] },
   { id: 'garage', nom: 'voie de garage (maintenance, storage)', est: (w, c) => c.membre && rc(w) && /^(maintenance|storage|yard|siding)$/.test(role(w)), dessin: VOIE, tol: 2, fenetre: 'Garage|Appareil de voie|^Rail mobile(?! \\(lu dans OSM\\))' }, // le garage : seulement par le rail maintenance (propriétaire 17/12)
   { id: 'aiguillage', nom: 'aiguillage (voie qui quitte le circuit)', est: (w, c) => c.membre && rc(w) && !c.circuit && !role(w), dessin: VOIE, tol: 2, fenetre: 'Appareil de voie|Aiguillage|Rail mobile' },
