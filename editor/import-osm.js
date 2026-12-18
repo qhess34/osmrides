@@ -134,7 +134,7 @@
     ['tags', 'Attributs de traçabilité OSM (OSM.attrs : rôle, version) hors objets des autres catégories']];
   const catOfFeat = k => /^building/.test(k) ? 'batiments' : /^highway=/.test(k) ? 'chemins' : /^(natural=water|waterway=|water=)/.test(k) ? 'eau' : /^(man_made=|railway=)/.test(k) ? 'structures' : 'decor';
   const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', trackNodes: 'circuit', levels: 'circuit', yardLv: 'circuit', others: 'circuit', othersLv: 'circuit', deco: 'circuit',
-    polys: 'batiments', ctl: 'batiments', paths: 'chemins', stairs: 'chemins', widths: 'chemins', doors: 'chemins', barriers: 'chemins', trees: 'decor', pois: 'decor', attrs: 'tags' };
+    polys: 'batiments', ctl: 'batiments', paths: 'chemins', pathTags: 'chemins', stairs: 'chemins', widths: 'chemins', doors: 'chemins', barriers: 'chemins', trees: 'decor', pois: 'decor', attrs: 'tags' };
   const SRCCAT = { track: 'circuit', others: 'circuit', paths: 'chemins', polys: 'batiments', trees: 'decor' };
   const TKEYS = ['height', 'min_height', 'building:levels', 'roof:shape', 'roof:orientation', 'roof:height', 'roof:angle', 'roof:colour', 'roof:direction', 'roof:levels', 'roof:material', 'building:material', 'building:colour', 'colour', 'layer', 'level', 'material', 'tunnel:material', 'floor:material', 'surface', 'access', 'width'];
 
@@ -518,6 +518,9 @@
     // niveau OSM des voies voisines (layer sinon level, non nul ; null sans niveau) -> OSM.othersLv, parallèle à OSM.others (ordre vertical commun, docs/ref/decor.md) ; absent si aucune n'en a. Nouveauté du portage JS, non comparée à make_site.py
     if (!opt.sansNouveaux && others_lv.some(v => v !== null)) res.othersLv = others_lv.map(v => v === null ? null : Number.isInteger(v) ? BigInt(v) : v);
     res.paths = {}; for (const k of Object.keys(paths)) { try { res.paths[k] = chain_pts(paths[k]); } catch (e) { if (!(e instanceof Missing || e instanceof Stop)) throw e; skipped.paths[k] = true; warn('chemin « ' + k + ' » de la fiche non importé : ' + e.message); } }
+    // tags OSM des chemins d'un seul way de la fiche (absents de OSM.feats, écartés par `drop`) -> OSM.pathTags {"w123": {highway, surface, width, layer…}} : le moteur dessine et rend cliquable
+    // tout chemin d'après SES tags (docs/ref/decor.md « Chemins ») ; catégorie « chemins » du réimport, sans dépendre de « tags » (OSM.attrs). Nouveauté du portage JS, non comparée à make_site.
+    if (!opt.sansNouveaux) { const pt = {}; for (const k of Object.keys(paths)) if (!Array.isArray(paths[k]) && !skipped.paths[k]) { const m = String(paths[k]), w = WAY.get(m), t = w ? tags(w) : {}; if (!t.highway) continue; const g = { highway: t.highway }; for (const q of TKEYS) if (q in t) g[q] = t[q]; pt['w' + m] = g; } if (Object.keys(pt).length) res.pathTags = pt; }
     // niveau OSM des voies hors circuit (garage, aiguillage, rails mobiles, maintenance : clés garage, switch, moving, garA/garB, gar1…n, gS de la fiche) -> OSM.yardLv (layer sinon level, max, entier ; absent sans niveau). Nouveauté du portage JS, non comparée à make_site.py
     if (!opt.sansNouveaux) { let yl = null; for (const k of Object.keys(paths)) if (TRAIN_KEY.test(k)) for (const m of pathIds(paths[k])) { const w = WAY.get(m); if (!w) continue; const v = lvOfWay(tags(w)); if (v !== null && (yl === null || v > yl)) yl = v; } if (yl !== null) res.yardLv = BigInt(Math.trunc(yl)); }
     res.polys = {}; for (const k of Object.keys(spec.polys || {})) { const w = WAY.get(String(spec.polys[k])); if (w) res.polys[k] = nds(w).map(i => xy(i, 1)); else { skipped.polys[k] = true; warn('polygone « ' + k + ' » de la fiche absent d\'OSM : w' + spec.polys[k]); } }
