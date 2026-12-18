@@ -103,7 +103,7 @@ const lvOf=f=>{for(const k of ['layer','level']){const v=tagOf(f,k);if(v!=null){
 // (sans tag, ou niveau négatif : les niveaux négatifs gardent leur dessin propre, PROF_AFF, couloirs couverts). Les objets triés (voie, trains, structures, passerelles, voies voisines…)
 // portent {r, h} : tri par rang, puis par h à rang égal (ordre d'avant) ; aucune hauteur n'est déduite du rang.
 const rangOf=v=>typeof v==='number'&&v>0?v:0,parRang=(a,b)=>(a.r||0)-(b.r||0)||a.h-b.h;
-// hauteur d'un bâtiment (m) : OSM (height, building:levels × 3 m ; f.t, sinon f.bh de tools/make_site.py), sinon par type ESTIMÉE
+// hauteur d'un bâtiment (m) : OSM (height, building:levels × 3 m ; f.t, sinon f.bh de editor/import-osm.js), sinon par type ESTIMÉE
 const BLD_H=(k,f)=>numOf(f,'height')||(numOf(f,'building:levels')||0)*3||f&&f.bh||(k==='building=roof'?4:k==='building=hotel'?12:7);
 // couleur OSM (roof:colour, colour) : #rgb / #rrggbb tels quels, sinon nom courant ramené à une teinte sourde ; valeur multiple (« white;red ») : la première ; inconnue : null
 const OSM_COL={grey:'#8a8f96',gray:'#8a8f96',darkgrey:'#5f6368',darkgray:'#5f6368',lightgrey:'#b4b6b4',lightgray:'#b4b6b4',silver:'#a9adb0',white:'#d8d6d0',black:'#3c3c3a',

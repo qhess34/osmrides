@@ -23,7 +23,7 @@ Gare : arrêt `S_ST` à `st1 - stopBack`, avancé si l'arrière du train dépass
 
 - **quai** = la zone fermée `railway=platform` d'`OSM.feats` qui contient le milieu de la gare (`QUAI_OSM`, `train.js`) : `plat.load` / `plat.exit` = distance de l'axe de la voie au bord de la zone, côté embarquement / débarquement (la plus petite, aux bouts et au milieu de chaque wagon) ; `plat.back` / `plat.front` = de l'arrière / de l'avant du train arrêté au bout de la zone le long de la voie (`quai.js`). Ces quatre valeurs remplacent celles de `SITE.plat` ; les autres clés (`gatesPer`, `slot`, `edge`, `gateGap`, `depth`) restent celles de `SITE.plat`. Sans zone OSM : `SITE.plat` (repli toléré, rendu d'avant). La zone n'est jamais dessinée comme un bâtiment.
 - **toit** = le bâtiment OSM (`building=roof` ou `building=*`) de la gare (`SITE.stationAt`), forme et couleur lues dans ses tags (`decor.md`) ; jamais la zone `railway=platform`.
-- import (`make_site.py` des jeux) : la zone `railway=platform` dans `OSM.feats` (`k`, `c`, `p`) ; le bâtiment de toit avec ses tags (`t`, `decor.md`, « Tags OSM transportés »).
+- import (`editor/import-osm.js`) : la zone `railway=platform` dans `OSM.feats` (`k`, `c`, `p`) ; le bâtiment de toit avec ses tags (`t`, `decor.md`, « Tags OSM transportés »).
 - places d'attente d'une zone d'attente éditée trop courte (places repliées, `reBoard`) : jamais à moins de `SLOT_P` - 5 cm d'une autre place ; point libre de la zone (grille de 0,2 m) le plus proche de la place calculée.
 - essai : micro-test `gare` du banc (`tools/banc/gare.test.js`).
 

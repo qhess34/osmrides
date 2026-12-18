@@ -24,11 +24,11 @@ Fiche de référence (extraite d'`AGENTS.md`, 21/11). Une règle n'est écrite q
 | `lieux/parc/asterix/<el>.js` | `const SITE={…}` — configuration écrite à la main |
 | `lieux/parc/asterix/<el>.game.js` | `const GAME={…}` (corps JSON strict) — données du jeu écrites **par l'éditeur** seulement (barrières, salle de contrôle) ; facultatif ; priorité `GAME` > `SITE` > calcul (`docs/ARCHITECTURE.md` D1-D3) |
 | `editor/`, `compose.yaml` | éditeur local WYSIWYG (lot 1, `editor/README.md`) : `editor/server.js` (Node 22 sans dépendance, n'écrit que `lieux/parc/asterix/<el>.game.js`), `editor/index.html` + `editor.js` (couche d'édition sur `jeu.html` en cadre), `editor/schema.js` (format, validation, diff) ; `docker compose up -d` → http://127.0.0.1:8787/ ; non publié |
-| `tools/make_site.py`, `tools/specs/<site>.json` | génération des données depuis un extrait `.osm` |
+| `lieux/<type>/<lieu>/<el>.fiche.json` | fiche d'import (lue par `editor/import-osm.js` d'osmrides : éditeur, `tools/import-osm.js`) |
 | `tools/build.py` | fichier HTML unique autonome (inclut `lieux/parc/asterix/<el>.game.js` s'il existe) |
 | `manifest.webmanifest`, `icons/`, `sw.js` | application installable (PWA) : manifeste, icônes PNG générées depuis le logo vectoriel `img/logo/logo.svg` (carte pliée + montagnes russes de profil ; `img/logo/logo-titre.svg` avec le nom) par `NODE_PATH=$(npm root -g) node tools/make_icons.js icons` ; logo aussi sur l'écran titre (`.hero h1 .logo`), service worker hors ligne. Les pages l'enregistrent seulement en http(s) (rien sous `file://`). |
 | `tools/make_sw.py` | à la publication, `python3 tools/make_sw.py _site` écrit dans `_site/sw.js` la liste de TOUS les fichiers du site et une version (empreinte) : **une nouvelle attraction n'exige rien de plus**, tant que ses fichiers sont copiés dans `_site` par `.github/workflows/pages.yml` (ajouter là tout nouveau dossier ou type de fichier à la racine : `*.html *.css *.webmanifest sw.js engine lieux icons img`). Sans injection, `sw.js` met en cache à la volée. |
-| `osmrides_parks/docs/OSM-GUIDE.md` | éléments OSM lus ou utiles au jeu, et liste de préparation OSM avant d'importer une attraction (à tenir à jour quand `make_site.py` lit un nouveau tag) |
+| `osmrides_parks/docs/OSM-GUIDE.md` | éléments OSM lus ou utiles au jeu, et liste de préparation OSM avant d'importer une attraction (à tenir à jour quand l'import lit un nouveau tag) |
 | `docs/` | notes de conception (relevés, choix, points ouverts) |
 
 Aucune dépendance, aucun serveur : tout doit fonctionner en ouvrant le fichier (`file://`). Pas de `fetch`, pas de modules ES.

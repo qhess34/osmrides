@@ -143,7 +143,7 @@ const nCs = () => LOG.filter(l => l.p === '/api/0.6/changeset/create').length;
     ok(x.includes('<tag k="surface" v="wood"/>') && x.includes('<tag k="colour" v="#8a6c4c"/>') && x.includes('<tag k="highway" v="footway"/>') && x.includes('<tag k="name" v="A &amp; B"/>') && !x.includes('v="asphalt"'), 'osmChange : tags modifiés, autres tags gardés (échappés)');
     ok(/<create><node id="-1" lat="49\.\d{7}" lon="2\.\d{7}" changeset="4242"\/>/.test(x) && /<way id="-5" changeset="4242"><nd ref="-1"\/><nd ref="-2"\/><nd ref="-3"\/><nd ref="-4"\/><nd ref="-1"\/>/.test(x), 'osmChange : create, nœuds -1…-4, polygone fermé -5');
     ok(x.includes('<tag k="area:highway" v="footway"/>') && x.includes('<tag k="covered" v="yes"/>') && x.includes('<tag k="level" v="0"/>'), 'osmChange : tags du polygone de quai');
-    const spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/specs/zeus.json'), 'utf8')), n1 = /<node id="-2" lat="([\d.]+)" lon="([\d.]+)"/.exec(x);
+    const spec = JSON.parse(fs.readFileSync(['lieux/parc/asterix/zeus.fiche.json', 'tools/specs/zeus.json'].map(f => path.join(ROOT, f)).find(f => fs.existsSync(f)), 'utf8')) /* fiche d'import ; ancien emplacement tant que le dépôt de jeu n'est pas migré */, n1 = /<node id="-2" lat="([\d.]+)" lon="([\d.]+)"/.exec(x);
     ok(n1 && Math.abs(+n1[2] - (spec.origin[1] + 10 / (111320 * Math.cos(spec.origin[0] * Math.PI / 180)))) < 2e-7 && Math.abs(+n1[1] - spec.origin[0]) < 2e-7, 'coordonnées du polygone calculées depuis l\'origine de la spec');
     ok(r.j.created.join() === 'w900', 'identifiant créé relu dans diffResult');
     ok(!LOG.some(l => !l.p.startsWith('/oauth2') && l.m !== 'GET' && l.auth !== 'Bearer ' + TOKEN), 'toute écriture porte le jeton');

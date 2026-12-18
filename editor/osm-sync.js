@@ -100,7 +100,7 @@ module.exports = function (opts) {
     if (!tok) return { code: 401, body: { ok: false, errors: ['non connecté à OSM : utiliser « Se connecter à OSM »'] } };
     const k = check(b); if (k.errors.length) return { code: 422, body: { ok: false, errors: k.errors } };
     let origin = null;
-    if (k.creates.length) { try { origin = JSON.parse(fs.readFileSync((opts.fiche ? opts.fiche(siteId) : path.join(root, 'tools', 'specs', siteId.split('/')[2] + '.json')), 'utf8')).origin; } catch (e) { /* ci-dessous */ } if (!Array.isArray(origin)) return { code: 422, body: { ok: false, errors: ['origine de l\'attraction introuvable (fiche d\'import ' + siteId + '.fiche.json)'] } }; }
+    if (k.creates.length) { try { origin = JSON.parse(fs.readFileSync((opts.fiche ? opts.fiche(siteId) : path.join(root, 'lieux', siteId + '.fiche.json')), 'utf8')).origin; } catch (e) { /* ci-dessous */ } if (!Array.isArray(origin)) return { code: 422, body: { ok: false, errors: ['origine de l\'attraction introuvable (fiche d\'import ' + siteId + '.fiche.json)'] } }; }
     // 1. relecture fraîche et contrôle de version : refus (rien n'est ouvert) si un objet a changé depuis l'import
     const fresh = new Map(), conflicts = [];
     for (const m of k.mods) {

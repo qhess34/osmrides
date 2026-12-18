@@ -128,7 +128,7 @@ Chemin critique vers l'autonomie : 1 → 2 → 4 → 7 → 8. Les lots 3, 5, 9 p
 ### Lot 2 — Traçabilité OSM à l'import
 
 - **Objectif** : chaque objet importé garde son origine.
-- **Tâches** : `make_site.py` ajoute l'id OSM (`w123`, `n456`) et la version aux `feats`, `others`, `stairs`, `doors`, `barriers` ; liste des catégories réellement lues, tirée du code de l'importeur (base du réimport sélectif) ; réimport des 4 sites sans changement de géométrie.
+- **Tâches** : l'import ajoute l'id OSM (`w123`, `n456`) et la version aux `feats`, `others`, `stairs`, `doors`, `barriers` ; liste des catégories réellement lues, tirée du code de l'importeur (base du réimport sélectif) ; réimport des 4 sites sans changement de géométrie.
 - **Validation** : diff des `data.js` limité aux nouveaux champs ; `check.js` ×4 PASS. — Sonnet, faible.
 - **Fait (19/11/2026)** : champs `id` / `v` (+ `OSM.src`), catégories lues dans `osmrides_parks/docs/OSM-GUIDE.md` §7, 4 sites réimportés avec géométrie inchangée (diff = champs de traçabilité seuls) ; changements OSM détectés depuis le dernier import (rocher d'Hourra retagué `bare_rock`, voie de Goudurix retouchée, `lv` des chemins souterrains) **non repris**, à décider avec le propriétaire (lot 7).
 
@@ -166,7 +166,7 @@ Chemin critique vers l'autonomie : 1 → 2 → 4 → 7 → 8. Les lots 3, 5, 9 p
 ### Lot 8 — Création complète depuis OSM
 
 - **Objectif** : nouvelle attraction de bout en bout dans l'éditeur : choix de la zone, import, désignation des tronçons (gare, lift, freins), profil en hauteur éditable, garage, file, quais, salles, trains, test en jeu, ajout au menu.
-- Remplace `tools/specs/<site>.json` écrit à la main par un fichier produit par l'éditeur. Opus + Sonnet, élevée.
+- Remplace la fiche d'import écrite à la main (aujourd'hui `lieux/<type>/<lieu>/<el>.fiche.json`) par un fichier produit par l'éditeur. Opus + Sonnet, élevée.
 
 ### Lot 9 — Types et sous-types
 

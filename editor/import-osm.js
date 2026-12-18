@@ -1,13 +1,13 @@
 'use strict';
-/* Import OSM d'un élément (osmrides#54, #57 point 7 ; docs/ref/import-osm.md) : portage en JavaScript, sans dépendance, de tools/make_site.py des jeux.
-   Même entrée (extrait OSM : JSON de l'API 0.6 ou XML .osm ; fiche d'import <el>.fiche.json du dépôt de jeu), même sortie octet pour octet
-   (lieux/<type>/<lieu>/<el>.data.js, `const OSM={…}`), plus les tags transportés `f.t` et `OSM.levels` (docs/ref/decor.md, voie.md).
+/* Import OSM d'un élément (osmrides#54, #57 point 7 ; docs/ref/import-osm.md) : le seul importeur OSMrides (JavaScript, sans dépendance ; l'ancien script Python des jeux,
+   dont il est le portage, est retiré depuis le 18/12). Entrée : extrait OSM (JSON de l'API 0.6 ou XML .osm) et fiche d'import lieux/<type>/<lieu>/<el>.fiche.json du dépôt de jeu ;
+   sortie : lieux/<type>/<lieu>/<el>.data.js (`const OSM={…}`, nombres écrits comme l'ancien script), avec les tags transportés `f.t` et `OSM.levels` (docs/ref/decor.md, voie.md).
    Réimport sélectif par catégorie (merge) : ce qui n'est pas choisi reste tel quel dans le fichier, au caractère près.
    Partagé par le serveur de l'éditeur (Node, require), les tests (Node) et l'interface (navigateur, window.ImportOSM : plan de téléchargement).
    Aucun nom ni coordonnée de lieu ici : tout vient de la fiche d'import. */
 (function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(); else root.ImportOSM = f(); })(typeof self !== 'undefined' ? self : this, function () {
 
-  // ── Nombres comme Python (même texte que json.dumps de make_site.py) : entiers Python = BigInt dans la sortie, flottants = Number ──
+  // ── Nombres comme Python (même texte que json.dumps de l'ancien script, format des .data.js existants) : entiers Python = BigInt dans la sortie, flottants = Number ──
   class Raw { constructor(s) { this.s = s; } valueOf() { return Number(this.s); } toString() { return this.s; } } // nombre lu tel quel dans un fichier existant (gardé au caractère près)
   const DV = new DataView(new ArrayBuffer(8));
   function pyRound(x, n) { // round(x, n) de Python : arrondi exact de la valeur binaire, égalité vers le pair
@@ -85,7 +85,7 @@
   const isIntLit = v => v instanceof Raw && /^-?\d+$/.test(v.s);
   function plain(v) { if (v instanceof Raw) return Number(v.s); if (Array.isArray(v)) return v.map(plain); if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = plain(v[k]); return o; } return v; }
 
-  // ── Fichier de données : lieux/<type>/<lieu>/<el>.data.js ──
+  // ── Fichier de données : lieux/<type>/<lieu>/<el>.data.js (première ligne gardée telle quelle, nom de l'ancien script compris : la changer réécrirait tous les .data.js des jeux) ──
   const HEAD = '/* Données © contributeurs OpenStreetMap (ODbL) — tracé au sol et alentours. Hauteurs estimées (sauf OSM.ele, relevées). Généré par tools/make_site.py. */\n';
   const text = res => HEAD + 'const OSM=' + dumps(res) + ';\n';
   function parseData(t) { const k = t.indexOf('const OSM='); if (k < 0) throw new Error('const OSM= absent'); return parseRaw(t.slice(k + 10).trim().replace(/;$/, '')); }
@@ -138,7 +138,7 @@
   const SRCCAT = { track: 'circuit', others: 'circuit', paths: 'chemins', polys: 'batiments', trees: 'decor' };
   const TKEYS = ['height', 'min_height', 'building:levels', 'roof:shape', 'roof:orientation', 'roof:height', 'roof:angle', 'roof:colour', 'roof:direction', 'roof:levels', 'roof:material', 'building:material', 'building:colour', 'colour', 'layer', 'level', 'material', 'tunnel:material', 'floor:material', 'surface', 'access', 'width'];
 
-  // ── Construction (tools/make_site.py, même ordre et mêmes règles ; commentaires d'origine résumés) ──
+  // ── Construction (même ordre et mêmes règles que l'ancien script Python ; commentaires d'origine résumés) ──
   function build(input, specIn, opt) {
     opt = opt || {};
     const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]);
@@ -518,17 +518,17 @@
     if (widths.length) res.widths = widths; if (steps.length) res.stairs = steps; if (doors.length) res.doors = doors; if (barriers.length) res.barriers = barriers;
     if (C && C.tunnels.length) res.tunnels = C.tunnels; if (C && C.inversions.length) res.inversions = C.inversions;
     res.feats = feats; res.others = others;
-    // niveau OSM des voies voisines (layer sinon level, non nul ; null sans niveau) -> OSM.othersLv, parallèle à OSM.others (ordre vertical commun, docs/ref/decor.md) ; absent si aucune n'en a. Nouveauté du portage JS, non comparée à make_site.py
+    // niveau OSM des voies voisines (layer sinon level, non nul ; null sans niveau) -> OSM.othersLv, parallèle à OSM.others (ordre vertical commun, docs/ref/decor.md) ; absent si aucune n'en a. Nouveauté du portage JS
     if (!opt.sansNouveaux && others_lv.some(v => v !== null)) res.othersLv = others_lv.map(v => v === null ? null : Number.isInteger(v) ? BigInt(v) : v);
     res.paths = {}; for (const k of Object.keys(paths)) { try { res.paths[k] = chain_pts(paths[k]); } catch (e) { if (!(e instanceof Missing || e instanceof Stop)) throw e; skipped.paths[k] = true; warn('chemin « ' + k + ' » de la fiche non importé : ' + e.message); } }
     // tags OSM des chemins d'un seul way de la fiche (absents de OSM.feats, écartés par `drop`) -> OSM.pathTags {"w123": {highway, surface, width, layer…}} : le moteur dessine et rend cliquable
-    // tout chemin d'après SES tags (docs/ref/decor.md « Chemins ») ; catégorie « chemins » du réimport, sans dépendre de « tags » (OSM.attrs). Nouveauté du portage JS, non comparée à make_site.
+    // tout chemin d'après SES tags (docs/ref/decor.md « Chemins ») ; catégorie « chemins » du réimport, sans dépendre de « tags » (OSM.attrs). Nouveauté du portage JS.
     if (!opt.sansNouveaux) { const pt = {}; for (const k of Object.keys(paths)) if (!Array.isArray(paths[k]) && !skipped.paths[k]) { const m = String(paths[k]), w = WAY.get(m), t = w ? tags(w) : {}; if (!t.highway) continue; const g = { highway: t.highway }; for (const q of TKEYS) if (q in t) g[q] = t[q]; pt['w' + m] = g; } if (Object.keys(pt).length) res.pathTags = pt; }
-    // niveau OSM des voies hors circuit (garage, aiguillage, rails mobiles, maintenance : clés garage, switch, moving, garA/garB, gar1…n, gS de la fiche) -> OSM.yardLv (layer sinon level, max, entier ; absent sans niveau). Nouveauté du portage JS, non comparée à make_site.py
+    // niveau OSM des voies hors circuit (garage, aiguillage, rails mobiles, maintenance : clés garage, switch, moving, garA/garB, gar1…n, gS de la fiche) -> OSM.yardLv (layer sinon level, max, entier ; absent sans niveau). Nouveauté du portage JS
     if (!opt.sansNouveaux) { let yl = null; for (const k of Object.keys(paths)) if (TRAIN_KEY.test(k)) for (const m of pathIds(paths[k])) { const w = WAY.get(m); if (!w) continue; const v = lvOfWay(tags(w)); if (v !== null && (yl === null || v > yl)) yl = v; } if (yl !== null) res.yardLv = BigInt(Math.trunc(yl)); }
     res.polys = {}; for (const k of Object.keys(spec.polys || {})) { const w = WAY.get(String(spec.polys[k])); if (w) res.polys[k] = nds(w).map(i => xy(i, 1)); else { skipped.polys[k] = true; warn('polygone « ' + k + ' » de la fiche absent d\'OSM : w' + spec.polys[k]); } }
     res.trees = [...NTAG].filter(([i, t]) => t.natural === 'tree' && inb(xy(i))).map(([i]) => xy(i, 1));
-    // nœuds attraction=* (rendu par type, engine/noyau/types-osm.js) : un objet à un seul point ; nouveauté du portage JS, non comparée à make_site.py
+    // nœuds attraction=* (rendu par type, engine/noyau/types-osm.js) : un objet à un seul point ; nouveauté du portage JS
     if (!opt.sansNouveaux) for (const [i, t] of NTAG) if (t.attraction && inb(xy(i))) { const f = { k: 'attraction=' + t.attraction, n: t.name ?? null, c: 0n, p: [xy(i, 1)], id: NSRC(i)[0], v: NSRC(i)[1] }, g = {}; for (const k of TKEYS) if (k in t) g[k] = t[k]; if (Object.keys(g).length) f.t = g; feats.push(f); }
     res.pois = [...NTAG].filter(([i, t]) => t.name && inb(xy(i))).map(([i, t]) => [xy(i, 1), t.name, ...NSRC(i)]);
     if (deco.length) res.deco = deco;
@@ -538,7 +538,7 @@
     if (Object.keys(res.polys).length) { SRC.polys = {}; for (const k of Object.keys(spec.polys)) if (!skipped.polys[k]) SRC.polys[k] = [WSRC(spec.polys[k])]; }
     SRC.trees = [...NTAG].filter(([i, t]) => t.natural === 'tree' && inb(xy(i))).map(([i]) => NSRC(i));
     res.src = SRC;
-    // salle de contrôle nommée dans OSM (OSM.ctl, comme make_site.py)
+    // salle de contrôle nommée dans OSM (OSM.ctl)
     const CTLRX = /salle\s*de\s*contr[oô]le|control\s*room/i, ctl = [];
     const mrect = P => { let best = null; for (let k = 0; k + 1 < P.length; k++) { const ex = P[k + 1][0] - P[k][0], ez = P[k + 1][1] - P[k][1], l = hyp(ex, ez); if (l < 1e-6) continue; const ux = ex / l, uz = ez / l, a_ = P.map(q => q[0] * ux + q[1] * uz), b_ = P.map(q => -q[0] * uz + q[1] * ux); const mxa = Math.max(...a_), mna = Math.min(...a_), mxb = Math.max(...b_), mnb = Math.min(...b_), A_ = (mxa - mna) * (mxb - mnb); if (best === null || A_ < best[0]) { const ca = (mxa + mna) / 2, cb = (mxb + mnb) / 2; best = [A_, ca * ux - cb * uz, ca * uz + cb * ux, Math.atan2(uz, ux), mxa - mna, mxb - mnb]; } } return best; };
     const cpsN = C ? C.cps : (opt.oldCps || []);
@@ -786,7 +786,7 @@
   }
   // ── Fiche d'import déduite de la relation type=site (osmrides#54, docs/ref/import-osm.md) ──
   // Entrée : extrait qui contient la relation et ses membres (relation/<id>/full.json). Sortie : { spec, site, notes, todo }.
-  // spec = fiche complète (même forme que tools/specs/<el>.json) ; notes = ce qui a été déduit ; todo = ce que l'utilisateur confirme (profil, repères forcés, zones keep, figures, physique, skip).
+  // spec = fiche complète (même forme que lieux/<type>/<lieu>/<el>.fiche.json) ; notes = ce qui a été déduit ; todo = ce que l'utilisateur confirme (profil, repères forcés, zones keep, figures, physique, skip).
   function deduceSpec(input, opt) {
     opt = opt || {};
     const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]);
