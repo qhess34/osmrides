@@ -816,9 +816,9 @@
     if (!best) throw new Error('relation r' + site.id + ' : les tronçons roller_coaster=track membres ne forment pas un circuit fermé autour de la gare w' + start);
     const track = best, off = rc.filter(m => !track.includes(m));
     if (off.length) notes.push('tronçons de voie membres hors circuit (voies décoratives ou de garage, lues par les règles génériques) : ' + off.map(m => 'w' + m).join(', '));
-    // origine et zone : emprise du circuit, des chemins et de la gare ; marge de 80 m (ESTIMÉ)
-    let cb = [Infinity, Infinity, -Infinity, -Infinity]; for (const m of track) for (const i of nd(m)) { const q = NODE.get(i); cb = [Math.min(cb[0], q.la), Math.min(cb[1], q.lo), Math.max(cb[2], q.la), Math.max(cb[3], q.lo)]; }
-    const r6 = x => Math.round(x * 1e6) / 1e6, lat0 = opt.origin ? opt.origin[0] : r6((cb[0] + cb[2]) / 2), lon0 = opt.origin ? opt.origin[1] : r6((cb[1] + cb[3]) / 2), kx = 111320 * Math.cos(lat0 * RAD);
+    // origine : premier nœud de la gare (règle d'origine lue dans OSM, debutGare) ; fiche existante : son origine est gardée (opt.origin, mise à jour sans saut) ; zone : emprise ci-dessous
+    const O0 = opt.origin ? null : debutGare(site, WAY, NODE), lat0 = opt.origin ? opt.origin[0] : O0.origin[0], lon0 = opt.origin ? opt.origin[1] : O0.origin[1], kx = 111320 * Math.cos(lat0 * RAD);
+    if (O0) notes.push('origine du repère (0, 0) : premier nœud de la gare n' + O0.node + ' (tronçon w' + O0.way + ')');
     const pxz = i => { const q = NODE.get(i); return [(q.lo - lon0) * kx, -(q.la - lat0) * 111320]; };
     const spec = { origin: [lat0, lon0], track_ways: track.map(Number), start_way: Number(start) };
     // gare : plus petit bâtiment fermé qui contient le milieu du tronçon de gare
@@ -846,6 +846,27 @@
     todo.push('à confirmer dans l\'éditeur si besoin : repères forcés (tags, roles), zones keep, figures (inversions), physique (phys), clés écartées (skip)');
     notes.unshift('relation r' + site.id + ' « ' + (site.t.name || '?') + ' » : circuit de ' + track.length + ' tronçon(s) depuis la gare w' + start);
     return { spec, site: { id: site.id, name: site.t.name || null }, notes, todo, warnings, questions: questions.concat(Y.questions), yard: Y.yard };
+  }
+  // ── Origine du repère (0, 0) d'une attraction, lue dans OSM seul (convergence, étape 2 ; docs/ref/import-osm.md « Origine du repère ») ──
+  // Premier nœud de la gare : début, dans le sens du circuit (celui du tronçon de gare dans OSM), de la suite de tronçons roller_coaster:track=station membres de la relation
+  // type=site qui contient le premier d'entre eux (ordre de la relation, comme deduceSpec). Coordonnées du nœud telles qu'OSM (7 décimales), sans arrondi. Ne bouge pas quand OSM
+  // est complété à côté (chemins, bâtiments, autres tronçons, ordre des membres, tronçon de gare redécoupé) ; seul un déplacement de ce nœud la change.
+  function debutGare(site, WAY, NODE) {
+    const nd = id => WAY.get(id).nd.filter(r => NODE.has(r)), st = site.mem.filter(m => m.type === 'way' && WAY.has(m.ref) && WAY.get(m.ref).t.roller_coaster === 'track' && WAY.get(m.ref).t['roller_coaster:track'] === 'station' && nd(m.ref).length > 1).map(m => m.ref);
+    if (!st.length) throw new Error('relation r' + site.id + ' : aucun tronçon roller_coaster:track=station parmi les membres (origine du repère)');
+    let w = st[0], a = nd(w)[0]; const vu = new Set([w]); // remonte les tronçons de gare amont (bout commun avec le début courant), quel que soit leur sens de dessin
+    for (;;) { const p = st.find(m => !vu.has(m) && [nd(m)[0], nd(m)[nd(m).length - 1]].includes(a)); if (!p) break; vu.add(p); const n = nd(p); a = n[0] === a ? n[n.length - 1] : n[0]; w = p; }
+    const q = NODE.get(a); return { origin: [q.la, q.lo], node: Number(a), way: Number(w), rel: Number(site.id) };
+  }
+  // Pour l'outil de migration et les tests : relation par son identifiant (opt.rel) ou, fiche écrite à la main sans site_rel, relation type=site dont un tronçon roller_coaster=track
+  // membre est le tronçon de départ de la fiche (opt.start_way) ou l'un de ses tronçons (opt.track_ways).
+  function origineOSM(input, opt) {
+    opt = opt || {};
+    const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]), { NODE, WAY, RELS } = index(els);
+    const ws = [opt.start_way].concat(opt.track_ways || []).filter(v => v != null).map(String), sites = RELS.filter(r => r.t.type === 'site');
+    const site = opt.rel != null ? sites.find(r => r.id === String(opt.rel)) : sites.find(r => r.mem.some(m => m.type === 'way' && ws[0] === m.ref)) || sites.find(r => r.mem.some(m => m.type === 'way' && ws.includes(m.ref) && WAY.has(m.ref) && WAY.get(m.ref).t.roller_coaster === 'track'));
+    if (!site) throw new Error(opt.rel != null ? 'relation type=site ' + opt.rel + ' absente de l\'extrait' : 'aucune relation type=site ne contient les tronçons de la fiche');
+    return debutGare(site, WAY, NODE);
   }
   // Relations type=site d'un extrait (liste proposée dans l'éditeur) : id, nom, et si un tronçon roller_coaster=track membre est dans l'extrait
   function siteRelations(input) {
@@ -951,5 +972,5 @@
     return urls.slice(0, max || 40);
   }
 
-  return { build, deduceSpec, deduceQueues, profileFromEle, siteRelations, withAnswers, merge, summary, counts, text, parseData, parseRaw, dumps, plan, needed, mergeElements, xmlElements, CATS, catOfFeat, pyRound, pyRepr, pysum, Raw };
+  return { build, deduceSpec, origineOSM, deduceQueues, profileFromEle, siteRelations, withAnswers, merge, summary, counts, text, parseData, parseRaw, dumps, plan, needed, mergeElements, xmlElements, CATS, catOfFeat, pyRound, pyRepr, pysum, Raw };
 });
