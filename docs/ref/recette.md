@@ -21,7 +21,7 @@ Sortie : une ligne par unité (PASS, FAIL, non testé), un tableau par domaine (
 | `banc` | `tools/batterie.js` (micro-tests synthétiques, `docs/ref/banc.md`) ; un micro-test en échec est relancé seul | |
 | `import` | `tools/import-osm-test.js` | `tools/osm-sync-test.js` (faux serveur OSM) |
 | `lieu` | `role-test`, `lieu-carte-test`, `lieu-sauve-test` | `lieu-test`, `lieu-cache-test`, `lieu-telephone` (court), `lieu-perf` |
-| `objets` | `tools/recette/objets-test.js --rapide` : un objet réel par type et par attraction, plus les objets signalés | tous les objets réels |
+| `objets` | `tools/recette/objets-test.js --rapide` : un objet réel par type et par attraction, plus les objets signalés ; `tools/recette/chemins-test.js` (way 1590758100 réel : tel qu'importé, sans `OSM.attrs`, sorti de la file) | tous les objets réels |
 | `gestes` | `tools/recette/gestes-test.js --rapide` : ordinateur | téléphone émulé (glisser, pincer) |
 | `editeur` | | chaque bloc de `tools/editor-test.js --seulement=<bloc>` (dont `base` = lot 1), sur une copie jetable de l'export des parcs |
 | `parcs` | | `check`, `save`, `mobile` des quatre attractions (export de `origin/main` du dépôt de jeu, moteur local vérifié, comme l'adoption) |
@@ -38,7 +38,7 @@ Chaque attraction est créée dans un dépôt de jeu jetable **comme l'écran «
 
 ## Table des objets (`tools/recette/objets.js`)
 
-Une ligne par type d'objet de l'import (chemin, allée de file, escalier, quai, bâtiment, partie de bâtiment, rail du circuit, rail mobile `moving`, voie de garage, aiguillage, lift, zone de freinage, gare, tunnel, barrière de file du moteur). Pour chaque objet OSM réel du type : **importé** (présent dans `<el>.data.js`), **dessiné** (60 % de ses points sous un tracé du moteur), **clic** de souris réel dans l'éditeur (cinq points de l'objet essayés ; titre de fenêtre attendu, `{id}` = l'objet lui-même), **réglage** (premier contrôle présent de la fenêtre : GAME change, la carte change si `voit`), puis **enregistrement** et **jeu seul** (`jeu.html` relit le GAME enregistré). Types sans fenêtre propre (`fenetre: null`) : ce qui s'ouvre est relevé.
+Une ligne par type d'objet de l'import (chemin membre de la relation, chemin ordinaire non listé, allée de file : fenêtre « Chemin <id> » pour tous, escalier, quai, bâtiment, partie de bâtiment, rail du circuit, rail mobile `moving`, voie de garage, aiguillage, lift, zone de freinage, gare, tunnel, barrière de file du moteur). Pour chaque objet OSM réel du type : **importé** (présent dans `<el>.data.js`), **dessiné** (60 % de ses points sous un tracé du moteur), **clic** de souris réel dans l'éditeur (cinq points de l'objet essayés ; titre de fenêtre attendu, `{id}` = l'objet lui-même), **réglage** (premier contrôle présent de la fenêtre : GAME change, la carte change si `voit`), puis **enregistrement** et **jeu seul** (`jeu.html` relit le GAME enregistré). Types sans fenêtre propre (`fenetre: null`) : ce qui s'ouvre est relevé.
 
 Ajouter un type : une ligne `{ id, nom, est(w, c), dessin, tol, fenetre, reglage, voit }` (champs décrits en tête du fichier) ; `est` lit seulement les étiquettes OSM, le rôle dans la relation et la fiche (aucun id, aucun nom d'attraction). Ajouter une attraction : une ligne dans `attractions.js`, puis `node tools/recette/telecharger.js <id>` et committer la donnée.
 

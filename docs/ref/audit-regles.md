@@ -24,7 +24,7 @@ Bonne nouvelle : aucun nom d'attraction ni identifiant OSM n'est **testé** dans
 
 ### A. Spécifiques ou dépendants de l'import : à remplacer par une règle lue dans OSM (8)
 
-1. **Pourquoi le chemin 1590758100 n'est pas traité comme tout chemin.** Les chemins piétons ne sont pas dessinés d'après leurs tags mais d'après un **rôle** donné par l'import (`OSM.attrs` rôle `queue`, clés de la fiche) : chemin « de file » = sol de la file ; tout autre `highway=footway` = **sable**, quelle que soit sa `surface` (`decor.js:113-115`, `:683`, `:763`) ; un `highway=path` suit au contraire `surface` et `width` (`decor.js:116`, `types-osm.js`). Un chemin oublié par un réimport sélectif change donc d'aspect. Le correctif du 17/12 (`QDER`, `decor.js:60-64`) **devine** le rôle par la géométrie (sur l'axe de la file, `layer` > 0, 80 % des points à moins de 1,6 m) : rustine spécifique, à supprimer. Règle générale proposée : tout chemin est dessiné d'après `highway`, `surface`, `width`, `layer`/`level` ; l'appartenance à la file vient de la relation OSM de l'attraction (membres) à chaque import, jamais d'une liste figée.
+1. **RÉSOLU le 18/12 (branche `chemins-generaux`, `docs/ref/decor.md` « Chemins »)** : `QDER` supprimé ; tout chemin est dessiné et cliquable d'après ses tags, la file d'après la topologie de l'import (`OSM.src.paths`), `OSM.attrs` n'est plus lu pour le rôle. Constat d'origine : **Pourquoi le chemin 1590758100 n'est pas traité comme tout chemin.** Les chemins piétons ne sont pas dessinés d'après leurs tags mais d'après un **rôle** donné par l'import (`OSM.attrs` rôle `queue`, clés de la fiche) : chemin « de file » = sol de la file ; tout autre `highway=footway` = **sable**, quelle que soit sa `surface` (`decor.js:113-115`, `:683`, `:763`) ; un `highway=path` suit au contraire `surface` et `width` (`decor.js:116`, `types-osm.js`). Un chemin oublié par un réimport sélectif change donc d'aspect. Le correctif du 17/12 (`QDER`, `decor.js:60-64`) **devine** le rôle par la géométrie (sur l'axe de la file, `layer` > 0, 80 % des points à moins de 1,6 m) : rustine spécifique, à supprimer. Règle générale proposée : tout chemin est dessiné d'après `highway`, `surface`, `width`, `layer`/`level` ; l'appartenance à la file vient de la relation OSM de l'attraction (membres) à chaque import, jamais d'une liste figée.
 2. **Pourquoi le rail moving (way 1590758112) n'est pas réglable.** Le rail mobile n'existe que si **quatre conditions d'import** sont réunies (`garage.js:14` `YMOB`) : `SITE.yard.device === 'switch'`, **aucune** voie de garage (`lanes` vide, forme écrite par `creation.js:92-94`), repères `tr0`/`tr1` présents. Or `tr0`/`tr1` ne sont posés que si le `moving` suit le lift (`import-osm.js:211-216`, noms par **ordre** des zones) ou, avant le lift, seulement si la fiche n'a **aucune** clé de garage (`import-osm.js:226-229`). Sinon : `railOSM()` (`appareil.js:92`) le montre en lecture seule. Règle générale demandée : tout tronçon `roller_coaster:track=moving` est un rail mobile à positions réglables ; le garage n'existe que par les voies `maintenance`. (Zone de l'agent `corrige-rail-1590758112` : non corrigé ici.)
 3. Noms de zones par position (`blk`, `brk`, `tr`, `pre`, `fin`, `import-osm.js:211-221`) : `pre`/`fin` font revivre « frein avant gare » et « frein final », notions **interdites** (AGENTS.md) : `train.js:46`, `:64-67` (`PSB`), `zones.js:10`, `:53`, `etat.js:35-38`. À remplacer par des zones de freinage toutes identiques, dans l'ordre OSM.
 4. Clés de la fiche comme types de voie : même expression `garage|switch|moving|circuit|gar…` copiée **trois** fois (`base.js:177`, `import-osm.js:229`, `import-osm.js:835`). Le type d'une voie devrait venir de `roller_coaster:track` / `railway`, pas du nom de clé.
@@ -39,11 +39,11 @@ Distances « se confond avec » : 1,6 m de l'axe de la file (`decor.js:54`, `:59
 
 ### C. Interprétations multiples d'un même tag (5)
 
-- `surface` : trois tables (`SOL_SURF` `carte.js:118` pour aires et voies ; `OSM_TEX` `decor.js:533` pour la file ; `SURF_IN`/`SURF_OUT` `editor/schema.js:362-363`, copie de `OSM_TEX`) et **ignorée** pour les `footway` (sable).
+- `surface` (**RÉSOLU 18/12** : table unique `SURF_OSM`, `engine/noyau/surfaces.js`, lue par le moteur et l'éditeur ; `footway` la suit) : trois tables (`SOL_SURF` `carte.js:118` pour aires et voies ; `OSM_TEX` `decor.js:533` pour la file ; `SURF_IN`/`SURF_OUT` `editor/schema.js:362-363`, copie de `OSM_TEX`) et **ignorée** pour les `footway` (sable).
 - `material` : `ROOF_MAT` (`carte.js:114`), `OSM_RAIL` (`decor.js:533`) et sa copie `MAT_IN` (`schema.js:364`), `TUN_MAT` (`schema.js:367`).
-- `width` : lue par identifiant pour les voies (`OSMWID`, `decor.js:57`) mais **par proximité** (0,35 m) pour les allées et la file (`osmWAt`, `decor.js:169`).
+- `width` (**RÉSOLU 18/12 pour les allées** : `fwOf`, par identifiant ; la file garde `osmWAt`) : lue par identifiant pour les voies (`OSMWID`, `decor.js:57`) mais **par proximité** (0,35 m) pour les allées et la file (`osmWAt`, `decor.js:169`).
 - `roller_coaster:track` : `ROLE_OF` (`import-osm.js:190`), `ROLES` et valeurs connues (`creation.js:148`, `:151`).
-- `layer` / `level` : `rangOf` commun (bien), mais « au-dessus du sol » testé localement dans `QDER`.
+- `layer` / `level` : `rangOf` commun (bien) ; **`QDER` supprimé le 18/12**.
 
 ## 3. Superflu mesuré
 
@@ -53,7 +53,7 @@ Mesure : recherche de chaque nom déclaré dans tout le code (moteur, éditeur, 
 
 **Gardé exprès** : lecture tolérante d'anciens `GAME` (`labels`, `jobsites`, `holdBack`, `preBrake`, `lap`, `dropAfter` : encore présents dans les `.game.js` des parcs) ; `bugs58/59/62-test.js`, `pupitre-visible-test.js` (passent sur Zeus, régressions utiles, à porter un jour dans le banc) ; `docs/vars-notes.md` (étude des stations, à déplacer chez elles).
 
-**À supprimer plus tard (changement de comportement, hors ménage sûr)** : `pre`/`fin`/`PSB`/`Z_OLD` (point A3), `QDER` (A1), conditions de `YMOB` (A2), crochets `SITE.draw` (A7), `make_site.py` (A8).
+**À supprimer plus tard (changement de comportement, hors ménage sûr)** : `pre`/`fin`/`PSB`/`Z_OLD` (point A3), ~~`QDER` (A1)~~ (supprimé le 18/12), conditions de `YMOB` (A2), crochets `SITE.draw` (A7), `make_site.py` (A8).
 
 ## 4. Modularité : propositions classées (gain / risque), dans l'ordre conseillé
 
