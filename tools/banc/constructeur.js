@@ -23,7 +23,7 @@
      sortieZone   la sortie (fin du trajet en (16 ; -14)) finit au bord d'une zone piétonne highway=pedestrian (x 10 à 30, z -30 à -14) trouée par un bâtiment (x 18-24, z -22 à -17) et coupée par une route highway=service (z -26) ;
                   chemins w97 touchant son bord est vers (44 ; -22) et w98 touchant son bord sud vers (20 ; -40) (derrière la route : inaccessible)
      barriereFile barrière OSM barrier=fence (w160, material wood ou la valeur donnée) à 1 m de l'axe de la file, de (-19 ; 9) à (-13 ; 9) : elle remplace le garde-corps du moteur là où elle passe (osmFile)
-     fileEtage    chemin highway=footway w162 layer 1 (surface asphalt, width 1) sur l'axe de la file ((-20 ; 8) -> (-12 ; 8)), déclaré chemin de la file (OSM.attrs rôle queue) ; 'sansAttr' : même chemin absent de OSM.attrs ; 'horsFile' : loin de la file ((-20 ; 40) -> (-12 ; 40))
+     fileEtage    chemin highway=footway w162 layer 1 (surface asphalt, width 1) sur l'axe de la file ((-20 ; 8) -> (-12 ; 8)), compose la file (OSM.src.paths.queue) et OSM.attrs rôle queue ; 'sansAttr' : même chemin absent de OSM.attrs ; 'horsFile' : loin de la file ((-20 ; 40) -> (-12 ; 40)), hors de sa topologie
      allecFile    allée highway=footway w161 de (-16 ; 20) jusqu'à l'axe de la file en (-16 ; 8) (nœud commun, comme dans OSM) : raccord sans coupure (sable sur la bordure de la file)
      sansVue      SITE.view absent : cadrage et limites calculés par le moteur (emprise de l'attraction)
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
@@ -130,7 +130,8 @@ function construire(opt) {
     poly('w90', 'place=islet', { place: 'islet' }, -4); poly('w91', 'attraction=carousel', { attraction: 'carousel' }, 2); ligne('w92', 'level=2', { level: '2' }, 8); poly('w93', 'wall=no', { wall: 'no' }, 14); }
   if (o.barriereFile) OSM.feats.push({ k: 'barrier=fence', n: null, c: 0, p: [[-19, 9], [-16, 9], [-13, 9]], id: 'w160', v: 1, t: { barrier: 'fence', material: o.barriereFile === true ? 'wood' : o.barriereFile } }); // barrière OSM le long de la file (1 m de l'axe, tronçon (-20 ; 8) -> (-12 ; 8))
   if (o.fileEtage) { const P = o.fileEtage === 'horsFile' ? [[-20, 40], [-12, 40]] : [[-20, 8], [-12, 8]], t = { highway: 'footway', layer: '1', surface: 'asphalt', width: '1' }; OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w162', v: 1, t }); // chemin au-dessus du sol (Vol d'Icare)
-    if (o.fileEtage === true) OSM.attrs = [{ role: 'queue', id: 'w162', v: 1, p: P, t }]; } // true : déclaré chemin de la file ; 'sansAttr' : sur l'axe de la file mais absent de OSM.attrs (réimport sélectif) ; 'horsFile' : loin de la file
+    if (o.fileEtage !== 'horsFile') OSM.src = { paths: { queue: [['w162', 1]] } }; // topologie de l'import : w162 compose le tracé de la file (OSM.paths.queue)
+    if (o.fileEtage === true) OSM.attrs = [{ role: 'queue', id: 'w162', v: 1, p: P, t }]; } // true : aussi dans OSM.attrs (traçabilité) ; 'sansAttr' : absent de OSM.attrs (réimport sélectif) ; 'horsFile' : loin de la file, hors de sa topologie
   if (o.allecFile) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[-16, 20], [-16, 14], [-16, 8]], id: 'w161', v: 1, t: { highway: 'footway' } }); // allée qui rejoint la file
   if (o.garageChemin) OSM.feats.push({ k: 'highway=service', n: null, c: 0, p: [[5, 8], [5, 16], [5, 24]], id: 'w130', v: 1, t: { highway: 'service' } }); // route OSM posée sur la voie de garage : jamais dessinée (ni route, ni allée)
   if (o.voies) { const V = (id, hw, P, t) => OSM.feats.push({ k: 'highway=' + hw, n: null, c: 0, p: P, id, v: 1, t: Object.assign({ highway: hw }, t) }), ln = z => [[-40, z], [-10, z]];
@@ -144,7 +145,7 @@ function construire(opt) {
     OSM.feats.push({ k: 'attraction=carousel', n: null, c: 0, p: [[100, 190]], id: 'n140', v: 1, t: { attraction: 'carousel' } }, { k: 'attraction=truc_inconnu', n: null, c: 0, p: [[100, 210]], id: 'n141', v: 1, t: { attraction: 'truc_inconnu' } }, { k: 'attraction=roller_coaster', n: null, c: 0, p: [[100, 230]], id: 'n142', v: 1, t: { attraction: 'roller_coaster' } }); }
   if (o.allees) { const A = [[-40, 40], [-20, 40]], B = [[-40, 46], [-20, 46]]; // deux allées OSM : A avec width 1 (OSM.widths), B sans
     for (const [i, P] of [A, B].entries()) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w' + (60 + i), v: 1, t: { highway: 'footway' } });
-    OSM.widths = [[1, A]]; }
+    OSM.widths = [[1, A, 'w60']]; } // format de l'import : [width, tracé, identifiant]
   if (o.acces) { // allées de 60 m : sans tag, access=private, sans tag dans une zone access=private (pas de promenade), access=permissive et access=no (promenade : propriétaire 04/12)
     const al = (z, id, t) => OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[-90, z], [-30, z]], id, v: 1, t: Object.assign({ highway: 'footway' }, t) });
     al(60, 'w90', {}); al(70, 'w91', { access: 'private' }); al(80, 'w92', {}); al(90, 'w97', { access: 'permissive' }); al(96, 'w98', { access: 'no' });

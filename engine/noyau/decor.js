@@ -41,8 +41,26 @@ function autre(k,f,p,c){const v=k.split('=')[0],val=k.slice(v.length+1);
   if(v==='amenity'||v==='tourism'||v==='place'&&val!=='islet')return trait('rgba(90,86,78,.35)',.2);
   p.ed=1;p.sc=v==='bridge:support'?'#8a8a85':v==='place'?'#6a7c55':v==='attraction'?'#a9a596':'#8e8f8c';LY.aire.push(p);} // pilier : béton ; îlot : herbe ; attraction : emprise ; reste : gris neutre
 
-const addFoot=(paths,pts,rk)=>{paths.forEach((q,i)=>{q.rk=rk||0;q.pts=pts[i];});LY.foot.push(...paths);LY.footP.push(...pts);}; // LY.foot[i] et ses points LY.footP[i] (largeur OSM, footGroups) ; rk : rang (ordre vertical commun)
-let QDER=[]; // chemins de file déduits de la géométrie (voir scenery)
+const addFoot=(paths,pts,rk,f)=>{paths.forEach((q,i)=>{q.rk=rk||0;q.pts=pts[i];if(f){q.id=f.id;q.sf=tagOf(f,'surface');q.fw=fwOf(f);}});LY.foot.push(...paths);LY.footP.push(...pts);}; // LY.foot[i] et ses points LY.footP[i] (footGroups) ; rk : rang (ordre vertical commun) ; f : chemin OSM (id, surface, largeur lues dans ses tags)
+/* CHEMINS (propriétaire 17/12 : « on se base sur OSM, le moteur interprète, l'éditeur corrige » ; docs/ref/decor.md « Chemins ») : tout `highway` linéaire d'OSM.feats est un chemin,
+   dessiné d'après SES tags (highway, surface, width, layer / level -> rang ; bridge, tunnel, steps : dessins propres), jamais d'après OSM.attrs (traçabilité seulement).
+   QIDS : chemins qui composent la file selon la topologie de l'import (way ids de OSM.src.paths des tracés de SITE.queue.ways) : la file dessine leur sol ; au-dessus du sol
+   (rang > 0) ils ne sont pas redessinés en allée. Aucun seuil métrique, aucune liste.
+   QWAYS : un objet par chemin dessiné (ou de la file) {id, p, l, t (tags), k (valeur highway), rk, q (de la file), hw (demi-largeur dessinée)} : clic de l'éditeur (cheminA),
+   correction par identifiant GAME.look.ways[id] = {tex, col} pour TOUT chemin. */
+const pathIds=k=>[].concat(((OSM.src&&OSM.src.paths)||{})[k]||[]).map(r=>Array.isArray(r)?r[0]:r); // ways d'un tracé OSM.paths[k] (import)
+const QIDS=(()=>{const S=new Set,W=((SITE.queue&&SITE.queue.ways)||[]).filter(Array.isArray),eq=(a,b)=>a&&b&&a[0]===b[0]&&a[1]===b[1];
+  const dans=(Q,P)=>{if(P.length<2||P.length>Q.length)return false;for(const R of [P,P.slice().reverse()])for(let i=0;i+R.length<=Q.length;i++)if(R.every((q,j)=>eq(q,Q[i+j])))return true;return false;}; // P suit des sommets consécutifs de Q
+  for(const k in OSM.paths||{}){const P=OSM.paths[k];if(Array.isArray(P)&&W.some(Q=>Q===P||dans(Q,P)))for(const id of pathIds(k))S.add(id);}return S;})();
+// tracés d'un seul way (OSM.paths[k], src d'un seul identifiant) : l'import ne les met pas dans OSM.feats ; leurs tags : OSM.pathTags (catégorie « chemins » de l'import),
+// sinon (fichiers importés avant OSM.pathTags) les tags copiés par l'import dans OSM.attrs pour ce way (valeurs OSM seulement, jamais le rôle)
+const PW=(()=>{const T=OSM.pathTags||{},A=new Map((Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.id&&a.t).map(a=>[a.id,a.t])),o=[];
+  for(const k in OSM.paths||{}){const I=pathIds(k),P=OSM.paths[k];if(I.length===1&&Array.isArray(P)&&P.length>1){const t=T[I[0]]||A.get(I[0])||{};o.push({id:I[0],k:'highway='+(t.highway||'footway'),c:0,p:P,t});}}return o;})();
+const QWAYS=[];
+const FOOT_W=3.2; // largeur dessinée d'une allée sans width OSM (LY.foot) : ESTIMÉ
+const FOOT_MARGE=.4; // ESTIMÉ : l'allée déborde de 0,4 m la width OSM (bordure comprise dans l'ouvrage) ; sans width OSM, FOOT_W
+// largeur dessinée d'une allée OSM : SA width (tag, sinon OSM.widths par identifiant) + FOOT_MARGE (ESTIMÉ), sinon FOOT_W (ESTIMÉ)
+const fwOf=f=>{const w=numOf(f,'width')||(OSM.widths||[]).reduce((v,o)=>v||(o[2]===f.id?o[0]:0),0);return w>0?+(w+FOOT_MARGE).toFixed(2):FOOT_W;};
 let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2D; // COV/COVP : chemins couverts OSM (passages sous la gare…), redessinés quand le toit s'efface
 (function scenery(){
   const ROOFS=['#a9553f','#b0694a','#9d6350','#8a8f96','#b9ab93','#7f8a8f','#a35f47'];
@@ -57,11 +75,6 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     OSMWID=new Map((OSM.widths||[]).filter(w=>w[2]).map(w=>[w[2],w[0]])); // width OSM par identifiant (OSM.widths, make_site)
   const VT=voiesTrain(); // voies de train (garage, rails mobiles, voisines, circuit : base.js) : jamais dessinées comme route ni comme allée (propriétaire 04/12)
   const surLaFile=P=>P.filter(q=>onQ(q[0],q[1])||AXP.some(A=>dPl(q[0],q[1],A)<1.6)||VT.some(A=>dPl(q[0],q[1],A)<1.6)).length>=P.length*.8;
-  // Chemin OSM au-dessus du sol (layer / level > 0) posé sur l'axe de la file mais absent de OSM.attrs (données importées avant les attributs, ou chemin sorti de la file importée : Vol d'Icare, way 1590758100,
-  // propriétaire 17/12) : traité comme un chemin de file (jamais redessiné en allée de sable par-dessus la file, cliquable : fenêtre « Allée de file »). Largeur et surface restent lues dans OSM (OSM.widths, surface).
-  {const A0=new Set((Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='queue').map(a=>a.id));
-    QDER=OSM.feats.filter(f=>f.id&&!A0.has(f.id)&&!f.c&&!f.br&&f.p.length>1&&/^highway=(footway|path)$/.test(f.k)&&rangOf(lvOf(f))>0&&f.p.filter(q=>onQ(q[0],q[1])).length>=f.p.length*.8)
-      .map(f=>({role:'queue',id:f.id,p:f.p.map(q=>[q[0],q[1]]),l:+f.p.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-f.p[i][0],q[1]-f.p[i][1]),0).toFixed(1),t:tagOf(f,'surface')?{surface:tagOf(f,'surface')}:{},deduit:1}));}
   const stroll=pts=>{let run=[];const flush=()=>{if(run.length>1)stroll0(run);run=[];};for(let a=0;a+1<pts.length;a++){const A=pts[a],B=pts[a+1],n=Math.max(1,Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.5));for(let k=0;k<=n;k++){if(a&&!k)continue;const q=[A[0]+(B[0]-A[0])*k/n,A[1]+(B[1]-A[1])*k/n];if(inSt(q[0],q[1])||onQ(q[0],q[1]))flush();else run.push(q);}}flush();}; // les promeneurs ne traversent jamais la gare (voie, quais) ni la file
   // chemins couverts OSM (f.cv : tunnel, covered, indoor, layer<0, tools/make_site.py) : le bâtiment qui les recouvre s'efface au zoom, comme la gare
   COV.push(...OSM.feats.filter(f=>f.cv).map(f=>f.p));COVLV.push(...OSM.feats.filter(f=>f.cv).map(f=>f.lv||0)); // COVLV : niveau OSM (f.lv < 0 : souterrain)
@@ -90,9 +103,10 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
   const SHP=[];{const add=P=>{for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])));for(let k=0;k<=n;k++)SHP.push([a[0]+(c[0]-a[0])*k/n,a[1]+(c[1]-a[1])*k/n]);}};
     for(const g of SEGS)add(g.P);add((QS.link||[]).concat([ENTRY0]));
     for(const q of [].concat(...appel('pointsAbri')))SHP.push(q);} // quais (couche du type)
-  // chemins OSM de la file (OSM.attrs rôle queue) au-dessus du sol (layer / level > 0, file qui monte à la gare par un escalier : Vol d'Icare, propriétaire 15/12) : pas
-  // redessinés en allée de sable à leur rang ; ce sable recouvrait le sol de la file (QWP) en haut de l'escalier et la coupait. La file les dessine (sol, bordures, garde-corps).
-  const QFEAT=new Set((Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='queue'&&a.id).concat(QDER).map(a=>a.id));
+  // chemins de la file (QIDS, topologie de l'import) au-dessus du sol (layer / level > 0, file qui monte à la gare par un escalier : propriétaire 15/12) : pas redessinés en allée
+  // à leur rang ; ils recouvraient le sol de la file (QWP) en haut de l'escalier. La file les dessine (sol, bordures, garde-corps).
+  const way=(f,hw)=>{if(f.id&&!f.c&&f.p.length>1&&f.k!=='highway=steps'&&!(OSM.stairs||[]).some(o=>o.id===f.id))QWAYS.push({id:f.id,p:f.p.map(q=>[q[0],q[1]]),l:+f.p.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-f.p[i][0],q[1]-f.p[i][1]),0).toFixed(1),
+    t:Object.assign({},f.t),k:f.k.slice(8),rk:rangOf(lvOf(f)),q:QIDS.has(f.id),hw});}; // chemin cliquable (QWAYS) : dessiné (hw = demi-largeur dessinée) ou de la file
   OSM.feats.forEach((f,i)=>{
     const k=f.k,c=f.c&&f.p.length>3,CL=c&&!f.h&&/^(building:part|man_made=pier|bridge:support|attraction)/.test(k)?cercleLisse(f.p):null,p=CL?mkCercle(CL):mkPath(f.p,c); // petit polygone quasi circulaire (colonne, pilier) : vrai cercle lisse (parties.js)
     if(c&&f.h)for(const h of f.h)p.addPath(mkPath(h,true));
@@ -111,9 +125,10 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
     else if(k==='man_made=platform'){if(c)LY.str.push({p,pts:f.p,lv:lvOf(f),m:tagOf(f,'material'),pf:1});} // plateforme OSM (plancher plein, pas une charpente ajourée) : même ordre vertical que les structures (strAbove), dessinée par drawPlancher ; railway=platform (quais) traité à part
     else if(k==='man_made=excavation'){if(c)LY.exc.push({p,lv:lvOf(f),m:tagOf(f,'material')});} // tranchée (issue #68) : drawExc
     else if(k==='highway=footway'||k==='highway=pedestrian'||k==='highway=steps'){
-      if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br&&!(p.rk>0&&QFEAT.has(f.id)))addFoot(c?[p]:cutStairs(f.p).map(q=>mkPath(q)),c?[f.p]:cutStairs(f.p),p.rk); // escaliers (drawSteps) et passerelles (drawBridge) dessinés à part // f.in : chemin fondu dans une zone piétonne (non dessiné, les promeneurs le suivent encore)
+      if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br&&!(p.rk>0&&QIDS.has(f.id))){addFoot(c?[p]:cutStairs(f.p).map(q=>mkPath(q)),c?[f.p]:cutStairs(f.p),p.rk,f);way(f,fwOf(f)/2+.3);} // escaliers (drawSteps) et passerelles (drawBridge) dessinés à part // f.in : chemin fondu dans une zone piétonne (non dessiné, les promeneurs le suivent encore) // allée : surface et width de SES tags (footFill, fwOf)
+      else if(QIDS.has(f.id))way(f,.6); // chemin de la file dessiné par la file seule (couvert, au-dessus du sol) : cliquable
       if(k==='highway=footway'&&!c&&promenadeOk(f))stroll(f.p);} // promenade par défaut ; interdite par access=private seulement (chemins.js)
-    else if(k.startsWith('highway=')){if(!f.br&&!f.in&&!surLaFile(f.p)){const S=voieStyle(k.slice(8),OSMWID.get(f.id)||numOf(f,'width'),tagOf(f,'surface'));p.vw=S.w;p.vc=S.c;p.vm=S.m;LY.road.push(p);}} // autres highway (path, cycleway, service, track, residential…) : par type (types-osm.js) ; passerelle (f.br) : drawBridge ; ni file ni sortie (déjà des allées)
+    else if(k.startsWith('highway=')){if(!f.br&&!f.in&&!surLaFile(f.p)){const S=voieStyle(k.slice(8),OSMWID.get(f.id)||numOf(f,'width'),tagOf(f,'surface'));p.vw=S.w;p.vc=S.c;p.vm=S.m;p.id=f.id;LY.road.push(p);way(f,S.w/2);}else if(QIDS.has(f.id))way(f,.6);} // autres highway (path, cycleway, service, track, residential…) : par type (types-osm.js) ; passerelle (f.br) : drawBridge ; ni file ni sortie (déjà des allées)
     else if(k==='barrier=hedge'||k==='natural=tree_row')LY.hedge.push(p);
     else if(!c&&/^barrier=(fence|handrail|railing|wall)$/.test(k)&&f.p.length>1){const t={p,col:'rgba(110,110,106,.6)',w:.3};LY.trait.push(t);OSMBAR.push({P:f.p,t,m:tagOf(f,'material'),w:k==='barrier=wall'});} // barrière OSM : trait gris discret, remplacé par une vraie barrière si elle longe la file (osmFile)
     else if(k==='man_made=tunnel'){if(!tunnelP){tunnelP=1;tunnelC=cen(f.p);}} // polygone man_made=tunnel : seulement l'étiquette (le premier) ; couverture le long de la voie (TPOLY, drawTunnel, issue #42)
@@ -121,7 +136,9 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],COVP=new Path2
       col:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rcs:colsOf(tagOf(f,'roof:colour')),toile:/^(fabric|canvas|textile)$/.test(String(tagOf(f,'roof:material')||'').split(';')[0].trim().toLowerCase()),rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),fc:matOf(tagOf(f,'floor:material'))||matOf(tagOf(f,'surface')),mh:numOf(f,'min_height'),ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
     else autre(k,f,p,c);
   });
-  for(const p of cheminsSite()){{const cs=cutStairs(p);addFoot(cs.map(q=>mkPath(q)),cs);}stroll(p);}          // allées ajoutées par la configuration
+  for(const p of cheminsSite()){const w=PW.find(o=>o.p===p)||PW.find(o=>JSON.stringify(o.p)===JSON.stringify(p)),f=w&&!QWAYS.some(a=>a.id===w.id)?w:null; // allée de la configuration : tracé d'un way OSM (OSM.paths) -> ses tags
+    {const cs=cutStairs(p);addFoot(cs.map(q=>mkPath(q)),cs,f?rangOf(lvOf(f)):0,f);}if(f)way(f,fwOf(f)/2+.3);stroll(p);}          // allées ajoutées par la configuration
+  for(const f of PW)if(QIDS.has(f.id)&&!QWAYS.some(a=>a.id===f.id))way(f,.6); // chemin de la file hors OSM.feats : dessiné par la file, cliquable
   for(const b of SITE.buildings||[])addBld(b.p,Object.assign({col:'#8a8f96',un:vrai('sousVoie',b.p)},b)); // bâtiments ajoutés par la configuration
   partParents(LY.part,LY.bld); // parent de chaque partie de bâtiment, tri par rang (parties.js)
   // arbres : dans les bois cartographiés + arbres isolés relevés
@@ -154,18 +171,18 @@ for(const sg of SEGS)sg.P.forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP
 // (QWP : width OSM, sinon largeur adaptée), sinon la width OSM de l'escalier, sinon 2 m (EXIT_STW, escaliers de sortie), au plus la passerelle raccordée (BRIDGE_DEF).
 // Deux escaliers voisins à peu près parallèles ne se chevauchent pas (largeur ≤ entraxe − 0,25 m, au moins 0,8 m) ; la file est alors ramenée à la largeur de l'escalier.
 // S : points de la file (QWP).
-const FOOT_W=3.2; // largeur dessinée d'une allée (LY.foot)
 // Escalier hors de la file (sortie, allée) sans width OSM : 2 m (propriétaire, 2026-11-16, lot 5), au plus la passerelle raccordée.
 const EXIT_STW=2;
 // Largeur OSM de la file (propriétaire, 2026-11-16, lot 5) : là où la file suit un chemin OSM qui a une width (OSM.widths, tools/make_site.py), elle est dessinée
 // à cette largeur, sans adaptation ; un chemin de la même file sans width prend la plus petite width OSM de la file (ESTIMÉ : même ouvrage) ; l'adaptation à la
 // densité ne reste que pour une file sans aucune width OSM (allées qui se chevaucheraient).
 const OSMW=(OSM.widths||[]).map(([w,P])=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}return {w,P,x0:x0-.5,x1:x1+.5,z0:z0-.5,z1:z1+.5};});
-const FOOT_MARGE=.4; // ESTIMÉ : le sable déborde de 0,4 m la width OSM (ne pas dépasser l'ouvrage) ; sans width OSM, FOOT_W
 // Allées groupées par largeur de sable (calcul paresseux au premier dessin, osmWAt étant défini après le remplissage de LY.foot ; mis en cache) : [[largeur, Path2D réunie]].
 let FOOT_G=null;
 const footW=P=>{let w=0;if(OSMW.length)for(const r of P||[]){const v=osmWAt(r[0],r[1]);if(v)w=w?Math.min(w,v):v;}return w?+(w+FOOT_MARGE).toFixed(2):FOOT_W;}; // largeur dessinée d'une allée
-const footGroups=()=>{if(FOOT_G)return FOOT_G;const g=new Map;LY.foot.forEach((p,i)=>{if(p.up)return;const k=footW(LY.footP[i]),t=QJ.trim.get(i);if(!g.has(k))g.set(k,new Path2D);g.get(k).addPath(t?mkPath(t):p);}); /* t : bout coupé au bord de la file (juncCalc) */return FOOT_G=[...g];}; // allées restées dans la passe au sol (p.up : UPS)
+const footGroups=()=>{if(FOOT_G)return FOOT_G;const g=new Map;LY.foot.forEach((p,i)=>{if(p.up)return;const w=p.fw||footW(LY.footP[i]),k=w+'|'+(p.id||'')+'|'+(p.sf||''),t=QJ.trim.get(i);if(!g.has(k))g.set(k,[w,new Path2D,p]);g.get(k)[1].addPath(t?mkPath(t):p);}); /* t : bout coupé au bord de la file (juncCalc) */return FOOT_G=[...g.values()];}; // allées restées dans la passe au sol (p.up : UPS) : [largeur, tracé, allée (sol : footFill)]
+// sol d'une allée : correction de l'éditeur ou texture de SA surface OSM (GAME.look.ways[id], OSML.ways : LK.qw), sinon teinte de sa surface (SURF_OSM), sinon sable (origine du moteur, sans surface)
+const footFill=p=>(p&&p.id&&LK.qw[p.id])||(p&&p.sf?solOf(p.sf)||TEX.asph:TEX.sand);
 const osmWAt=(x,z)=>{let w=0;for(const o of OSMW)if(x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<.35)w=w?Math.min(w,o.w):o.w;return w;};
 function stairWidths(S){
   for(const o of STAIRS){const on=S.filter(q=>q.x>o.x0&&q.x<o.x1&&q.z>o.z0&&q.z<o.z1&&dPl(q.x,q.z,o.p)<.3),qw=on.length?Math.min(...on.map(q=>q.w)):0;
@@ -180,9 +197,10 @@ function stairWidths(S){
   for(const o of STAIRS)for(const q of o.qs)q.w=Math.min(q.w,o.w);}
 // Dégagement de la zone d'embarquement (couche du type : degagement(S), largeurs de la file rétrécies le long du quai)
 const FORKP=LOOPS.flatMap(l=>[l.loop.P[0],l.loop.P[l.loop.P.length-1],l.short.P[0],l.short.P[l.short.P.length-1]]);
-// Chemins de file d'OSM (OSM.attrs role queue, tracé p) : un sol par chemin (GAME.look.ways, issue #45) ; tronçon dessiné rattaché au chemin le plus proche (QWAYS, qWayAt), '' sinon (prolongement d'entrée).
-const QWAYS=(typeof OSM!=='undefined'&&Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.role==='queue'&&Array.isArray(a.p)&&a.p.length>1).concat(QDER),
-  qWayAt=(x,z)=>{let b='',bd=1.5;for(const a of QWAYS){const d=dPl(x,z,a.p);if(d<bd){bd=d;b=a.id;}}return b;};
+// Chemins de la file (QWAYS q, topologie de l'import) : un sol par chemin (GAME.look.ways, issue #45) ; tronçon dessiné rattaché au chemin de la file le plus proche (qWayAt), '' sinon (prolongement d'entrée).
+const qWayAt=(x,z)=>{let b='',bd=1.5;for(const a of QWAYS)if(a.q){const d=dPl(x,z,a.p);if(d<bd){bd=d;b=a.id;}}return b;};
+// chemin sous le point (x, z) pour le clic de l'éditeur : le plus proche à moins de sa demi-largeur dessinée + t ; {id, rk} ou null
+const cheminA=(x,z,t)=>{let b=null,bd=1e9;for(const a of QWAYS){const d=dPl(x,z,a.p)-a.hw;if(d<t&&d<bd){bd=d;b={id:a.id,rk:a.rk};}}return b;};
 let OSMQB=[],QWS=[],QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[];const QMIDS=[],QW_MAX=2.2,QW_MIN=.9; // let : recalculés par reFile
 function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1),S=[];
   L0.forEach((P,pi)=>{for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/.5));for(let k=i>1?1:0;k<=n;k++)S.push({x:a[0]+(b[0]-a[0])*k/n,z:a[1]+(b[1]-a[1])*k/n,tx:(b[0]-a[0])/(l||1),tz:(b[1]-a[1])/(l||1),pi,w:QW_MAX});}});
@@ -290,7 +308,7 @@ const SOLB=(()=>{const out=[],B=LY.bld.filter(b=>b.pts&&!b.st&&!b.canopy),PART=O
     const sf=tagOf(o,'surface'),lv=lvOf(o);if(lv!=null&&lv<0)return;
     out.push({path:mkPath(P),w:0,wf:()=>(typeof w==='function'?w():w)+2*SOLB_MARGE,col:sf?(solOf(sf)||TEX.asph):SOLB_BETON,rk:rangOf(lv),h:cv&&steps?()=>stH(o):()=>bs.length?Math.min(...bs.map(bldA)):hideA});};
   for(const o of STAIRS)if(!o.gen)add(o.p,(o.w||1.5)+.3,o,!!o.cv,true);
-  for(const f of OSM.feats)if(!f.c&&!f.cv&&!f.br&&!f.in&&/^highway=(footway|path|pedestrian|corridor)$/.test(f.k))add(f.p,()=>footW(f.p)+.6,f,false,false);
+  for(const f of OSM.feats)if(!f.c&&!f.cv&&!f.br&&!f.in&&/^highway=(footway|path|pedestrian|corridor)$/.test(f.k))add(f.p,()=>fwOf(f)+.6,f,false,false);
   return out;})(),SOLR=[...new Set(SOLB.map(s=>s.rk).filter(r=>r>0))];
 const FLR=[...new Set(LY.bld.filter(b=>b.fl&&b.r>0).map(b=>b.r))]; // rangs > 0 portant un sol de bâtiment (drawFloors)
 function drawSolB(r){let n=0;for(const s of SOLB)if(s.rk===r){const a=1-s.h();if(a<.02)continue;if(!n++){ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';}ctx.globalAlpha=a;ctx.strokeStyle=s.col;ctx.lineWidth=s.w||(s.w=s.wf());ctx.stroke(s.path);}if(n)ctx.restore();}
@@ -415,9 +433,9 @@ function juncCalc(){const R={stubs:[],pts:[],trim:new Map},ax=SEGS.map(g=>g.P).c
     const dd=D.map(q=>dans(q)?d(q):1e9),inq=k=>dd[k]<hw(D[k])-.05;
     let s0=0,s1=D.length-1;while(s0<s1&&inq(s0))s0++;while(s1>s0&&inq(s1))s1--; // bouts dans la file : coupés au bord
     if(s0>0||s1<D.length-1)R.trim.set(i,D.slice(s0,s1+1));
-    const w=footW(P);let run=[];const flush=()=>{if(run.length>1){if(!out.has(w))out.set(w,new Path2D);const o=out.get(w);run.forEach((q,k)=>k?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1]));R.pts.push({P:run,w});}run=[];};
+    const w=p.fw||footW(P),kw=w+'|'+(p.id||'')+'|'+(p.sf||'');let run=[];const flush=()=>{if(run.length>1){if(!out.has(kw))out.set(kw,[w,new Path2D,p]);const o=out.get(kw)[1];run.forEach((q,k)=>k?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1]));R.pts.push({P:run,w});}run=[];};
     for(let k=Math.max(0,s0-1);k<=Math.min(D.length-1,s1+1);k++){if(dd[k]<hw(D[k])+QJ_M)run.push(D[k]);else flush();}flush();});
-  R.stubs=[...out];FOOT_G=null;return R;}
+  R.stubs=[...out.values()];FOOT_G=null;return R;}
 function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
   const UG=COV.filter((P,i)=>COVD[i].ug),SEG=[];for(const q of S)q.ug=UG.some(P=>onPl(q,P,.3)); // allées souterraines : niveau à part (lot 22)
   for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(a.pi!==b.pi||a.ug!==b.ug)continue;const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1e-9;
@@ -530,13 +548,15 @@ const PLAT_ROT=fournit('angleQuai',0); // lames et joints du quai en travers de 
 // Valeur dominante par longueur (queue : plusieurs chemins). surface : concrete, asphalt, compacted|fine_gravel -> sand, paving_stones|sett -> pavers, wood -> deck ; material des garde-corps : metal|steel|iron,
 // wood, stone|brick|concrete (barrier=wall sans material : pierre) ; roof:colour du bâtiment de la gare ; colour des chemins de file (queue) et du polygone de sol du quai (plat). Béton OSM d'une allée : l'origine du moteur
 // (TEX.stone) reste dessinée, la texture générée n'est prise que si GAME la demande (look()).
-const OSM_TEX={concrete:'concrete',asphalt:'asphalt',compacted:'sand',fine_gravel:'sand',paving_stones:'pavers',sett:'pavers',wood:'deck'},OSM_RAIL={metal:'metal',steel:'metal',iron:'metal',wood:'wood',stone:'stone',brick:'stone',concrete:'stone'};
+const texOf=v=>{const e=surfOf(v);return e&&e.tex||null;},OSM_RAIL={metal:'metal',steel:'metal',iron:'metal',wood:'wood',stone:'stone',brick:'stone',concrete:'stone'};
 const OSML=(()=>{const A=typeof OSM!=='undefined'&&Array.isArray(OSM.attrs)?OSM.attrs:[],o={};
   const dom=(role,f)=>{const m={};for(const a of A)if(a&&a.role===role&&a.t){const v=f(a);if(v)m[v]=(m[v]||0)+(a.l||1);}let b=null,n=0;for(const k in m)if(m[k]>n){b=k;n=m[k];}return b;};
-  for(const r of ['queue','plat']){let v=dom(r,a=>OSM_TEX[a.t.surface]);if(v)(o[r]=o[r]||{}).tex=v;v=dom(r,a=>a.h&&a.h.colour);if(v)(o[r]=o[r]||{}).col=v;}
+  {let v=dom('plat',a=>texOf(a.t.surface));if(v)(o.plat=o.plat||{}).tex=v;v=dom('plat',a=>a.h&&a.h.colour);if(v)(o.plat=o.plat||{}).col=v;}
+  {const m={},n={};for(const a of QWAYS)if(a.q){const t=texOf(a.t.surface),c=colOf(a.t.colour);if(t)m[t]=(m[t]||0)+(a.l||1);if(c)n[c]=(n[c]||0)+(a.l||1);} // sol de la file : valeur dominante (longueur) des tags de SES chemins
+    const best=M=>Object.keys(M).sort((x,y)=>M[y]-M[x])[0];if(best(m))(o.queue=o.queue||{}).tex=best(m);if(best(n))(o.queue=o.queue||{}).col=best(n);}
   let v=dom('rail',a=>OSM_RAIL[a.t.material]||(a.t.barrier==='wall'&&!a.t.material?'stone':null));if(v)o.rail=v;
   v=dom('roof',a=>a.h&&a.h['roof:colour']);if(v)o.roof=v;
-  for(const a of A.concat(QDER))if(a&&a.role==='queue'&&a.t){const w={};if(OSM_TEX[a.t.surface])w.tex=OSM_TEX[a.t.surface];if(a.h&&a.h.colour)w.col=a.h.colour;if(w.tex||w.col)(o.ways=o.ways||{})[a.id]=w;} // surface / colour de CHAQUE chemin de file (issue #45)
+  for(const a of QWAYS)if(a.q||!LY.road.some(p=>p.id===a.id)){const w={},t=texOf(a.t.surface),c=colOf(a.t.colour);if(t)w.tex=t;if(c)w.col=c;if(w.tex||w.col)(o.ways=o.ways||{})[a.id]=w;} // surface / colour de CHAQUE allée et chemin de file, lus dans SES tags (issue #45) ; routes (LY.road) : teinte par type et surface (voieStyle), corrigées seulement par GAME
   return o;})();
 function mkLook(L){const q=L.queue&&typeof L.queue==='object'?L.queue:{},p=L.plat&&typeof L.plat==='object'?L.plat:{};
   const qt=FLOOR_DEF[q.tex]?q.tex:null,qc=hexC(q.col),pt=FLOOR_DEF[p.tex]?p.tex:null,pc=hexC(p.col);
@@ -547,8 +567,8 @@ let LKs=null,LK=null;
 function look(){const G_=GM.look&&typeof GM.look==='object'&&!Array.isArray(GM.look)?GM.look:{},L=Object.assign({},OSML,G_,{queue:Object.assign({},OSML.queue,G_.queue),plat:Object.assign({},OSML.plat,G_.plat)});
   if(L.queue.tex==='concrete'&&!L.queue.col&&!(G_.queue&&G_.queue.tex))delete L.queue.tex; // béton lu dans OSM = origine du moteur (TEX.stone)
   // Sol par chemin de file (GAME.look.ways[id] = {tex, col}) : priorité GAME du chemin > GAME des allées > OSM du chemin (surface / colour) > OSM dominant > origine du moteur
-  const gw=G_.ways&&typeof G_.ways==='object'&&!Array.isArray(G_.ways)?G_.ways:{},gq=G_.queue||{},ow=OSML.ways||{};L.ways={};
-  for(const id of new Set(Object.keys(ow).concat(Object.keys(gw)))){const o=ow[id]||{},g=gw[id]||{};
+  const gw=G_.ways&&typeof G_.ways==='object'&&!Array.isArray(G_.ways)?G_.ways:{},ow=OSML.ways||{};L.ways={};
+  for(const id of new Set(Object.keys(ow).concat(Object.keys(gw)))){const o=ow[id]||{},g=gw[id]||{},gq=QIDS.has(id)&&G_.queue||{}; // réglage global de la file : seulement ses chemins
     const tex=g.tex||gq.tex||o.tex,col=g.col||gq.col||o.col,fromGame=!!(g.tex||gq.tex);
     if(!tex&&!col)continue;L.ways[id]=tex==='concrete'&&!col&&!fromGame?{}:{tex,col};} // béton lu dans OSM : origine du moteur
   const k=JSON.stringify(L);if(k!==LKs){LKs=k;LK=mkLook(L);FIGE_GEN++;}return LK;}
@@ -679,11 +699,11 @@ const OTH=(OSM.others||[]).map((P,i)=>({P:P.p||P,r:rangOf(Array.isArray(OSM.othe
 const OTHG=[...new Set(OTH.map(o=>o.r))].sort((a,b)=>a-b).map(r=>({r,ps:OTH.filter(o=>o.r===r).map(o=>mkPath(o.P))}));
 const drawOthers=ps=>{ctx.strokeStyle='#3d4148';ctx.lineWidth=1.5;for(const p of ps)ctx.stroke(p);ctx.strokeStyle='#9299a3';ctx.lineWidth=.8;for(const p of ps)ctx.stroke(p);};
 const roadEdge=p=>{const w=p.vw||4.4;ctx.strokeStyle=p.vc?'rgba(70,58,42,.4)':'#6f7176';ctx.lineWidth=w+w*.15+.35;ctx.stroke(p);}, // bordure puis surface (deux passes pour que les carrefours se fondent) ; marquage après
-  roadFill=p=>{const w=p.vw||4.4;ctx.strokeStyle=p.vc||TEX.asph;ctx.lineWidth=w;ctx.stroke(p);if(p.vm)voieMarque(ctx,p,p.vm,w);};
+  roadFill=p=>{const w=p.vw||4.4;ctx.strokeStyle=(p.id&&LK.qw[p.id])||p.vc||TEX.asph;ctx.lineWidth=w;ctx.stroke(p);if(p.vm)voieMarque(ctx,p,p.vm,w);};
 const SURF={footA:p=>{ctx.fillStyle=TEX.sand;ctx.fill(p);},lawn:p=>{ctx.fillStyle=TEX.lawn;ctx.fill(p);},forest:f=>{ctx.fillStyle=TEX.wood;ctx.fill(f.p);},dirt:p=>{ctx.fillStyle=TEX.dirt;ctx.fill(p);},
   asph:p=>{ctx.fillStyle=TEX.asph;ctx.fill(p);},sol:p=>{ctx.fillStyle=p.sc;ctx.fill(p);},aire:p=>{ctx.fillStyle=p.sc||TEX.asph;ctx.fill(p);if(p.att)drawAtt(ctx,p);if(p.ed){ctx.strokeStyle='rgba(40,32,20,.55)';lw(.12,.8);ctx.stroke(p);}},water:p=>{ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;ctx.stroke(p);ctx.fill(p);},canal:p=>{ctx.strokeStyle=TEX.water;ctx.lineWidth=5;ctx.stroke(p);},
   pier:p=>{ctx.fillStyle='#9a7b55';ctx.fill(p);},road:p=>{roadEdge(p);roadFill(p);},
-  foot:p=>{const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap='round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');ctx.stroke(p);ctx.restore();}else ctx.stroke(p);ctx.strokeStyle=TEX.sand;ctx.lineWidth=w;ctx.stroke(p);},
+  foot:p=>{const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap='round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');ctx.stroke(p);ctx.restore();}else ctx.stroke(p);ctx.strokeStyle=footFill(p);ctx.lineWidth=w;ctx.stroke(p);},
   hedge:p=>{ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;ctx.stroke(p);}};
 const UPS=(()=>{const U=[],dn=P=>{const o=[];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};
   for(const c of UPC)for(const e of LY[c]){if(!(e.rk>0))continue;const P=e.pts||[],cl=e.cl&&P.length>3,d=c==='road'&&e.vw?e.vw/2:UPD[c]||0,lo=fournit('rangMinSous',null,P,cl,d);
@@ -760,14 +780,14 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   {const R=LY.road.filter(p=>!p.up);for(const p of R)roadEdge(p);for(const p of R)roadFill(p);}
   // bordures des allées et de la file : seulement hors des zones piétonnes (propriétaire, lot 4 : pas de trait noir à la jonction allée / zone piétonne)
   const pedClip=()=>{if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');return true;}return false;};
-  {const k=pedClip();ctx.strokeStyle='#a89a78';for(const[w,p]of footGroups()){ctx.lineWidth=w+.6;ctx.stroke(p);}if(k)ctx.restore();}ctx.strokeStyle=TEX.sand;for(const[w,p]of footGroups()){ctx.lineWidth=w;ctx.stroke(p);}
+  {const k=pedClip();ctx.strokeStyle='#a89a78';for(const[w,p]of footGroups()){ctx.lineWidth=w+.6;ctx.stroke(p);}if(k)ctx.restore();}for(const[w,p,e]of footGroups()){ctx.strokeStyle=footFill(e);ctx.lineWidth=w;ctx.stroke(p);}
   ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;for(const p of LY.hedge)if(!p.up)ctx.stroke(p);
   for(const r of [...new Set(UPR.concat(SOLR,FLR))].sort((a,b)=>a-b)){drawFloors(r);drawSolB(r);for(const u of UPS)if(u.r===r&&!u.it)SURF[u.c](u.e);} // surfaces au sol de rang > 0 : au-dessus de celles de rang inférieur (ordre vertical commun)
   // file d'attente (allée réelle, barrières des deux côtés)
   // bordure de la file : bois et pierre = la bordure est la clôture (sa matière) ; métal (garde-corps dessiné dessus) : trait d'ombre discret = sol de l'allée assombri (QEDGE_OMBRE, ESTIMÉ),
   // jamais un liseré brun qui se lirait comme une barrière en bois sous le garde-corps (propriétaire 10/12)
   ctx.lineCap='round';{const k=pedClip(),m=LK.rail===RAILM.metal;for(const [w,P,id] of QWP){ctx.lineWidth=w+LK.rail.ew;ctx.strokeStyle=m?LK.qw[id]||LK.q:LK.rail.edge;ctx.stroke(P);if(m){ctx.strokeStyle=QEDGE_OMBRE;ctx.stroke(P);}}if(k)ctx.restore();}
-  ctx.lineCap='butt';ctx.strokeStyle=TEX.sand;for(const [w,P] of QJ.stubs){ctx.lineWidth=w;ctx.stroke(P);}ctx.lineCap='round'; // allées raccordées : sable par-dessus la bordure, sous le sol de la file (QJ)
+  ctx.lineCap='butt';for(const [w,P,e] of QJ.stubs){ctx.strokeStyle=footFill(e);ctx.lineWidth=w;ctx.stroke(P);}ctx.lineCap='round'; // allées raccordées : sable par-dessus la bordure, sous le sol de la file (QJ)
   for(const [w,P,id] of QWP){ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;ctx.stroke(P);} // largeur adaptée (QWP), sol du chemin OSM (GAME.look.ways) sinon sol des allées
   if(QRAILP.length)railDraw(QRAIL,QRAILP,1.2,1); // barrières entre allées collées : ombre, main courante, poteaux (matériau GAME.look.rail, issue #45)
   for(const b of OSMQB)railDraw(b.Pa,b.Pp,1.2,1,osmRailM(b)); // barrières OSM le long de la file (matière OSM), à la place du garde-corps du moteur
