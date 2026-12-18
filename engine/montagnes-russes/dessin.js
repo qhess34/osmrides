@@ -56,7 +56,12 @@ function drawTunnel(t){
   ctx.restore();
 }
 const _cf=mkF();
-const CW=SITE.car.w||1.24,INL=!!SITE.car.inline;
+const CW=SITE.car.w||1.24,INL=S_INL; // places en ligne (car.cols = 1 ou ancien car.inline, train.js)
+// Lapbars par rangée ou par groupe de rangées (RES_PER 'row' | 'group', train.js) : une barre par groupe, mêmes pour chaque wagon ; x = place la plus en avant du groupe, xb = la plus en arrière,
+// y0…y1 = étendue latérale (éditeur : aperçu du wagon, ED.E('RES_BARS')).
+const RES_BARS=RES_PER==='row'||RES_PER==='group'?Array.from({length:RES_N},(_,b)=>{const o={x:-1e9,xb:1e9,y0:1e9,y1:-1e9,seats:[]};
+  for(let sd=b*RES_GRP*S_COLS;sd<Math.min(CSEATS,(b+1)*RES_GRP*S_COLS);sd++){const q=seatOff(sd),x=q[0]+(INL?0:-.06);o.x=Math.max(o.x,x);o.xb=Math.min(o.xb,x);o.y0=Math.min(o.y0,q[1]*.91);o.y1=Math.max(o.y1,q[1]*.91);o.seats.push(sd);}
+  if(b&&RES_PER==='group'){const q=seatOff(b*RES_GRP*S_COLS-1)[0]+(INL?0:-.06);o.px=Math.min(o.x+.42,o.x+(q-o.x)*.5);}return o;}):[]; // px : axe du groupe, à mi-chemin de la place de devant (barre ouverte : pas sur le passager de devant)
 /* ══ Passerelles de service et escaliers d'évacuation (propriétaire, issue #7, générique) ══
    Le long du lift (S_LIFT0 → S_LIFT1) et de chaque zone de freinage SURÉLEVÉE (toutes, B1…Bm) : caillebotis + garde-corps extérieur,
    à la hauteur de la voie, dessinés juste sous leur tronçon (même ordre de profondeur). Rien là où la voie est au sol (moins de EL m au-dessus de la gare) ni en tunnel.
@@ -232,7 +237,7 @@ function drawCar(t,k,shadow){
       if(s&&s.on){ctx.fillStyle=HAIR[(k*5+sd*3+t.i)%HAIR.length];ctx.beginPath();ctx.arc(x,y,.14,0,7);ctx.fill();}
       if(RES_PER==='seat'&&top)drawRes(x,y,rr,ra);}
     if(RES_PER==='car')drawResCar(hl,t.rc[k],ra);
-    else if(RES_PER==='row')for(let w=0;w<S_ROWS;w++){let x=-1e9,y0=1e9,y1=-1e9;for(let sd=w*S_COLS;sd<Math.min(CSEATS,(w+1)*S_COLS);sd++){const q=seatOff(sd);x=Math.max(x,q[0]+(INL?0:-.06));y0=Math.min(y0,q[1]*.91);y1=Math.max(y1,q[1]*.91);}drawResRow(x,y0,y1,t.rc[k],ra);}}
+    else for(const b of RES_BARS)b.xb<b.x-.01?drawResGroup(b.x,b.xb,b.y0,b.y1,t.rc[k],ra,b.px):drawResRow(b.x,b.y0,b.y1,t.rc[k],ra);}
   ctx.restore();
 }
 /* Sécurités vues du dessus (RES_KIND, RES_PER : engine/core.js). r = ouverture (0 verrouillée … 1 ouverte).
@@ -256,11 +261,17 @@ function drawRes(x,y,r,a){
     ctx.strokeStyle=resCol(r,24);ctx.lineWidth=.025;ctx.stroke();}
   ctx.restore();
 }
-function drawResRow(x,y0,y1,r,a){ // lapbar d'une rangée (RES_PER 'row', car.rows) : UNE barre en travers devant toutes les places de la rangée, axe à l'avant de la rangée, bras aux deux bouts
-  const th=resTh(r),c=Math.cos(th),px=x+.42,P=x0=>px+(x0-px)*c,b=P(x+.22),w0=y0-.21,w1=y1+.21;ctx.save();ctx.globalAlpha=a;ctx.lineCap='round';ctx.lineJoin='round';
+function drawResRow(x,y0,y1,r,a,ax){ // lapbar d'une rangée (RES_PER 'row', car.rows) : UNE barre en travers devant toutes les places de la rangée, axe à l'avant de la rangée, bras aux deux bouts
+  const th=resTh(r),c=Math.cos(th),px=ax||x+.42,P=x0=>px+(x0-px)*c,b=P(x+.22),w0=y0-.21,w1=y1+.21;ctx.save();ctx.globalAlpha=a;ctx.lineCap='round';ctx.lineJoin='round';
   ctx.strokeStyle=resCol(r,40);ctx.lineWidth=.06;ctx.beginPath();ctx.moveTo(px,w0);ctx.lineTo(b,w0);ctx.moveTo(px,w1);ctx.lineTo(b,w1);ctx.stroke(); // bras
   ctx.fillStyle=resCol(r,74);ctx.beginPath();ctx.roundRect(b-.05,w0,.1,w1-w0,.05);ctx.fill();ctx.strokeStyle=resCol(r,24);ctx.lineWidth=.025;ctx.stroke(); // barre en mousse
   ctx.restore();
+}
+function drawResGroup(x,xb,y0,y1,r,a,ax){ // lapbar d'un groupe de places à la suite (RES_PER 'group') : barre en travers devant la première place (drawResRow), prolongée de deux accoudoirs
+  // le long des places du groupe (pièce rigide qui pivote avec la barre : leur projection se raccourcit vers l'axe à l'ouverture), axe en travers à l'avant ; dimensions ESTIMÉES
+  drawResRow(x,y0,y1,r,a,ax);const th=resTh(r),c=Math.cos(th),px=ax||x+.42,P=x0=>px+(x0-px)*c,b=P(x+.22),e=P(xb-.14),w0=y0-.21,w1=y1+.21;
+  ctx.save();ctx.globalAlpha=a;ctx.lineCap='round';ctx.strokeStyle=resCol(r,40);ctx.lineWidth=.07;ctx.beginPath();ctx.moveTo(b,w0);ctx.lineTo(e,w0);ctx.moveTo(b,w1);ctx.lineTo(e,w1);ctx.stroke(); // accoudoirs
+  ctx.fillStyle=resCol(r,24);ctx.fillRect(px-.04,w0-.04,.08,w1-w0+.08);ctx.restore(); // axe
 }
 function drawResCar(hl,r,a){ // lapbar commune au wagon : UNE barre en travers DEVANT le passager avant (fermée : posée sur ses genoux ; ouverte : relevée vers l'avant), bras articulés à l'avant du wagon
   const th=resTh(r),c=Math.cos(th),px=hl-.06,P=x0=>px+(x0-px)*c,w=.25;let xf=-1e9;for(let sd=0;sd<CSEATS;sd++)xf=Math.max(xf,seatOff(sd)[0]+(INL?0:-.06));
