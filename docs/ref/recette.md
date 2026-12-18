@@ -46,6 +46,10 @@ Ajouter un type : une ligne `{ id, nom, est(w, c), dessin, tol, fenetre, reglage
 
 `tools/recette/defauts.js` : un vrai défaut trouvé par la recette et corrigé ailleurs (branche, issue) y a une ligne `{ test, raison, suivi }`. La vérification correspondante en échec s'affiche « connu » (recette verte) ; quand elle passe, la recette devient rouge (« défaut corrigé : retirer la ligne ») : l'agent du correctif retire la ligne, la recette vérifie alors le bon comportement. Ne jamais ajouter une ligne pour faire passer une régression.
 
+## Création à la souris (`tools/recette/creation-test.js`)
+
+Flux du propriétaire : écran « Jeu », « Ajouter une attraction », numéro de la relation, « Ajouter au jeu », API OSM servie depuis les données figées (requêtes du navigateur interceptées). Vérifie la fiche d'import écrite, « Mettre à jour depuis OSM » actif et abouti, aussi après perte de la fiche (déduite de la relation).
+
 ## Gestes de carte (`tools/recette/gestes-test.js`)
 
 Jeu seul de Vol d'Icare, simulation à l'arrêt : glisser et molette (ordinateur 1280 x 800), glisser et pincer (téléphone émulé 390 x 780, densité 2, événements tactiles). Vérifie : la vue bouge, images/s pendant le geste (≥ 30 ordinateur ; ≥ 8 téléphone émulé : 10 à 15 mesurées le 17/12 en dessin logiciel, seuil de régression ESTIMÉ ; `SEUIL_IMS`, `SEUIL_IMS_TEL`), **netteté** (image après le geste = redessin frais, couches figées invalidées, écart moyen < 2/255), pas de fuite (tas après 3 cycles < 8 Mo de plus), aucune erreur de page.
