@@ -39,7 +39,7 @@ function lireZoneAttente(){embarquement();
 // libres (resFree, engine/sim.js) ; allée hors de la zone : trajet direct d'avant (boardInP).
 const PB=()=>EMB.repere,lonP=p=>{const b=PB();return (p[0]-b.x)*b.tx+(p[2]-b.z)*b.tz;},latP=p=>{const b=PB();return (p[0]-b.x)*b.rx+(p[2]-b.z)*b.rz;},
   atP=(lo,la)=>{const b=PB();return [b.x+b.tx*lo+b.rx*la,0,b.z+b.tz*lo+b.rz*la];},sameCol=(p,q)=>Math.abs(lonP(p)-lonP(q))<.3;
-const PGRID=.3,PCLR=.4; // pas de la grille de recherche du trajet (ESTIMÉ) ; écart gardé aux places occupées (QD)
+const PGRID=.3,PCLR=.4,PNET=.37; // pas de la grille de recherche du trajet (ESTIMÉ) ; écart visé aux places occupées (QD) ; écart minimal d'un trajet accepté (ESTIMÉ, entre QPW et QD)
 // trajet de E à p dans la zone éditée qui garde PCLR de toute place occupée ou promise (grille de pas PGRID, plus court chemin, raccourci en lignes droites) ; null si aucun
 function platPath(E,p,Q){const lo0=Math.min(lonP(E),lonP(p)),la0=Math.min(latP(E),latP(p));let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of BAREA){const P=[q[0],0,q[1]],a=lonP(P),b=latP(P);x0=Math.min(x0,a);x1=Math.max(x1,a);y0=Math.min(y0,b);y1=Math.max(y1,b);}
   const W=Math.ceil((x1-x0)/PGRID)+1,H=Math.ceil((y1-y0)/PGRID)+1;if(W*H>40000)return null;const free=(x,z)=>inA(x,z,.1)&&Q.every(q=>Math.hypot(q[0]-x,q[2]-z)>=PCLR);
@@ -49,8 +49,18 @@ function platPath(E,p,Q){const lo0=Math.min(lonP(E),lonP(p)),la0=Math.min(latP(E
   for(let h=0;h<Fq.length;h++){const k=Fq[h];if(k===t0){found=true;break;}const a=k%W,b=Math.floor(k/W);
     for(const [da,db] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const na=a+da,nb=b+db;if(na<0||nb<0||na>=W||nb>=H)continue;const n=id(na,nb);if(prev.has(n))continue;if(n!==t0&&!okA(n))continue;prev.set(n,k);Fq.push(n);}}
   if(!found)return null;const C=[];for(let k=t0;k>=0;k=prev.get(k))C.unshift(pt(k));C[0]=[E[0],0,E[2]];C[C.length-1]=p;
-  const vis=(a,b)=>{const n=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/.1);for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[2]+(b[2]-a[2])*k/n;if(Q.some(q=>Math.hypot(q[0]-x,q[2]-z)<.37)||!inA(x,z,.1)&&Math.hypot(x-p[0],z-p[2])>PCLR)return false;}return true;};
+  const vis=(a,b)=>{const n=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/.1);for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[2]+(b[2]-a[2])*k/n;if(Q.some(q=>Math.hypot(q[0]-x,q[2]-z)<PNET)||!inA(x,z,.1)&&Math.hypot(x-p[0],z-p[2])>PCLR)return false;}return true;};
   const out=[];for(let i=0;i<C.length-1;){let j=C.length-1;while(j>i+1&&!vis(C[i],C[j]))j--;out.push(C[j]);i=j;}return out;}
+// le trajet P ([x,0,z]…) passe-t-il à PNET au moins de toute place occupée Q ? (celles que le départ touche déjà ne le retiennent pas)
+const pathNet=(P,Q)=>Q.every(q=>{if(Math.hypot(P[0][0]-q[0],P[0][2]-q[2])<PNET)return true;for(let i=1;i<P.length;i++){const a=P[i-1],dx=P[i][0]-a[0],dz=P[i][2]-a[2],u=clamp(((q[0]-a[0])*dx+(q[2]-a[2])*dz)/(dx*dx+dz*dz||1e-9),0,1);
+  if(Math.hypot(a[0]+dx*u-q[0],a[2]+dz*u-q[2])<PNET)return false;}return true;});
+/* trajet de a à p dans la zone (départ compris) sans frôler les places occupées Q : par la grille (platPath), sinon par le plus court chemin s'il passe au large de tous ;
+   null = personne ne passe pour l'instant : le visiteur attend (« jamais l'un sur l'autre »), on ne le fait jamais marcher tout droit au travers de ceux qui attendent */
+function zoneVa(a,p,Q){const r=platPath(a,p,Q);if(r)return [a].concat(r);const d=[a].concat(routeA([a[0],a[2]],[p[0],p[2]]).slice(0,-1).map(q=>[q[0],0,q[1]]),[p]);return pathNet(d,Q)?d:null;}
+// ordre des places de réserve : rang (éloignement de la voie), distance à l'entrée e = [x, z], puis position le long du quai ; au millimètre, pour que deux places à égalité
+// gardent le même ordre quelle que soit l'origine des coordonnées (sinon le bruit d'arrondi décide)
+const triReserve=(L,e)=>{const mm=v=>Math.round(v*1000),K=new Map(L.map(p=>[p,[mm(latP(p)),mm(Math.hypot(p[0]-e[0],p[2]-e[1])),mm(lonP(p))]]));
+  return L.sort((p,q)=>{const a=K.get(p),b=K.get(q);return a[0]-b[0]||a[1]-b[1]||a[2]-b[2];});};
 // place p sur le reste du trajet d'un visiteur qui gagne déjà sa place (à moins de PCLR + 0,05 m), où il passera après t s (arrivée du nouvel occupant, moins
 // 0,3 s) : on ne la donne pas encore (il passerait au travers de celui qui s'y tient) ; plen3 = longueur d'un trajet
 const plen3=P=>{let d=0;for(let i=1;i<P.length;i++)d+=Math.hypot(P[i][0]-P[i-1][0],P[i][2]-P[i-1][2]);return d;};

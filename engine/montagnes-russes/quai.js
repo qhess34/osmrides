@@ -88,7 +88,7 @@ function reBoard(){ // (re)lit GAME.boardAreas et GAME.board : polygone, places,
   if(!BAREA){ // travées calculées : réserve = rangs supplémentaires des travées (sur le quai : en deçà du couloir d'attente)
     const V=(SITE.board.via||[]).slice(-1)[0]||[0,0],b0=BAYS[0],lo=(x,z)=>(x-b0.x)*b0.tx+(z-b0.z)*b0.tz,lv=latA(V[0],V[1]);
     BRES=resRows(p=>latA(p[0],p[2])<=BWALK-.4&&!(Math.abs(lo(p[0],p[2])-lo(V[0],V[1]))<.6&&latA(p[0],p[2])>lv-.6)); // issue #44 : place libre en face du bout de via (passage vers le couloir d'attente)
-    BRES.sort((p,q)=>(latA(p[0],p[2])-latA(q[0],q[2]))||(Math.hypot(p[0]-V[0],p[2]-V[1])-Math.hypot(q[0]-V[0],q[2]-V[1])));return;}
+    triReserve(BRES,V);return;}
   BSLOTS=new Array(SEATS);
   for(let u=0;u<NGATES;u++){const ids=[];for(let i=0;i<SEATS;i++)if(seatUnit(i).u===u)ids.push(i);ids.sort((p,q)=>seatUnit(p).j-seatUnit(q).j);
     const c=GCOLS(u),got=[];for(let row=0;row<60&&got.length<ids.length;row++)for(let col=0;col<c&&got.length<ids.length;col++){const p=slotAt(u,row,col);if(inA(p[0],p[2],BA_IN))got.push(p);}
@@ -113,7 +113,7 @@ function reBoard(){ // (re)lit GAME.boardAreas et GAME.board : polygone, places,
     BAYS.forEach((b,i)=>{const ext=(i===0||i===BAYS.length-1)?12:0;for(let u=-CAR/2-ext+RES_P/2;u<=CAR/2+ext&&BRES.length<BR_MAX;u+=RES_P){const p=[b.x+b.tx*u+b.rx*lat,b.z+b.tz*u+b.rz*lat];
       if(inA(p[0],p[1],BA_IN)&&latA(p[0],p[1])>=lmax-.05&&!far(p))BRES.push([p[0],0,p[1]]);}});}
   const e0=BVIA.e||[0,0];BRES=BT.concat(BRES).filter(p=>Math.hypot(p[0]-e0[0],p[2]-e0[1])>=.8); // issue #44 : entrée de la zone laissée libre (0,8 m, ESTIMÉ) : les arrivants ne marchent pas sur quelqu'un
-  BRES.sort((p,q)=>(latA(p[0],p[2])-latA(q[0],q[2]))||(Math.hypot(p[0]-e0[0],p[2]-e0[1])-Math.hypot(q[0]-e0[0],q[2]-e0[1])));}
+  triReserve(BRES,e0);}
 // trajet dans la zone éditée : de la file au point p ([x,0,z] : place i d'un portillon ou place de réserve) (sans le point de départ) ; à rebours pour l'évacuation
 // travées calculées (pas de zone éditée) : place de réserve p d'une travée réglée (p.u = portillon) atteinte comme une place de portillon, par via et le couloir d'attente
 const bwalkAt=u=>{const g=GUNITS[u||0],b=BAYS[g.k];return [b.x+b.rx*BWALK+b.tx*g.c,0,b.z+b.rz*BWALK+b.tz*g.c];};
@@ -124,11 +124,8 @@ function boardOutP(p){if(!BAREA)return [p,bwalkAt(resUnit(p))].concat((SITE.boar
 const boardOut=i=>boardOutP(slotPos(i));
 function platOcc(p){const Q=[];G.plat.forEach((r,i)=>{if(r){const q=slotPos(i);if(Math.hypot(q[0]-p[0],q[2]-p[2])>.05)Q.push(q);}});
   (G.platR||[]).forEach((r,j)=>{const q=BRES[j];if(r&&q&&Math.hypot(q[0]-p[0],q[2]-p[2])>.05)Q.push(q);});return Q;}
-function boardInA(p){if(!BAREA)return boardInP(p);const e=BVIA.e,E=[e[0],0,e[1]],r=platPath(E,p,platOcc(p));return r?BVIA.pre.concat([E],r):boardInP(p);}
-const platTo=(a,p)=>{if(!BAREA)return null;const r=platPath(a,p,platOcc(p));return r?[a].concat(r):null;}; // d'une place à une autre sans frôler personne (réserve → portillon, avance d'une place)
-const platReach=p=>{if(!BAREA)return true;const E=[BVIA.e[0],0,BVIA.e[1]];return !!platPath(E,p,platOcc(p))||!platPath(E,p,[]);}; // place atteignable sans frôler personne (grille sans issue même à vide, zone de forme étroite : trajet direct d'avant)
-const resStep=(k,j)=>{const a=BRES[k],p=BRES[j];if(!BAREA)return [a,p];return [a].concat(routeA([a[0],a[2]],[p[0],p[2]]).slice(0,-1).map(q=>[q[0],0,q[1]]),[p]);}; // d'une place de réserve à une autre, plus avant (issue #44)
-const resTo=(j,i)=>{const a=BRES[j],p=slotPos(i);if(!BAREA)return [a,p];return [a].concat(routeA([a[0],a[2]],[p[0],p[2]]).slice(0,-1).map(q=>[q[0],0,q[1]]),[p]);}; // de la réserve j à la place i
+function boardInA(p){if(!BAREA)return boardInP(p);const r=zoneVa([BVIA.e[0],0,BVIA.e[1]],p,platOcc(p));return r&&BVIA.pre.concat(r);} // de la file à la place p sans frôler personne ; null : pas de passage pour l'instant
+const platVa=(a,p)=>BAREA?zoneVa(a,p,platOcc(p).filter(q=>Math.hypot(q[0]-a[0],q[2]-a[2])>.05)):[a,p]; // d'une place à une autre (réserve → portillon, avance d'une place) sans frôler personne, départ compris ; null : pas de passage
 extension({nom:'montagnes-russes',embarquement:{repere:BAYS[0],ligneOk:(x,z)=>latA(x,z)>=PGATE+.2}}); // quai de la zone d'attente (noyau) : axe de la gare, derrière les portillons
 reBoard();
 // Couloirs des visiteurs sur les quais (jamais en ligne droite à travers la gare, la voie ou les portillons) :
