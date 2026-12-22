@@ -58,6 +58,11 @@ function retouche(f, fn) {
         note(base + ' : au croisement avec la voie (rang ' + c.p[2] + ') : dessiné au-dessus d\'elle, il prend le clic', c.d < .5 && c.p[2] === 0 && c.dessus && t1 === 'Chemin ' + ID, { c, t1 }); }
       if (titre) { const txt = await p.textContent('#selBox'), cur = await p.$eval(`#selBox select[data-l="ways.${ID}.tex"]`, e => e.options[e.selectedIndex].textContent).catch(() => null);
         note(base + ' : fenêtre : surface=asphalt lue du tag, texture d\'origine asphalte (OSM)', /surface=asphalt/.test(txt) && /width=1/.test(txt) && /asphalte \(OSM\)/.test(cur || ''), { cur }); }
+      // garde-corps de la file (propriétaire 22/12) : aucun bout isolé de moins de 1,5 m, aucun en travers de la file (passage), aucune coupure sur le chemin qui franchit la voie
+      const g = await E(`(()=>{const l=R=>R.reduce((s,q,i)=>i?s+Math.hypot(q[0]-R[i-1][0],q[1]-R[i-1][1]):0,0),P=(typeof QPCS==="undefined"?[]:QPCS),x=[];for(const p of P)for(const q of p.R)if(SEGS.some(g=>dPl(q[0],q[1],g.P)<.2))x.push(q.slice(0,2));
+          const Q=QWS.filter(q=>q.wid==="${ID}"||dPl(q.x,q.z,QWAYS.find(a=>a.id==="${ID}").p)<.05&&!q.wid),t=[];for(const q of Q)for(const e of [1,-1]){const w=q.w/2+.05,a=q.x-q.tz*e*w,b=q.z+q.tx*e*w;if(!P.some(p=>dPl(a,b,p.R)<.6))t.push([a,b]);}
+          return {n:P.length,x,t,iso:P.filter(p=>!p.lie&&l(p.R)<1.5).length,nq:Q.length};})()`);
+      if (etat !== 'horsFile') note(base + ' : garde-corps continu des deux côtés du chemin, rien en travers de la file, aucun bout isolé', g.n > 0 && !g.x.length && !g.t.length && !g.iso, g);
       note(base + ' : éditeur sans erreur de page', !errs.length, errs.slice(0, 2));
       await p.close();
     }
