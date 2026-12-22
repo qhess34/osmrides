@@ -50,6 +50,12 @@ function retouche(f, fn) {
         const s = await p.evaluate(`ED.toScr(${q[0]},${q[1]})`); await p.mouse.click(s[0], s[1]); await R.sleep(250);
         const t1 = await p.evaluate('ED.modal()') ? (await p.textContent('#mSelT')).trim() : null; vus.push(t1 || 'rien'); if (t1 === 'Chemin ' + ID) { titre = t1; break; } }
       note(base + ' : clic = fenêtre « Chemin ' + ID + ' »', !!titre, vus);
+      // ordre vertical (propriétaire 22/12) : au croisement avec la voie (sans layer), le chemin layer=1 est dessiné au-dessus d'elle (liste triée, rang 1) et prend le clic
+      if (m.a) { const c = await E(`(()=>{const P=QWAYS.find(a=>a.id==="${ID}").p;let b=null,d=1e9;for(let i=0;i<N;i++){const q=TR[i].p,e=dPl(q.x,q.z,P);if(e<d){d=e;b=[q.x,q.z,rkAt(i*DS)];}}
+          return {d,p:b,dessus:(typeof QUP!=="undefined"&&QUP.some(u=>u.r===1&&u.ids.has("${ID}")))||UPS.some(u=>u.it&&u.r===1&&u.e.id==="${ID}")};})()`);
+        await p.keyboard.press('Escape'); await E(`cam.g=null;cam.follow=-1;cam.key="";cam.x=${c.p[0]};cam.z=${c.p[1]};cam.s=20;0`); await R.sleep(150);
+        const s = await p.evaluate(`ED.toScr(${c.p[0]},${c.p[1]})`); await p.mouse.click(s[0], s[1]); await R.sleep(250); const t1 = await p.evaluate('ED.modal()') ? (await p.textContent('#mSelT')).trim() : null;
+        note(base + ' : au croisement avec la voie (rang ' + c.p[2] + ') : dessiné au-dessus d\'elle, il prend le clic', c.d < .5 && c.p[2] === 0 && c.dessus && t1 === 'Chemin ' + ID, { c, t1 }); }
       if (titre) { const txt = await p.textContent('#selBox'), cur = await p.$eval(`#selBox select[data-l="ways.${ID}.tex"]`, e => e.options[e.selectedIndex].textContent).catch(() => null);
         note(base + ' : fenêtre : surface=asphalt lue du tag, texture d\'origine asphalte (OSM)', /surface=asphalt/.test(txt) && /width=1/.test(txt) && /asphalte \(OSM\)/.test(cur || ''), { cur }); }
       note(base + ' : éditeur sans erreur de page', !errs.length, errs.slice(0, 2));

@@ -200,7 +200,32 @@ const FORKP=LOOPS.flatMap(l=>[l.loop.P[0],l.loop.P[l.loop.P.length-1],l.short.P[
 // Chemins de la file (QWAYS q, topologie de l'import) : un sol par chemin (GAME.look.ways, issue #45) ; tronçon dessiné rattaché au chemin de la file le plus proche (qWayAt), '' sinon (prolongement d'entrée).
 const qWayAt=(x,z)=>{let b='',bd=1.5;for(const a of QWAYS)if(a.q){const d=dPl(x,z,a.p);if(d<bd){bd=d;b=a.id;}}return b;};
 // chemin sous le point (x, z) pour le clic de l'éditeur : le plus proche à moins de sa demi-largeur dessinée + t ; {id, rk} ou null
-const cheminA=(x,z,t)=>{let b=null,bd=1e9;for(const a of QWAYS){const d=dPl(x,z,a.p)-a.hw;if(d<t&&d<bd){bd=d;b={id:a.id,rk:a.rk};}}return b;};
+// entre plusieurs, celui du rang le plus élevé sous le point (celui du dessus), sinon le plus proche ; sur : au-dessus du sol et de toute voie sous le point (il prend le clic avant elle)
+const cheminA=(x,z,t)=>{let b=null,bd=1e9;for(const a of QWAYS){const d=dPl(x,z,a.p)-a.hw;if(d<t&&(!b||(d<0&&bd<0&&a.rk!==b.rk?a.rk>b.rk:d<bd))){bd=d;b={id:a.id,rk:a.rk};}}
+  if(b){const v=fournit('rangMaxA',null,x,z,t);b.sur=b.rk>0&&!(v!=null&&v>=b.rk);}return b;};
+/* Sol de la file à son rang (propriétaire 22/12, Vol d'Icare, way 1590758100 layer=1 sur une voie sans layer ; docs/ref/decor.md « Ordre vertical commun ») : tout chemin de la file de rang > 0
+   qui recouvre une voie ou un sol de quai de rang inférieur (rangMinSous, rangQuaiSous du type) entre dans la liste triée à ce rang, comme une allée (UPS) : bordure, sol, garde-corps, visiteurs.
+   QUP : un élément par rang {r, ids (chemins, escaliers), W:[largeur, tracé, [[tracé, id du chemin]…]], B (bouts : arrondis, carrés contre un escalier, dessiné par-dessus), P (points), rl, rlp, rl0, rl0p (garde-corps : buildRails)}. Passerelle bridge=* : dessin propre (BRIDGES). */
+let QUP=[];
+const qupA=q=>QUP.length&&!q.cv&&!q.ug?QUP.find(u=>u.ids.has(q.wid)):null;
+function qupCalc(S){QUP=[];const br=new Set(OSM.feats.filter(f=>f.br).map(f=>f.id)),W=new Map(QWAYS.filter(a=>a.q&&a.rk>0&&!br.has(a.id)).map(a=>[a.id,a]));
+  const R=new Map,mid=(a,b)=>{const x=(a.x+b.x)/2,z=(a.z+b.z)/2;const k=STAIRS.findIndex(o=>dPl(a.x,a.z,o.p)<.1&&dPl(b.x,b.z,o.p)<.1);return k>=0?'marches '+k:qWayAt(x,z);}; // escalier : dessin propre (drawStep)
+  for(let i=0;i<S.length;i++){const q=S[i],o=S[i-1]&&S[i-1].pi===q.pi?S[i-1]:S[i+1]&&S[i+1].pi===q.pi?S[i+1]:q;q.wid=mid(q,o);}
+  const leve=a=>{const v=fournit('rangMinSous',null,a.p,false,a.hw),g=fournit('rangQuaiSous',null,a.p);if(!(v!=null&&v<a.rk||g!=null&&g<a.rk))return false;
+    if(!R.has(a.rk))R.set(a.rk,{r:a.rk,ids:new Set,W:[],B:[],P:[],rl:new Path2D,rlp:[],rl0:new Path2D,rl0p:[]});R.get(a.rk).ids.add(a.id);return true;};
+  for(const a of W.values())leve(a);STAIRS.forEach((o,i)=>{const rk=o.cv||o.p.length<2?0:rangOf(lvOf(o));o.rkU=rk>0&&leve({id:'marches '+i,rk,p:o.p,hw:(o.w||1.5)/2})?rk:0;}); // escaliers : même règle (layer / level de leurs tags)
+
+  QUP=[...R.values()].sort((a,b)=>a.r-b.r);
+  for(const u of QUP){let L=null,T=null; // T : tronçon continu de même largeur (coins vifs, comme le garde-corps), L : sa part par chemin (un sol par chemin)
+    const pts=L=>L.map(q=>[q.x,q.z]),finL=()=>{if(L&&L.length>1)T.W.push([mkPath(pts(L)),L.id]);L=null;},
+      finT=()=>{finL();if(T&&T.length>1){const P=pts(T),w=T.w;u.W.push([w,mkPath(P),T.W]);u.P.push([P,w]);
+        for(const [e,f,id] of [[P[0],P[1],T.W[0][1]],[P[P.length-1],P[P.length-2],T.W[T.W.length-1][1]]])u.B.push([e[0],e[1],w,id,STAIRS.some(o=>[o.p[0],o.p[o.p.length-1]].some(m=>Math.hypot(m[0]-e[0],m[1]-e[1])<.3))?Math.atan2(e[1]-f[1],e[0]-f[0]):null]);}T=null;};
+    for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i],id=a.pi!==b.pi||a.cv&&b.cv?'':mid(a,b),w=Math.min(a.w,b.w);if(!u.ids.has(id)||id.startsWith('marches ')){finT();continue;}
+      if(T&&Math.abs(T.w-w)>.05)finT();if(!T){T=[a];T.w=w;T.W=[];}T.push(b);if(L&&L.id!==id)finL();if(!L){L=[a];L.id=id;}L.push(b);}finT();}}
+function drawQup(u){const m=LK.rail===RAILM.metal,ew=LK.rail.ew,sol=id=>LK.qw[id]||LK.q,trace=(k,col)=>{for(const [w,P,W] of u.W){ctx.lineWidth=w+k;ctx.strokeStyle=col||sol(W[0][1]);ctx.stroke(P);if(!col&&W.length>1)for(const [q,id] of W.slice(1)){ctx.strokeStyle=sol(id);ctx.stroke(q);}}
+    for(const [x,z,w,id,an] of u.B){ctx.fillStyle=col||sol(id);if(an!=null){const h=(w+k)/2;ctx.save();ctx.translate(x,z);ctx.rotate(an);ctx.fillRect(0,-h,h,2*h);ctx.restore();continue;}ctx.beginPath();ctx.arc(x,z,(w+k)/2,0,7);ctx.fill();}};
+  ctx.save();ctx.lineCap='butt';ctx.lineJoin='miter';if(m)trace(ew);trace(ew,m?QEDGE_OMBRE:LK.rail.edge);trace(0);for(const o of STEPD)if(o.o.rkU===u.r)drawStep(o);ctx.lineCap='round';ctx.lineJoin='round';
+  if(m&&u.rl0p.length)railDraw(u.rl0,u.rl0p,1,1);if(u.rlp.length)railDraw(u.rl,u.rlp,1,1);ctx.restore();for(const [P,w] of u.P)pplOn(P,w/2+.1);}
 let OSMQB=[],QWS=[],QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[];const QMIDS=[],QW_MAX=2.2,QW_MIN=.9; // let : recalculés par reFile
 function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1),S=[];
   L0.forEach((P,pi)=>{for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/.5));for(let k=i>1?1:0;k<=n;k++)S.push({x:a[0]+(b[0]-a[0])*k/n,z:a[1]+(b[1]-a[1])*k/n,tx:(b[0]-a[0])/(l||1),tz:(b[1]-a[1])/(l||1),pi,w:QW_MAX});}});
@@ -237,6 +262,7 @@ function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY
   {const GS=allGates().filter(g=>g&&g.h&&g.a&&g.b),dSeg=(m,h,e)=>{const dx=e[0]-h[0],dz=e[1]-h[1],l=dx*dx+dz*dz||1e-9,t=clamp(((m[0]-h[0])*dx+(m[1]-h[1])*dz)/l,0,1);return Math.hypot(h[0]+dx*t-m[0],h[1]+dz*t-m[1]);};
     for(const q of S)if(q.mid&&GS.some(g=>Math.hypot(q.mid[0]-g.h[0],q.mid[1]-g.h[1])<.6||dSeg(q.mid,g.h,g.a)<.35||dSeg(q.mid,g.h,g.b)<.35))q.mid=null;}
   for(const q of S)q.cv=COV.some(P=>onPl(q,P,.3)); // tronçon couvert (le long du chemin couvert, pas en travers : onPl) : dessiné seulement avec le couloir (gare masquée) ; garde-corps : buildRails (après les escaliers)
+  qupCalc(S);
   const by=new Map;for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(a.pi!==b.pi||a.cv&&b.cv)continue;const w=Math.round(Math.min(a.w,b.w)*10)/10,id=qWayAt((a.x+b.x)/2,(a.z+b.z)/2),k=w+'|'+id;if(!by.has(k))by.set(k,[w,new Path2D,id]);const P=by.get(k)[1];P.moveTo(a.x,a.z);P.lineTo(b.x,b.z);}
   return [...by.values()].sort((a,b)=>b[0]-a[0]);} // [largeur, tracé, id du chemin OSM]
 let QWP=qwpCalc();
@@ -449,7 +475,9 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
   const polys=LANDS.concat(LANDG.map(L=>L.p)),SDR=STAIRS.filter(o=>o.p.length>1);
   const blocked=(x,z,ug)=>inLand([x,z],0)||polys.some(P=>pipXZ(P,x,z))||inMouth(x,z)||SDR.some(o=>dPl(x,z,o.p)<(o.w||1)/2)||!ug&&( // travées (couche du type) et zone d'attente : niveau du quai seulement
     vrai('horsGardeCorps',x,z)||BAREA&&pipA(BAREA,x,z)); // ni dans la zone d'attente éditée (GAME.boardAreas)
-  const emit0=(R,Pa,Pp,every)=>R.forEach((m,j)=>{if(j)Pa.lineTo(m[0],m[1]);else Pa.moveTo(m[0],m[1]);if(j%every===0||j===R.length-1)Pp.push(m);});
+  // m[2] = point de la file (S) du garde-corps : la partie qui borde un chemin dessiné à son rang (QUP) est tracée avec lui (au-dessus de la voie), le reste dans Pa (clôture de séparation dans la gare : QSIDE2, sinon le sol de la gare la recouvrait) ; point commun aux deux (pas de trou)
+  const emit0=(R,Pa,Pp,every)=>{let cu=null,pr=null;const B=m=>{const u=m[2]&&qupA(m[2]);if(!u&&Pa===QRAIL&&m[2]&&m[2].side===2)return [QSIDE2,QSIDEP2];return u?(Pa===QSIDE0?[u.rl0,u.rl0p]:[u.rl,u.rlp]):[Pa,Pp];};
+    R.forEach((m,j)=>{const b=B(m);if(!cu||b[0]!==cu[0]){if(cu){b[0].moveTo(pr[0],pr[1]);b[0].lineTo(m[0],m[1]);b[1].push(m);}else b[0].moveTo(m[0],m[1]);cu=b;}else b[0].lineTo(m[0],m[1]);if(j%every===0||j===R.length-1)b[1].push(m);pr=m;});};
   // une barrière OSM qui longe la file remplace le garde-corps du moteur : les points du garde-corps à moins de QB_SUP d'elle ne sont pas tracés (un seul jeu de barrières)
   osmFile(S);const supp=(x,z)=>OSMQB.some(b=>dPl(x,z,b.P)<QB_SUP)||QJ.pts.some(o=>dPl(x,z,o.P)<o.w/2); // ... ni en travers d'une allée qui rejoint la file (passage)
   const emit=(R,Pa,Pp,every)=>{if(!OSMQB.length&&!QJ.pts.length)return emit0(R,Pa,Pp,every);let run=[];const out=()=>{if(run.length>1)emit0(run,Pa,Pp,every);run=[];};for(const m of R){if(supp(m[0],m[1]))out();else run.push(m);}out();};
@@ -471,7 +499,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
       if(p){if(q.k<p.k){d=p.ad/2;x=q.x+nx*d;z=q.z+nz*d;md=2;}else md=0;} // jambe parallèle voisine : garde-corps partagé, dessiné par l'allée la première dans la file
       else if(inAlley(x,z,q))md=0; // dans une autre allée (coin intérieur, jonction) : rien
       if(!md||blocked(x,z,q.ug)){out();continue;}
-      if(R&&md!==mode)out();mode=md;(R||(R=[])).push([x,z]);}
+      if(R&&md!==mode)out();mode=md;(R||(R=[])).push([x,z,q]);}
     out();}}
 buildRails();
 /* File redessinée à chaud (éditeur, GAME.queueEntry : engine/noyau/applique.js) : axe, largeurs dessinées (QWP, QWS), garde-corps et clôtures (buildRails) recalculés depuis SEGS et QS.link,
@@ -495,13 +523,14 @@ function drawSteps(st){ // même teinte et même bordure que le chemin prolongé
   ctx.lineCap='butt';
   if(!st)for(const L of LANDG){if(L.o.cv&&!L.o.mouth&&stH(L.o)>.5)continue;const P=L.p;ctx.beginPath();P.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath(); // paliers (hors gare)
     ctx.fillStyle=L.q?LK.q:TEX.sand;ctx.fill();ctx.strokeStyle='rgba(60,50,35,.45)';lw(.07,.5);ctx.stroke();}
-  for(const o of STEPD){if(!!o.inSt!==!!st||o.cv&&stH(o.o)>.5)continue; // escalier couvert : seulement gare masquée (sous un simple toit effaçable : dès que le toit s'efface, issue #21)
-ctx.strokeStyle=o.q?LK.rail.edge:'#a89a78';ctx.lineWidth=o.w+.3;ctx.stroke(o.base);
+  for(const o of STEPD){if(o.o.rkU||!!o.inSt!==!!st||o.cv&&stH(o.o)>.5)continue;drawStep(o);} // escalier couvert : seulement gare masquée (sous un simple toit effaçable : dès que le toit s'efface, issue #21) ; o.o.rkU : dessiné à son rang (drawQup)
+}
+function drawStep(o){ctx.lineCap='butt';
+    ctx.strokeStyle=o.q?LK.rail.edge:'#a89a78';ctx.lineWidth=o.w+.3;ctx.stroke(o.base);
     ctx.strokeStyle='#3f434a';ctx.lineWidth=o.w+.04;ctx.stroke(o.base); // garde-corps des deux côtés (bande tracée avec le chemin : pas de croisement dans les virages serrés)
     ctx.strokeStyle=o.q?LK.q:TEX.sand;ctx.lineWidth=o.w-.14;ctx.stroke(o.base);
     ctx.strokeStyle='rgba(0,0,0,.06)';ctx.stroke(o.base);
     if(cam.s>3){lw(.07,.4);for(const t of o.tr){const c=Math.round(110+70*t[4]);ctx.strokeStyle=`rgb(${c},${c-4},${c-12})`;ctx.beginPath();ctx.moveTo(t[0],t[1]);ctx.lineTo(t[2],t[3]);ctx.stroke();}} // nez de marche, plus clairs vers le haut
-}
 }
 function person(x,z,ci,ph,mv,helmet,hd){ // hd : orientation des épaules (visiteurs de la file face à leur marche, engine/queue.js qPlace), sinon ph
   if(cam.s<4.2){ctx.fillStyle=PAL[ci];const k=Math.max(.45,1.2/cam.s);ctx.fillRect(x-k/2,z-k/2,k,k);return;}
@@ -706,9 +735,9 @@ const SURF={footA:p=>{ctx.fillStyle=TEX.sand;ctx.fill(p);},lawn:p=>{ctx.fillStyl
   foot:p=>{const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap='round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');ctx.stroke(p);ctx.restore();}else ctx.stroke(p);ctx.strokeStyle=footFill(p);ctx.lineWidth=w;ctx.stroke(p);},
   hedge:p=>{ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;ctx.stroke(p);}};
 const UPS=(()=>{const U=[],dn=P=>{const o=[];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};
-  for(const c of UPC)for(const e of LY[c]){if(!(e.rk>0))continue;const P=e.pts||[],cl=e.cl&&P.length>3,d=c==='road'&&e.vw?e.vw/2:UPD[c]||0,lo=fournit('rangMinSous',null,P,cl,d);
+  for(const c of UPC)for(const e of LY[c]){if(!(e.rk>0))continue;const P=e.pts||[],cl=e.cl&&P.length>3,d=c==='road'&&e.vw?e.vw/2:UPD[c]||0,lo=fournit('rangMinSous',null,P,cl,d),qu=c==='foot'||c==='road'?fournit('rangQuaiSous',null,P):null; // qu : chemin sur un sol de quai
     const on=Q=>dn(Q).some(q=>cl?pipXZ(P,q[0],q[1]):dPl(q[0],q[1],P)<d+.8);
-    const it=lo!=null&&lo<e.rk||OTH.some(o=>o.r<e.rk&&on(o.P));
+    const it=lo!=null&&lo<e.rk||qu!=null&&qu<e.rk||OTH.some(o=>o.r<e.rk&&on(o.P));
     if(!it&&e.cl)continue; // zone fermée (zone piétonne, pelouse, bois, eau…) sans voie dessous : passe d'avant, rang ignoré entre surfaces au sol (choix réservé au propriétaire, journal 1/12)
     e.up=1;U.push({c,e,r:e.rk,it});}
   return U;})(),UPR=[...new Set(UPS.filter(u=>!u.it).map(u=>u.r))].sort((a,b)=>a-b);
@@ -839,6 +868,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const r of ROCKS)items.push({h:r.h,r:r.rk||0,rock:r}); // rang du rocher = rang le plus élevé des voies en tunnel qu'il couvre : il passe au-dessus d'elles
   for(const b of BRIDGES)items.push({h:b.h,r:b.rk,br:b});
   for(const u of UPS)if(u.it)items.push({h:-1e9,r:u.r,up:u}); // surface de rang > 0 sur une voie de rang inférieur
+  for(const u of QUP)items.push({h:-1e9,r:u.r,qup:u}); // sol de la file de rang > 0 sur une voie ou un quai de rang inférieur
   const roofs=[...LY.bld.filter(b=>!b.un&&!b.ctl),...LY.bld.filter(b=>!b.un&&b.ctl)],decAbove=new Map; // toits dessinés après la voie (plus bas) ; décors images au-dessus de l'un d'eux : dessinés juste après le dernier toit qu'ils dépassent
   for(const d of decorList()){const i=decorImg(d.src),r=Math.hypot(d.w,decorH(d,i))/2;if(!i||!vis(d.x-r,d.x+r,d.z-r,d.z+r))continue;const o={h:+d.haut||0,r:rangOf(d.rang),dec:d,img:i};
     let k=-1;roofs.forEach((b,j)=>{if(b.bb[0]<d.x+r&&b.bb[1]>d.x-r&&b.bb[2]<d.z+r&&b.bb[3]>d.z-r&&parRang({r:b.r,h:b.h},o)<0)k=j;}); // décors images : rang, puis hauteur, comme la voie et les toits qu'il recouvre
@@ -847,6 +877,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   items.sort(parRang); // ordre vertical commun : rang, puis hauteur à rang égal (tri stable : sans rang, ordre d'avant)
   for(const o of items){
     if(o.up){ctx.save();SURF[o.up.c](o.up.e);ctx.restore();if(o.up.c==='foot')pplOn(o.up.e.pts,(o.up.e.fw||FOOT_W)/2+.2);continue;}
+    if(o.qup){drawQup(o.qup);continue;}
     if(o.oth){drawOthers(o.oth.ps);continue;}
     if(o.rock){drawRock(o.rock);continue;}
     if(o.dec){drawDecor(o.dec,o.img);continue;}

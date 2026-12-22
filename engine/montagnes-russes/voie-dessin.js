@@ -229,6 +229,13 @@ extension({nom:'montagnes-russes',
     for(let i=0;i<N;i+=2){const q=TR[i].p;if(on(q.x,q.z)){const r=rkAt(i*DS);if(m==null||r<m)m=r;}}
     for(const l of LANES)for(const q of l.path||[])if(on(q.x,q.z)){if(m==null||RK_YD<m)m=RK_YD;break;}
     return m;},
+  // rang le plus élevé des voies à moins de d + 0,8 m (demi-largeur dessinée d’une voie, ESTIMÉ) du point (x, z), null si aucune : l'objet du dessus prend le clic (cheminA, decor.js)
+  rangMaxA(x,z,d){let m=null;const D=(d+.8)**2,on=q=>(q.x-x)**2+(q.z-z)**2<D;for(let i=0;i<N;i++)if(on(TR[i].p)){const r=rkAt(i*DS);if(m==null||r>m)m=r;}
+    for(const l of LANES)if((l.path||[]).some(on)&&(m==null||RK_YD>m))m=RK_YD;return m;},
+  // rang de la gare (sa voie) si la ligne pts passe sur le sol de la gare ou d'un quai (drawStationFloor), sinon null (ordre vertical commun, decor.js)
+  rangQuaiSous(pts){const SG=SITE.stationPoly||[],L=Object.assign({load:7.9,exit:0},SITE.plat),on=(x,z)=>SG.length>2&&pipXZ(SG,x,z)||BAYS.some(b=>{const dx=x-b.x,dz=z-b.z,l=dx*b.rx+dz*b.rz;return Math.abs(dx*b.tx+dz*b.tz)<CAR/2&&l<L.load&&l>-L.exit;});
+    for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.5));for(let k=0;k<=n;k++)if(on(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n))return rkAt(S_ST);}
+    return null;},
   voiesHorsCircuit:()=>LANES.map(l=>(l.path||[]).map(q=>[q.x,q.z])).concat((OSM.deco||[]).map(d=>d.p||d)), // voies de garage et décoratives immobiles (sol de remise, decor.js)
   sousVoie:p=>ROOFB.some(r=>r.p===p), // bâtiment survolé par la voie (ROOFB)
   pointsAbri(){const PQ=Object.assign({load:7.9,exit:0},SITE.plat),out=[];for(const B of BAYS)for(const l of [PQ.load/2,PQ.load-.3,-PQ.exit/2])if(l)out.push([B.x+B.rx*l,B.z+B.rz*l]);return out;}, // quais : un toit au-dessus est un abri

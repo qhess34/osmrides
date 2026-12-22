@@ -142,8 +142,8 @@
     if (best) return best;
     const r = rooms()[0]; if (r) { const l = toLocal(r, p); if (Math.abs(l[0]) <= r.w / 2 + .2 && Math.abs(l[1]) <= r.d / 2 + .2) return { t: 'room', m: 'move' }; }
     if (pipE(areaPts(), p[0], p[1])) return { t: 'area', m: 'move' };
-    // chemin (tout highway d'OSM, propriétaire 17/12) : fenêtre « Chemin » ; au-dessus du sol (layer / level > 0) il recouvre la voie, au sol il passe dessous (ordre vertical du dessin)
-    const w = pickWay(p, tol * .5); if (w && w.rk > 0) return { t: 'file', w: w.id };
+    // chemin (tout highway d'OSM, propriétaire 17/12) : fenêtre « Chemin » ; de rang supérieur à la voie sous le clic (w.sur) il la recouvre, sinon il passe dessous (ordre vertical du dessin)
+    const w = pickWay(p, tol * .5); if (w && w.sur) return { t: 'file', w: w.id };
     let hb = null; for (const d of SECS) if (d.hitBas) { hb = d.hitBas(p, tol, X); if (hb) break; } // objets étendus des couches, priorité la plus basse (lift, zones de freinage, gare, rail moving)
     if (hb && hb.m !== 'gp') return hb; // tronçons de voie (gare comprise) avant le quai
     if (w) return { t: 'file', w: w.id };

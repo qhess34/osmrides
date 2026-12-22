@@ -23,6 +23,7 @@
      sortieZone   la sortie (fin du trajet en (16 ; -14)) finit au bord d'une zone piétonne highway=pedestrian (x 10 à 30, z -30 à -14) trouée par un bâtiment (x 18-24, z -22 à -17) et coupée par une route highway=service (z -26) ;
                   chemins w97 touchant son bord est vers (44 ; -22) et w98 touchant son bord sud vers (20 ; -40) (derrière la route : inaccessible)
      barriereFile barrière OSM barrier=fence (w160, material wood ou la valeur donnée) à 1 m de l'axe de la file, de (-19 ; 9) à (-13 ; 9) : elle remplace le garde-corps du moteur là où elle passe (osmFile)
+     fileCroise   file en équerres qui franchit la voie de la gare (axe x = 0, sans niveau) à z = 14 : (16 ; 21) -> (16 ; 14) -> (-9 ; 14) -> (-9 ; 9) -> (-6 ; 6) ; son tronçon z = 14 est le way w162, layer = valeur de l'option (0 ou 1) ; une allée w163 sans niveau (x = 8, z 8 à 20) le croise sans nœud commun
      fileEtage    chemin highway=footway w162 layer 1 (surface asphalt, width 1) sur l'axe de la file ((-20 ; 8) -> (-12 ; 8)), compose la file (OSM.src.paths.queue) et OSM.attrs rôle queue ; 'sansAttr' : même chemin absent de OSM.attrs ; 'horsFile' : loin de la file ((-20 ; 40) -> (-12 ; 40)), hors de sa topologie
      allecFile    allée highway=footway w161 de (-16 ; 20) jusqu'à l'axe de la file en (-16 ; 8) (nœud commun, comme dans OSM) : raccord sans coupure (sable sur la bordure de la file)
      sansVue      SITE.view absent : cadrage et limites calculés par le moteur (emprise de l'attraction)
@@ -103,7 +104,7 @@ function construire(opt) {
   const o = Object.assign({ wagons: 4, trains: 2 }, opt);
   const cps = circuit(o);
   const OSM = { cps, doors: [[-8, 6, 'main', null, 'n1', 3], [4, -8, 'exit', null, 'n2', 3]], barriers: [], tunnels: [], feats: [], others: [], trees: [], pois: [], deco: [], attrs: {} };
-  const queue = [[-26, 22], [-24, 14], [-20, 8], [-12, 8], [-6, 6]], sortie = [[4, -8], [10, -12], [16, -14]], prom = [[-30, 26], [-26, 22]];
+  const queue = o.fileCroise != null ? [[16, 21], [16, 14], [-9, 14], [-9, 9], [-6, 6]] : [[-26, 22], [-24, 14], [-20, 8], [-12, 8], [-6, 6]], sortie = [[4, -8], [10, -12], [16, -14]], prom = [[-30, 26], [-26, 22]];
   OSM.paths = { queue, prom, xout: sortie };
   if (o.garageChemin) OSM.paths.gar1 = [[5, 8], [5, 16], [5, 24]];
   // bâtiment de gare : polygone de la gare (SITE.stationPoly), lu aussi comme bâtiment OSM quand `toit` est demandé
@@ -130,6 +131,8 @@ function construire(opt) {
     ligne('w87', 'power=minor_line', { power: 'minor_line' }, -22); ligne('w88', 'boundary=administrative', { boundary: 'administrative' }, -16); poly('w89', 'bridge:support=pier', { 'bridge:support': 'pier' }, -10);
     poly('w90', 'place=islet', { place: 'islet' }, -4); poly('w91', 'attraction=carousel', { attraction: 'carousel' }, 2); ligne('w92', 'level=2', { level: '2' }, 8); poly('w93', 'wall=no', { wall: 'no' }, 14); }
   if (o.barriereFile) OSM.feats.push({ k: 'barrier=fence', n: null, c: 0, p: [[-19, 9], [-16, 9], [-13, 9]], id: 'w160', v: 1, t: { barrier: 'fence', material: o.barriereFile === true ? 'wood' : o.barriereFile } }); // barrière OSM le long de la file (1 m de l'axe, tronçon (-20 ; 8) -> (-12 ; 8))
+  if (o.fileCroise != null) { OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[16, 14], [-9, 14]], id: 'w162', v: 1, t: { highway: 'footway', layer: String(o.fileCroise), surface: 'asphalt' } }, { k: 'highway=footway', n: null, c: 0, p: [[8, 8], [8, 20]], id: 'w163', v: 1, t: { highway: 'footway', width: '2' } }); // file au-dessus de la voie (Vol d'Icare)
+    OSM.src = { paths: { queue: [['a', 1], ['w162', 1], ['b', 2]] } }; }
   if (o.fileEtage) { const P = o.fileEtage === 'horsFile' ? [[-20, 40], [-12, 40]] : [[-20, 8], [-12, 8]], t = { highway: 'footway', layer: '1', surface: 'asphalt', width: '1' }; OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w162', v: 1, t }); // chemin au-dessus du sol (Vol d'Icare)
     if (o.fileEtage !== 'horsFile') OSM.src = { paths: { queue: [['w162', 1]] } }; // topologie de l'import : w162 compose le tracé de la file (OSM.paths.queue)
     if (o.fileEtage === true) OSM.attrs = [{ role: 'queue', id: 'w162', v: 1, p: P, t }]; } // true : aussi dans OSM.attrs (traçabilité) ; 'sansAttr' : absent de OSM.attrs (réimport sélectif) ; 'horsFile' : loin de la file, hors de sa topologie
@@ -232,7 +235,7 @@ function construire(opt) {
     stationPoly: 'POLY', stationAt: [0, -7, 8], stationRoofCol: '#a89a7c', fade: [[0, -7, 8]],
     plat: { load: 5, exit: 3, back: .5, front: 1.5 },
     booth: [4.5, -2, 0], boothLabel: [7, -4], beacon: [4.8, -4],
-    queue: { entry0: queue[0], link: [[-28, 24]], ways: [queue], parts: [{ pts: queue }] },
+    queue: { entry0: queue[0], link: o.fileCroise != null ? [[16, 24]] : [[-28, 24]], ways: [queue], parts: [{ pts: queue }] },
     paths: o.sortieCourte ? [[[6.5, -8], [7.9, -8], [8.3, -1], [12, 0]]] : o.garageChemin ? [OSM.paths.gar1, [[16, -14], [5, 8]]] : [], approach: [{ w: 1, pts: prom }],
     board: { via: [queue[queue.length - 1]], walk: 3.5 },
     exit: { door: sortie[0], path: sortie },
