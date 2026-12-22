@@ -3,7 +3,7 @@
    node tools/editor-test.js --seulement=rail-mobile (un seul éditeur à la fois, port 8791).
    Attraction NOUVELLE créée comme par l'écran « Jeu » (editor/creation.js) sur un OSM simulé (gare, lift_hill, parcours, brake_run, moving SANS voie de garage), dépôt de jeu jetable.
    Vérifie : le tronçon moving est un rail mobile réglable (railsMobilesEd, engine/voies/rails-mobiles.js) sans appareil de garage ; clic sur le rail = fenêtre « Rail mobile » ; glisser
-   (sans rien écrire) ; « Ajouter une position ici » (GAME.site.movs, position décalée) ; nom proposé ; enregistrement (game.js écrit) ;
+   le rail = nouvelle position (GAME.site.movs, position décalée) ; nom modifié en place ; enregistrement (game.js écrit) ;
    la page de l'éditeur n'est jamais rechargée (yard : reconstruction discrète du jeu affiché, docs/ref/editeur.md « Mise à jour sans rechargement »). */
 module.exports = async function railMobile(T) {
   const { browser, ROOT, BASE, lancer, ed, drag, sleep, LIB } = T, fs = require('fs'), path = require('path'), os = require('os');
@@ -48,27 +48,25 @@ module.exports = async function railMobile(T) {
     await rdn(); await p.evaluate(() => { window.__page = 1; }); const n0 = await ed(p, 'ED.chargements()');
     const esc = async () => { await p.keyboard.press('Escape'); await sleep(100); };
     const M = await ed(p, `ED.E('railsMobilesEd()')`), r = M && M[0], gar = await ed(p, `ED.E('railsEd()||appareilEd()')`);
-    ok(M && M.length === 1 && !r.gar && r.pos.length === 1 && r.pos[0].conn === 'circuit' && !gar, 'moteur : rail mobile du circuit réglable (engine/voies/rails-mobiles.js : un rail, position sur le circuit) ; aucun appareil de garage sans voie de garage ' + JSON.stringify(M && M.map(x => [x.id, x.a, x.b])));
+    ok(M && M.length === 1 && !r.gar && r.pos.length === 1 && r.pos[0].conn === 'circuit' && r.pos[0].name === 'Circuit' && !gar, 'moteur : rail mobile du circuit réglable (engine/voies/rails-mobiles.js : un rail, position sur le circuit) ; aucun appareil de garage sans voie de garage ' + JSON.stringify(M && M.map(x => [x.id, x.a, x.b])));
     if (r) {
       const at = (d, f = .5) => { const k = Math.min(r.pts.length - 1, Math.floor((r.pts.length - 1) * f)), q = r.pts[k]; return ed(p, `ED.toScr(${q[0] + r.vx * d},${q[1] + r.vz * d})`); };
       const m0 = r.pts[Math.floor(r.pts.length / 2)];
       await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${m0[0]};cam.z=${m0[1]};cam.s=9;0')`); await sleep(200);
       const a = await at(0); await p.mouse.click(a[0], a[1]); await sleep(300);
-      ok((await ed(p, 'ED.sel()&&ED.sel().t')) === 'mobiles' && await ed(p, 'ED.modal()') && /^Rail mobile/.test(await p.textContent('#mSelT')) && await p.isVisible('#mSel #bMvAdd') && !(await p.$('#mSel [data-p="yard.move.v"]')),
-        'clic sur le rail moving = fenêtre « Rail mobile » (positions, « Ajouter une position ici ») ; aucun réglage de garage');
+      ok((await ed(p, 'ED.sel()&&ED.sel().t')) === 'mobiles' && await ed(p, 'ED.modal()') && /^Rail mobile/.test(await p.textContent('#mSelT')) && await p.isVisible('#mSel #bMvAdd') && !!(await p.$('#mSel [data-mvrow="0"]')) && !(await p.$('#mSel [data-p="yard.move.v"]')) && !(await p.$('#mSel input[type=number]')),
+        'clic sur le rail moving = fenêtre « Rail mobile » (liste des positions, « Ajouter une position ») ; aucun réglage de garage, aucun chiffre à saisir');
       await esc();
-      // glisser le rail de 3 m : rien d'écrit ; « Ajouter une position ici » : écrite (GAME.site.movs), relue par le moteur (position décalée)
-      await drag(p, await at(0), await at(3)); await sleep(200);
-      ok(!(await ed(p, '!!ED.draft().site')), 'rail glissé de 3 m, rien d\'écrit');
-      await ed(p, 'ED.openSel()'); await p.click('#mSel #bMvAdd'); await rdn();
+      // glisser le rail de 3 m = nouvelle position (docs/ref/ux-positions-rail.md), écrite (GAME.site.movs), relue par le moteur (position décalée), fenêtre ouverte avec « Annuler »
+      await drag(p, await at(0), await at(3)); await sleep(300); await rdn();
       const G1 = await ed(p, 'ED.draft().site.movs'), E1 = await ed(p, `ED.E('railsMobilesEd()[0].pos.map(q=>q.conn)')`), g1 = G1 && G1[r.id];
-      ok(g1 && g1.pos.length === 2 && Math.abs(g1.pos[1].d) > 1.5 && JSON.stringify(E1) === '["circuit",null]', 'position ajoutée (' + JSON.stringify(g1) + '), moteur : sur le circuit + décalée');
-      await ed(p, `ED.mobiles.sel(${JSON.stringify(r.id)}, 1)`); await sleep(200); await p.click('#mSel [data-mvnm="Retiré"]'); await rdn();
-      ok((await ed(p, `ED.E('railsMobilesEd()[0].pos[1].name')`)) === 'Retiré', 'position nommée par un nom proposé (« Retiré »)'); await esc();
+      ok(g1 && g1.pos.length === 2 && Math.abs(Math.abs(g1.pos[1].d) - 3) < .3 && JSON.stringify(E1) === '["circuit",null]' && await ed(p, 'ED.modal()') && await p.isVisible('#mSel #bMvUndo'), 'rail glissé de 3 m = position ajoutée (' + JSON.stringify(g1) + '), moteur : sur le circuit + décalée ; fenêtre avec « Annuler »');
+      { const i = await p.$('#mSel [data-mvname="1"]'); await i.fill('Retiré'); await i.press('Enter'); } await rdn();
+      ok((await ed(p, `ED.E('railsMobilesEd()[0].pos[1].name')`)) === 'Retiré', 'position renommée en place (« Retiré »)'); await esc();
       // enregistrement : game.js écrit
       await p.click('#bDiff'); await p.waitForSelector('#diff .a', { timeout: 30000 }); await p.click('#bSave'); await p.waitForFunction(() => window.ED.saved >= 1, null, { timeout: 30000 });
       const gj = path.join(LA, el + '.game.js'), sv = fs.existsSync(gj) && S.parse(fs.readFileSync(gj, 'utf8'));
-      ok(sv && sv.site && sv.site.movs && sv.site.movs[r.id] && sv.site.movs[r.id].pos.map(q => q.name).join() === 'P,Retiré', 'enregistrement : game.js écrit (site.movs : ' + (sv && JSON.stringify(sv.site.movs)) + ')');
+      ok(sv && sv.site && sv.site.movs && sv.site.movs[r.id] && sv.site.movs[r.id].pos.map(q => q.name).join() === 'Circuit,Retiré', 'enregistrement : game.js écrit (site.movs : ' + (sv && JSON.stringify(sv.site.movs)) + ')');
       ok(await p.evaluate(() => window.__page === 1), 'page de l\'éditeur jamais rechargée (jeu affiché : ' + ((await ed(p, 'ED.chargements()')) - n0) + ' reconstruction(s) discrète(s))');
     }
     await p.close();

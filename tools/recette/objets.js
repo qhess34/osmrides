@@ -34,7 +34,7 @@ module.exports = [
   { id: 'building-part', nom: 'partie de bâtiment (building:part)', est: (w, c) => c.zone && tag(w, 'building:part') && ferme(w), dessin: 'LY.part.map(b=>b.pts)', tol: 1, fenetre: null, max: 3 },
   { id: 'rail', nom: 'rail du circuit (sans rôle)', est: (w, c) => c.circuit && rc(w) && !role(w) && tag(w, 'tunnel') !== 'yes', dessin: VOIE, tol: 2, fenetre: null },
   { id: 'rail-mobile', nom: 'rail mobile (roller_coaster:track=moving)', est: (w, c) => c.membre && rc(w) && role(w) === 'moving', dessin: VOIE, tol: 2, fenetre: '^Rail mobile(?! \\(lu dans OSM\\))', // propriétaire 17/12 : un rail moving est un rail mobile dont on règle les positions, garage ou non
-    etendue: 'railsMobilesEd()', positions: ['#mSel [data-mvpos]', '#mSel [data-rpos]'], // étendue = way OSM (± 0,5 m), fenêtre avec ses positions (engine/voies/rails-mobiles.js)
+    etendue: 'railsMobilesEd()', positions: ['#mSel [data-mvrow]', '#mSel [data-rpos]'], // étendue = way OSM (± 0,5 m), fenêtre avec ses positions (engine/voies/rails-mobiles.js)
     reglage: ['#mSel [data-rcw="both"]', '#mSel [data-fb="cw"][data-v="both"]'] },
   { id: 'garage', nom: 'voie de garage (maintenance, storage)', est: (w, c) => c.membre && rc(w) && /^(maintenance|storage|yard|siding)$/.test(role(w)), dessin: VOIE, tol: 2, fenetre: 'Garage|Appareil de voie|^Rail mobile(?! \\(lu dans OSM\\))' }, // le garage : seulement par le rail maintenance (propriétaire 17/12)
   { id: 'aiguillage', nom: 'aiguillage (voie qui quitte le circuit)', est: (w, c) => c.membre && rc(w) && !c.circuit && !role(w), dessin: VOIE, tol: 2, fenetre: 'Appareil de voie|Aiguillage|Rail mobile' },

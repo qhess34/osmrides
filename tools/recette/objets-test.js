@@ -52,11 +52,12 @@ async function pret(p) { await R.editeurPret(p); }
 async function regler(p, T, q, s) { // premier réglage présent dans la fenêtre ouverte ; rend { fait, change, voit }
   for (const sel of T.reglage || []) {
     const el = await p.$(sel); if (!el || !(await el.isVisible()) || await el.isDisabled() || await el.getAttribute('aria-pressed') === 'true') continue; // déjà choisi : réglage suivant
-    const avant = await ED(p, 'JSON.stringify(ED.draft())'), clip = { x: Math.max(0, s[0] - 70), y: Math.max(0, s[1] - 70), width: 140, height: 140 }, img0 = await p.screenshot({ clip });
+    const carte = async () => { await p.evaluate(() => { const m = document.getElementById('mSel'); if (m) m.style.visibility = 'hidden'; }); const i = await p.screenshot({ clip }); await p.evaluate(() => { const m = document.getElementById('mSel'); if (m) m.style.visibility = ''; }); return i; }; // la carte seule : la fenêtre (posée à côté de l'objet depuis 0.22) n'entre pas dans la mesure
+    const avant = await ED(p, 'JSON.stringify(ED.draft())'), clip = { x: Math.max(0, s[0] - 70), y: Math.max(0, s[1] - 70), width: 140, height: 140 }, img0 = await carte();
     if (await el.evaluate(e => e.tagName === 'SELECT')) { const v = await el.evaluate(e => { const o = [...e.options].map(x => x.value).filter(x => x && x !== e.value); return o[0]; }); await el.selectOption(v); }
     else await el.click();
     await sleep(300); await pret(p); await sleep(300);
-    const apres = await ED(p, 'JSON.stringify(ED.draft())'), img1 = await p.screenshot({ clip });
+    const apres = await ED(p, 'JSON.stringify(ED.draft())'), img1 = await carte();
     return { fait: sel, change: apres !== avant, voit: !img0.equals(img1) };
   }
   return { fait: null };

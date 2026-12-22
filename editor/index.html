@@ -63,7 +63,9 @@ input[type=range]{accent-color:#8fa4c4}
 #mSel[hidden]{display:none}
 #mSel .box{position:absolute;pointer-events:auto;box-shadow:0 8px 28px #000c;background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(460px,calc(100vw - 24px));max-height:86vh;overflow:auto;padding:12px 14px;font-size:14px}
 #mSel .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:grab;touch-action:none;user-select:none}#mSel .hd.drag{cursor:grabbing}#mSel .hd button{cursor:pointer}#mSel h2{flex:1;margin:0;font-size:15px;color:var(--gold)}
-#mSel button{min-height:40px;padding:6px 12px}#mSel .row{gap:8px}#mSel .note{font-size:13px}
+#mSel button{min-height:40px;padding:6px 12px}
+#mSel .mvrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 6px;margin:2px 0;border:1px solid transparent;border-radius:8px}#mSel .mvrow.on{border-color:var(--gold)}#mSel .mvrow input{width:120px;min-height:36px}#mSel .mvrow button{padding:6px 10px}#mSel .mvrow .mvq{flex-basis:100%;margin:0 0 0 2px}
+#mSel .row{gap:8px}#mSel .note{font-size:13px}
 #selBox>div:first-child>b:first-child{display:none}
 #mSel button[aria-pressed=true]{border-color:var(--gold);background:#4a4a2a}
 .cols div{background:#0b1120;border-radius:6px;padding:6px;font-size:12px}

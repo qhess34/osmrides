@@ -12,6 +12,9 @@
    Mécanique (même règle que l'appareil du garage, docs/manoeuvres.md « Règle de retenue ») : le rail ne bouge que vide (aucun véhicule dessus ni en approche depuis sa zone de
    retenue) ; hors du circuit, la dernière zone d'attente avant le rail (hold) retient les véhicules (gare : départ refusé avec la raison). Aucun dessin ici (montagnes-russes/). */
 const MV_PROJ=1.5; // m : distance au circuit d'un bout du way pour qu'il soit projeté (ESTIMÉ ; le way est un tronçon du circuit, l'écart réel est de quelques cm)
+// étiquettes courtes et toutes différentes des boutons du pupitre (« Position 2 » -> « P2 », « Circuit » -> « Cir ») : 4 caractères au plus
+function mvAbr(N){const one=n=>{const t=String(n).trim(),m=t.match(/^(\S)\S*\s+.*?(\d+)$/);return m?(m[1]+m[2]).slice(0,4):t.slice(0,3);};const A=N.map(one);
+  return A.map((a,i)=>A.indexOf(a)!==i||A.lastIndexOf(a)!==i?(a.slice(0,2)+(i+1)).slice(0,4):a);}
 const MVS=(()=>{
   const lanesGar=LANES.length>0,GA=TRAV?R0:SW_A,GB=TRAV?R1:SW_B,out=[];
   const src=Array.isArray(OSM.movs)&&OSM.movs.length?OSM.movs:(TAG.tr0!=null&&TAG.tr1!=null&&TAG.tr1>TAG.tr0?[{id:'tr',s:[TAG.tr0,TAG.tr1]}]:[]);
@@ -34,10 +37,11 @@ const MVS=(()=>{
     return g&&Array.isArray(g.pos)?g.pos.map(q=>({name:q&&q.name,d:q&&q.d&&+q.d.circuit})):R.circuit&&Array.isArray(R.circuit.pos)?R.circuit.pos:null;};
   out.forEach((r,i)=>{r.i=i;r.name=libres.length>1&&!r.gar?'Rail mobile '+(libres.indexOf(r)+1):'Rail mobile';if(r.gar)return;
     const c=CFG[r.id]&&typeof CFG[r.id]==='object'?CFG[r.id]:{},P=(Array.isArray(c.pos)?c.pos:ancien()||[]).filter(q=>q&&isFinite(+q.d)).map(q=>({name:String(q.name||'').slice(0,40),d:+q.d}));
-    if(!P.some(q=>Math.abs(q.d)<RTOL))P.unshift({name:'P',d:0}); // une position raccorde toujours le circuit
+    if(!P.some(q=>Math.abs(q.d)<RTOL))P.unshift({name:'Circuit',d:0}); // une position raccorde toujours le circuit (nommée « P » avant 0.22 : noms enregistrés gardés)
     const seen=new Set();r.pos=P.filter(q=>{const k=Math.round(q.d/RTOL);if(seen.has(k))return false;seen.add(k);return true;}).map((q,k)=>({name:q.name||'Position '+(k+1),d:q.d}));
     r.cw=c.cw!==undefined?c.cw:(libres.length===1&&!lanesGar&&YD.catwalks&&YD.catwalks.circuit)||'none';
-    r.p0=Math.max(0,r.pos.findIndex(q=>Math.abs(q.d)<RTOL));
+    r.p0=Math.max(0,r.pos.findIndex(q=>Math.abs(q.d)<RTOL));const st=typeof c.start==='string'?r.pos.findIndex(q=>q.name===c.start):-1;if(st>=0)r.p0=st; // position de départ (repos) : GAME.site.movs[id].start = son nom, sinon celle du circuit
+    r.abr=mvAbr(r.pos.map(q=>q.name));
     // zone de retenue : dernière zone d'attente dont le point d'arrêt est à plus de 0,5 m avant le rail
     r.hold=WZ.reduce((h,z)=>{const d=dnS(zStop(z),r.a);return d>.5&&(h==null||d<dnS(zStop(h),r.a))?z:h;},null);r.holdS=r.hold?zStop(r.hold):null;});
   return out;})();
@@ -63,8 +67,8 @@ function avanceRailsMobiles(dt){if(G.estop)return;for(const r of MVR){const s=mv
   if(s.k>=1){s.k=1;s.pos=s.to;const nc=Math.abs(r.pos[s.pos].d)>=RTOL;log(r.name+' en place sur '+mvPosName(r,s.pos)+(nc?' : aucun véhicule ne passe.':'.'),nc?'warn':undefined);}}}
 // motif de refus du départ de la gare (gare = zone de retenue d'un rail mobile hors du circuit), '' sinon
 const mvHoldSt=()=>{const n=mvHoldNom('St');return n?n.toLowerCase()+' hors du circuit, aucune zone de freinage entre la gare et le rail pour retenir le train':'';};
-/* Éditeur et tests (lecture seule) : a, b = abscisses du circuit ; pts = tracé au repos ; d = décalage actuel ; pos = positions (conn : en face du circuit) ; cur = position actuelle ;
+/* Éditeur et tests (lecture seule) : a, b = abscisses du circuit ; pts = tracé au repos ; d = décalage actuel ; pos = positions (conn : en face du circuit) ; cur = position actuelle ; start = position de départ (repos) ; abr = étiquettes du pupitre ;
    gar = rail porté par l'appareil du garage (réglé avec lui, railsEd) ; osm = géométrie du way OSM (m). */
 function railsMobilesEd(){return MVS.map(r=>({i:r.i,id:r.id,name:r.name,a:+r.a.toFixed(2),b:+r.b.toFixed(2),len:+r.len.toFixed(2),pts:r.pts.map(q=>[+q[0].toFixed(2),+q[1].toFixed(2)]),vx:r.vx,vz:r.vz,
-  gar:r.gar,osm:r.osm,hold:r.hold,d:r.gar?0:+mvD(r).toFixed(2),cw:r.cw||'none',pos:r.gar?[]:r.pos.map((q,p)=>({p,name:q.name,d:q.d,conn:Math.abs(q.d)<RTOL?'circuit':null})),cur:r.gar?null:mvSt(r).pos,tol:RTOL}));}
+  gar:r.gar,osm:r.osm,hold:r.hold,d:r.gar?0:+mvD(r).toFixed(2),cw:r.cw||'none',pos:r.gar?[]:r.pos.map((q,p)=>({p,name:q.name,d:q.d,conn:Math.abs(q.d)<RTOL?'circuit':null})),cur:r.gar?null:mvSt(r).pos,start:r.gar?null:r.p0,abr:r.gar?[]:r.abr,tol:RTOL}));}
 extension({nom:'voies',actions:{mv(arg){const q=String(arg).split(':');mvPos(MVR.findIndex(r=>r.i===+q[0]),+q[1]);}}});

@@ -202,6 +202,7 @@
       const sc = secOf(d.t);
       if (d.moved) { if (sc && sc.end) sc.end(d, X); panel(); return; }
       if (sc && sc.tap && sc.tap(d, X, e, d.prev) === false) { panel(); return; } // clic simple (sans glisser) : fenêtre modale
+      { const f = fr.getBoundingClientRect(); mAvoid = { l: f.left + e.clientX - 40, t: f.top + e.clientY - 40, r: f.left + e.clientX + 40, b: f.top + e.clientY + 40 }; } // la fenêtre ne couvre pas l'objet cliqué
       panel(); openSel(); };
     W.addEventListener('pointerup', up, true); W.addEventListener('pointercancel', up, true);
   }
@@ -429,9 +430,14 @@
   $('mSelX').onclick = closeSel;
   // Fenêtre flottante (propriétaire 04/12 : « pouvoir déplacer les modales ») : glissée par sa barre de titre (souris et tactile, pointeurs), gardée dans la fenêtre du navigateur,
   // dernière position gardée tant que la page reste ouverte (aucun stockage) ; double-clic sur la barre = recentrée. Hors de la fenêtre, la carte reste cliquable (elle ne ferme plus).
-  let mPos = null;
+  // Objet de la carte à ne pas couvrir (mAvoid, coordonnées de la page : point cliqué, ou étendue donnée par la section, X.evite) : la fenêtre se pose à côté plutôt qu'au centre.
+  let mPos = null, mAvoid = null;
+  function mFree(w, h, sd) { const c = { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2 }; if (!mAvoid) return c; const A = mAvoid, R = sd.width && sd.left > w + 12 ? sd.left - 6 : innerWidth;
+    const C = [c, { x: R - w - 8, y: c.y }, { x: 8, y: c.y }, { x: c.x, y: 56 }, { x: c.x, y: innerHeight - h - 8 }, { x: R - w - 8, y: 56 }, { x: 8, y: innerHeight - h - 8 }];
+    const ov = q => { const x = clamp(q.x, 0, Math.max(0, innerWidth - w)), y = clamp(q.y, 0, Math.max(0, innerHeight - h)); return Math.max(0, Math.min(x + w, A.r + 12) - Math.max(x, A.l - 12)) * Math.max(0, Math.min(y + h, A.b + 12) - Math.max(y, A.t - 12)); };
+    return C.reduce((a, q) => ov(q) < ov(a) ? q : a); }
   function mPlace() { const m = $('mSel'), b = m.querySelector('.box'); if (m.hidden || !b) return; const w = b.offsetWidth, h = b.offsetHeight, sd = $('side').getBoundingClientRect(); // bloc du panneau : posé contre le panneau, à sa gauche (boutons du panneau et centre de la carte dégagés)
-    const p = mPos || (blocVu() && sd.width ? { x: sd.left - w - 6, y: sd.top + 6 } : { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2 });
+    const p = mPos || (blocVu() && sd.width ? { x: sd.left - w - 6, y: sd.top + 6 } : mFree(w, h, sd));
     b.style.left = clamp(p.x, 0, Math.max(0, innerWidth - w)) + 'px'; b.style.top = clamp(p.y, 0, Math.max(0, innerHeight - h)) + 'px'; }
   { const hd = $('mSel').querySelector('.hd'); let mg = null;
     hd.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('button')) return; const r = $('mSel').querySelector('.box').getBoundingClientRect(); mg = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top }; try { hd.setPointerCapture(e.pointerId); } catch (x) { } hd.classList.add('drag'); e.preventDefault(); });
@@ -607,7 +613,7 @@
   function setSite(p, v) { siteChange(s => { const base = pth(E('SITE_BASE'), p); if (v === '' || (base !== undefined && same(base, v))) return delSite(s, p); let o = s; for (const k of p.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; } o[p[p.length - 1]] = v; }); }
   let picking = null; // pose sur la carte : le prochain clic sur la carte appelle picking([x, z]) (postes de maintenance…)
   // Outils passés aux sections des couches : cadre du jeu, brouillon, panneau, rechargement, sélection
-  const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () => site, draft, panel, panelLite, reloadPreview, focus, pth, same, siteChange, setSite, delSite, prune: M => { if (M.site) { prune(M.site); if (!Object.keys(M.site).length) delete M.site; } }, pick: cb => { picking = cb; try { E('cv').style.cursor = 'crosshair'; } catch (e) { } }, getSel: () => sel, setSel: v => { sel = v; }, openSel: () => openSel(), closeSel: () => closeSel(), modalOn: () => mOpen, attr: tab => attrOpen(tab), ongletHTML: id => ongletHTML(id), ongletBind: (id, B) => ongletBind(id, B), setUndo: v => { siteUndo = v; }, ev: () => lastEv };
+  const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () => site, draft, panel, panelLite, reloadPreview, focus, pth, same, siteChange, setSite, delSite, prune: M => { if (M.site) { prune(M.site); if (!Object.keys(M.site).length) delete M.site; } }, pick: cb => { picking = cb; try { E('cv').style.cursor = 'crosshair'; } catch (e) { } }, getSel: () => sel, setSel: v => { sel = v; }, openSel: () => openSel(), closeSel: () => closeSel(), modalOn: () => mOpen, attr: tab => attrOpen(tab), ongletHTML: id => ongletHTML(id), ongletBind: (id, B) => ongletBind(id, B), setUndo: v => { siteUndo = v; }, ev: () => lastEv, evite: P => { const f = fr.getBoundingClientRect(), Q = (P || []).map(q => toScr(q[0], q[1])); mAvoid = Q.length ? { l: f.left + Math.min(...Q.map(q => q[0])), t: f.top + Math.min(...Q.map(q => q[1])), r: f.left + Math.max(...Q.map(q => q[0])), b: f.top + Math.max(...Q.map(q => q[1])) } : null; if (mOpen) mPlace(); } };
   // Accès pour les tests (tools/editor-test.js) : rien de plus que ce que fait l'interface.
   window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s), toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(), area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site, sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, hit: (x, z) => hit([x, z]), quais: () => quaiPolys(), openSel: () => openSel(), closeSel: () => closeSel(), attr: tab => attrOpen(tab), onglets: () => onglets().map(t => t.id), bloc: id => blocOuvrir(id), montre: q => { const el = document.querySelector(q), b = el && el.closest('.bloc'); if (b && !(mOpen && $('selBox').contains(b))) blocOuvrir(b.id); } }; // montre : ouvre le bloc qui contient cet élément s'il est rangé (tests)
   window.T2ZEd = { open: id => open(id), showJeu, ask, api, esc, jeuUrl, modal: () => mOpen,

@@ -7,7 +7,7 @@
    Écrit GAME.site.yard.rails = {groups: [{rails, pos: [{name, d: {<rail>: m}}]}]} ; l'ancien format par rail (0.8.0) est lu. Le moteur en déduit les positions et le chariot
    (engine/voies/garage.js, railsEd()). Passerelle de service par rail (fenêtre du rail) : GAME.site.yard.catwalks = {<id de rail>: left | right | both} (absent = aucune), solidaire du rail. Chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
 (function () {
-  let X = null, keep = null, cache = null, cacheT = 0, ghost = null, drag0 = null, lastHit = null, snapL = null, pick = false, moveI = -1, opan = null;
+  let X = null, keep = null, cache = null, cacheT = 0, ghost = null, drag0 = null, lastHit = null, snapL = null, pick = false, moveI = -1, opan = null, undo = null, hovI = null; // undo : état d'avant la dernière modification (« Annuler », docs/ref/ux-positions-rail.md) ; hovI : position survolée dans la fenêtre
   const $ = id => document.getElementById(id), esc = s => X.esc(s), R2 = v => Math.round(v * 100) / 100;
   // description du moteur (relue au plus toutes les 0,3 s ; null si l'attraction n'a pas de rail mobile réglable)
   function RD() { const t = Date.now(); if (!cache || t - cacheT > 300) { try { cache = X.E('typeof railsEd==="function"?railsEd():null'); } catch (e) { cache = null; } cacheT = t; } return cache; }
@@ -65,17 +65,19 @@
   function names(R, id, i, place) { const P = positions(R, id), taken = new Set(P.filter((_, j) => j !== i).map(q => q.name)), c = connOf(R, mover(R, railOf(R, id)), place);
     const L = [c ? cap(c) : null, 'Position ' + ((i < 0 ? P.length : i) + 1), 'Retiré', 'Hors service', 'Entretien', 'Attente'];
     return [...new Set(L.filter(n => n && !taken.has(n)))]; }
-  function write(D, s) { keep = { sel: s || Object.assign({}, S0()), open: X.modalOn() }; X.siteChange(o => { if (!o.yard) o.yard = {}; o.yard.rails = { groups: D }; }); reset(); }
-  function revert() { keep = { sel: S0() && { t: 'rails', id: selId() }, open: X.modalOn() }; X.siteChange(s => { if (s.yard) delete s.yard.rails; }); reset(); }
+  const avant = () => { const y = X.GM().site && X.GM().site.yard; return y && y.rails ? JSON.parse(JSON.stringify(y.rails)) : null; };
+  function write(D, s, fait, open) { if (fait) undo = { prev: avant(), txt: fait }; keep = { sel: s || Object.assign({}, S0()), open: open || X.modalOn() }; X.siteChange(o => { if (!o.yard) o.yard = {}; o.yard.rails = { groups: D }; }); reset(); }
+  function revert() { undo = { prev: avant(), txt: 'Positions d\'origine remises.' }; keep = { sel: S0() && { t: 'rails', id: selId() }, open: X.modalOn() }; X.siteChange(s => { if (s.yard) delete s.yard.rails; }); reset(); }
+  function annuler() { const u = undo; if (!u) return false; undo = null; keep = { sel: S0() && { t: 'rails', id: selId() }, open: X.modalOn() }; X.siteChange(o => { if (u.prev) { o.yard = o.yard || {}; o.yard.rails = u.prev; } else if (o.yard) delete o.yard.rails; }); reset(); return true; }
   function addPos(R, id) {
     const D = groups(R), G = grpOf(D, id), place = curPlace(R, railOf(R, id)); if (!G) return false;
     if (G.pos.length >= ((X.S.SL && X.S.SL.rails) ? X.S.SL.rails.n[1] : 12)) return false;
-    G.pos.push({ name: names(R, id, -1, place)[0], d: dAll(R, G.rails, place) }); write(D, { t: 'rails', id, pos: G.pos.length - 1 }); return true;
+    const nm = names(R, id, -1, place)[0]; G.pos.push({ name: nm, d: dAll(R, G.rails, place) }); write(D, { t: 'rails', id, pos: G.pos.length - 1 }, '« ' + nm + ' » ajoutée.', true); return true;
   }
-  function savePos(R, id, i, place) { const D = groups(R), G = grpOf(D, id), q = G && G.pos[i]; if (!q) return false; q.d = dAll(R, G.rails, place); write(D, { t: 'rails', id, pos: i }); return true; }
-  function delPos(R, id, i) { const D = groups(R), G = grpOf(D, id); if (!G || G.pos.length <= 1 || !G.pos[i]) return false; G.pos.splice(i, 1); write(D, { t: 'rails', id }); return true; }
+  function savePos(R, id, i, place) { const D = groups(R), G = grpOf(D, id), q = G && G.pos[i]; if (!q) return false; q.d = dAll(R, G.rails, place); write(D, { t: 'rails', id, pos: i }, '« ' + q.name + ' » déplacée.'); return true; }
+  function delPos(R, id, i) { const D = groups(R), G = grpOf(D, id); if (!G || G.pos.length <= 1 || !G.pos[i]) return false; const nm = G.pos[i].name; G.pos.splice(i, 1); write(D, { t: 'rails', id }, '« ' + nm + ' » supprimée.'); return true; }
   function namePos(R, id, i, nm) { nm = String(nm || '').trim().slice(0, 40).replace(/[<>"\\\u0000-\u001f]/g, ''); const D = groups(R), G = grpOf(D, id), P = G && G.pos;
-    if (!nm || !P || !P[i] || P.some((q, j) => j !== i && q.name === nm)) return false; P[i].name = nm; write(D, { t: 'rails', id, pos: i }); return true; }
+    if (!nm || !P || !P[i] || P.some((q, j) => j !== i && q.name === nm)) return false; const old = P[i].name; P[i].name = nm; write(D, { t: 'rails', id, pos: i }, '« ' + old + ' » renommée « ' + nm + ' ».'); return true; }
   /* Groupes (osmrides#69) : un groupe = des rails verrouillés ensemble, de 1 (rail indépendant) à N ; même modèle et même moteur dans tous les cas.
      Former un groupe (merge) : les rails choisis se déplacent d'un bloc ; leurs écarts sont ceux de l'appareil (rails portés : d = -(c + vo)) ; positions = celles des
      groupes réunis (le plus fourni d'abord), ramenées à tout le bloc, sans doublon de placement ni de nom. Défaire un groupe (split) : chaque rail redevient indépendant et
@@ -98,8 +100,8 @@
     return out;
   }
   // regrouper les rails choisis / défaire le groupe d'un rail, si l'appareil le permet (R.lockable : pont à deux rails, aiguillage coulissant ; sinon R.lockWhy, bouton grisé)
-  function lockIds(R, ids) { if (!R.lockable) return false; const N = mergeG(R, groups(R), ids); if (!N) return false; write(N, { t: 'rails', id: ids[0] }); return true; }
-  function unlock(R, id) { if (!R.lockable) return false; const N = splitG(R, groups(R), id); if (!N) return false; write(N, { t: 'rails', id }); return true; }
+  function lockIds(R, ids) { if (!R.lockable) return false; const N = mergeG(R, groups(R), ids); if (!N) return false; write(N, { t: 'rails', id: ids[0] }, 'Rails verrouillés ensemble.'); return true; }
+  function unlock(R, id) { if (!R.lockable) return false; const N = splitG(R, groups(R), id); if (!N) return false; write(N, { t: 'rails', id }, 'Groupe défait.'); return true; }
   // ── carte ──
   function strip(oc, P, R, r, place, sty) { // tracé du rail au placement donné
     const s = X.E('cam').s, d = dOf(r, place), L = r.pts.map(q => P(...W(R, q[0], q[1] - d)));
@@ -127,15 +129,15 @@
     if (s.ids && s.ids.length > 1 && !s.ids.every(id => G.rails.includes(id))) // rails choisis sur la carte dans plusieurs groupes : les verrouiller ensemble
       return `<div><b>${nm(s.ids)}</b></div><p class="note">${s.ids.length} rails choisis ; ils ne bougent pas tous ensemble aujourd'hui. Verrouillés, ils se déplacent d'un bloc et chaque position vaut pour tous ces rails.</p>
         <div class="row"><button id="bRLockOn" class="go">Verrouiller ces rails ensemble</button>${out(s.ids) ? '<button id="bRPick">Ajouter un autre rail (sur la carte)</button>' : ''}<button id="bRBack">Annuler</button></div>`;
-    const P = positions(R, r.id), i = s.pos != null && s.pos < P.length ? s.pos : -1;
+    const P = positions(R, r.id), i = s.pos != null && s.pos < P.length ? s.pos : -1, ub = undo ? `<div class="row"><span class="note">${esc(undo.txt)}</span><button id="bRUndo">Annuler</button></div>` : '';
     if (i >= 0) { const q = P[i], N = names(R, r.id, i, q.place); if (!N.includes(q.name)) N.unshift(q.name);
-      return `<div><b>Position « ${esc(q.name)} »</b> <span class="tag">${nm(G.rails)}</span></div><p class="note">${q.conn ? 'En face : ' + esc(q.conn) + '.' : 'Non connectée : le train ne peut ni y entrer ni en sortir.'} Glisser la position (tirets) sur la carte pour la redéplacer : elle s'aimante sur le circuit et les voies.</p>
+      return `<div><b>Position « ${esc(q.name)} »</b> <span class="tag">${nm(G.rails)}</span></div>${ub}<p class="note">${q.conn ? 'En face : ' + esc(q.conn) + '.' : 'Non connectée : le train ne peut ni y entrer ni en sortir.'} Glisser la position (tirets) sur la carte pour la redéplacer : elle s'aimante sur le circuit et les voies.</p>
         <div class="note"><b>Nom</b></div><div class="row" role="group" aria-label="Nom de la position">${N.map(n => `<button data-rnm="${esc(n)}" aria-pressed="${n === q.name}">${esc(n)}</button>`).join('')}</div>
         <div class="row"><label class="note">Autre nom <input id="rName" type="text" maxlength="40" style="width:140px" value=""></label><button id="bRName">Renommer</button></div>
         <div class="row"><button id="bRMove" class="go">Redéplacer sur la carte</button><button id="bRDel" class="bad" ${P.length > 1 ? '' : 'disabled'}>Supprimer la position</button><button id="bRBack">Retour aux rails</button></div>`; }
     const c = connOf(R, k, curPlace(R, r)), lk = G.rails.length > 1;
-    return `<div><b>${nm(G.rails)}</b> ${R.rec ? '<span class="tag t-ovr">positions réglées</span>' : '<span class="tag t-est">positions d\'origine</span>'}</div>
-      <p class="note">${lk ? 'Verrouillés ensemble : ils se déplacent d\'un bloc ; chaque position vaut pour ' + (G.rails.length === 2 ? 'les deux rails' : 'les ' + G.rails.length + ' rails') + '.' : 'Bouge seul.'} Glisser le rail sur la carte (aimant sur le circuit et les voies). Placement actuel : ${c ? 'en face de ' + esc(c) : 'non connecté'}.</p>
+    return `<div><b>${nm(G.rails)}</b> ${R.rec ? '<span class="tag t-ovr">positions réglées</span>' : '<span class="tag t-est">positions d\'origine</span>'}</div>${ub}
+      <p class="note">${lk ? 'Verrouillés ensemble : ils se déplacent d\'un bloc ; chaque position vaut pour ' + (G.rails.length === 2 ? 'les deux rails' : 'les ' + G.rails.length + ' rails') + '.' : 'Bouge seul.'} Glisser le rail sur la carte ajoute une position là où on le lâche (aimant sur le circuit et les voies ; lâché sur une position existante : rien n'est ajouté). Placement actuel : ${c ? 'en face de ' + esc(c) : 'non connecté'}.</p>
       <div class="row"><button id="bRAdd" class="go">Ajouter une position ici</button></div>
       <div class="note"><b>Positions</b> (cliquer pour modifier, ou cliquer la position sur la carte)</div><div class="row">${P.map((q, j) => `<button data-rpos="${j}">${esc(q.name)} <span class="note">${q.conn ? esc(q.conn) : 'non connectée'}</span></button>`).join('')}</div>
       ${X.E('SITE.kind') === 'wood' ? `<div class="note"><b>Passerelle de service</b> : sans objet, une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office).</div>` : `<div class="note"><b>Passerelle de service</b> sur ${esc(r.name)} : solidaire du rail, elle bouge avec lui${lk ? ' (propre à chaque rail ; le groupe les déplace d\'un bloc)' : ''}. Côtés vus dans le sens de marche du rail.</div>
@@ -149,7 +151,9 @@
     on('bRLockOff', () => unlock(R, r.id));
     on('bRBack', () => { X.setSel({ t: 'rails', id: r.id }); ghost = null; X.openSel(); });
     on('bRAdd', () => addPos(R, r.id));
-    on('bRRev', revert);
+    on('bRRev', revert); on('bRUndo', annuler);
+    for (const el of $('selBox').querySelectorAll('[data-rpos]')) { el.onpointerenter = () => { hovI = +el.dataset.rpos; }; el.onpointerleave = () => { hovI = null; }; }
+    { const k = mover(R, r), L = []; for (const q of positions(R, r.id).concat([{ place: curPlace(R, r) }])) for (const rr of R.rails) if (mover(R, rr) === k) for (const t of [rr.pts[0], rr.pts[rr.pts.length - 1]]) L.push(W(R, t[0], t[1] - dOf(rr, q.place))); X.evite(L); } // la fenêtre ne couvre ni le rail ni ses positions
     on('bRPick', () => { pick = true; X.closeSel(); X.panel(); });
     for (const el of $('selBox').querySelectorAll('[data-rpos]')) el.onclick = () => { const i = +el.dataset.rpos; X.setSel({ t: 'rails', id: r.id, pos: i }); X.openSel(); };
     if (s.pos == null) return; // réglages de l'appareil et du garage : fenêtre de la voie de garage (propriétaire 17/12)
@@ -170,7 +174,10 @@
       if (!drag0) { if (s.pos != null) { moveI = s.pos; ghost = { k, v: positions(R, r.id)[s.pos].place }; } drag0 = { p0: lastHit ? lastHit.p : p, v0: curPlace(R, r) }; }
       const dv = (p[0] - drag0.p0[0]) * R.frame.vx + (p[1] - drag0.p0[1]) * R.frame.vz; let v = k === 'car' ? drag0.v0 + dv : drag0.v0 - dv; // glisser le long du coulissement
       const sn = snapPlace(R, k, v); snapL = sn; if (sn) v = sn.p; ghost = { k, v: R2(v) }; },
-    end(d, x) { X = x; drag0 = null; opan = null; const R = RD(), s = S0(); if (!R || !s || moveI < 0 || !ghost) return; const i = moveI; moveI = -1; savePos(R, s.id, i, ghost.v); }, // position redéplacée : enregistrée au lâcher
+    end(d, x) { X = x; const d0 = drag0; drag0 = null; opan = null; const R = RD(), s = S0(); if (!R || !s || !ghost) return;
+      if (moveI >= 0) { const i = moveI; moveI = -1; savePos(R, s.id, i, ghost.v); return; } // position redéplacée : enregistrée au lâcher
+      if (!d0 || Math.abs(ghost.v - d0.v0) < R.tol / 2) return; // rail glissé puis lâché : nouvelle position là, sauf sur une position existante (choisie)
+      if (positions(R, s.id).some(q => Math.abs(q.place - ghost.v) < R.tol)) return; addPos(R, s.id); }, // sur une position existante : aperçu seulement (pupitre : même place)
     tap(d, x, e, prev) { X = x; drag0 = null; opan = null; const R = RD(); if (!R) return; const was = pick; pick = false; moveI = -1;
       if (d.pos != null) return; // position cliquée : fenêtre de la position
       if ((was || (e && e.shiftKey)) && prev && prev.t === 'rails' && prev.id && R.lockable) { // rail de plus choisi sur la carte (sélection multiple)
@@ -184,7 +191,7 @@
       const k = sr && mover(R, sr);
       for (const kk of ['car', 'ra']) { const r0 = R.rails.find(r => mover(R, r) === kk); if (!r0) continue; const mine = kk === k && !(s && s.ids && s.ids.length > 1);
         positions(R, r0.id).forEach((q, i) => { // positions : toutes pour le bloc choisi (cliquables), sinon seulement celles sans voie en face (tag « non connecté »)
-          if (!mine && q.conn) return; const cur = mine && s.pos === i; let L = null;
+          if (!mine && q.conn) return; const cur = mine && (s.pos === i || hovI === i); let L = null;
           for (const r of R.rails) if (mover(R, r) === kk) L = strip(oc, P, R, r, q.place, { col: cur ? '#f2c14e' : '#c9ced8', dash: [5, 4], a: cur ? .95 : .7, w: .35 });
           if (L) tag(oc, mine ? L[0] : mid(L), (q.conn ? '' : 'non connecté : ') + q.name, cur ? '#f2c14e' : q.conn ? '#c9ced8' : '#e8b0a0'); }); }
       if (sr) { const L = strip(oc, P, R, sr, curPlace(R, sr), { col: '#fff', w: .25 }), c = connOf(R, k, curPlace(R, sr));
@@ -214,7 +221,7 @@
       return { rails: { info: () => RD(), groups: () => groups(RD()), sel: id => { X.setSel({ t: 'rails', id }); X.panel(); }, ghost: () => ghost, pick: () => pick,
         setGhost: v => { const [R, id] = cur(); ghost = { k: mover(R, railOf(R, id)), v }; X.panel(); },
         add: () => { const [R, id] = cur(); return addPos(R, id); }, save: i => { const [R, id] = cur(); return savePos(R, id, i, curPlace(R, railOf(R, id))); }, del: i => { const [R, id] = cur(); return delPos(R, id, i); },
-        name: (i, n) => { const [R, id] = cur(); return namePos(R, id, i, n); }, revert: () => revert(),
+        name: (i, n) => { const [R, id] = cur(); return namePos(R, id, i, n); }, revert: () => revert(), undo: () => annuler(), undoTxt: () => undo && undo.txt,
         lock: on => { const R = RD(); return on ? lockIds(R, R.rails.map(r => r.id)) : unlock(R, selId() || R.master); }, merge: ids => lockIds(RD(), ids), split: id => unlock(RD(), id),
         _merge: (R, D, ids) => mergeG(R, D, ids), _split: (R, D, id) => splitG(R, D, id),
         conn: () => { const [R, id] = cur(); return connOf(R, mover(R, railOf(R, id)), curPlace(R, railOf(R, id))); } } }; } });
