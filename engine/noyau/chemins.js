@@ -64,8 +64,8 @@ function relierZone(N,Z,obst){
     for(;;){let u=-1;for(let k=0;k<M;k++)if(!fait[k]&&D[k]<Infinity&&(u<0||D[k]<D[u]))u=k;if(u<0)break;fait[u]=true;
       for(let k=0;k<M;k++)if(vis[u][k]&&!fait[k]){const d=D[u]+Math.hypot(V[u][0]-V[k][0],V[u][1]-V[k][1]);if(d<D[k]){D[k]=d;prev[k]=u;}}}
     for(let j=i+1;j<K;j++){const a=att[i].n,b=att[j].n;if(a===b||D[j]===Infinity||a.v.includes(b))continue;
-      const via=[];for(let k=j;k>=0;k=prev[k])via.push(V[k]);via.reverse(); // du bord de a au bord de b
-      a.v.push(b);b.v.push(a);(a.via||(a.via=new Map())).set(b,via);(b.via||(b.via=new Map())).set(a,via.slice().reverse());}}}
+      const via=[];for(let k=j;k>=0;k=prev[k])via.push(V[k]);via.reverse();const inv=via.slice().reverse();via.Z=inv.Z=Z; // du bord de a au bord de b ; Z : zone traversée
+      a.v.push(b);b.v.push(a);(a.via||(a.via=new Map())).set(b,via);(b.via||(b.via=new Map())).set(a,inv);}}}
 function grapheChemins(lignes,tol,zones,obst){
   const N=[],cell=new Map(),K=2,cl=(x,z)=>Math.floor(x/K)+','+Math.floor(z/K);
   const noeud=(x,z)=>{const cx=Math.floor(x/K),cz=Math.floor(z/K);
@@ -84,7 +84,8 @@ function suiteChemins(N,dep,raccord,lmax,dans,exclus,tol){
   const out=[[n0.x,n0.z]];let prev=null,cur=n0,L=0;
   while(L<lmax){const c=cur.v.filter(n=>n!==prev&&ok(n));if(!c.length)break;const nx=c[Math.floor(Math.random()*c.length)];
     const via=(cur.via&&cur.via.get(nx))||[];let q=[cur.x,cur.z];for(const w of via.concat([[nx.x,nx.z]])){L+=Math.hypot(w[0]-q[0],w[1]-q[1]);q=w;}
-    for(const w of via)out.push([w[0],w[1]]);out.push([nx.x,nx.z]);prev=cur;cur=nx;if(dans&&!dans(nx.x,nx.z))break;}
+    const dz=q=>{if(via.Z)q.Z=via.Z;return q;};dz(out[out.length-1]);for(const w of via)out.push(dz([w[0],w[1]]));out.push(dz([nx.x,nx.z])); // Z : zone piétonne traversée (exitPath y garde les visiteurs)
+    prev=cur;cur=nx;if(dans&&!dans(nx.x,nx.z))break;}
   return out;}
 let GRAPHE_CH=null;
 function grapheSortie(){ // construit à la première sortie (zones piétonnes : ~0,5 s sur une grande zone)

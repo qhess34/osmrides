@@ -38,6 +38,12 @@ require('./lib.js').essai('chemins-osm', async ({ ouvrir, ok }) => {
   });
   ok('zone piétonne : la sortie la traverse et repart par le chemin au-delà, (44 ; -22)', z.fins.includes('44,-22') && z.n > 100, z);
   ok('zone piétonne : jamais dans le bâtiment (trou), jamais au sud de la route', z.dedans === 0 && z.coupe === 0 && !z.fins.includes('20,-40'), z);
+  // l'écart au hasard autour du trajet ne fait jamais sortir de la zone traversée (trajet qui longe son bord)
+  const b = await page.evaluate(() => {
+    const Z = OSM.feats.find(f => f.k === 'highway=pedestrian' && f.c), Q = Z.p[0], R = Z.p[1], t = k => { const q = [Q[0] + (R[0] - Q[0]) * k, Q[1] + (R[1] - Q[1]) * k]; q.Z = Z; return q; }, S0 = suiteSortie; let hors = 0;
+    suiteSortie = () => [t(.3), t(.5), t(.7)]; for (let i = 0; i < 100; i++) for (const p of exitPath([[0, 0, 0]]).slice(-3)) if (!pipXZ(Z.p, p[0], p[2])) hors++; suiteSortie = S0; return { hors };
+  });
+  ok('zone piétonne longée : les visiteurs restent dans la zone', b.hors === 0, b);
   await page.close();
   // cadrage
   page = await ouvrir({ sansVue: true });
