@@ -15,6 +15,14 @@ const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
       const mid=(s0+s1)/2,q=secAt(mid),gerb=!q&&DROPS.some(d=>dans(mid,d.s1,(d.s1+EAU.splash)%L));
       out.push({s0,s1,P,h,hm,roues:ROUES.some(q=>mid>q[0]&&mid<q[1]),r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',k:q?LIFTS.indexOf(q):-1,belt:q&&q.belt==='planches'?'planches':'tapis'});}}
   return out;})();
+/* Supports d'un canal en hauteur (propriétaire 23/12) : une traverse et deux poteaux tous les SUP_PAS m, dès SUP_H m au-dessus du sol ; aucun dans la gare, sur un canal plus bas ni sur un chemin.
+   Vu du ciel : les bouts de la traverse dépassent du canal ; l'ombre de chaque poteau relie son pied à l'ombre du canal. Pas, hauteur et tailles ESTIMÉS (OSM ne les donne pas). */
+const SUP_PAS=4,SUP_H=1,SUPPORTS=(()=>{const out=[],f=mkF(),e=EAU.channel/2+.45,ch=(OSM.feats||[]).filter(q=>/^highway=/.test(q.k)&&!q.c&&!q.br&&!(rangOf(lvOf(q))>0)).map(q=>q.p).concat(SITE.exit&&SITE.exit.path?[SITE.exit.path]:[],...((SITE.queue||{}).ways||[]));
+  const libre=(x,z,h,s)=>{for(let i=0;i<N;i++){const q=TR[i].p,d=aval(s,i*DS);if(q.y<h-SUP_H&&Math.min(d,L-d)>EAU.channel*2&&Math.hypot(q.x-x,q.z-z)<EAU.channel/2+.5)return false;}return !ch.some(P=>dPl(x,z,P)<1.1);};
+  for(let s=SUP_PAS/2;s<L;s+=SUP_PAS){frameAt(s,f);const h=f.p.y;if(h<SUP_H||(secAt(s)||{}).t==='station')continue;const l=Math.hypot(f.R.x,f.R.z)||1,rx=f.R.x/l,rz=f.R.z/l,x=f.p.x,z=f.p.z;
+    const P=[-1,1].map(c=>[x+rx*e*c,z+rz*e*c]);if(P.every(q=>libre(q[0],q[1],h,s)))out.push({s,x,z,rx,rz,h,e,P});}
+  return out;})();
+for(const o of TRONCONS)o.sup=SUPPORTS.filter(q=>q.s>=o.s0&&q.s<o.s1);
 const axe=(P,d=0)=>{ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p.x+p.rx*d,p.z+p.rz*d):ctx.moveTo(p.x+p.rx*d,p.z+p.rz*d));};
 const trait=(P,w,c,d)=>{axe(P,d);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();};
 // traverses du tapis ou planches : positions fixes dans le repère de la bande qui avance (phase)
@@ -23,6 +31,7 @@ function barre(x,z,rx,rz,demi,ep,c){ctx.strokeStyle=c;ctx.lineWidth=ep;ctx.begin
 function dessinCanal(o){
   const W=EAU.channel,gare=o.t==='station'&&EAU.shape==='buche',lift=o.t==='lift'||gare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées : canal
   ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
+  for(const q of o.sup){barre(q.x,q.z,q.rx,q.rz,q.e+.2,.42,'#4d4a44');barre(q.x,q.z,q.rx,q.rz,q.e+.14,.26,'#8a857a');} // traverses des supports
   trait(o.P,W+.5,lift?'#6c675c':'#8c8779'); // murets de la goulotte
   if(lift){
     if(gare||o.belt==='tapis'){trait(o.P,W,'#46484a');trait(o.P,W*.72,'#1d1e1f'); // tapis en caoutchouc noir
@@ -77,7 +86,8 @@ extension({nom:'aquatique',
   dessin(e,D){if(e!=='ombres')return;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';ctx.lineWidth=EAU.channel+.5;
     ctx.beginPath();let suite=false; // un seul tracé : aucun recouvrement d'ombres entre tronçons
     for(const o of TRONCONS){if(o.hm<=.3){suite=false;continue;}for(const p of o.P){const x=p.x+p.h*SHX,z=p.z+p.h*SHZ;suite?ctx.lineTo(x,z):ctx.moveTo(x,z);suite=true;}}
-    ctx.stroke();ctx.restore();},
+    ctx.stroke();ctx.lineWidth=.36;ctx.beginPath();for(const q of SUPPORTS)for(const [x,z] of q.P){ctx.moveTo(x,z);ctx.lineTo(x+q.h*SHX,z+q.h*SHZ);}ctx.stroke(); // poteaux : du pied à l'ombre du canal
+    ctx.restore();},
   objets(items,dt,vis){
     for(const o of TRONCONS)if(vis(o.x0,o.x1,o.z0,o.z1))items.push({h:o.h,r:o.r,eau:o});
     // un bateau se dessine après tous les tronçons qu'il recouvre

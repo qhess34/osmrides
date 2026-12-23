@@ -26,11 +26,11 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 - Descente : gravité selon la pente de la voie, moins le frottement ; à la réception, freinage par l'eau et gerbe.
 - **Avant une descente**, le bateau attend en haut tant qu'un autre est entre ce point et la fin de la gerbe (plus une longueur de bateau).
 - Deux bateaux ne se chevauchent jamais (le suivant reste derrière).
-- Dessin : aucun support ni toit ; une ombre quand la voie est en hauteur.
+- Dessin : aucun toit ; canal en hauteur (dès 1 m) sur des supports, une traverse et deux poteaux tous les 4 m, avec leur ombre (propriétaire, 23/12 ; pas et tailles **estimés** ; aucun en gare, sur un canal plus bas ni sur un chemin : `SUPPORTS`, `dessin.js`).
 
 ## Gare
 
-En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les bateaux traversent la gare au ralenti (`water.stationSpeed`, 0,4 m/s **estimé**), les opérateurs font signe de descendre (à 30 % de la gare, côté opposé à la file) puis de monter (à 65 %, côté file, `SITE.board.via`). Une place d'attente par siège au bord du quai. Pupitre : **Auto** (les opérateurs font signe seuls) ou **Manuel** (boutons Descente et Montée ; sans ordre, les passagers font un tour de plus, le bateau repart vide). Arrêt d'urgence : convoyeur de gare et tapis coupés. Planchers, points de descente et de montée **estimés**. `water.quai: false` : pas de gare (essais de la physique, bateau arrêté `dwell` s).
+En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les bateaux traversent la gare au ralenti (`water.stationSpeed`, 0,4 m/s **estimé**), les opérateurs font signe de descendre (à 30 % de la gare, côté opposé à la file) puis de monter (à 65 %, côté file, `SITE.board.via`). Une place d'attente par siège au bord du quai. Pupitre : **Auto** (les opérateurs font signe seuls) ou **Manuel** (boutons Descente et Montée ; sans ordre, les passagers font un tour de plus, le bateau repart vide). **Montée ordonnée** (propriétaire, 23/12) : elle vise le bateau vide le plus proche du point de montée dans toute la gare, si les visiteurs peuvent le rejoindre avant la sortie ; ils longent le quai (1,6 m/s **estimé**) puis montent. Arrêt d'urgence : convoyeur de gare et tapis coupés. Planchers, points de descente et de montée **estimés**. `water.quai: false` : pas de gare (essais de la physique, bateau arrêté `dwell` s).
 
 ## Création depuis OSM et éditeur
 
@@ -54,3 +54,4 @@ Hauteurs réglables, pannes et maintenance, zone d'attente éditable, synoptique
 
 - **Toit au-dessus du parcours** (23/12) : un bâtiment qui recouvre le canal au sol ou en tunnel s'efface au zoom et par « Toits », comme une remise (`couvreVoie`, `dessin.js`). Micro-test `eau-gare`.
 - **Descente sur roues** (23/12) : `water_ride:track=wheeled` donne les repères `r<k>a` / `r<k>b` en plus de `d<k>a` / `d<k>b` ; fond sec, traverses et deux rails (écartement ESTIMÉ). `slide` reste une glissière mouillée. Physique inchangée. Micro-test `eau-osm`.
+- **Vitesses** (23/12) : chaque lift et le tapis de la gare se règlent au pupitre avec − et + (`G.vLifts`, `G.vGare`, gardés par la sauvegarde ; lift 0,3 à 4 m/s, gare 0,1 à 1,5 m/s, bornes **estimées**). Valeurs de départ : éditeur, panneau « Bateaux » (`water.beltSpeeds.<n° de lift>`, sinon `belt` ; `stationSpeed`).

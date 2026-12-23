@@ -11,6 +11,7 @@
           if (NB[k]) { if (!S.num(v, NB[k][0], NB[k][1])) E.push('site.water.' + k + ' : de ' + NB[k][0] + ' à ' + NB[k][1]); }
           else if (k === 'belt_type') { if (!SURF.includes(v)) E.push('site.water.belt_type : ' + SURF.join(' | ')); }
           else if (k === 'belts') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !SURF.includes(x))) E.push('site.water.belts : {numéro de montée: ' + SURF.join(' | ') + '}'); }
+          else if (k === 'beltSpeeds') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !S.num(x, NB.belt[0], NB.belt[1]))) E.push('site.water.beltSpeeds : {numéro de montée: vitesse de ' + NB.belt[0] + ' à ' + NB.belt[1] + '}'); }
           else if (k === 'boat' && objet(v)) { for (const [q, x] of Object.entries(v)) if (q === 'shape' ? !FORMES.includes(x) : !B[q] || !S.num(x, B[q][0], B[q][1])) E.push('site.water.boat.' + q + ' : valeur refusée'); }
           else E.push('site.water.' + k + ' : clé refusée');
         }

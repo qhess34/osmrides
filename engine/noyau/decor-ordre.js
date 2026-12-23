@@ -36,9 +36,14 @@ const UPS=(()=>{const U=[],dn=P=>{const o=[];
     if(!it&&e.cl)continue; // zone fermée (zone piétonne, pelouse, bois, eau…) sans voie dessous : passe d'avant, rang ignoré entre surfaces au sol (choix réservé au propriétaire, journal 1/12)
     e.up=1;U.push({c,e,r:e.rk,it});}
   return U;})(),UPR=[...new Set(UPS.filter(u=>!u.it).map(u=>u.r))].sort((a,b)=>a-b);
+// marcheur qui passe SOUS (ou coupe) l'allée relevée P sans la suivre : hors d'elle un peu avant et un peu après (propriétaire 23/12, sortie de Menhir Express sous la file). av(d) : son trajet à d m (d < 0 : derrière)
+const passeDessous=(P,hw,av)=>[-1,1].every(k=>{const q=av(k*(hw*1.6+.5));return dPoly(q[0],q[1],P)>=hw;});
+const trajetA=k=>d=>{const n=d<0?-1:1,T=k.pts;let x=k.x,z=k.z,l=Math.abs(d),dx=0,dz=0;
+  for(let i=n>0?k.i:k.i-1;i>=0&&i<T.length;i+=n){const m=Math.hypot(T[i][0]-x,T[i][2]-z);if(m>.01){dx=(T[i][0]-x)/m;dz=(T[i][2]-z)/m;}if(m>=l)return [x+dx*l,z+dz*l];l-=m;x=T[i][0];z=T[i][2];}
+  if(!dx&&!dz){const q=T[Math.min(k.i,T.length-1)],m=Math.hypot(q[0]-k.x,q[2]-k.z)||1;dx=(q[0]-k.x)/m*n;dz=(q[2]-k.z)/m*n;}return [x+dx*l,z+dz*l];}; // au bout du trajet : tout droit
 const pplOn=(P,hw,sauf)=>{for(const v of G.queue)if(dPoly(v.x,v.z,P)<hw&&!(sauf&&sauf(v)))person(v.x,v.z,v.ci,v.ph,v.mv,0,v.hd);
-  for(const k of G.walkers)if(dPoly(k.x,k.z,P)<hw)person(k.x,k.z,k.ci,k.ph,true);
-  for(const p of strollers)if(dPoly(p.x,p.z,P)<hw)person(p.x,p.z,p.ci,p.ph,G.speed>0);}; // visiteurs d'une allée de rang > 0 dessinée dans la liste triée
+  for(const k of G.walkers)if(dPoly(k.x,k.z,P)<hw&&(k.kind==='wait'||k.kind==='evac'||!passeDessous(P,hw,trajetA(k))))person(k.x,k.z,k.ci,k.ph,true); // wait, evac : dans la file
+  for(const p of strollers)if(dPoly(p.x,p.z,P)<hw&&!passeDessous(P,hw,d=>{const o={};pathPos(p.f.P,p.f.C,clamp(p.d+d,0,p.f.len),o,p.side);return [o.x,o.z];}))person(p.x,p.z,p.ci,p.ph,G.speed>0);}; // visiteurs d'une allée de rang > 0 dessinée dans la liste triée
 /* ── Décors en fichiers image (propriétaire 03/12 ; docs/ref/decor.md « Décors images ») : GAME.decors=[{id, src, x, z, w, h?, angle, haut, rang?}], posés dans l'éditeur.
    Image PNG transparente ou SVG (src relatif à jeu.html : img/decors/…), centrée en (x, z), w × h m (h absent : proportions de l'image), tournée de angle degrés (sens horaire
    vu du ciel), haut = hauteur de l'objet en m (ombre seulement), rang = ordre vertical commun (0 par défaut ; trié avec la voie : rang, puis haut). Relu à chaque image

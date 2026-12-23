@@ -27,10 +27,14 @@ function descendre(o){ // l'opérateur fait signe : tous les voyageurs descenden
     walker(exitPath([[x,0,z],P3q(QUAI.at(u,-QUAI.gl-.2)),P3q(D)]),v.ci,null,2.4,0,'alight');G.signeD=1.5;});
   o.seats.fill(null);}
 function appeler(o){ // l'opérateur fait signe aux visiteurs déjà en place : chacun rejoint son siège, bateau en marche
-  G.plat.forEach((r,i)=>{if(!r||!r.on||o.seats[i])return;const p=placeQuai(i);o.seats[i]={ci:r.ci,on:false};G.mont.push({ci:r.ci,ph:r.ph,bat:o.i,i,x:p[0],z:p[2]});G.plat[i]=null;G.signeM=1.5;});}
+  G.plat.forEach((r,i)=>{if(!r||!r.on||o.seats[i])return;const p=placeQuai(i);o.seats[i]={ci:r.ci,on:false};G.mont.push({ci:r.ci,ph:r.ph,bat:o.i,i,x:p[0],z:p[2],u:QUAI.place(i)});G.plat[i]=null;G.signeM=1.5;});}
 // le bateau que l'ordre concerne : passage de descente (dès l'entrée en gare, avant la montée), passage de montée (autour du point de montée)
 const aDescendre=()=>bateaux.find(o=>{const u=dansGare(o);return u!=null&&!o.descendu&&u>=1&&u<QUAI.sM-.6&&o.seats.some(Boolean);});
-const aMonter=()=>bateaux.find(o=>{const u=dansGare(o);return u!=null&&!o.monte&&u>=QUAI.sM-2.5&&u<QUAI.sM+2.5&&o.seats.some(s=>!s);});
+// Montée ordonnée au pupitre (propriétaire 23/12) : le bateau vide le plus proche du point de montée, dans toute la gare tant que les visiteurs peuvent le rejoindre avant la sortie ;
+// à défaut, un bateau qui a des places libres au point de montée. Ils longent le quai jusqu'à lui, puis montent.
+const V_QUAI=1.6,rejoint=u=>u+G.vGare*(Math.abs(u-QUAI.sM)/Math.max(.3,V_QUAI-G.vGare)+3)<QUAI.long; // m/s le long du quai ; 3 s pour monter (ESTIMÉS)
+const aMonter=()=>{let b=null,m=1e9;for(const o of bateaux){const u=dansGare(o);if(u==null||o.monte)continue;const e=Math.abs(u-QUAI.sM),vide=o.seats.every(s=>!s);
+  if(vide?u>=1&&rejoint(u):e<2.5&&o.seats.some(s=>!s)){const v=e+(vide?0:1e3);if(v<m){m=v;b=o;}}}return b;};
 function ordre(quoi){if(!QUAI||!gareMarche())return;const o=quoi==='descente'?aDescendre():aMonter();
   if(!o){log(quoi==='descente'?'Aucun bateau à faire descendre pour le moment.':'Aucun bateau à faire monter pour le moment.','warn');return;}
   if(quoi==='descente'){descendre(o);o.descendu=true;}else if(G.plat.some(r=>r&&r.on)){appeler(o);o.monte=true;}else log('Personne n\'attend au bord du quai.','warn');}
@@ -48,7 +52,10 @@ function pasQuai(dt){
     if(!o.descendu&&u>=QUAI.sD&&u<QUAI.sM+1.5){descendre(o);o.descendu=true;}
     if(o.descendu&&!o.monte&&u>=QUAI.sM-.6&&u<QUAI.sM+1.5){appeler(o);o.monte=true;}}
   if(!gareMarche())return;
-  for(let k=G.mont.length-1;k>=0;k--){const m=G.mont[k],o=bateaux[m.bat],[x,z]=siege(o,m.i),dx=x-m.x,dz=z-m.z,d=Math.hypot(dx,dz),pas=V_MONTE*dt;
+  for(let k=G.mont.length-1;k>=0;k--){const m=G.mont[k],o=bateaux[m.bat];
+    if(m.u!=null){const u=dansGare(o),c=u==null?null:u+siegeLocal(m.i)[0],e=c==null?0:c-m.u; // d'abord le long du quai, jusqu'en face de sa place
+      if(Math.abs(e)>.3){m.u=clamp(m.u+Math.sign(e)*Math.min(Math.abs(e),V_QUAI*dt),0,QUAI.long);const q=QUAI.at(m.u,QUAI.gl+.45);m.a=Math.atan2(q[1]-m.z,q[0]-m.x);[m.x,m.z]=q;if(m.u>0&&m.u<QUAI.long)continue;}m.u=null;}
+    const [x,z]=siege(o,m.i),dx=x-m.x,dz=z-m.z,d=Math.hypot(dx,dz),pas=V_MONTE*dt;
     if(d<=pas+.05){o.seats[m.i]={ci:m.ci,on:true};G.mont.splice(k,1);}else{m.x+=dx/d*pas;m.z+=dz/d*pas;m.a=Math.atan2(dz,dx);}}
 }
 // opérateurs : un à la descente (côté sortie), un à la montée (côté file), au bord de l'eau ; bras tendu pendant le signe
@@ -61,6 +68,8 @@ extension({nom:'aquatique',
     gates(){ordre('descente');},depart(){ordre('montee');},
     tapisGare(){G.convoyeur=!G.convoyeur;log('Tapis de la gare '+(G.convoyeur?'en marche.':'arrêté.'));},
     liftEau(k){k=+k;if(!LIFTS[k])return;G.lifts[k]=!G.lifts[k];log('Lift '+(k+1)+(G.lifts[k]?' en marche.':' arrêté.'));},
+    vitesseEau(a){const [k,s]=String(a).split(':'),g=k==='g',[lo,hi,pas]=g?VT.gare:VT.lift,v=g?G.vGare:G.vLifts[+k];if(v==null)return; // a = <lift ou g>:<+ ou ->
+      const n=Math.round(clamp(v+(s==='-'?-pas:pas),lo,hi)*100)/100;if(g)G.vGare=n;else G.vLifts[+k]=n;},
     estop(){G.estop=!G.estop;if(G.estop)sfx.alarm();log(G.estop?'⛔ Arrêt d\'urgence : tapis et convoyeur de gare coupés.':'Arrêt d\'urgence réarmé.',G.estop?'bad':'good');}},
   // partie sauvegardée : bateaux, voyageurs, places d'attente, visiteurs qui gagnent une place ; G.mont (voyageurs qui montent) fait partie de G
   sauvegarde:{horsEtat:['plat'],
@@ -68,7 +77,7 @@ extension({nom:'aquatique',
     capture(d,R){d.eau={plat:G.plat.map(r=>r?[r.ci,R(r.ph,1),r.on?1:0]:0),
       b:bateaux.map(o=>[R(o.s,3),R(o.v,3),R(o.dwell,2),+o.served,+o.wet,+!!o.splashed,+o.descendu,+o.monte,o.tours,R(o.ang,3),o.seats.map(s=>s?[s.ci,+s.on]:0)])};},
     marcheur(k,o){if(k.place!=null)o.place=k.place;},
-    restaure(d){const e=d.eau;if(!Array.isArray(d.g.lifts)||d.g.lifts.length!==LIFTS.length)G.lifts=LIFTS.map(()=>true);if(d.g.convoyeur==null)G.convoyeur=true; // partie d'avant ces commandes : en marche
+    restaure(d){const e=d.eau;if(!Array.isArray(d.g.lifts)||d.g.lifts.length!==LIFTS.length)G.lifts=LIFTS.map(()=>true);if(d.g.convoyeur==null)G.convoyeur=true;if(!Array.isArray(d.g.vLifts)||d.g.vLifts.length!==LIFTS.length)G.vLifts=VL0.slice();if(!(d.g.vGare>0))G.vGare=EAU.station; // partie d'avant ces commandes : en marche
       G.plat=e.plat.map(a=>a?{ci:a[0],ph:a[1],on:!!a[2]}:null);
       e.b.forEach((a,i)=>{const o=bateaux[i];[o.s,o.v,o.dwell]=a;[o.served,o.wet,o.splashed,o.descendu,o.monte]=a.slice(3,8).map(Boolean);o.tours=a[8];o.ang=a[9];
         o.seats=a[10].map(s=>s?{ci:s[0],on:!!s[1]}:null);});},

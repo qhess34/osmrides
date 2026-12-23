@@ -1,6 +1,8 @@
 'use strict';
 /* ══════════ INTERFACE : en-tête, journal, boutons communs (le pupitre propre au type : appel('ui')) ══════════ */
+{const r=$('hWx'),b=r&&r.closest('.stat');if(b&&!$('hDebit'))b.insertAdjacentHTML('beforebegin','<div class="stat" title="Passagers transportés par heure réelle, sur les 10 dernières minutes">Débit <b id="hDebit">0/h</b></div>');}
 function ui(){
+  {const e=$('hDebit');if(e)e.textContent=debit()+'/h';}
   $('hTime').textContent=fmtTime(G.time);
   $('hWx').textContent=METEO.nom[G.wx.type];
   $('hMoneyBox').style.display=G.sandbox?'none':'';$('hMode').style.display=G.sandbox?'':'none';$('hMoney').textContent=Math.round(G.money).toLocaleString('fr-FR')+' €';
@@ -15,7 +17,7 @@ function ui(){
   $('techBar').style.width=G.job?(100*(1-G.job.rem/G.job.dur))+'%':'0%';
   $('techTxt').textContent=G.job?Math.ceil(G.job.rem*.5)+' min restantes':'';
   if(document.body.classList.contains('fs')){ // barre du plein écran : heure, file, quai, dernier message du journal
-    $('fsHud').textContent=fmtTime(G.time)+' · File '+G.queue.length+appel('hud').join('')+' · '+Math.round(G.money).toLocaleString('fr-FR')+' €';
+    $('fsHud').textContent=fmtTime(G.time)+' · Débit '+debit()+'/h · File '+G.queue.length+appel('hud').join('')+' · '+Math.round(G.money).toLocaleString('fr-FR')+' €';
     const m=$('log').firstElementChild;$('fsMsg').textContent=m&&m.lastChild?m.firstChild.textContent+' '+m.lastChild.textContent:'';$('fsMsg').className=m?m.className:'';
     $('bDesk').classList.toggle('on',document.body.classList.contains('fsdesk'));}
   for(const b of document.querySelectorAll('#cams button[data-act=cam]'))b.classList.toggle('on',b.dataset.arg===cam.key);

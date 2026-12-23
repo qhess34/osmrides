@@ -15,6 +15,7 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
       await pret();
       { const c = await page.evaluate(() => { const i = Math.floor(N * .6), q = TR[i].p, car = (x, z) => [[x - 3, z - 3], [x + 3, z - 3], [x + 3, z + 3], [x - 3, z + 3], [x - 3, z - 3]]; const bas = [...Array(N).keys()].find(i => nivEau(i * DS) <= 0), b = TR[bas].p;
         return { sur: vrai('couvreVoie', car(b.x, b.z)), loin: vrai('couvreVoie', car(9e3, 9e3)) }; }); ok(shape + ' : bâtiment au-dessus du parcours reconnu (toit effacé au zoom), pas un bâtiment éloigné', c.sur === true && !c.loin, c); }
+      { const q = await page.evaluate(() => ({ n: SUPPORTS.length, haut: [...Array(N).keys()].some(i => TR[i].p.y > 2 && (secAt(i * DS) || {}).t !== 'station'), bas: SUPPORTS.filter(o => o.h < SUP_H).length })); ok(shape + ' : supports sous le canal en hauteur, aucun au sol', (!q.haut || q.n > 0) && !q.bas, q); }
       const r = await page.evaluate(() => { act('closeHelp'); act('speed', 0); G.wx.next = 1e6; act('open'); const r = {};
         const va = s => { for (let i = 0; i < s * 20; i++) { step(.05); for (const o of bateaux) if (dansGare(o) > 3) { r.max = Math.max(r.max || 0, o.v); } } };
         va(90); r.places = G.plat.filter(x => x && x.on).length; r.n = EAU.seats; r.max = 0; va(420); r.riders = G.stats.riders; r.disp = G.stats.disp;
@@ -33,6 +34,15 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
       ok(t + 'manuel avec ordres : les voyageurs descendent et montent', r.ordres >= r.n * 2, r);
       ok(t + 'jamais deux visiteurs sur la même place', r.proche > .5, r);
       ok(t + 'arrêt d\'urgence : le convoyeur de gare s\'arrête', r.stop, r);
+      // propriétaire 23/12 : vitesses au pupitre, montée vers un bateau vide éloigné, débit en direct, marcheur qui passe sous une allée relevée
+      { const v = await page.evaluate(() => { const o = {}, a = G.vGare; act('vitesseEau', 'g:-'); o.gare = +(a - G.vGare).toFixed(3); act('vitesseEau', 'g:+'); const l = G.vLifts[0]; if (l) { act('vitesseEau', '0:+'); o.lift = +(G.vLifts[0] - l).toFixed(3); for (let i = 0; i < 99; i++) act('vitesseEau', '0:+'); o.max = G.vLifts[0]; G.vLifts[0] = l; }
+        o.debit = debit(); o.moyen = debitMoyen(); G.auto = false; let e = null; for (let i = 0; i < 20000 && e == null; i++) { step(.05); if (aDescendre()) act('gates'); if (i % 20 || G.plat.filter(x => x && x.on).length < EAU.seats) continue;
+          const b = aMonter(), u = b && dansGare(b); if (b && Math.abs(u - QUAI.sM) > 2.6) { act('depart'); e = u - QUAI.sM; for (let k = 0; k < 600 && G.mont.length; k++) step(.05); o.assis = b.seats.filter(x => x && x.on).length; o.dedans = dansGare(b) != null; } }
+        o.ecart = e; G.auto = true; const P = [[0, -5], [0, 5]], w = (x0, z0, x, z, x1, z1) => passeDessous(P, 1, trajetA({ x, z, i: 1, pts: [[x0, 0, z0], [x1, 0, z1]] })); o.dessous = [w(-9, 0, 0, 0, 9, 0), w(0, -4, 0, 0, 0, 4), w(-9, 0, 0, 0, 0, 0)]; return o; });
+        ok(t + 'vitesse de la gare et des lifts réglable au pupitre, bornée', v.gare === .05 && (v.lift === undefined || v.lift === .1 && v.max === 4), v);
+        ok(t + 'débit en direct et moyen mesurés', v.debit > 0 && v.moyen > 0, v);
+        ok(t + 'montée ordonnée : visiteurs envoyés vers un bateau vide éloigné, assis avant la sortie', v.ecart === null ? shape === 'bouee' : v.assis === r.n && v.dedans, v);
+        ok(t + 'marcheur sous une allée relevée : pas redessiné dessus ; sur l\'allée : si', v.dessous.join() === 'true,false,false', v); }
       // rechargement pendant une montée : bateaux et voyageurs retrouvés, la montée se termine
       const avant = await page.evaluate(() => { for (let i = 0; i < 8000 && !G.mont.length; i++) step(.05); t2zSave.save();
         return { mont: G.mont.length, bat: G.mont[0] && G.mont[0].bat, b: JSON.stringify(t2zSave.capture().eau.b.map(a => [a[0], a[10].map(x => x && x[0])])) }; });
