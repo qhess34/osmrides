@@ -23,9 +23,9 @@ module.exports = async function rechargement(T) {
     const onglet = async t => { await esc(); await p.click('#bAttr'); await p.click(`#mSel [data-atab="${t}"]`); await sleep(150); }; // fenêtre « Attraction » (14/12)
 
     // horaires du lieu : écran « Jeu » (jeu gardé caché), ouverture changée, retour à l'attraction : jeu gardé, horaires appliqués
-    await p.click('#bJeu'); await p.waitForSelector('section.lieu[data-l="parc/asterix"] select[data-h="open"]');
+    await p.click('#bJeu'); await p.click('button[data-page="parc/asterix"] >> nth=0'); await p.click('[data-ltab="hor"]'); await p.waitForSelector('section.lieu[data-l="parc/asterix"] select[data-h="open"]');
     await change('section.lieu[data-l="parc/asterix"] select[data-h="open"]', '09:00'); await p.waitForFunction(() => /Enregistré/.test(document.getElementById('jeuBox').textContent), null, { timeout: 10000 });
-    await p.click(`.carte[data-l="parc/asterix"][data-e="${id}"] button[data-act="edit"]`); await rdn();
+    await p.click('[data-ltab="att"]'); await p.click(`.carte[data-l="parc/asterix"][data-e="${id}"] button[data-act="edit"]`); await rdn();
     ok(await vivant() && (await ed(p, `ED.E('T_OPEN')`)) === 540, 'rechargement : horaires du lieu (ouverture 9:00) : écran « Jeu » puis retour, jeu gardé, horloge du jeu à 9:00 sans recharger');
 
     // cadrage : rectangle de départ glissé (limites inchangées)
@@ -74,6 +74,7 @@ module.exports = async function rechargement(T) {
     await onglet('gen'); await change('#siteBox [data-p="kind"]', k1); const voile = await p.evaluate(() => !!document.getElementById('voile'));
     await p.waitForFunction(n => window.ED.chargements() === n + 1 && window.ED.ready, n0, { timeout: 60000 }); await sleep(300);
     const cam1 = await ed(p, `ED.E('({x:cam.x,z:cam.z,s:cam.s})')`), st = await ed(p, `ED.E('({kind:SITE.kind,time:G.time,viv:window.__vivant})')`);
+    ok(await ed(p, `(()=>{const C=Object.values(window.__t2zTexC||{});return C.length>0&&C.every(c=>c.ownerDocument===document);})()`), 'rechargement : textures du sol gardées par la page de l\'éditeur (créées par le cadre, le sol disparaissait après une reconstruction)');
     ok(st.kind === k1 && voile && !(await p.evaluate(() => !!document.getElementById('voile'))) && Math.abs(cam1.x - cam0.x) < .01 && Math.abs(cam1.z - cam0.z) < .01 && Math.abs(cam1.s - cam0.s) < .01
       && (await ed(p, `ED.sel()&&ED.sel().t+':'+ED.sel().tab`)) === 'attr:gen' && await ed(p, `ED.modal()`) && st.time === 700 && (await ed(p, `ED.dernier.reconstruire.join()`)) === 'site.kind',
       'rechargement : sous-type changé : reconstruction discrète (un chargement, image figée retirée ensuite), caméra, zoom, sélection (fenêtre « Attraction » rouverte) et heure de jeu gardés ' + JSON.stringify([cam0, cam1, st]));
