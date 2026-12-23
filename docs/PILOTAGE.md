@@ -46,7 +46,9 @@ la session de pilotage :
 
 ## État courant
 
-_Mis à jour le 23/12 par le Chef moteur (session n° 6, phase 2)._
+_Mis à jour le 23/12 par le Chef moteur (session n° 6, passage à la n° 7)._
+
+**Où on en est** : phase (2) finie et poussée (ef763a2, sans changement de comportement) ; **phase (3) validée par le propriétaire le 23/12, à commencer** (référence : Vol d'Icare, relation OSM 22754616, qu'il crée de zéro dans l'éditeur). `tools/integrer.sh` pas encore essayé sur une vraie branche. Tests au hasard : la vérification « salle dessinée » du lot 1 peut tomber sur un arbre ; `perf-carte` et `estime-etats` instables sous charge.
 
 **Rôle** : Chef moteur d'`osmrides` **et d'`osmrides_parks`** (fusion du 27/11, #70) : il adopte lui-même chaque version dans les parcs. Ajouter `osmrides_parks` d'emblée (`add_repo` accès push, clone dans `../osmrides_parks`). Chef stations (`osmrides_skiresort`) : session séparée, dépôt hors de portée ; domaine skiable et branche `ski-s2-carte` **en pause**.
 
