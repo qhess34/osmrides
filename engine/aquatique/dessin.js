@@ -1,0 +1,74 @@
+'use strict';
+/* ══════════ DESSIN VU DU CIEL : canal, tapis et planches des montées, descentes, bateaux, gerbes (docs/ref/aquatique.md) ══════════
+   Aucun support, toit ni décor : la voie d'eau seule, et son ombre quand elle est en hauteur. Teintes sourdes, largeurs ESTIMÉES. */
+const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
+  const bords=[0,L];for(const q of SECT){bords.push(q.s0,q.s1);}for(const d of DROPS)bords.push((d.s1+EAU.splash)%L);
+  bords.sort((a,b)=>a-b);
+  for(let i=0;i<bords.length-1;i++){const a=bords[i],b=bords[i+1];if(b-a<.01)continue;
+    const n=Math.max(1,Math.ceil((b-a)/5));
+    for(let j=0;j<n;j++){const s0=a+(b-a)*j/n,s1=a+(b-a)*(j+1)/n,m=Math.max(1,Math.ceil((s1-s0)/pas)),P=[],f=mkF();
+      let h=-1e9,hm=0,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+      for(let k=0;k<=m+1;k++){const s=k>m?s1+.12:s0+(s1-s0)*k/m;frameAt(s,f); // dépassement de 12 cm : pas de fil entre deux tronçons
+       const l=Math.hypot(f.R.x,f.R.z)||1;
+        P.push({s,x:f.p.x,z:f.p.z,h:f.p.y,rx:f.R.x/l,rz:f.R.z/l});h=Math.max(h,f.p.y);hm+=f.p.y/(m+1);
+        x0=Math.min(x0,f.p.x-W);x1=Math.max(x1,f.p.x+W);z0=Math.min(z0,f.p.z-W);z1=Math.max(z1,f.p.z+W);}
+      const mid=(s0+s1)/2,q=secAt(mid),gerb=!q&&DROPS.some(d=>dans(mid,d.s1,(d.s1+EAU.splash)%L));
+      out.push({s0,s1,P,h,hm,x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',belt:q&&q.belt==='planches'?'planches':'tapis'});}}
+  return out;})();
+const axe=(P,d=0)=>{ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p.x+p.rx*d,p.z+p.rz*d):ctx.moveTo(p.x+p.rx*d,p.z+p.rz*d));};
+const trait=(P,w,c,d)=>{axe(P,d);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();};
+// traverses du tapis ou planches : positions fixes dans le repère de la bande qui avance (phase)
+function travers(o,pas,phase,fn){const f=mkF();for(let s=Math.ceil((o.s0-phase)/pas)*pas+phase;s<o.s1;s+=pas){frameAt(s,f);const l=Math.hypot(f.R.x,f.R.z)||1;fn(f.p.x,f.p.z,f.R.x/l,f.R.z/l);}}
+function barre(x,z,rx,rz,demi,ep,c){ctx.strokeStyle=c;ctx.lineWidth=ep;ctx.beginPath();ctx.moveTo(x-rx*demi,z-rz*demi);ctx.lineTo(x+rx*demi,z+rz*demi);ctx.stroke();}
+function dessinCanal(o){
+  const W=EAU.channel;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
+  trait(o.P,W+.5,o.t==='lift'?'#6c675c':'#8c8779'); // murets de la goulotte
+  if(o.t==='lift'){
+    if(o.belt==='tapis'){trait(o.P,W,'#46484a');trait(o.P,W*.72,'#1d1e1f'); // tapis en caoutchouc noir
+      travers(o,1.1,tapis,(x,z,rx,rz)=>barre(x,z,rx,rz,W*.36,.09,'#3b3d3e')); // jointures
+      for(const c of [-1,1])trait(o.P,.06,'rgba(200,198,188,.35)',c*W*.38);}
+    else{trait(o.P,W,'#2b2a27'); // planches de bois sur la bande
+      travers(o,.55,tapis,(x,z,rx,rz)=>{barre(x,z,rx,rz,W*.4,.34,'#7d6248');barre(x,z,rx,rz,W*.4,.07,'#9a7d5e');});
+      for(const c of [-1,1])trait(o.P,.1,'#55565a',c*W*.43);}
+  }else if(o.t==='drop'){trait(o.P,W,'#7c97a0');trait(o.P,W*.62,'#93adb4'); // glissière mouillée, lame d'eau
+    ctx.setLineDash([1.4,1.1]);ctx.lineDashOffset=-(courant*4)%2.5-o.s0%2.5;
+    for(const c of [-.26,0,.24])trait(o.P,.08,'rgba(230,238,238,.6)',c*W);ctx.setLineDash([]);
+  }else{trait(o.P,W,o.t==='station'?'#4f6a70':'#55757c');
+    ctx.setLineDash([.7,2.3]);ctx.lineDashOffset=-((courant+o.s0)%3);
+    for(const c of [-.22,.27])trait(o.P,.07,'rgba(196,214,214,.42)',c*W);ctx.setLineDash([]);
+    if(o.t==='splash'){ // écume du bassin de réception, plus dense au pied de la descente
+      const d=DROPS.find(d=>dans((o.s0+o.s1)/2,d.s1,(d.s1+EAU.splash)%L)),f=mkF();
+      for(let s=o.s0;s<o.s1;s+=.45){const k=1-aval(d.s1,s)/EAU.splash;frameAt(s,f);
+        const u=Math.sin(s*37.7+courant*.9)*W*.36;ctx.fillStyle=`rgba(226,234,232,${.45*Math.max(0,k)})`;ctx.beginPath();ctx.arc(f.p.x+f.R.x*u,f.p.z+f.R.z*u,.16+.22*k,0,7);ctx.fill();}}}
+  for(const c of [-1,1])trait(o.P,.1,'#b4ae9c',c*(W/2+.2)); // arête claire des murets
+  ctx.restore();}
+function coque(o){
+  const c=(o.s-EAU.len/2+L)%L,f=frameAt(c,mkF()),l=EAU.len/2,w=EAU.width/2;
+  ctx.save();ctx.translate(f.p.x,f.p.z);ctx.rotate(Math.atan2(f.T.z,f.T.x)+o.ang);ctx.lineWidth=.08;
+  if(EAU.shape==='bouee'){ // bouée ronde : boudin noir, plancher, sièges en couronne
+    const disque=(r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();};
+    disque(w,'#26282a');disque(w*.93,'#3a3c3e');disque(w*.72,'#77725f');disque(w*.3,'#55514a');
+    for(let i=0;i<EAU.seats;i++){const a=i*6.283/EAU.seats;ctx.fillStyle='#4a5a66';ctx.fillRect(Math.cos(a)*w*.54-.17,Math.sin(a)*w*.54-.17,.34,.34);}}
+  else{ // barque allongée : étrave arrondie, intérieur creux, un banc par place
+    const forme=(a,b)=>{ctx.beginPath();ctx.moveTo(-a,-b);ctx.lineTo(a*.55,-b);ctx.quadraticCurveTo(a,-b*.75,a,0);ctx.quadraticCurveTo(a,b*.75,a*.55,b);ctx.lineTo(-a,b);ctx.closePath();};
+    forme(l,w);ctx.fillStyle='#6b4d36';ctx.fill();ctx.strokeStyle='#3d2b1d';ctx.stroke();forme(l*.82,w*.66);ctx.fillStyle='#3b3128';ctx.fill();
+    const n=EAU.seats,pas=l*1.45/n;for(let i=0;i<n;i++){ctx.fillStyle='#8c6e50';ctx.fillRect(-l*.74+i*pas,-w*.62,pas*.34,w*1.24);}}
+  if(EAU.shape!=='bouee'&&o.v>.5&&(secAt(c)||{}).t!=='lift'){ctx.strokeStyle=`rgba(214,230,230,${Math.min(.55,o.v*.09)})`;ctx.lineWidth=.14;
+    for(const k of [-1,1]){ctx.beginPath();ctx.moveTo(l*.7,k*w);ctx.lineTo(-l-o.v*.25,k*(w+.35));ctx.stroke();}} // sillage
+    for(let i=0;i<o.seats.length;i++){const v=o.seats[i];if(!v||!v.on)continue;const [x,y]=siegeLocal(i); // voyageurs assis : épaules et tête
+    ctx.fillStyle=PAL[v.ci];ctx.beginPath();ctx.ellipse(x,y,.15,.26,0,0,7);ctx.fill();ctx.fillStyle='#3a2a1e';ctx.beginPath();ctx.arc(x,y,.11,0,7);ctx.fill();}
+  ctx.restore();}
+function dessinGerbes(){for(const g of GERBES){const k=1-g.t/g.vie;ctx.fillStyle=`rgba(232,240,240,${.75*k})`;ctx.beginPath();ctx.arc(g.x,g.z,g.r*(1.4-k*.4),0,7);ctx.fill();}}
+// hauteur de tri d'un bateau : au-dessus du plus haut des tronçons qu'il recouvre (marge 0,6 m à chaque bout)
+const dessus=o=>{let h=-1e9;const a=(o.s-EAU.len-.6+L)%L,l=EAU.len+1.2;for(const t of TRONCONS)if(aval(a,t.s0)<l||aval(t.s0,a)<t.s1-t.s0)h=Math.max(h,t.h);return h+.1;};
+extension({nom:'aquatique',
+  dessin(e,D){if(e!=='ombres')return;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';ctx.lineWidth=EAU.channel+.5;
+    ctx.beginPath();let suite=false; // un seul tracé : aucun recouvrement d'ombres entre tronçons
+    for(const o of TRONCONS){if(o.hm<=.3){suite=false;continue;}for(const p of o.P){const x=p.x+p.h*SHX,z=p.z+p.h*SHZ;suite?ctx.lineTo(x,z):ctx.moveTo(x,z);suite=true;}}
+    ctx.stroke();ctx.restore();},
+  objets(items,dt,vis){
+    for(const o of TRONCONS)if(vis(o.x0,o.x1,o.z0,o.z1))items.push({h:o.h,r:0,eau:o});
+    // un bateau se dessine après tous les tronçons qu'il recouvre
+    for(const o of bateaux)items.push({h:dessus(o),r:0,bateau:o});
+    if(GERBES.length)items.push({h:GERBES.reduce((m,g)=>Math.max(m,g.h),-1e9)+1,r:0,gerbes:true});},
+  dessinObjet(o){if(o.eau){dessinCanal(o.eau);return true;}if(o.bateau){coque(o.bateau);return true;}if(o.gerbes){dessinGerbes();return true;}}});

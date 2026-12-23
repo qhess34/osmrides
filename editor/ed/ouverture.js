@@ -43,7 +43,7 @@ fr.addEventListener('load', () => {
     if (keep) { const k = keep; keep = null; E('cam.g=null;cam.follow=-1;cam.key="";0'); const c = E('cam'); c.x = k.x; c.z = k.z;
       c.s = k.s; } // rechargement du jeu en cadre (GAME.site) : la vue de l'éditeur est gardée (issue #32)
     try { reprise = W.t2zReprise || null; } catch (e) { reprise = null; } // état de partie repris après une reconstruction (engine/noyau/sauvegarde.js)
-    hook(); ready = true; panel(); if (!sel && reSel) { sel = reSel; panel(); } reSel = null; if (reOpen && sel) openSel();
+    sectionsDe(E('EXTENSIONS.map(e=>e.nom)')); hook(); ready = true; panel(); if (!sel && reSel) { sel = reSel; panel(); } reSel = null; if (reOpen && sel) openSel();
       reOpen = false; /* sélection rendue par sa section (keep) d'abord, sinon celle d'avant */ $('side').scrollTop = sideTop; window.ED.ready = true; voileFin();
   };
   wait();

@@ -1,0 +1,78 @@
+'use strict';
+/* ══════════ IMPORT ET CRÉATION d'un parcours d'eau (docs/ref/aquatique.md) ══════════
+   Type déclaré à l'import générique (editor/import/) : ses étiquettes OSM, la lecture de son circuit, sa configuration. Chargé par editor/import-osm.js
+   (Node) et par l'éditeur (navigateur). Aucun nom ni coordonnée de lieu.
+   Voies : water_ride=track ; water_ride:track = station | lift_hill | wheeled | slide, le reste est du canal. OSM ne donne aucune hauteur : elles sont
+   ESTIMÉES d'après layer, incline et les montées et descentes étiquetées (PAR_COUCHE m par couche). */
+(function (I) {
+  const PAR_COUCHE = 4, ROLE = { station: 'station', lift_hill: 'm', wheeled: 'd', slide: 'd' };
+
+  function circuit(K) {
+    const { track, nds, W, tags, xy, dist, spec } = K, ids = [String(spec.start_way)];
+    let seq = nds(W(ids[0])).slice(); if (spec.start_reversed) seq.reverse();
+    const chaine = [seq]; let fin = seq[seq.length - 1];
+    for (;;) { const m = track.find(x => !ids.includes(x) && (nds(W(x))[0] === fin || nds(W(x)).slice(-1)[0] === fin)); if (!m) break;
+      let n = nds(W(m)).slice(); if (n[0] !== fin) n.reverse(); ids.push(m); chaine.push(n); fin = n[n.length - 1]; }
+    if (ids.length !== track.length || fin !== seq[0]) throw new I.Stop('parcours ouvert : les voies ne forment pas une boucle depuis la gare');
+    const n = ids.length, T = ids.map(m => tags(W(m))), role = i => ROLE[T[(i + n) % n]['water_ride:track']] || 'canal', haut = i => Math.max(0, +T[(i + n) % n].layer || 0) * PAR_COUCHE;
+    const long = c => c.slice(1).reduce((s, b, k) => s + dist(xy(c[k]), xy(b)), 0);
+    // hauteur à la FIN de chaque voie (ESTIMÉE) : une montée finit à la couche la plus haute du pont qu'elle atteint (2 m de plus si la suite descend encore),
+    // une descente étiquetée finit au sol, les autres gardent leur couche (au sol sans layer). null : milieu d'une montée ou descente en plusieurs voies.
+    const H = ids.map((m, i) => {
+      if (role(i) === 'd') return role(i + 1) === 'd' ? null : 0;
+      if (role(i) === 'm') { if (role(i + 1) === 'm') return null; return Math.max(haut(i), haut(i + 1)) + (T[(i + 1) % n].incline === 'down' ? 2 : 0); }
+      return haut(i);
+    });
+    for (let i = 0; i < n; i++) if (H[i] === null) { let j = i; while (H[j % n] === null && j < i + n) j++;
+      const h0 = H[(i + n - 1) % n] || 0, L = []; for (let k = i; k <= j; k++) L.push(long(chaine[k % n]));
+      const tot = L.reduce((a, b) => a + b, 0) || 1; let s = 0; for (let k = i; k < j; k++) { s += L[k - i]; H[k % n] = h0 + (H[j % n] - h0) * s / tot; } }
+    // repères des tronçons : st0 / st1 (gare), m<k>a / m<k>b (montées), d<k>a / d<k>b (descentes) ; le moteur en déduit les tronçons (bateaux.js)
+    const cps = [], raw = []; let nm = 0, nd = 0;
+    const marques = []; // [indice de voie, repère de début, repère de fin]
+    for (let i = 0; i < n; i++) { const r = role(i); if (r === 'canal') continue;
+      if (marques.length && marques[marques.length - 1].r === r && marques[marques.length - 1].j === i - 1) { marques[marques.length - 1].j = i; continue; }
+      marques.push({ r, i, j: i }); }
+    const debutVoie = {}, finVoie = {};
+    for (const q of marques) { const k = q.r === 'm' ? nm++ : q.r === 'd' ? nd++ : 0, a = q.r === 'station' ? 'st0' : q.r + k + 'a', b = q.r === 'station' ? 'st1' : q.r + k + 'b';
+      (debutVoie[q.i] = debutVoie[q.i] || []).push(a); (finVoie[(q.j + 1) % n] = finVoie[(q.j + 1) % n] || []).push(b); }
+    chaine.forEach((c, i) => {
+      const h0 = H[(i + n - 1) % n], h1 = H[i], tot = long(c) || 1; let fait = 0; raw.push(...c.slice(0, -1).map(x => xy(x)));
+      for (let j = 0; j + 1 < c.length; j++) { const a = xy(c[j]), b = xy(c[j + 1]), l = dist(a, b), pas = Math.max(1, Math.round(l / 2.5));
+        for (let m = 0; m < pas; m++) { const u = m / pas, h = h0 + (h1 - h0) * (fait + l * u) / tot;
+          cps.push([Math.round((a[0] + (b[0] - a[0]) * u) * 100) / 100, Math.round(h * 100) / 100, Math.round((a[1] + (b[1] - a[1]) * u) * 100) / 100, 0]
+            .concat(!j && !m ? (finVoie[i] || []).concat(debutVoie[i] || []) : [])); }
+        fait += l; }
+    });
+    return { chain_ways: ids, raw, cps, cpsOut: cps, tunnels: [], inversions: [], elements: [], stations: [], ele_out: [], levels: [], track_nodes: [], tun_ways: [], mv_ways: [] };
+  }
+
+  const svg = d => '<g fill="none" stroke="#8b929c" stroke-width="4">' + d + '</g>';
+  const creation = {
+    famille: 'parcours d\'eau', titre: 'Type de bateaux',
+    TYPES: [
+      { kind: 'buche', nom: 'Bûches', aide: 'Barques longues dans un canal étroit, passagers les uns derrière les autres.', svg: svg('<path d="M8 36H72"/>') + '<rect x="22" y="18" width="36" height="14" rx="7" fill="#76523a"/>' },
+      { kind: 'bouee', nom: 'Bouées rondes', aide: 'Bouées rondes dans une rivière large, passagers assis en cercle.', svg: svg('<path d="M8 40H72"/>') + '<circle cx="40" cy="24" r="14" fill="#6c6f72"/>' }],
+    typeDepuisOSM(els, rel) { const R = els.find(e => e.type === 'relation' && e.id === rel), t = (R && R.tags) || {},
+      objs = [t].concat(((R && R.members) || []).map(m => (els.find(e => e.type === m.type && e.id === m.ref) || {}).tags || {}));
+      for (const [v, kind] of [['river_rafting', 'bouee'], ['log_flume', 'buche'], ['flume_ride', 'buche']]) if (objs.some(o => o.attraction === v)) return { kind, lu: 'attraction=' + v, objet: 'r' + rel };
+      return { kind: null, lu: null, cherche: ['attraction'] }; },
+    reconnu(D, R, T) { const C = (R && R.cps) || [], nb = p => C.reduce((n, c) => n + c.slice(4).filter(t => p.test(t)).length, 0), P = D.spec.paths || {};
+      let L = 0; for (let i = 1; i < C.length; i++) L += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]);
+      const ok = ['Parcours trouvé : ' + D.spec.track_ways.length + ' tronçon(s)' + (L ? ', ' + Math.round(L) + ' m' : '') + '.', 'Gare trouvée.',
+        nb(/^m\d+a$/) + ' montée(s) et ' + nb(/^d\d+a$/) + ' descente(s) trouvées.'], av = ['Hauteurs absentes d\'OSM : estimées d\'après les couches (layer) et les montées.'];
+      (D.spec.queue_paths ? ok : av).push(D.spec.queue_paths ? 'File d\'attente trouvée.' : 'Pas de file d\'attente : une file droite provisoire sera posée.');
+      (Object.keys(P).some(k => /^exit/.test(k)) ? ok : av).push(Object.keys(P).some(k => /^exit/.test(k)) ? 'Sortie trouvée.' : 'Pas de sortie : une sortie droite provisoire sera posée.');
+      if (T) (T.kind ? ok : av).push(T.kind ? 'Bateaux lus dans OSM (' + T.lu + ').' : 'Type de bateaux absent d\'OSM : à choisir ci-dessous.');
+      return { ok, av }; },
+    // S : configuration commune (editor/creation.js : gare, file, sortie, emprise, caméras) ; ici ce qui est propre à l'eau
+    ajuste(S, o) {
+      let L = 0; const C = o.cps; for (let i = 1; i < C.length; i++) L += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]);
+      for (const k of ['car', 'trains', 'phys', 'plat', 'catwalks', 'yard', 'stopBack']) delete S[k];
+      S.extensions = ['aquatique']; S.water = { boat: { shape: o.kind }, boats: Math.max(3, Math.round(L / 40)) };
+      return { lu: ['parcours, montées et descentes'], est: ['bateaux (' + S.water.boats + '), places, vitesses et hauteurs ESTIMÉS'] };
+    }
+  };
+
+  I.types = I.types || [];
+  I.types.push({ id: 'aquatique', famille: 'parcours d\'eau', voie: t => t.water_ride === 'track', gare: t => t['water_ride:track'] === 'station', tag: 'water_ride=track', circuit, creation });
+})(typeof module === 'object' && module.exports ? require('../../editor/import/socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));

@@ -1,0 +1,20 @@
+'use strict';
+/* Sections de GAME propres aux parcours d'eau (éditeur) : site.water (bateaux, vitesses, surface des montées). Bornes ESTIMÉES. S = editor/schema.js. */
+(function (inscrit) {
+  inscrit(function (S) {
+    const NB = { boats: [1, 40], current: [0.3, 4], belt: [0.3, 4], stationSpeed: [0.1, 1.5], channel: [1, 8] }, B = { len: [1.5, 6], width: [0.8, 4], seats: [1, 12] };
+    const SURF = ['tapis', 'planches'], FORMES = ['buche', 'bouee'], objet = v => v && typeof v === 'object' && !Array.isArray(v);
+    S.sitePart({ keys: ['water'],
+      validate(T, E) {
+        if (!('water' in T)) return; const w = T.water; if (!objet(w)) { E.push('site.water : objet attendu'); return; }
+        for (const [k, v] of Object.entries(w)) {
+          if (NB[k]) { if (!S.num(v, NB[k][0], NB[k][1])) E.push('site.water.' + k + ' : de ' + NB[k][0] + ' à ' + NB[k][1]); }
+          else if (k === 'belt_type') { if (!SURF.includes(v)) E.push('site.water.belt_type : ' + SURF.join(' | ')); }
+          else if (k === 'belts') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !SURF.includes(x))) E.push('site.water.belts : {numéro de montée: ' + SURF.join(' | ') + '}'); }
+          else if (k === 'boat' && objet(v)) { for (const [q, x] of Object.entries(v)) if (q === 'shape' ? !FORMES.includes(x) : !B[q] || !S.num(x, B[q][0], B[q][1])) E.push('site.water.boat.' + q + ' : valeur refusée'); }
+          else E.push('site.water.' + k + ' : clé refusée');
+        }
+      },
+      normalize(t, o) { if ('water' in t) o.water = JSON.parse(JSON.stringify(t.water)); } });
+  });
+})(typeof module !== 'undefined' && module.exports ? f => { module.exports = f; } : f => f(window.T2ZSchema));

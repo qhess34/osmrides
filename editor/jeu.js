@@ -323,8 +323,8 @@
     for (const u of pl.urls) { dit('Téléchargement de la zone ' + (++k) + ' sur ' + pl.urls.length + '…'); parts.push(await getJson(J.api, u)); }
     const els = ImportOSM.mergeElements(parts); D = ImportOSM.deduceSpec(els, { rel });
     let B = null, bw = []; try { B = ImportOSM.build(els, JSON.parse(JSON.stringify(D.spec))); bw = B.warnings; } catch (e) { bw = [e.message]; }
-    const Ty = CR.typeDepuisOSM(els, rel, D.spec.track_ways);
-    return { els, D, B, T: Ty, nom: rt.name, al: CR.alertes(D.todo.concat(D.warnings || [], bw, CR.controles(els, D)), els, rel) };
+    const K = CR.pour(D.spec.type), Ty = K.typeDepuisOSM(els, rel, D.spec.track_ways);
+    return { els, D, B, T: Ty, nom: rt.name, al: CR.alertes(D.todo.concat(D.warnings || [], bw, K.controles(els, D)), els, rel) };
   }
   async function verifierCarte(lid, id) {
     const L = lieuOf(lid), f = L.els.find(x => x.id === id) || {}, e = liste(L).find(x => x.id === id) || {}, rel = e.rel || f.rel, k = lid + '/' + id;
@@ -336,14 +336,17 @@
   const strip = a => ({ cle: a.cle, grav: a.grav, objet: a.objet, autres: a.autres, quoi: String(a.quoi).slice(0, 400), faire: String(a.faire).slice(0, 400), detail: String(a.detail).slice(0, 400) });
 
   // ── « Terminer l'ajout » d'une attraction importée sans réglages de jeu : type lu dans OSM (sinon choisi), configuration générée, ajout au menu ──
-  const typesHTML = (kind, attr) => '<div class="types">' + CR.TYPES.map(t => `<button class="type${t.kind === kind ? ' sel' : ''}" ${attr}="${t.kind}" aria-pressed="${t.kind === kind}" title="${esc(t.aide)}"><svg viewBox="0 0 80 60" width="80" height="60" aria-hidden="true">${t.svg}</svg><span>${esc(t.nom)}</span></button>`).join('') + '</div>';
+  const typesHTML = (kind, attr, L) => '<div class="types">' + (L || CR.TYPES).map(t => `<button class="type${t.kind === kind ? ' sel' : ''}" ${attr}="${t.kind}" aria-pressed="${t.kind === kind}" title="${esc(t.aide)}"><svg viewBox="0 0 80 60" width="80" height="60" aria-hidden="true">${t.svg}</svg><span>${esc(t.nom)}</span></button>`).join('') + '</div>';
   function termHTML(k) { const t = term[k];
     return `<div class="term">${t.lu ? '<p class="note">Type lu dans OSM : <b>' + esc(CR.nomType(t.kind)) + '</b> (' + esc(t.lu) + ').</p>' : '<p class="note">' + (t.msg || 'Le type de montagnes russes n\'est pas dans OSM : choisissez-le.') + '</p>'}
-      ${typesHTML(t.kind, 'data-kind')}<div class="row"><button class="go" data-tgo ${t.kind ? '' : 'disabled'}>Ajouter au jeu</button></div></div>`; }
+      ${typesHTML(t.kind, 'data-kind', CR.pour(t.type).TYPES)}<div class="row"><button class="go" data-tgo ${t.kind ? '' : 'disabled'}>Ajouter au jeu</button></div></div>`; }
   async function preparerFin(lid, id) {
     const L = lieuOf(lid), f = L.els.find(x => x.id === id) || {}, k = lid + '/' + id; term[k] = { kind: null };
-    if (f.rel) try { const els = (await getJson(J.api, '/api/0.6/relation/' + f.rel + '/full.json')).elements, tw = els.filter(e => e.type === 'way' && e.tags && e.tags.roller_coaster === 'track').map(e => e.id), Ty = CR.typeDepuisOSM(els, f.rel, tw);
-      if (Ty.kind) Object.assign(term[k], { kind: Ty.kind, lu: Ty.lu }); } catch (e) { term[k].msg = 'OSM ne répond pas : choisissez le type de montagnes russes.'; }
+    if (f.rel) try { const els = (await getJson(J.api, '/api/0.6/relation/' + f.rel + '/full.json')).elements, rel = els.find(e => e.type === 'relation' && e.id === f.rel) || {},
+      mem = new Set((rel.members || []).filter(m => m.type === 'way').map(m => m.ref)), ways = els.filter(e => e.type === 'way' && mem.has(e.id) && e.tags);
+      const a = (ImportOSM.types || []).find(T => ways.some(w => T.voie(w.tags))), K = CR.pour(a && a.id), Ty = K.typeDepuisOSM(els, f.rel, ways.filter(w => w.tags.roller_coaster === 'track').map(w => w.id));
+      term[k].type = K.id;
+      if (Ty.kind) Object.assign(term[k], { kind: Ty.kind, lu: Ty.lu }); } catch (e) { term[k].msg = 'OSM ne répond pas : choisissez le type.'; }
     render();
   }
   // fiche d'import d'une attraction qui n'en a pas (créée avant que l'éditeur l'écrive, fichier perdu) : déduite de sa relation type=site (même analyse que l'ajout), écrite seule
@@ -457,13 +460,13 @@
   const bloquantes = () => (fi.R && fi.R.al || []).filter(a => a.grav === 'bloq' && !(a.cle in fi.ign));
   const pourquoiPas = () => fi.R && fi.R.err && !bloquantes().length ? 'les données ne peuvent pas être importées' : bloquantes().length ? bloquantes().length + ' alerte(s) bloquante(s) à corriger dans OSM (ou à ignorer)' : !fi.kind ? 'choisissez le type de montagnes russes' : !fi.token ? 'aperçu en cours' : '';
   function etape2() {
-    const R = fi.R, D = R.D, rc = D ? CR.reconnu(D, R.B && R.B.res, fi.kind && !fi.kindLu ? null : R.T) : { ok: [], av: [] }, why = pourquoiPas();
+    const R = fi.R, D = R.D, rc = D ? CR.pour(D.spec.type).reconnu(D, R.B && R.B.res, fi.kind && !fi.kindLu ? null : R.T) : { ok: [], av: [] }, why = pourquoiPas();
     const qs = (D && D.questions || []).map(q => `<div class="fld"><span>${esc(q.text)}</span><select data-q="${esc(q.id)}">${q.choices.map((c, i) => `<option value="${i}"${(fi.ans[q.id] || 0) === i ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select></div>`).join('');
     return `<p class="aide">Vérifiez ce qui a été trouvé dans OSM. À gauche la zone telle qu'elle est dans OSM, à droite ce que le jeu en reprend.</p>
       <p><b>« ${esc(fi.nom || 'sans nom')} »</b> <span class="note">attraction OSM ${fi.rel} — <a href="${osmUrl({ type: 'relation', id: fi.rel })}" target="_blank" rel="noopener">ouvrir dans OSM</a></span></p>
       <div class="apercu"><figure><canvas id="aAv" width="300" height="200"></canvas><figcaption>Avant : la zone dans OSM</figcaption></figure><figure><canvas id="aAp" width="300" height="200"></canvas><figcaption>Après : ce que le jeu reprend</figcaption></figure></div>
       ${R.err ? '' : '<ul class="reconnu">' + rc.ok.map(t => '<li class="ok">' + esc(t) + '</li>').join('') + rc.av.map(t => '<li class="warn">À vérifier : ' + esc(t) + '</li>').join('') + '</ul>'}
-      ${R.err ? '' : '<h4>Type de montagnes russes</h4>' + (fi.kindLu ? '<p class="note">Lu dans OSM : <b>' + esc(CR.nomType(fi.kind)) + '</b> (' + esc(fi.kindLu) + '). Vous pouvez le changer :</p>' : '<p class="note">Absent d\'OSM' + (R.T && R.T.cherche ? ' (étiquettes cherchées : ' + esc(R.T.cherche.join(', ')) + ')' : '') + ' : choisissez-le.</p>') + typesHTML(fi.kind, 'data-akind')}
+      ${R.err ? '' : '<h4>' + CR.pour(D.spec.type).titre + '</h4>' + (fi.kindLu ? '<p class="note">Lu dans OSM : <b>' + esc(CR.nomType(fi.kind)) + '</b> (' + esc(fi.kindLu) + '). Vous pouvez le changer :</p>' : '<p class="note">Absent d\'OSM' + (R.T && R.T.cherche ? ' (étiquettes cherchées : ' + esc(R.T.cherche.join(', ')) + ')' : '') + ' : choisissez-le.</p>') + typesHTML(fi.kind, 'data-akind', CR.pour(D.spec.type).TYPES)}
       ${qs ? '<h4>Questions</h4>' + qs : ''}
       <div class="alertes" data-aal>${alertesHTML(R.al, fi.ign, 'a')}<div class="row"><button data-act="verif">Vérifier à nouveau</button></div></div>
       <details class="det"><summary>Détails</summary><label class="note">Identifiant (nom des fichiers : a-z, 0-9, -) <input id="aEl" type="text" size="20" maxlength="40" spellcheck="false" value="${esc(fi.el || '')}"></label>
@@ -474,8 +477,8 @@
     const L = lieuOf(fi.lid), nomL = catL(L) ? catL(L).nom : L.id, n = (fi.R.al || []).filter(a => !(a.cle in fi.ign) && a.grav !== 'info').length;
     if (fi.fait) return `<p class="ok"><b>« ${esc(fi.nom)} » est dans le jeu.</b> Elle est jouable tout de suite, avec des réglages provisoires à vérifier (Modifier).</p>
       <div class="row"><button data-a="modifier" class="go">Modifier</button><button data-a="autre">Ajouter une autre attraction</button><button data-a="fermer">Fermer</button></div>`;
-    return `<p class="aide">L'attraction sera ajoutée en dernier au menu du jeu de « ${esc(nomL)} », comme montagnes russes « ${esc(CR.nomType(fi.kind).toLowerCase())} ». Vous pourrez ensuite la régler (Modifier) et changer sa place dans le menu.</p>
-      <p class="note">Réglages provisoires : un seul train, wagons et vitesses par défaut (estimés).${n ? ' ' + n + ' point(s) restent à corriger dans OSM : ils seront rappelés sur sa carte.' : ''}</p>
+    return `<p class="aide">L'attraction sera ajoutée en dernier au menu du jeu de « ${esc(nomL)} », comme ${CR.pour(fi.R.D && fi.R.D.spec.type).famille} « ${esc(CR.nomType(fi.kind).toLowerCase())} ». Vous pourrez ensuite la régler (Modifier) et changer sa place dans le menu.</p>
+      <p class="note">Réglages provisoires : véhicules et vitesses par défaut (estimés).${n ? ' ' + n + ' point(s) restent à corriger dans OSM : ils seront rappelés sur sa carte.' : ''}</p>
       <div class="row"><button data-a="retour">Retour</button><button data-a="ajouter" class="go">Ajouter au jeu</button></div>`;
   }
   function bindAssist(box) {
