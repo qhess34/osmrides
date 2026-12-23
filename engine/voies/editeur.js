@@ -2,10 +2,10 @@
 /* Section de l'éditeur propre aux voies : rails mobiles (osmrides#64, #69 ; format : docs/ref/editeur.md « Rails mobiles », règles : docs/manoeuvres.md « Positions des rails mobiles »).
    Une seule mécanique pour le pont transbordeur, le rail unique et l'aiguillage coulissant : des GROUPES de rails (1 rail indépendant, ou N rails verrouillés ensemble, déplacés d'un bloc) et, pour chaque
    groupe, ses positions (une position = la distance de chacun de ses rails). Tout se règle sur la carte, sans valeur à saisir : clic sur un rail = fenêtre modale commune
-   de l'éditeur (editor/editor.js) ; autres rails choisis sur la carte (ou Maj + clic) = « Verrouiller ces rails ensemble », « Défaire le groupe » ; glisser un rail = le déplacer (aimant sur
+   de l'éditeur (editor/ed/) ; autres rails choisis sur la carte (ou Maj + clic) = « Verrouiller ces rails ensemble », « Défaire le groupe » ; glisser un rail = le déplacer (aimant sur
    le circuit et les voies) ; clic sur une position dessinée = la renommer (nom proposé), la redéplacer (glisser aimanté) ou la supprimer.
    Écrit GAME.site.yard.rails = {groups: [{rails, pos: [{name, d: {<rail>: m}}]}]} ; l'ancien format par rail (0.8.0) est lu. Le moteur en déduit les positions et le chariot
-   (engine/voies/garage.js, railsEd()). Passerelle de service par rail (fenêtre du rail) : GAME.site.yard.catwalks = {<id de rail>: left | right | both} (absent = aucune), solidaire du rail. Chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
+   (engine/voies/garage.js, railsEd()). Passerelle de service par rail (fenêtre du rail) : GAME.site.yard.catwalks = {<id de rail>: left | right | both} (absent = aucune), solidaire du rail. Chargé par editor/ed/ (GET /api/couches) ; X = outils de l'éditeur. */
 (function () {
   let X = null, keep = null, cache = null, cacheT = 0, ghost = null, drag0 = null, lastHit = null, snapL = null, pick = false, moveI = -1, opan = null, undo = null, hovI = null; // undo : état d'avant la dernière modification (« Annuler », docs/ref/ux-positions-rail.md) ; hovI : position survolée dans la fenêtre
   const $ = id => document.getElementById(id), esc = s => X.esc(s), R2 = v => Math.round(v * 100) / 100;

@@ -1,6 +1,6 @@
 'use strict';
 /* Clés de GAME.site communes à tous les types d'attraction (éditeur ; docs/ARCHITECTURE.md D9, D14, osmrides#53) : objectif de l'attraction (goal), caméras (cams), postes de maintenance (jobsites). Liste blanche stricte avec bornes ESTIMÉES (sûres pour le moteur, pas des mesures) ; clé absente = valeur d'origine de SITE.
-   Chargé par editor/schema.js (Node : serveur, tests) ou par editor/editor.js (navigateur) ; S = editor/schema.js. Lecture dans le moteur : engine/noyau/partie.js (goal), carte.js (cams),
+   Chargé par editor/schema.js (Node : serveur, tests) ou par editor/ed/ (navigateur) ; S = editor/schema.js. Lecture dans le moteur : engine/noyau/partie.js (goal), carte.js (cams),
    decor.js (jobsites). */
 (function (inscrit) {
   inscrit(function (S) {

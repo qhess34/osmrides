@@ -4,7 +4,7 @@
    Attraction NOUVELLE créée comme par l'écran « Jeu » (editor/creation.js) sur un OSM simulé (gare, lift_hill, parcours, brake_run, moving SANS voie de garage), dépôt de jeu jetable.
    Vérifie : le tronçon moving est un rail mobile réglable (railsMobilesEd, engine/voies/rails-mobiles.js) sans appareil de garage ; clic sur le rail = fenêtre « Rail mobile » ; glisser
    le rail = nouvelle position (GAME.site.movs, position décalée) ; nom modifié en place ; enregistrement (game.js écrit) ;
-   la page de l'éditeur n'est jamais rechargée (yard : reconstruction discrète du jeu affiché, docs/ref/editeur.md « Mise à jour sans rechargement »). */
+   la page de l'éditeur n'est jamais rechargée (yard : reconstruction discrète du jeu affiché, docs/ref/editeur/rechargement.md). */
 module.exports = async function railMobile(T) {
   const { browser, ROOT, BASE, lancer, ed, drag, sleep, LIB } = T, fs = require('fs'), path = require('path'), os = require('os');
   const IMP = require(path.join(LIB, 'editor/import-osm.js')), CR = require(path.join(LIB, 'editor/creation.js')), S = require(path.join(LIB, 'editor/schema.js'));

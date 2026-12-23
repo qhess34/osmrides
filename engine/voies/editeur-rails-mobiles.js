@@ -8,7 +8,7 @@
    - Glisser un fantôme = DÉPLACER cette position (la position sur le circuit, si c'est la seule, reste en place).
    - Toute modification s'annule : « Annuler » dans la fenêtre (ou Ctrl+Z), aucune boîte de confirmation.
    Écrit GAME.site.movs = {<id du way>: {pos: [{name, d}], cw, start}} (d : décalage latéral en m ; |d| < tol = sur le circuit ; start : nom de la position de départ, absent = celle
-   du circuit). X = outils de l'éditeur (editor/editor.js). */
+   du circuit). X = outils de l'éditeur (editor/ed/). */
 (function () {
   let X = null, lastP = null, cache = null, cacheT = 0, ghost = null, drag0 = null, keep = null, hov = null, armed = null, undo = null, msg = null;
   const $ = id => document.getElementById(id), esc = s => X.esc(s), R2 = v => Math.round(v * 100) / 100;

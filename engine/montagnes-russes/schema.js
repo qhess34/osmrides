@@ -1,6 +1,6 @@
 'use strict';
 /* Sections de GAME propres aux montagnes russes (éditeur ; docs/ARCHITECTURE.md D8, D9, D14) : site (surcharges de SITE, liste blanche) et board (profondeur des
-   travées d'attente). Chargé par editor/schema.js (Node : serveur, tests) ou par editor/editor.js (navigateur) ; S = editor/schema.js. */
+   travées d'attente). Chargé par editor/schema.js (Node : serveur, tests) ou par editor/ed/ (navigateur) ; S = editor/schema.js. */
 (function (inscrit) {
   inscrit(function (S) {
   // GAME.site (lot 3, D9) : surcharges partielles de SITE, liste blanche ; bornes ESTIMÉES (sûres pour le moteur, pas des mesures).

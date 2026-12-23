@@ -7,7 +7,7 @@
    - caméras (bleu, GAME.site.cams = même format que SITE.cams {label, x, z, s}) : « Ajouter une caméra » = on cadre la carte (déplacer, zoomer) puis « Enregistrer la caméra ici » (nom choisi dans une
      liste proposée ou libre) ; clic sur une caméra (marqueur et son cadre) = fenêtre modale commune : « Aller à cette caméra », « Recadrer ici », renommer, supprimer, « Origine » ; glisser le marqueur
      la déplace, la poignée du coin de son cadre change le zoom. Première modification = toutes les caméras actuelles reprises dans GAME.site.cams (une caméra d'origine supprimée y vaut null).
-   Aucune valeur à saisir (noms libres permis). Écrit au lâcher, appliqué à chaud (limites agrandies : reconstruction discrète) ; chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
+   Aucune valeur à saisir (noms libres permis). Écrit au lâcher, appliqué à chaud (limites agrandies : reconstruction discrète) ; chargé par editor/ed/ (GET /api/couches) ; X = outils de l'éditeur. */
 (function () {
   let X = null, drag0 = null, tmp = null, ctmp = null, lastHit = null, keep = false, adding = false, nom = '', warn = '';
   const $ = id => document.getElementById(id), E = s => X.E(s), esc = s => X.esc(s), MIN = 30, MAXW = 3000, LIM = 5000, SPAN = 10000; // tailles minimale et maximale (m, ESTIMÉES, comme schema-vue.js)

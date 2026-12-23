@@ -67,7 +67,7 @@
     $('mBil').classList.add('hidden'); // ancienne fenêtre de fin de jour (day_modal) ignorée
     if(!noSave){const once=()=>{sfx.init();removeEventListener('pointerdown',once);removeEventListener('keydown',once);};addEventListener('pointerdown',once);addEventListener('keydown',once);}
   }
-  /* Reconstruction par l'éditeur (cadre ?editeur=, editor/editor.js) : l'ancien jeu passe son état (garder(), sessionStorage, même onglet) au jeu reconstruit, qui le reprend en
+  /* Reconstruction par l'éditeur (cadre ?editeur=, editor/ed/) : l'ancien jeu passe son état (garder(), sessionStorage, même onglet) au jeu reconstruit, qui le reprend en
      priorité. Même géométrie (signature) : tout est repris (trains à leur abscisse s, visiteurs, barrières, argent, heure). Géométrie changée (circuit, file, garage…) : seuls l'heure,
      l'argent, la satisfaction, les statistiques, l'affluence et l'entrée ouverte sont repris ; trains remis en gare et au garage, file vidée (t2zReprise.complete faux : avertissement de l'éditeur). */
   const CLE_REP='t2z.reprise.'+KEY,EDIT=/[?&]editeur=/.test(location.search);

@@ -1,0 +1,64 @@
+'use strict';
+/* Ordre vertical commun et décors en images. */
+/* ══ Ordre vertical commun (propriétaire 27/11 « seul compte qui est au-dessus de qui », 1/12 « layer sert juste à savoir les positions verticales » ; docs/ref/decor.md) ══
+   Rang = rangOf(lvOf(f)) (carte.js). Lignes au sol de rang > 0 (allées, canaux, routes, haies) : retirées des passes au sol et redessinées après elles, rang par rang, dans le
+   même ordre de passes (UPS, e.up). Toute surface de rang > 0 (ligne ou zone) qui recouvre une voie (circuit, garage : rangMinSous du type) ou une voie voisine de rang inférieur
+   entre dans la liste triée de la voie (u.it : rang, h = -1e9, au-dessus de tout ce qui est de rang inférieur, sous la voie de même rang), ses visiteurs redessinés dessus.
+   Zone fermée de rang > 0 sans voie dessous (zone piétonne, pelouse, eau…) : passe d'avant, rang ignoré entre zones au sol (choix laissé au propriétaire, 1/12).
+   Voies voisines (OSM.others, niveau OSM.othersLv, absent = 0) : groupées par rang ; un groupe dont le rang est inférieur à celui d'un objet trié entre dans la liste triée, sinon
+   il reste dessiné après la voie et les personnes du quai (place d'avant). Calculé une fois ; sans tag, rien ne change. */
+const UPC=['sol','footA','lawn','forest','dirt','asph','aire','water','canal','pier','road','foot','hedge'], // ordre des passes au sol (inchangé)
+  UPD={canal:2.5,road:2.6,foot:FOOT_W/2,hedge:.65,pier:.5}; // demi-largeur d'une ligne pour le recouvrement (dessin : 5 m, 5,2 m, FOOT_W, 1,3 m)
+const OTH=(OSM.others||[]).map((P,i)=>({P:P.p||P,r:rangOf(Array.isArray(OSM.othersLv)?OSM.othersLv[i]:null)})).filter(o=>!onYard(o.P));
+const OTHG=[...new Set(OTH.map(o=>o.r))].sort((a,b)=>a-b).map(r=>({r,ps:OTH.filter(o=>o.r===r).map(o=>mkPath(o.P))}));
+const drawOthers=ps=>{ctx.strokeStyle='#3d4148';ctx.lineWidth=1.5;for(const p of ps)ctx.stroke(p);ctx.strokeStyle='#9299a3';ctx.lineWidth=.8;
+  for(const p of ps)ctx.stroke(p);};
+const roadEdge=p=>{const w=p.vw||4.4;ctx.strokeStyle=p.vc?'rgba(70,58,42,.4)':'#6f7176';ctx.lineWidth=w+w*.15+.35;
+  ctx.stroke(p);}, // bordure puis surface (deux passes pour que les carrefours se fondent) ; marquage après
+  roadFill=p=>{const w=p.vw||4.4;ctx.strokeStyle=(p.id&&LK.qw[p.id])||p.vc||TEX.asph;ctx.lineWidth=w;ctx.stroke(p);if(p.vm)voieMarque(ctx,p,p.vm,w);};
+const SURF={footA:p=>{ctx.fillStyle=TEX.sand;ctx.fill(p);},lawn:p=>{ctx.fillStyle=TEX.lawn;ctx.fill(p);},forest:f=>{ctx.fillStyle=TEX.wood;ctx.fill(f.p);},
+  dirt:p=>{ctx.fillStyle=TEX.dirt;ctx.fill(p);},
+  asph:p=>{ctx.fillStyle=TEX.asph;ctx.fill(p);},sol:p=>{ctx.fillStyle=p.sc;ctx.fill(p);},
+    aire:p=>{ctx.fillStyle=p.sc||TEX.asph;ctx.fill(p);if(p.att)drawAtt(ctx,p);if(p.ed){ctx.strokeStyle='rgba(40,32,20,.55)';lw(.12,.8);ctx.stroke(p);}},
+    water:p=>{ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;ctx.stroke(p);ctx.fill(p);},canal:p=>{ctx.strokeStyle=TEX.water;ctx.lineWidth=5;ctx.stroke(p);},
+  pier:p=>{ctx.fillStyle='#9a7b55';ctx.fill(p);},road:p=>{roadEdge(p);roadFill(p);},
+  foot:p=>{const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap='round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;
+    if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');ctx.stroke(p);ctx.restore();}else ctx.stroke(p);ctx.strokeStyle=footFill(p);ctx.lineWidth=w;ctx.stroke(p);},
+  hedge:p=>{ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;ctx.stroke(p);}};
+const UPS=(()=>{const U=[],dn=P=>{const o=[];
+  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
+  for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};
+  for(const c of UPC)for(const e of LY[c]){if(!(e.rk>0))continue;
+    const P=e.pts||[],cl=e.cl&&P.length>3,d=c==='road'&&e.vw?e.vw/2:UPD[c]||0,lo=fournit('rangMinSous',null,P,cl,d),
+    qu=c==='foot'||c==='road'?fournit('rangQuaiSous',null,P):null; // qu : chemin sur un sol de quai
+    const on=Q=>dn(Q).some(q=>cl?pipXZ(P,q[0],q[1]):dPl(q[0],q[1],P)<d+.8);
+    const it=lo!=null&&lo<e.rk||qu!=null&&qu<e.rk||OTH.some(o=>o.r<e.rk&&on(o.P));
+    if(!it&&e.cl)continue; // zone fermée (zone piétonne, pelouse, bois, eau…) sans voie dessous : passe d'avant, rang ignoré entre surfaces au sol (choix réservé au propriétaire, journal 1/12)
+    e.up=1;U.push({c,e,r:e.rk,it});}
+  return U;})(),UPR=[...new Set(UPS.filter(u=>!u.it).map(u=>u.r))].sort((a,b)=>a-b);
+const pplOn=(P,hw)=>{for(const v of G.queue)if(dPoly(v.x,v.z,P)<hw)person(v.x,v.z,v.ci,v.ph,v.mv,0,v.hd);
+  for(const k of G.walkers)if(dPoly(k.x,k.z,P)<hw)person(k.x,k.z,k.ci,k.ph,true);
+  for(const p of strollers)if(dPoly(p.x,p.z,P)<hw)person(p.x,p.z,p.ci,p.ph,G.speed>0);}; // visiteurs d'une allée de rang > 0 dessinée dans la liste triée
+/* ── Décors en fichiers image (propriétaire 03/12 ; docs/ref/decor.md « Décors images ») : GAME.decors=[{id, src, x, z, w, h?, angle, haut, rang?}], posés dans l'éditeur.
+   Image PNG transparente ou SVG (src relatif à jeu.html : img/decors/…), centrée en (x, z), w × h m (h absent : proportions de l'image), tournée de angle degrés (sens horaire
+   vu du ciel), haut = hauteur de l'objet en m (ombre seulement), rang = ordre vertical commun (0 par défaut ; trié avec la voie : rang, puis haut). Relu à chaque image
+   (l'éditeur modifie GAME en place). Chargement par Image() (file:// : ni fetch ni lecture de pixels). Ombre : silhouette (canal alpha) étirée du sol à `haut` dans la
+   direction du soleil (SHX, SHZ, comme les bâtiments), intensité selon la météo (dry) ; rendue une fois dans un canevas, refaite si l'image change de taille ou d'angle. */
+const DECOR_IMG=new Map(),DECOR_SH=new WeakMap(),DSH_PX=8; // DSH_PX : px par m du canevas d'ombre (ESTIMÉ : ombre douce, coût faible)
+function decorImg(src){let i=DECOR_IMG.get(src);if(!i){i=new Image();i.onload=()=>{i.ok=true;};i.onerror=()=>{i.bad=true;};i.src=src;DECOR_IMG.set(src,i);}
+  return i.ok?i:null;} // null tant que l'image n'est pas chargée
+const decorList=()=>Array.isArray(GM.decors)?GM.decors.filter(d=>d&&typeof d.src==='string'&&isFinite(d.x)&&isFinite(d.z)&&d.w>0):[];
+const decorH=(d,i)=>d.h>0?d.h:d.w*(i&&i.naturalWidth&&i.naturalHeight?i.naturalHeight/i.naturalWidth:
+  1); // hauteur de l'image au sol (m) : h, sinon proportions de l'image
+function drawDecor(d,i,c){const h=decorH(d,i);c=c||ctx;c.save();c.translate(d.x,d.z);c.rotate((+d.angle||0)*Math.PI/180);try{c.drawImage(i,-d.w/2,-h/2,d.w,h);}catch(e){}
+  c.restore();}
+function decorShadow(d,i){const H=+d.haut||0;if(!(H>0))return null;const h=decorH(d,i),A=+d.angle||0,key=[d.src,d.w,h,A,H].join('|');let o=DECOR_SH.get(d);
+  if(o&&o.key===key)return o;
+  const a=A*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),ex=(c*d.w+s*h)/2,ez=(s*d.w+c*h)/2,ox=H*SHX,oz=H*SHZ;
+  const x0=-ex+Math.min(0,ox),x1=ex+Math.max(0,ox),z0=-ez+Math.min(0,oz),z1=ez+Math.max(0,oz),k=Math.min(DSH_PX,2048/Math.max(x1-x0,z1-z0));
+  const cv=document.createElement('canvas');cv.width=Math.max(1,Math.ceil((x1-x0)*k));cv.height=Math.max(1,Math.ceil((z1-z0)*k));const g=cv.getContext('2d');
+  const n=Math.min(64,Math.max(1,Math.ceil(Math.hypot(ox,oz)*k))); // silhouette répétée du sol (j = 0) au sommet (j = n) : un pas par pixel du canevas
+  for(let j=0;j<=n;j++){g.setTransform(k,0,0,k,(ox*j/n-x0)*k,(oz*j/n-z0)*k);drawDecor({x:0,z:0,w:d.w,h,angle:A},i,g);}
+  g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-in';g.fillStyle='rgb(12,28,14)';
+    g.fillRect(0,0,cv.width,cv.height); // canal alpha seul, teinte des autres ombres
+  o={key,cv,x0,z0,w:x1-x0,h:z1-z0};DECOR_SH.set(d,o);return o;}

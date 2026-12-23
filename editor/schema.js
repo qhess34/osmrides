@@ -428,7 +428,7 @@
         for (const f of Object.keys(o)) if (f !== 'material') E.push(p + ' : clé inconnue ' + f);
         if (!TUN_MAT.some(m => m[0] === o.material)) E.push(p + '.material : ' + TUN_MAT.map(m => m[0]).join(', ')); } },
     normalize(T) { const o = {}; for (const k of Object.keys(T).sort()) o[k] = { material: T[k].material }; return o; } });
-  // ── GAME.decors (propriétaire 03/12) : décors en fichiers image posés dans l'éditeur, [{id, src, x, z, w, h?, angle, haut, rang?}] ; dessin et ombre : engine/noyau/decor.js.
+  // ── GAME.decors (propriétaire 03/12) : décors en fichiers image posés dans l'éditeur, [{id, src, x, z, w, h?, angle, haut, rang?}] ; dessin et ombre : engine/noyau/decor-*.js.
   // src = img/decors/<fichier>.svg|.png du dépôt de jeu (copié par editor/server.js, POST /api/decors) ; w, h en m (h absent : proportions de l'image) ; angle en degrés (sens
   // horaire vu du ciel) ; haut = hauteur de l'objet en m (ombre) ; rang = ordre vertical commun (entier, absent = 0). Bornes ESTIMÉES (sûres pour le moteur, pas des mesures).
   // Aucun équivalent OSM (D12) : jamais envoyé.
@@ -469,7 +469,7 @@
   const api = { DEC, decorFile, sitePart, validateLieu, textLieu, parseLieu, litteral, LIEU_OBJ, LIEU_POSTES, POSTE_NOMS, LIEU_MIN, LIEU_DEF, EL_ID, EL_RES, TYPES_LIEU, LIEU_KEYS, ROLE: RL, parseCat, validateCat, textCat, osmDiff, OSM_TAGS, TUN_MAT, TUN_ID, ELE_TXT, eleRef, eleDiff, SURF_OUT, SURF_IN, MAT_IN, HEAD, KNOWN, LOOK, LIM, HEX, RGBA, num, r1, r2, section, SECTIONS, normalize, validate, text, parse, diff, selfCross };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
-    // Node (serveur, tests) : sections de chaque couche du moteur de cette version (engine/<couche>/schema.js) ; navigateur : chargées par editor/editor.js
+    // Node (serveur, tests) : sections de chaque couche du moteur de cette version (engine/<couche>/schema.js) ; navigateur : chargées par editor/ed/
     const fs = require('fs'), path = require('path'), ENG = path.join(__dirname, '..', 'engine');
     for (const d of fs.readdirSync(ENG).sort()) { const D = path.join(ENG, d); if (!fs.statSync(D).isDirectory()) continue; for (const n of fs.readdirSync(D).filter(n => /^schema(-[a-z0-9-]+)?\.js$/.test(n)).sort((a, b) => (a.slice(0, -3) > b.slice(0, -3)) - (a.slice(0, -3) < b.slice(0, -3)))) require(path.join(D, n))(api); } // schema.js puis schema-<nom>.js
   } else root.T2ZSchema = api;

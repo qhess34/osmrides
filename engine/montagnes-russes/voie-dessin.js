@@ -214,7 +214,7 @@ function yardSous(pts){if(typeof LANES==='undefined'||!LANES.length)return false
   const mx=Math.max(...LANES.map(l=>Math.abs(l.d!=null?l.d:l.off||0)),0)+(typeof GAP==='number'?GAP:0),len=Math.max(0,SW_B-SW_A);
   for(let u=0;u<=len+.01;u+=1)for(let v=-mx;v<=(typeof RET==='number'?Math.max(RET,GAP):GAP)+.01;v+=1)if(pipXZ(pts,SW0.x+SW0.tx*u+SW0.vx*v,SW0.z+SW0.tz*u+SW0.vz*v))return true;
   return false;}
-/* Ce que le décor du noyau (engine/noyau/decor.js) demande à la couche : voie, garage, quais, gare */
+/* Ce que le décor du noyau (engine/noyau/decor-*.js) demande à la couche : voie, garage, quais, gare */
 extension({nom:'montagnes-russes',
   surVoieDeGarage(pts){if(!LANES.length||!pts.length)return false;let n=0;for(const q of pts)if(LANES.some(l=>l.path.some(r=>(r.x-q[0])**2+(r.z-q[1])**2<2.25)))n++;return n*2>=pts.length;}, // voie voisine OSM qui suit une voie de garage
   couvreVoie:pts=>LANES.some(l=>(l.path||[]).some(q=>pipXZ(pts,q.x,q.z))), // remise au-dessus d'une voie de garage (toit effaçable)

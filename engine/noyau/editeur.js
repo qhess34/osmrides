@@ -1,12 +1,12 @@
 'use strict';
 /* Sections de l'éditeur communes à tous les types (docs/ARCHITECTURE.md D9, D14, osmrides#53) : objectif (onglet « Général » de la fenêtre « Attraction » ; postes de maintenance : page du lieu)
    ( caméras : « Vue, limites et caméras », editeur-vue.js ; chaque réglage garde la valeur de SITE tant qu'on n'y touche pas, bouton « Origine »), « Décors images ». Les horaires du lieu sont dans l'écran « Jeu » (editor/jeu.js).
-   Chargé par editor/editor.js (GET /api/couches) ; X = outils de l'éditeur. */
+   Chargé par editor/ed/ (GET /api/couches) ; X = outils de l'éditeur. */
 (function () {
   let X = null; const S = window.T2ZSchema, $ = id => document.getElementById(id), E = s => X.E(s), esc = s => X.esc(s), NL = () => S.NL;
   const fr = v => String(Math.round(v * 100) / 100).replace('.', ',');
   const SB = () => E('typeof SITE_LIEU==="object"?Object.assign({},SITE_BASE,SITE_LIEU):SITE_BASE'), cur = p => X.pth(X.GM().site || {}, p), base = p => X.pth(SB(), p), eff = (p, d) => { const v = cur(p); return v !== undefined ? v : base(p) !== undefined ? base(p) : d; };
-  // Objectif (GAME.site.goal) : onglet « Général » de la fenêtre « Attraction » (editor/editor.js), curseur borné à pas fixe (aucune valeur à saisir)
+  // Objectif (GAME.site.goal) : onglet « Général » de la fenêtre « Attraction » (editor/ed/), curseur borné à pas fixe (aucune valeur à saisir)
   function goalHTML() {
     const goal = eff(['goal'], 400), T = E('({open:T_OPEN,close:T_CLOSE})'), L = NL().goal, mod = cur(['goal']) !== undefined;
     return `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>Objectif : passagers par plage d'ouverture</span> : <b data-gv>${goal}</b></div>
@@ -35,7 +35,7 @@
 
   // Horaires, objectif commun et postes de maintenance du lieu (lieux/<type>/<lieu>/lieu.js) : page du lieu, écran « Jeu » de l'éditeur (editor/jeu.js), plus dans l'éditeur d'une attraction.
 
-  // ── Décors images (propriétaire 03/12) : GAME.decors=[{id, src, x, z, w, h, angle, haut, rang?}] (editor/schema.js, dessin et ombre : engine/noyau/decor.js). WYSIWYG seul :
+  // ── Décors images (propriétaire 03/12) : GAME.decors=[{id, src, x, z, w, h, angle, haut, rang?}] (editor/schema.js, dessin et ombre : engine/noyau/decor-*.js). WYSIWYG seul :
   // ajouter (fichier SVG / PNG choisi, copié dans img/decors/ du dépôt de jeu par le serveur, POST /api/decors), poser par un clic sur la carte, glisser (déplacer), coins
   // (redimensionner, proportions gardées, coin opposé fixe), rond (tourner) ; fenêtre au clic : hauteur et niveau par un choix, supprimer. Le moteur relit GAME.decors à chaque image.
   const DW0 = 6, CRN = [[1, 1], [-1, 1], [-1, -1], [1, -1]]; // DW0 : largeur d'une image posée, en m (ESTIMÉ ; on la redimensionne ensuite sur la carte)

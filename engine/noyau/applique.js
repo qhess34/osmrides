@@ -1,6 +1,6 @@
 'use strict';
 /* ══════════ MISE À JOUR À CHAUD DES DONNÉES DE L'ÉDITEUR (GAME, horaires du lieu) ══════════
-   applyGame(nouveau, {lieu}) : l'éditeur (editor/editor.js) l'appelle après chaque modification au lieu de recharger le jeu. Les clés de GAME (et de GAME.site, une par une) qui ont changé
+   applyGame(nouveau, {lieu}) : l'éditeur (editor/ed/) l'appelle après chaque modification au lieu de recharger le jeu. Les clés de GAME (et de GAME.site, une par une) qui ont changé
    depuis le dernier appel (ou le chargement) sont appliquées par la fonction déclarée pour elles, SANS recréer la partie : trains en place, argent, visiteurs, heure, caméra gardés.
    Déclaration : CHAUD ci-dessous (noyau) et extension({chaud:{<clé>: fonction(ancien, nouveau)}}) des couches ; clé de GAME.site = 'site.<clé>' (SITE[clé] est d'abord refusionné :
    SITE_BASE puis GAME.site, comme au chargement) ; la fonction rend vrai si elle a tout appliqué, faux si la modification exige une reconstruction (nouvelle géométrie…).
