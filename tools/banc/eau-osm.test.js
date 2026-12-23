@@ -14,6 +14,8 @@ try {
   ok('fiche : type aquatique, gare en départ', D.spec.type === 'aquatique' && D.spec.start_way === 10 && D.spec.track_ways.length === 6, D.spec);
   const B = I.build(M, JSON.parse(JSON.stringify(D.spec))), C = B.res.cps, tags = C.flatMap(c => c.slice(4)), h = C.map(c => +c[1]);
   ok('repères de la gare, de la montée et de la descente', ['st0', 'st1', 'm0a', 'm0b', 'd0a', 'd0b'].every(t => tags.includes(t)), tags);
+  const rep = E => { const M2 = I.mergeElements([E]); return I.build(M2, JSON.parse(JSON.stringify(D.spec))).res.cps.flatMap(c => c.slice(4)); };
+  ok('descente sur roues (wheeled) repérée pour ses rails, pas une glissière (slide)', tags.includes('r0a') && tags.includes('r0b') && !rep(els.map(e => e.id === 13 ? Object.assign({}, e, { tags: Object.assign({}, e.tags, { 'water_ride:track': 'slide' }) }) : e)).some(t => /^r\d/.test(t)), tags);
   ok('hauteurs : gare au sol, pont à 4 m', h[0] === 0 && Math.max(...h) === 4, [h[0], Math.max(...h)]);
   const nv = JSON.parse(JSON.stringify(B.res.levels || [], (k, v) => typeof v === 'bigint' ? Number(v) : v));
   ok('niveaux : le pont layer=1 (montée et canal) en un seul tronçon', nv.length === 1 && nv[0][2] === 1 && Math.abs(nv[0][0] - 30) < 1 && nv[0][1] > 78 && nv[0][1] < 86, nv);

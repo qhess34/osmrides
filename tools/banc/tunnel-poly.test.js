@@ -15,6 +15,9 @@ require('./lib.js').essai('tunnel-poly', async ({ ouvrir, ok }) => {
   ok('matière inconnue : gris neutre par défaut', col[9] === '#77746c', col);
   ok('texture béton seulement pour concrete', B[0].conc && B.slice(1).every(t => !t.conc), B.map(t => t.conc));
   ok('tunnel:material lu quand material absent', B[10].c === B[1].c, B[10]);
+  { const pf = await ouvrir({ tunnelPoly: [{ layer: '1' }] }); // couverture effacée au zoom, comme les toits (propriétaire 23/12)
+    const F = await pf.evaluate(() => { const t = TUN.find(t => t.poly), f0 = ctx.fill, op = z => { let a = null; cam.g = null; cam.follow = -1; cam.s = z; for (let i = 0; i < 60; i++) render(1 / 20); ctx.fill = function (p) { if (p === t.cover) a = Math.max(a || 0, ctx.globalAlpha); return f0.apply(ctx, arguments); }; drawTunnel(t); ctx.fill = f0; return a; }; return [op(6), op(24)]; }); await pf.close();
+    ok('couverture du tunnel opaque de loin, effacée au zoom', F[0] > .95 && F[1] !== null && F[1] < .2, F); }
   // polygone layer=1 posé sur un tunnel de voie sans galerie : c'est la voie qui décide (remblai), comme avant ; Zeus (propriétaire 30/11, non-régression)
   const page = await ouvrir({ tunnelPoly: [{ layer: '1' }], tunnelVoie: [[0, 9999]] });
   const V = await page.evaluate(() => { render(1 / 30); return TUN.filter(t => t.poly).map(t => t.under); }); await page.close();

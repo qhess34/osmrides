@@ -56,6 +56,10 @@
     const debutVoie = {}, finVoie = {};
     for (const q of marques) { const k = q.r === 'm' ? nm++ : q.r === 'd' ? nd++ : 0, a = q.r === 'station' ? 'st0' : q.r + k + 'a', b = q.r === 'station' ? 'st1' : q.r + k + 'b';
       (debutVoie[q.i] = debutVoie[q.i] || []).push(a); (finVoie[(q.j + 1) % n] = finVoie[(q.j + 1) % n] || []).push(b); }
+    // descente sur roues (wheeled) : repères r<k>a / r<k>b en plus de ceux de la descente ; le bateau y roule sur des rails (slide : glissière mouillée)
+    const roues = i => T[(i + n) % n]['water_ride:track'] === 'wheeled'; let nr = 0;
+    for (let i = 0; i < n; i++) if (roues(i) && (!i || !roues(i - 1))) { let j = i; while (j + 1 < n && roues(j + 1)) j++;
+      (debutVoie[i] = debutVoie[i] || []).push('r' + nr + 'a'); (finVoie[(j + 1) % n] = finVoie[(j + 1) % n] || []).push('r' + nr++ + 'b'); }
     const debut = []; // premier point de contrôle de chaque voie
     chaine.forEach((c, i) => { debut.push(cps.length);
       const h0 = H[(i + n - 1) % n], h1 = H[i], tot = long(c) || 1; let fait = 0; raw.push(...c.slice(0, -1).map(x => xy(x)));

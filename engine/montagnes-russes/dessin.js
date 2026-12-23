@@ -39,10 +39,10 @@ function tunnelsEd(){return TUN.map((t,i)=>{const P=TLIST[i].poly,ax=[];if(!P)fo
 function reTunnels(){for(const t of TUN)tunMat(t);return true;}
 function drawTunnel(t){
   if(t.under==='rock'||t.under==='bld')return; // sous un rocher ou un bâtiment OSM : la couverture est le rocher (drawRock) ou le bâtiment ; ni galerie, ni portails, ni ombres d'ouverture (propriétaire 03/12 : la galerie ne s'affiche que hors bâtiment et hors relation)
-  const ra=G.roofOff||G.hideSt?roofA:1,wa=t.under==='water';
+  const ra=roofA,wa=t.under==='water'; // couverture effacée au zoom, par « Toits » et « Masquer la gare », comme les bâtiments (propriétaire 23/12)
   ctx.save();
   if(wa){ctx.globalAlpha=.42+.5*ra;ctx.fillStyle=TEX.water;ctx.fill(t.cover);ctx.globalAlpha=ra*.5;ctx.strokeStyle='rgba(190,215,225,.55)';lw(.12,.5);ctx.stroke(t.cover);} // dalle de couverture sous l'eau
-  else if(t.under==='roof'){ctx.globalAlpha=.25+.75*ra;ctx.fillStyle=t.col;ctx.fill(t.cover);if(t.conc){ctx.fillStyle=TEX.rows;ctx.globalAlpha*=.3;ctx.fill(t.cover);ctx.globalAlpha=.25+.75*ra;} // galerie couverte : toit de la matière OSM (t.col), texture seulement pour le béton, faîtage
+  else if(t.under==='roof'){const a=.08+.92*ra;ctx.globalAlpha=a;ctx.fillStyle=t.col;ctx.fill(t.cover);if(t.conc){ctx.fillStyle=TEX.rows;ctx.globalAlpha*=.3;ctx.fill(t.cover);}ctx.globalAlpha=.3+.7*ra; // galerie couverte : toit de la matière OSM (t.col), texture seulement pour le béton, faîtage
     ctx.strokeStyle='rgba(20,20,18,.5)';lw(.12,.6);ctx.stroke(t.cover);ctx.strokeStyle='rgba(255,255,255,.18)';lw(.15,.5);ctx.stroke(t.ridge);}
   else if(t.under==='rock'||t.under==='bld'){} // sous un rocher ou un bâtiment OSM : couverture = le rocher (drawRock) ou le bâtiment lui-même, pas de galerie dessinée en plus (propriétaire 03/12 : la galerie ne s'affiche que hors bâtiment et hors relation)
   else{ctx.globalAlpha=.3+.7*ra;ctx.fillStyle=TEX.dirt;ctx.fill(t.cover);ctx.fillStyle=TEX.lawn;ctx.fill(t.core);ctx.fillStyle='rgba(20,40,16,.18)';ctx.fill(t.core);if(t.poly){ctx.strokeStyle=TEX.dirt;lw(.6,1);ctx.stroke(t.cover);}} // polygone : remblai enherbé bordé de terre
@@ -513,8 +513,8 @@ function drawSyn(){
 /* ══════════ DESSIN DANS L'IMAGE DU NOYAU (engine/noyau/decor-*.js drawWorld) ══════════ */
 extension({nom:'montagnes-russes',
   dessin(e,D){const s=D.s,vis=D.vis,dry=D.dry;
-    if(e==='sol'){if(WOODY){ctx.strokeStyle=TEX.dirt;ctx.globalAlpha=.85;ctx.lineWidth=8.5;ctx.stroke(dirtP);ctx.globalAlpha=1;}} // terre battue sous la charpente en bois
-    else if(e==='ombres'||e==='ombresSurToit'){ // ombres de la voie, des trains et des passerelles de service, au sol ou sur le toit d'un bâtiment survolé
+    // sol sous la charpente en bois : celui d'OSM, herbe comprise (propriétaire 23/12 ; avant : bande de terre battue ajoutée, absente d'OSM)
+    if(e==='ombres'||e==='ombresSurToit'){ // ombres de la voie, des trains et des passerelles de service, au sol ou sur le toit d'un bâtiment survolé
       const omb=o=>{ctx.lineWidth=DECKW;ctx.stroke(o.sh);if(s>2.4){lw(BOB?.35:INV?.45:STL?.3:.2,.6);ctx.stroke(o.shb);}},fixe=o=>!o.sw&&!o.rb&&!o.lk; // tronçons fixes : ni portés par un appareil de voie, ni masqués par lui
       const fg=e==='ombres'&&!figeDirect;if(fg){const st=ctx.strokeStyle;figee('ombresVoie',Math.round(dry*256)+','+(s>2.4)+','+FIGE_GEN,(X0,X1,Z0,Z1)=>{ctx.strokeStyle=st;for(const o of chunks)if(fixe(o)&&o.x0<X1&&o.x1>X0&&o.z0<Z1&&o.z1>Z0)omb(o);});} // ombre au sol des tronçons fixes : couche figée (engine/noyau/decor-*.js figee ; même teinte : l'ordre des ombres ne change rien)
       for(const o of chunks)if(!(fg&&fixe(o))&&vis(o.x0,o.x1,o.z0,o.z1)&&!devHide(o)){const k=swPush(o);omb(o);if(k)ctx.restore();}

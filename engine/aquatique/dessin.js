@@ -2,7 +2,7 @@
 /* ══════════ DESSIN VU DU CIEL : canal, tapis et planches des montées, descentes, bateaux, gerbes (docs/ref/aquatique.md) ══════════
    Aucun support, toit ni décor : la voie d'eau seule, et son ombre quand elle est en hauteur. Teintes sourdes, largeurs ESTIMÉES. */
 const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
-  const bords=[0,L];for(const q of SECT){bords.push(q.s0,q.s1);}for(const d of DROPS)bords.push((d.s1+EAU.splash)%L);for(const l of NIV)bords.push(clamp(l[0],0,L),clamp(l[1],0,L));
+  const bords=[0,L];for(const q of SECT){bords.push(q.s0,q.s1);}for(const q of ROUES)bords.push(q[0],q[1]);for(const d of DROPS)bords.push((d.s1+EAU.splash)%L);for(const l of NIV)bords.push(clamp(l[0],0,L),clamp(l[1],0,L));
   bords.sort((a,b)=>a-b);
   for(let i=0;i<bords.length-1;i++){const a=bords[i],b=bords[i+1];if(b-a<.01)continue;
     const n=Math.max(1,Math.ceil((b-a)/5));
@@ -13,7 +13,7 @@ const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
         P.push({s,x:f.p.x,z:f.p.z,h:f.p.y,rx:f.R.x/l,rz:f.R.z/l});h=Math.max(h,f.p.y);hm+=f.p.y/(m+1);
         x0=Math.min(x0,f.p.x-W);x1=Math.max(x1,f.p.x+W);z0=Math.min(z0,f.p.z-W);z1=Math.max(z1,f.p.z+W);}
       const mid=(s0+s1)/2,q=secAt(mid),gerb=!q&&DROPS.some(d=>dans(mid,d.s1,(d.s1+EAU.splash)%L));
-      out.push({s0,s1,P,h,hm,r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',k:q?LIFTS.indexOf(q):-1,belt:q&&q.belt==='planches'?'planches':'tapis'});}}
+      out.push({s0,s1,P,h,hm,roues:ROUES.some(q=>mid>q[0]&&mid<q[1]),r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',k:q?LIFTS.indexOf(q):-1,belt:q&&q.belt==='planches'?'planches':'tapis'});}}
   return out;})();
 const axe=(P,d=0)=>{ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p.x+p.rx*d,p.z+p.rz*d):ctx.moveTo(p.x+p.rx*d,p.z+p.rz*d));};
 const trait=(P,w,c,d)=>{axe(P,d);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();};
@@ -31,6 +31,9 @@ function dessinCanal(o){
     else{trait(o.P,W,'#2b2a27'); // planches de bois sur la bande
       travers(o,.55,tapis[o.k],(x,z,rx,rz)=>{barre(x,z,rx,rz,W*.4,.34,'#7d6248');barre(x,z,rx,rz,W*.4,.07,'#9a7d5e');});
       for(const c of [-1,1])trait(o.P,.1,'#55565a',c*W*.43);}
+  }else if(o.t==='drop'&&o.roues){trait(o.P,W,'#4b4a46'); // descente sur roues (OSM wheeled) : fond sec, traverses et deux rails ; écartement et pas ESTIMÉS
+    travers(o,1.2,0,(x,z,rx,rz)=>barre(x,z,rx,rz,W*.38,.2,'#6e6a62'));
+    for(const c of [-1,1]){trait(o.P,.17,'#2c2c2b',c*W*.28);trait(o.P,.08,'#a9adae',c*W*.28);}
   }else if(o.t==='drop'){trait(o.P,W,'#7c97a0');trait(o.P,W*.62,'#93adb4'); // glissière mouillée, lame d'eau
     ctx.setLineDash([1.4,1.1]);ctx.lineDashOffset=-(courant*4)%2.5-o.s0%2.5;
     for(const c of [-.26,0,.24])trait(o.P,.08,'rgba(230,238,238,.6)',c*W);ctx.setLineDash([]);
@@ -67,6 +70,7 @@ const dessus=o=>{let h=-1e9,r=0;const a=(o.s-EAU.len-.6+L)%L,l=EAU.len+1.2;for(c
 // points de la voie d'eau (tous les 0,5 m) : ce qui la croise prend place au-dessus ou au-dessous selon les niveaux OSM (ordre vertical commun, docs/ref/decor.md)
 const surEau=(on,fn)=>{for(let i=0;i<N;i++){const q=TR[i].p;if(on(q.x,q.z))fn(i*DS);}};
 extension({nom:'aquatique',
+  couvreVoie(pts){let c=false;surEau((x,z)=>pipXZ(pts,x,z),s=>{if(nivEau(s)<=0)c=true;});return c;}, // bâtiment au-dessus du parcours (canal au sol ou en tunnel) : toit effacé au zoom (propriétaire 23/12, première descente de Menhir Express)
   rangMinSous(pts,ferme,d){let m=null;surEau((x,z)=>ferme?pipXZ(pts,x,z):dPl(x,z,pts)<d+EAU.channel/2,s=>{const r=rangEau(s);if(m==null||r<m)m=r;});return m;},
   rangMaxA(x,z,d){let m=null;surEau((a,b)=>Math.hypot(a-x,b-z)<d+EAU.channel/2,s=>{const r=rangEau(s);if(m==null||r>m)m=r;});return m;},
   niveauVoieSous(pts){const c=new Map;surEau((x,z)=>pipXZ(pts,x,z),s=>{const v=nivEau(s);c.set(v,(c.get(v)||0)+1);});return c.size?[...c].sort((a,b)=>b[1]-a[1])[0][0]:null;}, // niveau dominant

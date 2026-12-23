@@ -48,6 +48,8 @@ la session de pilotage :
 
 _Mis à jour le 23/12 par le Chef moteur (session n° 8, passage à la n° 9)._
 
+**0.23.1 (23/12, n° 9)** : prête à étiqueter une fois la recette complète PASS (retours du propriétaire sur la 0.23.0, voir `docs/versions.md`) ; ensuite passer `MOTEUR` à 0.23.1 dans `jeu.html` des parcs. Gamification (étape 4 du plan) pas commencée.
+
 **0.23.0 (23/12, n° 9)** : étiquetée par le propriétaire (45117cd, recette complète PASS) et **adoptée par les parcs**, avec Menhir Express et Vol d'Icare dans leur `main` (check, save, mobile des cinq montagnes russes, eau.js de Menhir Express). Vol d'Icare : relu dans OSM le 23/12 avec son garage (2 voies, pont transbordeur), 5 trains (propriétaire : 2 au garage, 3 sur le circuit), nacelles de 2,5 m (ESTIMÉ), rails rouges et supports crème ; sortie w1590758114 tracée à 0,8 m de l'axe de la voie dans OSM (défaut connu de `tools/offpath.js` des parcs). Recette : la partie « parcs » lit `origin/main` des parcs (`--parcs=<clone>` pour essayer une branche) et ne couvre que quatre attractions ; `check-goudurix` instable une fois, cause inconnue (12 essais PASS ensuite).
 
 **Où on en est** : **0.22.0 étiquetée** (95df0bf, recette complète PASS) et **adoptée par les parcs** (check, save, mobile des quatre). Elle contient : hauteurs estimées, garage créé depuis OSM (pont transbordeur), modèles de train dont nacelles à ailes, couleur Crème, voie couverte au-dessus du sol sans portails (couleur `roof:colour`), bâtiments transparents au zoom sur des rails, couche `engine/aquatique/` (fusionnée ; session aquatique archivée). Vol d'Icare : garage et manœuvre vérifiés dans le jeu avec les deux voies ajoutées en simulation ; non testés : manœuvre à la souris au pupitre, plusieurs trains, téléphone.

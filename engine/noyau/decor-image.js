@@ -46,7 +46,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
     for(const t of LY.trait){if(t.off)continue;ctx.strokeStyle=t.col;lw(t.w,.6);ctx.stroke(t.p);} // contours discrets et lignes (power, boundary…)
     drawExc();}); // tranchées OSM : ouvertes dans le sol (eau, pelouses), sous la voie et les chemins
   drawFloors(0);drawSolB(0); // sol de tout bâtiment OSM (b.fl), rang 0 : sous les rails, dessiné dès que le toit n'est plus opaque
-  appel('dessin','sol',D); // sol propre au type (terre battue sous une charpente en bois…)
+  appel('dessin','sol',D); // sol propre au type (aucun aujourd’hui)
   for(const o of LY.str)if(!strAbove(o))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail, au-dessus du sol propre au type (une structure remplace le sol)
   {const R=LY.road.filter(p=>!p.up);for(const p of R)roadEdge(p);for(const p of R)roadFill(p);}
   // bordures des allées et de la file : seulement hors des zones piétonnes (propriétaire, lot 4 : pas de trait noir à la jonction allée / zone piétonne)

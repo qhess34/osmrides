@@ -36,6 +36,8 @@ function extrait(o) {
 }
 const FICHE = JSON.stringify({ origin: [LAT, LON], bbox: [-60, 160, -40, 60], track_ways: [10, 11, 12, 13], start_way: 10, profile: [[0, 4], [30, 4, 'lin'], [60, 20], [200, 4]], level: 4, flat: [25, 300], paths: { queue: 21 }, queue_paths: ['queue'], polys: { station: 20 } });
 const B = I.build(extrait(), FICHE), t1 = I.text(B.res), O = B.res;
+// gare droite dans OSM juste après un virage : droite dans le jeu, départ au premier nœud (Zeus, 23/12 : 26 cm de courbure dus au lissage)
+{ const c = O.cps, i = c.findIndex(q => q.includes('st1')), G = c.slice(0, i + 1).map(q => [Number(q[0]), Number(q[2])]), z = Math.max(...G.map(q => Math.abs(q[1]))); ok(i > 0 && z < .03 && Math.abs(G[0][0]) < .03, 'gare droite gardée droite (écart ' + z.toFixed(2) + ' m), départ au premier nœud'); }
 ok(B.ok.circuit && O.cps.length > 30 && O.cps[0].includes('st0') && O.cps.some(r => r.includes('lift1')) && O.cps.some(r => r.includes('brk')), 'circuit assemblé, repères gare / lift / frein lus dans OSM (' + O.cps.length + ' points)');
 ok(O.cps[0][1] === 4n && /"cps":\[\[-?[\d.]+,4,/.test(t1), 'hauteur de la gare écrite en entier (format des .data.js)');
 { const col = O.feats.find(f => f.id === 'w24'), gr = O.feats.find(f => f.id === 'w20'), dec = (P, n) => P.every(q => q.every(v => Math.abs(v * 10 ** n - Math.round(v * 10 ** n)) < 1e-6));

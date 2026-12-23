@@ -16,6 +16,7 @@ function sectionsLues(){const w=SITE.water||{},out=[];
     out.push({t,s0:TAG[tag],s1:TAG[fin]||L,belt:t==='lift'?(w.belts&&w.belts[m[1].slice(1)])||w.belt_type:undefined});}
   return out;}
 const SECT=((SITE.water||{}).sections||sectionsLues()).map(q=>q&&Object.assign({},q,{s0:typeof q.s0==='string'?TAG[q.s0]:q.s0,s1:q.s1===null?L:typeof q.s1==='string'?TAG[q.s1]:q.s1})).filter(q=>q&&q.s1>q.s0&&['station','lift','drop'].includes(q.t)).map(q=>Object.assign({},q)).sort((a,b)=>a.s0-b.s0);
+const ROUES=Object.keys(TAG).filter(t=>/^r\d+a$/.test(t)&&TAG[t.slice(0,-1)+'b']!=null).map(t=>[TAG[t],TAG[t.slice(0,-1)+'b']||L]); // descentes sur roues (water_ride:track=wheeled, import.js) : rails
 const aval=(a,b)=>(((b-a)%L)+L)%L; // distance de a à b dans le sens du courant
 const dans=(s,a,b)=>aval(a,s)<=aval(a,b);
 const secAt=s=>SECT.find(q=>dans(s,q.s0,q.s1));

@@ -51,3 +51,6 @@ Hauteurs réglables, pannes et maintenance, zone d'attente éditable, synoptique
 ## Essai
 
 `node tools/batterie.js --seulement=eau` (physique) et `--seulement=eau-gare` (gare en marche), `--seulement=eau-lifts` (lifts et rangement) ; parcours fictif `tools/banc/eau.js`.
+
+- **Toit au-dessus du parcours** (23/12) : un bâtiment qui recouvre le canal au sol ou en tunnel s'efface au zoom et par « Toits », comme une remise (`couvreVoie`, `dessin.js`). Micro-test `eau-gare`.
+- **Descente sur roues** (23/12) : `water_ride:track=wheeled` donne les repères `r<k>a` / `r<k>b` en plus de `d<k>a` / `d<k>b` ; fond sec, traverses et deux rails (écartement ESTIMÉ). `slide` reste une glissière mouillée. Physique inchangée. Micro-test `eau-osm`.

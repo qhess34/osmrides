@@ -39,6 +39,7 @@ function partParents(L,B){for(const o of L){const b=B.find(b=>b.pts&&pipXZ(b.pts
   if(b){o.par=b;if(o.ar>=.9*aireM2(b.pts))o.skip=true;}}
   L.sort((a,b)=>a.rk-b.rk||a.h-b.h);}
 function drawPart(o){if(o.skip)return;ctx.globalAlpha=1;ctx.fillStyle=o.col;ctx.fill(o.p);
+  if(o.rond&&o.par){ctx.strokeStyle='#2a221b';lw(Math.min(.09,o.dim*.09),1.2);ctx.stroke(o.p);return;} // colonne sous un toit retiré : coupe nette, aplat et contour franc (propriétaire 23/12)
   ctx.save();ctx.clip(o.p);const w=Math.min(3.4,o.dim*.35);ctx.lineWidth=w;ctx.strokeStyle='rgba(255,255,255,.22)';ctx.stroke(o.lit);ctx.strokeStyle='rgba(0,0,0,.28)';ctx.stroke(o.dark); // faces : arêtes éclairées / ombrées
   if(o.rf&&o.rf.pans.length)drawPans(o.rf,1);ctx.globalAlpha=1;ctx.restore();ctx.strokeStyle='rgba(40,30,22,.6)';lw(Math.min(.25,o.dim*.06),.6);ctx.stroke(o.p);}
 // ombre au sol : parts sans parent seulement (sous un toit, l'ombre du toit les couvre)

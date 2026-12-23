@@ -43,7 +43,7 @@ const TLIST=(function(){const CF=SITE.tunnels||[],cfO=CF.filter(c=>!c.s&&!c.poly
   for(const p of P)L.push({r:rockExt(p.r),cf:Object.assign({dflt:p.dflt||(p.lay>0?'roof':'ground')},p.cf,CF.find(c=>c.poly===p.id)),poly:p.poly,mat:p.mat,ids:p.ids,nm:[0,0]});
   return L;})();
 const TUNS=TLIST.map(t=>t.r),inTunS=s=>TUNS.some(t=>s>=t[0]-1&&s<=t[1]+1);
-const chunkH=new Float32Array(N+1),chunkR=new Float32Array(N+1),chunks=[],dirtP=new Path2D,wid=h=>BOB?1.5:INV?SUPW:h>ST_Y+.6?1.6+h*.2:1.85,DECKW=BOB?2.3:INV?1.05:STL?1.5:WOOD_DECK;
+const chunkH=new Float32Array(N+1),chunkR=new Float32Array(N+1),chunks=[],wid=h=>BOB?1.5:INV?SUPW:h>ST_Y+.6?1.6+h*.2:1.85,DECKW=BOB?2.3:INV?1.05:STL?1.5:WOOD_DECK;
 // Bâtiment survolé par la voie (propriétaire, issue #14 : Au Dolmen Gourmand sous le lift de la Trace du Hourra) : quand la voie passe au-dessus de son emprise
 // plus haut que lui partout (hauteur OSM `height`, sinon `building:levels` × 3 m, f.bh de editor/import-osm.js ; sinon 7 m ESTIMÉ, 4 m un auvent, 12 m un hôtel),
 // il est dessiné SOUS la voie, ses supports, les passerelles de service et les trains (drawWorld), l'ombre de la voie et des trains tombe sur son toit et les
@@ -133,7 +133,6 @@ function strip(sm){
 const BZ=[],LCH=[]; // zones de freinage dessinées : {id, r0, r1, drive} ; LCH[j] : tronçon dessiné de la voie de garage j
 const grow=(o,e)=>{e=e!=null?e:CMAX+GAP+3;o.x0-=e;o.x1+=e;o.z0-=e;o.z1+=e;return o;}; // tronçons portés : visibles sur toute la course
 (function buildChunks(){
-  for(let i=0;i<=N;i++){const p=TR[i%N].p;i?dirtP.lineTo(p.x,p.z):dirtP.moveTo(p.x,p.z);}
   const iA=Math.round(SW_A/DS),iB=Math.round(SW_B/DS),cuts=new Set([iA,iB,N]);for(let i=0;i<N;i+=8)cuts.add(i);
   // rails mobiles du circuit (engine/voies/rails-mobiles.js) : tronçon propre, coupé aux bouts EXACTS du way OSM (aucune extension), décalé comme le rail (mvShift)
   const MVI=MVR.map(r=>[Math.round(r.a/DS),Math.round(r.b/DS),r.i]);for(const [a,b] of MVI){cuts.add(((a%N)+N)%N);cuts.add(((b%N)+N)%N);}

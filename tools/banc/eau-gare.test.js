@@ -13,6 +13,8 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
       const pret = () => page.waitForFunction(() => window.G && window.t2zSave && typeof QUAI !== 'undefined', null, { timeout: 15000 });
       await page.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(ecrireEau(fs.mkdtempSync(path.join(tmp, 's')), Object.assign({ water: { range: false } }, shape === 'bouee' ? { shape } : {}))) + '&mode=sandbox');
       await pret();
+      { const c = await page.evaluate(() => { const i = Math.floor(N * .6), q = TR[i].p, car = (x, z) => [[x - 3, z - 3], [x + 3, z - 3], [x + 3, z + 3], [x - 3, z + 3], [x - 3, z - 3]]; const bas = [...Array(N).keys()].find(i => nivEau(i * DS) <= 0), b = TR[bas].p;
+        return { sur: vrai('couvreVoie', car(b.x, b.z)), loin: vrai('couvreVoie', car(9e3, 9e3)) }; }); ok(shape + ' : bâtiment au-dessus du parcours reconnu (toit effacé au zoom), pas un bâtiment éloigné', c.sur === true && !c.loin, c); }
       const r = await page.evaluate(() => { act('closeHelp'); act('speed', 0); G.wx.next = 1e6; act('open'); const r = {};
         const va = s => { for (let i = 0; i < s * 20; i++) { step(.05); for (const o of bateaux) if (dansGare(o) > 3) { r.max = Math.max(r.max || 0, o.v); } } };
         va(90); r.places = G.plat.filter(x => x && x.on).length; r.n = EAU.seats; r.max = 0; va(420); r.riders = G.stats.riders; r.disp = G.stats.disp;

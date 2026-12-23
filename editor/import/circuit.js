@@ -107,16 +107,17 @@
     const [sw, sp] = spec.smooth || [3, 2], sm = smooth(pts, sw, sp), keepZ = spec.keep || [], keep = s => keepZ.some(([a, b]) => a <= s && s <= b);
     // rail mobile AVANT le lift (pont transbordeur de Vol d'Icare, propriétaire 23/12 : « rails de travers dans le garage ») : droit dans OSM, il le reste. Le lissage arrondissait
     // le virage suivant jusque sur le rail, et les voies de garage, parallèles à sa corde, étaient tournées. Attractions ajoutées depuis leur relation seulement (site_rel).
-    const DROIT = !spec.site_rel || !lfv.length ? [] : osm_iv.filter(v => v[0] === 'brake' && v[2] <= lfv[0][1] + 1e-6 && tags(W(v[3]))['roller_coaster:track'] === 'moving')
+    // Gare droite dans OSM (propriétaire 23/12, Zeus : gare courbée de 26 cm par le lissage des virages voisins) : même règle, pour toute attraction.
+    const DROIT = osm_iv.filter(v => tags(W(v[3]))['roller_coaster:track'] === 'station' && v[1] < .5 || spec.site_rel && lfv.length && v[0] === 'brake' && v[2] <= lfv[0][1] + 1e-6 && tags(W(v[3]))['roller_coaster:track'] === 'moving')
       .filter(v => { const q = nds(W(v[3])).map(i => xy(i)), a = q[0], b = q[q.length - 1], l = dist(a, b);
         return l > 2 && q.every(c => Math.abs((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / l < .1); })
-      .map(v => [Math.floor(v[1] * n / L0), Math.ceil(v[2] * n / L0), v]);
+      .map(v => [Math.floor(v[1] * n / L0) - (v[1] < .5 ? 1 : 0), Math.ceil(v[2] * n / L0), v]); // un point de marge de chaque côté ; avant la gare (s 0) : dernier point du circuit
     const brut = pts, RAC = 8, leger = DROIT.length ? smooth(pts, 1, 2) : null; // RAC : raccord (m, ESTIMÉ) entre la droite et le tracé lissé, suivi au plus près d'OSM
     pts = smooth(pts.map((q, i) => keep(S(i)) ? q : sm[i]), 1, 1);
-    for (const [a, b, v] of DROIT) { const q = brut[Math.min(b - 1, n - 1)], o = brut[a + 1], l = dist(o, q); // points du rail et un point de chaque côté, sur la droite du rail
-      for (let i = a; i <= Math.min(b, n - 1); i++) { const t = (i - a - 1) * (L0 / n) / l; pts[i] = [o[0] + (q[0] - o[0]) * t, o[1] + (q[1] - o[1]) * t]; }
-      for (const [d0, sg] of [[b, 1], [a, -1]]) for (let d = 1; d <= RAC; d++) { const i = d0 + sg * d; if (i < 0 || i >= n) break; const w = d / (RAC + 1);
-        pts[i] = [0, 1].map(c => leger[i][c] * (1 - w) + pts[i][c] * w); } }
+    for (const [a, b] of DROIT) for (const [d0, sg] of [[b, 1], [a, -1]]) for (let d = 1; d <= RAC; d++) { const i = pmod(d0 + sg * d, n), w = d / (RAC + 1); // raccords d'abord, droites ensuite (elles gagnent)
+      pts[i] = [0, 1].map(c => leger[i][c] * (1 - w) + pts[i][c] * w); }
+    for (const [a, b] of DROIT) { const q = brut[Math.min(b - 1, n - 1)], o = brut[a + 1], l = dist(o, q); // points du tronçon et un point de chaque côté, sur sa droite
+      for (let i = a; i <= Math.min(b, n - 1); i++) { const t = (i - a - 1) * (L0 / n) / l; pts[pmod(i, n)] = [o[0] + (q[0] - o[0]) * t, o[1] + (q[1] - o[1]) * t]; } }
     // profil en hauteur (fiche ; « ele » des nœuds de voie si présent)
     let H = spec.profile, flat = spec.flat; const level = spec.level;
     const fnum = x => pyFloat(String(x == null ? 'None' : x).replace(/,/g, '.').replace(/m/g, '').trim());
@@ -222,7 +223,7 @@
       if (!CR.includes(ti)) CR = CR.concat([ti]).sort((a, b) => a - b); }
     if (!inv_ground.length) for (const [a, b] of DROIT) { // points de contrôle serrés et réguliers sur le rail et son raccord
       const f = Math.min(nr - 1, b + RAC), X = [a, a + 1]; for (let i = a + 3; i < b - 2; i += 2) X.push(i); X.push(b - 1, b); for (let i = b + 2; i <= f; i += 2) X.push(i);
-      CR = CR.filter(i => i < a || i > f).concat(X).sort((x, y) => x - y); }
+      CR = [...new Set(CR.filter(i => i < a || i > f).concat(X.map(i => pmod(i, nr))))].sort((x, y) => x - y); }
     const tagr = new Map();
     for (const [k, s] of T) { const ti = !inv_ground.length ? pyRoundInt(s * n / L0) : argS(s); let c = -1; for (const q of CR) if (q <= ti && q > c) c = q;
       if (!tagr.has(c)) tagr.set(c, []); tagr.get(c).push(k); }
