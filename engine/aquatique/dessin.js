@@ -2,7 +2,7 @@
 /* ══════════ DESSIN VU DU CIEL : canal, tapis et planches des montées, descentes, bateaux, gerbes (docs/ref/aquatique.md) ══════════
    Aucun support, toit ni décor : la voie d'eau seule, et son ombre quand elle est en hauteur. Teintes sourdes, largeurs ESTIMÉES. */
 const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
-  const bords=[0,L];for(const q of SECT){bords.push(q.s0,q.s1);}for(const d of DROPS)bords.push((d.s1+EAU.splash)%L);
+  const bords=[0,L];for(const q of SECT){bords.push(q.s0,q.s1);}for(const d of DROPS)bords.push((d.s1+EAU.splash)%L);for(const l of NIV)bords.push(clamp(l[0],0,L),clamp(l[1],0,L));
   bords.sort((a,b)=>a-b);
   for(let i=0;i<bords.length-1;i++){const a=bords[i],b=bords[i+1];if(b-a<.01)continue;
     const n=Math.max(1,Math.ceil((b-a)/5));
@@ -13,7 +13,7 @@ const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
         P.push({s,x:f.p.x,z:f.p.z,h:f.p.y,rx:f.R.x/l,rz:f.R.z/l});h=Math.max(h,f.p.y);hm+=f.p.y/(m+1);
         x0=Math.min(x0,f.p.x-W);x1=Math.max(x1,f.p.x+W);z0=Math.min(z0,f.p.z-W);z1=Math.max(z1,f.p.z+W);}
       const mid=(s0+s1)/2,q=secAt(mid),gerb=!q&&DROPS.some(d=>dans(mid,d.s1,(d.s1+EAU.splash)%L));
-      out.push({s0,s1,P,h,hm,x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',belt:q&&q.belt==='planches'?'planches':'tapis'});}}
+      out.push({s0,s1,P,h,hm,r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',belt:q&&q.belt==='planches'?'planches':'tapis'});}}
   return out;})();
 const axe=(P,d=0)=>{ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p.x+p.rx*d,p.z+p.rz*d):ctx.moveTo(p.x+p.rx*d,p.z+p.rz*d));};
 const trait=(P,w,c,d)=>{axe(P,d);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();};
@@ -59,16 +59,21 @@ function coque(o){
     ctx.fillStyle=PAL[v.ci];ctx.beginPath();ctx.ellipse(x,y,.15,.26,0,0,7);ctx.fill();ctx.fillStyle='#3a2a1e';ctx.beginPath();ctx.arc(x,y,.11,0,7);ctx.fill();}
   ctx.restore();}
 function dessinGerbes(){for(const g of GERBES){const k=1-g.t/g.vie;ctx.fillStyle=`rgba(232,240,240,${.75*k})`;ctx.beginPath();ctx.arc(g.x,g.z,g.r*(1.4-k*.4),0,7);ctx.fill();}}
-// hauteur de tri d'un bateau : au-dessus du plus haut des tronçons qu'il recouvre (marge 0,6 m à chaque bout)
-const dessus=o=>{let h=-1e9;const a=(o.s-EAU.len-.6+L)%L,l=EAU.len+1.2;for(const t of TRONCONS)if(aval(a,t.s0)<l||aval(t.s0,a)<t.s1-t.s0)h=Math.max(h,t.h);return h+.1;};
+// rang et hauteur de tri d'un bateau : au-dessus du plus haut des tronçons qu'il recouvre (marge 0,6 m à chaque bout)
+const dessus=o=>{let h=-1e9,r=0;const a=(o.s-EAU.len-.6+L)%L,l=EAU.len+1.2;for(const t of TRONCONS)if(aval(a,t.s0)<l||aval(t.s0,a)<t.s1-t.s0){if(t.r>r){r=t.r;h=t.h;}else if(t.r===r)h=Math.max(h,t.h);}return {h:h+.1,r};};
+// points de la voie d'eau (tous les 0,5 m) : ce qui la croise prend place au-dessus ou au-dessous selon les niveaux OSM (ordre vertical commun, docs/ref/decor.md)
+const surEau=(on,fn)=>{for(let i=0;i<N;i++){const q=TR[i].p;if(on(q.x,q.z))fn(i*DS);}};
 extension({nom:'aquatique',
+  rangMinSous(pts,ferme,d){let m=null;surEau((x,z)=>ferme?pipXZ(pts,x,z):dPl(x,z,pts)<d+EAU.channel/2,s=>{const r=rangEau(s);if(m==null||r<m)m=r;});return m;},
+  rangMaxA(x,z,d){let m=null;surEau((a,b)=>Math.hypot(a-x,b-z)<d+EAU.channel/2,s=>{const r=rangEau(s);if(m==null||r>m)m=r;});return m;},
+  niveauVoieSous(pts){const c=new Map;surEau((x,z)=>pipXZ(pts,x,z),s=>{const v=nivEau(s);c.set(v,(c.get(v)||0)+1);});return c.size?[...c].sort((a,b)=>b[1]-a[1])[0][0]:null;}, // niveau dominant
   dessin(e,D){if(e!=='ombres')return;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';ctx.lineWidth=EAU.channel+.5;
     ctx.beginPath();let suite=false; // un seul tracé : aucun recouvrement d'ombres entre tronçons
     for(const o of TRONCONS){if(o.hm<=.3){suite=false;continue;}for(const p of o.P){const x=p.x+p.h*SHX,z=p.z+p.h*SHZ;suite?ctx.lineTo(x,z):ctx.moveTo(x,z);suite=true;}}
     ctx.stroke();ctx.restore();},
   objets(items,dt,vis){
-    for(const o of TRONCONS)if(vis(o.x0,o.x1,o.z0,o.z1))items.push({h:o.h,r:0,eau:o});
+    for(const o of TRONCONS)if(vis(o.x0,o.x1,o.z0,o.z1))items.push({h:o.h,r:o.r,eau:o});
     // un bateau se dessine après tous les tronçons qu'il recouvre
-    for(const o of bateaux)items.push({h:dessus(o),r:0,bateau:o});
-    if(GERBES.length)items.push({h:GERBES.reduce((m,g)=>Math.max(m,g.h),-1e9)+1,r:0,gerbes:true});},
+    for(const o of bateaux)items.push(Object.assign(dessus(o),{bateau:o}));
+    if(GERBES.length)items.push({h:GERBES.reduce((m,g)=>Math.max(m,g.h),-1e9)+1,r:GERBES.reduce((m,g)=>Math.max(m,g.rg||0),0),gerbes:true});},
   dessinObjet(o){if(o.eau){dessinCanal(o.eau);return true;}if(o.bateau){coque(o.bateau);return true;}if(o.gerbes){dessinGerbes();return true;}}});

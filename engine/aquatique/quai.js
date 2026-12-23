@@ -55,6 +55,8 @@ function pasQuai(dt){
 const OPERATEURS=QUAI?[{u:QUAI.sD+EAU.len/2+.6,la:-(EAU.channel/2+.55),signe:()=>G.signeD},{u:QUAI.place(EAU.seats-1)+.9,la:EAU.channel/2+.55,signe:()=>G.signeM}]:[];
 extension({nom:'aquatique',
   step:pasQuai,
+  // rang de la gare si la ligne pts passe sur l'un des deux planchers, sinon null (ordre vertical commun)
+  rangQuaiSous(pts){if(!QUAI)return null;for(let u=0;u<=QUAI.long;u+=1)for(let la=-QUAI.gl-.9;la<=QUAI.allee+.5;la+=.6){const p=QUAI.at(u,la);if(dPl(p[0],p[1],pts)<.5)return rangEau(STATION.s0+QUAI.long/2);}return null;},
   actions:{auto(){G.auto=!G.auto;log(G.auto?'Opérateurs en automatique : ils font descendre et monter seuls.':'Opérateurs à vos ordres : Descente et Montée au pupitre.');},
     gates(){ordre('descente');},depart(){ordre('montee');},
     estop(){G.estop=!G.estop;if(G.estop)sfx.alarm();log(G.estop?'⛔ Arrêt d\'urgence : tapis et convoyeur de gare coupés.':'Arrêt d\'urgence réarmé.',G.estop?'bad':'good');}},
@@ -79,8 +81,10 @@ extension({nom:'aquatique',
         ctx.closePath();ctx.fillStyle=c;ctx.fill();};
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
     if(e==='gare'){ // planchers des deux quais, au niveau de la gare, et passage depuis le bout de la file
-      const Q=SEG_OUT.P,acces=[Q[Q.length-2],...SITE.board.via,at(QUAI.entree,allee)];ctx.strokeStyle='#aaa598';ctx.lineWidth=1.6;ctx.beginPath();
-      acces.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();bande(w,allee+.5,'#aaa598');bande(-w,-gl-.9,'#a29d90');}
+      const Q=SEG_OUT.P,acces=[Q[Q.length-1],at(QUAI.entree,allee)];ctx.lineCap='butt';ctx.strokeStyle='#aaa598'; // bout droit contre le sol de la file
+      ctx.lineWidth=1.6;ctx.beginPath();
+      acces.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();
+      const a=Q[Q.length-2],b=Q[Q.length-1],id=qWayAt((a[0]+b[0])/2,(a[1]+b[1])/2);ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=qwAt(b[0],b[1]);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();bande(w,allee+.5,'#aaa598');bande(-w,-gl-.9,'#a29d90');}
     else if(e==='quai'){const hd=(u,c)=>{const a=at(u,c>0?1:-1),b=at(u,0);return Math.atan2(b[1]-a[1],b[0]-a[0])+Math.PI/2;}; // épaules face à l'eau
       G.plat.forEach((r,i)=>{if(r&&r.on){const p=placeQuai(i);person(p[0],p[2],r.ci,r.ph,false,null,hd(QUAI.place(i),1));}});
       for(const m of G.mont)person(m.x,m.z,m.ci,m.ph,true,null,(m.a||0)+Math.PI/2);

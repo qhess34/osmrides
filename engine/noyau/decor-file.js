@@ -55,26 +55,59 @@ const cheminA=(x,z,t)=>{let b=null,bd=1e9;
    qui recouvre une voie ou un sol de quai de rang inférieur (rangMinSous, rangQuaiSous du type) entre dans la liste triée à ce rang, comme une allée (UPS) : bordure, sol, garde-corps, visiteurs.
    QUP : un élément par rang {r, ids (chemins, escaliers), W:[largeur, tracé, [[tracé, id du chemin]…]], B (bouts : arrondis, carrés contre un escalier, dessiné par-dessus), P (points), rl, rlp, rl0, rl0p (garde-corps : buildRails)}. Passerelle bridge=* : dessin propre (BRIDGES). */
 let QUP=[];
+// Chemin de la file (ou escalier : 'marches i') sous chaque point S (wid), et niveaux : deux chemins de rangs différents SANS nœud commun à moins de NIV_R de l'endroit (x, z) se croisent l'un au-dessus de l'autre (propriétaire 23/12,
+// Menhir Express : passerelle layer=1 sur une allée layer=0) : ni carrefour, ni allées collées, ni garde-corps commun (buildRails).
+const segFile=(a,b)=>{const x=(a.x+b.x)/2,z=(a.z+b.z)/2,k=STAIRS.findIndex(o=>dPl(a.x,a.z,o.p)<.1&&dPl(b.x,b.z,o.p)<.1);return k>=0?'marches '+k:qWayAt(x,z);}; // escalier : dessin propre (drawStep)
+let NIVF=new Map;const nivFile=id=>{if(!NIVF.has(id)){const m=/^marches (\d+)$/.exec(id||''),o=m?STAIRS[+m[1]]:QWAYS.find(a=>a.q&&a.id===id);NIVF.set(id,o?{r:m?rangOf(lvOf(o)):o.rk||0,p:o.p,v:new Map}:null);}return NIVF.get(id);};
+const NIV_R=3; // m, ESTIMÉ : au-delà, les deux chemins peuvent se rejoindre plus loin (file qui repasse sous elle-même)
+const autreNiveau=(i,j,x,z)=>{if(!i||!j||i===j)return false;const a=nivFile(i),b=nivFile(j);if(!a||!b||a.r===b.r)return false;
+  if(!a.v.has(j))a.v.set(j,a.p.filter(m=>b.p.some(n=>Math.hypot(m[0]-n[0],m[1]-n[1])<.1)));return !a.v.get(j).some(m=>Math.hypot(m[0]-x,m[1]-z)<NIV_R);};
+function widFile(S){NIVF=new Map;S.forEach((q,i)=>{const o=S[i-1]&&S[i-1].pi===q.pi?S[i-1]:S[i+1]&&S[i+1].pi===q.pi?S[i+1]:q;q.wid=segFile(q,o);});
+  S.forEach((q,i)=>{const a=S[i-1],b=S[i+1];if(a&&b&&a.pi===q.pi&&b.pi===q.pi&&a.wid===b.wid&&autreNiveau(q.wid,a.wid,q.x,q.z))q.wid=a.wid;});} // croisement : l'autre chemin est aussi près, on garde le sien
 const qupA=q=>QUP.length&&!q.cv&&!q.ug?QUP.find(u=>u.ids.has(q.wid)):null;
 function qupCalc(S){QUP=[];const br=new Set(OSM.feats.filter(f=>f.br).map(f=>f.id)),W=new Map(QWAYS.filter(a=>a.q&&a.rk>0&&!br.has(a.id)).map(a=>[a.id,a]));
-  const R=new Map,mid=(a,b)=>{const x=(a.x+b.x)/2,z=(a.z+b.z)/2;const k=STAIRS.findIndex(o=>dPl(a.x,a.z,o.p)<.1&&dPl(b.x,b.z,o.p)<.1);
-    return k>=0?'marches '+k:qWayAt(x,z);}; // escalier : dessin propre (drawStep)
-  for(let i=0;i<S.length;i++){const q=S[i],o=S[i-1]&&S[i-1].pi===q.pi?S[i-1]:S[i+1]&&S[i+1].pi===q.pi?S[i+1]:q;q.wid=mid(q,o);}
-  const leve=a=>{const v=fournit('rangMinSous',null,a.p,false,a.hw),g=fournit('rangQuaiSous',null,a.p);if(!(v!=null&&v<a.rk||g!=null&&g<a.rk))return false;
+  const R=new Map,mid=(a,b)=>{const i=segFile(a,b);return i!==b.wid&&autreNiveau(i,b.wid,b.x,b.z)?b.wid:i;};
+  // ... ou qui passe au-dessus d'un autre chemin de la file (autreNiveau)
+  const croise=(id,p,hw)=>QWAYS.some(b=>b.q&&b.id!==id&&(b.rk||0)<(nivFile(id)||{r:0}).r&&b.p.some((n,i)=>{const m=b.p[i-1];if(!m)return false;const k=Math.ceil(Math.hypot(n[0]-m[0],n[1]-m[1])/.3)||1;
+    for(let j=0;j<=k;j++){const x=m[0]+(n[0]-m[0])*j/k,z=m[1]+(n[1]-m[1])*j/k;if(dPl(x,z,p)<hw&&autreNiveau(id,b.id,x,z))return true;}return false;}));
+  const leve=a=>{const v=fournit('rangMinSous',null,a.p,false,a.hw),g=fournit('rangQuaiSous',null,a.p);if(!(v!=null&&v<a.rk||g!=null&&g<a.rk||croise(a.id,a.p,a.hw)))return false;
     if(!R.has(a.rk))R.set(a.rk,{r:a.rk,ids:new Set,W:[],B:[],P:[],rl:new Path2D,rlp:[],rl0:new Path2D,rl0p:[]});R.get(a.rk).ids.add(a.id);return true;};
   for(const a of W.values())leve(a);STAIRS.forEach((o,i)=>{const rk=o.cv||o.p.length<2?0:rangOf(lvOf(o));
     o.rkU=rk>0&&leve({id:'marches '+i,rk,p:o.p,hw:(o.w||1.5)/2})?rk:0;}); // escaliers : même règle (layer / level de leurs tags)
 
   QUP=[...R.values()].sort((a,b)=>a.r-b.r);
-  for(const u of QUP){let L=null,T=null; // T : tronçon continu de même largeur (coins vifs, comme le garde-corps), L : sa part par chemin (un sol par chemin)
+  for(const u of QUP){const suite=e=>S.some((a,i)=>{const b=S[i+1];if(!b||a.pi!==b.pi||a.cv&&b.cv||Math.min(Math.hypot(a.x-e[0],a.z-e[1]),Math.hypot(b.x-e[0],b.z-e[1]))>.05)return false;
+      const id=mid(a,b);return id&&!u.ids.has(id)&&!id.startsWith('marches ');}); // la file continue par un autre chemin : limite droite, aucun bout ajouté
+    let L=null,T=null; // T : tronçon continu de même largeur (coins vifs, comme le garde-corps), L : sa part par chemin (un sol par chemin)
     const pts=L=>L.map(q=>[q.x,q.z]),finL=()=>{if(L&&L.length>1)T.W.push([mkPath(pts(L)),L.id]);L=null;},
       finT=()=>{finL();if(T&&T.length>1){const P=pts(T),w=T.w;u.W.push([w,mkPath(P),T.W]);u.P.push([P,w]);
         for(const [e,f,id] of [[P[0],P[1],T.W[0][1]],
-          [P[P.length-1],P[P.length-2],T.W[T.W.length-1][1]]])u.B.push([e[0],e[1],w,id,
+          [P[P.length-1],P[P.length-2],T.W[T.W.length-1][1]]])if(!suite(e))u.B.push([e[0],e[1],w,id,
           STAIRS.some(o=>[o.p[0],o.p[o.p.length-1]].some(m=>Math.hypot(m[0]-e[0],m[1]-e[1])<.3))?Math.atan2(e[1]-f[1],e[0]-f[0]):null]);}T=null;};
     for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i],id=a.pi!==b.pi||a.cv&&b.cv?'':mid(a,b),w=Math.min(a.w,b.w);
       if(!u.ids.has(id)||id.startsWith('marches ')){finT();continue;}
       if(T&&Math.abs(T.w-w)>.05)finT();if(!T){T=[a];T.w=w;T.W=[];}T.push(b);if(L&&L.id!==id)finL();if(!L){L=[a];L.id=id;}L.push(b);}finT();}}
+// Limite entre deux matières de la file : droite, en travers de l'allée (propriétaire 23/12), jamais le bout arrondi d'un tracé sur l'autre. QWJ : un élément par point où plusieurs
+// matières se touchent (suite de deux chemins, ou branche qui rejoint une allée) : les deux bras alignés, redessinés à bouts carrés chacun de sa couleur ; la branche s'arrête au bord de l'allée.
+let QWJ=[];
+const solFile=(a,b)=>{const i=qWayAt((a.x+b.x)/2,(a.z+b.z)/2);return autreNiveau(i,b.wid,b.x,b.z)&&b.wid.startsWith('w')?b.wid:i;}; // chemin dont le tronçon a → b prend le sol (au croisement de deux niveaux : le sien)
+function qwjCalc(S){const seg=i=>S[i]&&S[i+1]&&S[i].pi===S[i+1].pi&&!(S[i].cv&&S[i+1].cv),ids=S.map((q,i)=>seg(i)?solFile(q,S[i+1]):null),N=[];
+  S.forEach((q,i)=>{if(seg(i)&&seg(i-1)?ids[i]!==ids[i-1]:seg(i)||seg(i-1))if(!N.some(n=>Math.hypot(n.x-q.x,n.z-q.z)<.1))N.push(q);});QWJ=[];
+  for(const n of N){const A=[];
+    S.forEach((q,i)=>{if(Math.hypot(q.x-n.x,q.z-n.z)>=.1)return;
+      for(const d of [1,-1]){const e=k=>d>0?k:k-1;if(!seg(e(i)))continue;const id=ids[e(i)],P=[[q.x,q.z]];let k=i,l=0,w=0; // bras : même matière, un peu plus long que la demi-largeur dessinée
+        while(seg(e(k))&&ids[e(k)]===id&&l<QW_MAX/2+.4){const a=S[k],b=S[k+d];l+=Math.hypot(b.x-a.x,b.z-a.z);w=w?Math.min(w,a.w,b.w):Math.min(a.w,b.w);P.push([b.x,b.z]);k+=d;}
+        const f=P[P.length-1],m=Math.hypot(f[0]-n.x,f[1]-n.z)||1;A.push({id,w:Math.round(w*10)/10,P,p:mkPath(P),x:(f[0]-n.x)/m,z:(f[1]-n.z)/m});}});
+    if(new Set(A.map(a=>a.id)).size<2)continue;
+    let b=null,v=2;for(let i=0;i<A.length;i++)for(let j=0;j<i;j++){const c=A[i].x*A[j].x+A[i].z*A[j].z;if(c<v){v=c;b=[A[i],A[j]];}}
+    if(b[0].id===b[1].id)b=[{id:b[0].id,w:Math.min(b[0].w,b[1].w),p:mkPath(b[0].P.slice().reverse().concat(b[1].P.slice(1)))}]; // même matière : un seul trait, sans joint
+    QWJ.push({ids:[...new Set(A.map(a=>a.id))],b});}}
+function drawQwj(k,ombre){ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';const c=id=>LK.qw[id]||LK.q;
+  for(const j of QWJ)if(j.ids.some(i=>c(i)!==c(j.ids[0])))for(const a of j.b){ctx.strokeStyle=c(a.id);ctx.lineWidth=a.w+k;ctx.stroke(a.p);if(ombre){ctx.strokeStyle=ombre;ctx.stroke(a.p);}}ctx.restore();} // k : bordure ; ombre : sa teinte
+// visiteur de la file qui passe SOUS le chemin relevé u (sur un autre niveau) : pas redessiné sur lui. Son chemin : point de SA branche le plus proche, dans le sens de sa marche (v.hd : épaules en travers)
+function dessousQup(u,v){if(!v.e)return false;const cx=Math.sin(v.hd),cz=-Math.cos(v.hd);let w='',bd=1.2,id=null,b=1e9;
+  for(const q of QWS){if(SEGS[q.pi]!==v.e)continue;const d=Math.hypot(q.x-v.x,q.z-v.z)+1-Math.abs(q.tx*cx+q.tz*cz);if(d<bd){bd=d;w=q.wid;}}
+  if(!w||u.ids.has(w))return false;for(const i of u.ids){const n=nivFile(i),d=n?dPl(v.x,v.z,n.p):1e9;if(d<b){b=d;id=i;}}return autreNiveau(id,w,v.x,v.z);}
 function drawQup(u){const m=LK.rail===RAILM.metal,ew=LK.rail.ew,sol=id=>LK.qw[id]||LK.q,
   trace=(k,col)=>{for(const [w,P,W] of u.W){ctx.lineWidth=w+k;ctx.strokeStyle=col||sol(W[0][1]);ctx.stroke(P);
   if(!col&&W.length>1)for(const [q,id] of W.slice(1)){ctx.strokeStyle=sol(id);ctx.stroke(q);}}
@@ -83,16 +116,16 @@ function drawQup(u){const m=LK.rail===RAILM.metal,ew=LK.rail.ew,sol=id=>LK.qw[id
       ctx.fill();}};
   ctx.save();ctx.lineCap='butt';ctx.lineJoin='miter';if(m)trace(ew);trace(ew,m?QEDGE_OMBRE:LK.rail.edge);trace(0);for(const o of STEPD)if(o.o.rkU===u.r)drawStep(o);
     ctx.lineCap='round';ctx.lineJoin='round';
-  if(m&&u.rl0p.length)railDraw(u.rl0,u.rl0p,1,1);if(u.rlp.length)railDraw(u.rl,u.rlp,1,1);ctx.restore();for(const [P,w] of u.P)pplOn(P,w/2+.1);}
+  if(m&&u.rl0p.length)railDraw(u.rl0,u.rl0p,1,1);if(u.rlp.length)railDraw(u.rl,u.rlp,1,1);ctx.restore();for(const [P,w] of u.P)pplOn(P,w/2+.1,v=>dessousQup(u,v));}
 let OSMQB=[],QWS=[],QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[];
   const QMIDS=[],QW_MAX=2.2,QW_MIN=.9; // let : recalculés par reFile
 function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1),S=[];
   L0.forEach((P,pi)=>{for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/.5));
     for(let k=i>1?1:0;k<=n;k++)S.push({x:a[0]+(b[0]-a[0])*k/n,z:a[1]+(b[1]-a[1])*k/n,tx:(b[0]-a[0])/(l||1),tz:(b[1]-a[1])/(l||1),pi,w:QW_MAX});}});
   const G=new Map,key=(x,z)=>Math.floor(x/3)+','+Math.floor(z/3);for(const q of S){const k=key(q.x,q.z);if(!G.has(k))G.set(k,[]);G.get(k).push(q);}
-  S.forEach((q,k)=>q.k=k);
+  S.forEach((q,k)=>q.k=k);widFile(S);
   for(const q of S){let d=1e9,bo=null;const cx=Math.floor(q.x/3),cz=Math.floor(q.z/3);
-    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)for(const o of G.get((cx+i)+','+(cz+j))||[]){const dx=o.x-q.x,dz=o.z-q.z,l=Math.hypot(dx,dz);if(l<.3||l>6)continue;
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)for(const o of G.get((cx+i)+','+(cz+j))||[]){const dx=o.x-q.x,dz=o.z-q.z,l=Math.hypot(dx,dz);if(l<.3||l>6||autreNiveau(o.wid,q.wid,q.x,q.z))continue;
       if(o.pi!==q.pi&&FORKP.some(F=>Math.hypot(q.x-F[0],q.z-F[1])<3.5&&
         Math.hypot(o.x-F[0],o.z-F[1])<3.5))continue; // branches d'une même fourche près de leur point commun : pas de rétrécissement (raccord propre, Zeus lot 5)
       if(Math.abs(dx*q.tx+dz*q.tz)/l<.5&&Math.abs(o.tx*q.tx+o.tz*q.tz)>.5&&l<d){d=l;bo=o;}} // en travers de l'allée, et allée voisine à peu près parallèle
@@ -121,7 +154,7 @@ function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY
   // ... sauf sur un passage (propriétaire, OzIris B2, 2026-11-17) : milieu recouvert par une autre allée (raccourci, jonction) ou par un tronçon transversal de la même allée.
   // Plus d'exclusion à 3,5 m des pointes de fourche : deux jambes d'une même boucle collées jusqu'à leur fourche gardent leur clôture jusqu'au passage.
   for(const q of S){if(!q.mid)continue;const m=q.mid,cx=Math.floor(m[0]/3),cz=Math.floor(m[1]/3);let on=false;
-    for(let i=-1;i<=1&&!on;i++)for(let j=-1;j<=1&&!on;j++)for(const o of G.get((cx+i)+','+(cz+j))||[]){if(o===q||o===q.bo)continue;
+    for(let i=-1;i<=1&&!on;i++)for(let j=-1;j<=1&&!on;j++)for(const o of G.get((cx+i)+','+(cz+j))||[]){if(o===q||o===q.bo||autreNiveau(o.wid,q.wid,q.x,q.z))continue;
       if((o.pi!==q.pi&&o.pi!==q.bo.pi||Math.abs(o.tx*q.tx+o.tz*q.tz)<.7)&&Math.hypot(o.x-m[0],o.z-m[1])<o.w/2+.05){on=true;break;}}
     if(on)q.mid=null;}
   // ... ni sous le vantail d'une barrière de file (positions A et B, poteau ; lot 5 : rien qui ressemble à une barrière fixe sur une barrière qui pivote)
@@ -130,9 +163,9 @@ function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY
     for(const q of S)if(q.mid&&GS.some(g=>Math.hypot(q.mid[0]-g.h[0],q.mid[1]-g.h[1])<.6||dSeg(q.mid,g.h,g.a)<.35||dSeg(q.mid,g.h,g.b)<.35))q.mid=null;}
   for(const q of S)q.cv=COV.some(P=>onPl(q,P,
     .3)); // tronçon couvert (le long du chemin couvert, pas en travers : onPl) : dessiné seulement avec le couloir (gare masquée) ; garde-corps : buildRails (après les escaliers)
-  qupCalc(S);
+  qupCalc(S);qwjCalc(S);
   const by=new Map;for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(a.pi!==b.pi||a.cv&&b.cv)continue;
-    const w=Math.round(Math.min(a.w,b.w)*10)/10,id=qWayAt((a.x+b.x)/2,(a.z+b.z)/2),k=w+'|'+id;if(!by.has(k))by.set(k,[w,new Path2D,id]);const P=by.get(k)[1];
+    const w=Math.round(Math.min(a.w,b.w)*10)/10,id=solFile(a,b),k=w+'|'+id;if(!by.has(k))by.set(k,[w,new Path2D,id]);const P=by.get(k)[1];
     P.moveTo(a.x,a.z);P.lineTo(b.x,b.z);}
   return [...by.values()].sort((a,b)=>b[0]-a[0]);} // [largeur, tracé, id du chemin OSM]
 let QWP=qwpCalc();

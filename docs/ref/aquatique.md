@@ -32,6 +32,8 @@ En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les ba
 
 La couche se déclare à l'import générique (`import.js` : étiquettes, lecture du circuit, configuration). Éditeur, « Ajouter une attraction » : relation `type=site` dont les membres sont les voies `water_ride=track` (boucle), `water_ride:track` = `station`, `lift_hill`, `wheeled` ou `slide` ; `attraction=log_flume`/`flume_ride` (bûches) ou `river_rafting` (bouées). File, sortie, bâtiments et décor : comme pour les autres attractions. Le moteur lit les tronçons sur les repères de `OSM.cps` (`st0`/`st1`, `m<k>a`/`b`, `d<k>a`/`b`). **Hauteurs estimées** : 4 m par `layer`, 2 m de plus en haut d'une montée suivie de `incline=down`. **Bosse** : dans une descente en plusieurs voies, une voie `incline=up` remonte d'un quart de la hauteur de la descente (**estimé** ; moins si l'élan du bateau ne suffit pas) ; c'est toujours une seule descente pour le moteur.
 
+Ordre vertical : l'import écrit les niveaux OSM des voies d'eau (`OSM.levels`, `layer` sinon `level`) ; canaux et bateaux prennent leur rang dans l'ordre commun (`docs/ref/decor.md`), si bien qu'une file `layer=1` passe au-dessus d'un canal sans niveau et sous un canal `layer=2`. Une attraction importée avant doit être réimportée pour avoir ses niveaux (sinon 0).
+
 Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : bûches ou bouées, nombre, places, vitesses, largeur d'eau, surface de chaque montée (tapis noir ou à planches).
 
 ## Sauvegarde et aide

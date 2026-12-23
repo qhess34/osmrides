@@ -15,6 +15,8 @@ try {
   const B = I.build(M, JSON.parse(JSON.stringify(D.spec))), C = B.res.cps, tags = C.flatMap(c => c.slice(4)), h = C.map(c => +c[1]);
   ok('repères de la gare, de la montée et de la descente', ['st0', 'st1', 'm0a', 'm0b', 'd0a', 'd0b'].every(t => tags.includes(t)), tags);
   ok('hauteurs : gare au sol, pont à 4 m', h[0] === 0 && Math.max(...h) === 4, [h[0], Math.max(...h)]);
+  const nv = JSON.parse(JSON.stringify(B.res.levels || [], (k, v) => typeof v === 'bigint' ? Number(v) : v));
+  ok('niveaux : le pont layer=1 (montée et canal) en un seul tronçon', nv.length === 1 && nv[0][2] === 1 && Math.abs(nv[0][0] - 30) < 1 && nv[0][1] > 78 && nv[0][1] < 86, nv);
   const K = CR.pour('aquatique'), T = K.typeDepuisOSM(M, 99);
   ok('bateaux lus dans OSM (river_rafting → bouées)', T.kind === 'bouee', T);
   const data = I.parseData(I.text(B.res)), r = CR.configTexte({ el: 'essai', nom: 'Essai', kind: T.kind, data, spec: D.spec, date: '2000-01-01' });

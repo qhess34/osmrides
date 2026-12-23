@@ -65,12 +65,12 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
     SEG.push({a,b,dx,dz,l,ug:a.ug,tx:dx/l,tz:dz/l,h:Math.min(a.w,b.w)/2,x0:Math.min(a.x,b.x)-1.2,x1:Math.max(a.x,b.x)+1.2,z0:Math.min(a.z,b.z)-1.2,
       z1:Math.max(a.z,b.z)+1.2});}
   const inAlley=(x,z,skip,s2)=>{const ug=!!(skip||{}).ug;
-    for(const g of SEG){if(g.ug!==ug||x<g.x0||x>g.x1||z<g.z0||z>g.z1||skip&&(g.a===skip||g.b===skip)||s2&&(g.a===s2.a||g.b===s2.b||g.a===s2.b||g.b===s2.a))continue;
+    for(const g of SEG){if(g.ug!==ug||x<g.x0||x>g.x1||z<g.z0||z>g.z1||skip&&(g.a===skip||g.b===skip||autreNiveau(g.b.wid,skip.wid,x,z))||s2&&(g.a===s2.a||g.b===s2.b||g.a===s2.b||g.b===s2.a))continue;
     const t=clamp(((x-g.a.x)*g.dx+(z-g.a.z)*g.dz)/(g.l*g.l),0,1);
     if(Math.hypot(g.a.x+g.dx*t-x,g.a.z+g.dz*t-z)<g.h-.02)return g;}return null;};
   // jambe parallèle du côté e dont le bord est à moins de QR_GAP du bord de q (QR_GAP = 1 m, ESTIMÉ : couloir trop étroit pour servir) : {ad = écart des axes, k}
   const partner=(q,nx,nz)=>{let best=null;
-    for(const g of SEG){if(g.ug!==q.ug||q.x<g.x0-2||q.x>g.x1+2||q.z<g.z0-2||q.z>g.z1+2||g.a.pi===q.pi&&Math.abs(g.a.k-q.k)<4||Math.abs(g.tx*q.tx+g.tz*q.tz)<.7)continue;
+    for(const g of SEG){if(g.ug!==q.ug||autreNiveau(g.b.wid,q.wid,q.x,q.z)||q.x<g.x0-2||q.x>g.x1+2||q.z<g.z0-2||q.z>g.z1+2||g.a.pi===q.pi&&Math.abs(g.a.k-q.k)<4||Math.abs(g.tx*q.tx+g.tz*q.tz)<.7)continue;
       const t=((q.x-g.a.x)*g.dx+(q.z-g.a.z)*g.dz)/(g.l*g.l);if(t<-.05||t>1.05)continue;const fx=g.a.x+g.dx*t-q.x,fz=g.a.z+g.dz*t-q.z,ad=fx*nx+fz*nz;
       if(ad<.6||Math.abs(fx*q.tx+fz*q.tz)>.35*ad||ad>q.w/2+g.h+QR_GAP)continue;if(!best||ad<best.ad)best={ad,k:g.a.k,g};}return best;};
   const polys=LANDS.concat(LANDG.map(L=>L.p)),SDR=STAIRS.filter(o=>o.p.length>1);
@@ -90,12 +90,12 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
   /* Garde-corps continu (propriétaire 22/12 : « les barrières ne sont pas continues ») : une coupure qui n'est pas un passage est fermée. libre(a, b) : le segment ne traverse ni une allée de la file
      (fourche, bout de file), ni une allée raccordée (QJ), ni un palier, un escalier, une travée ou la zone d'attente (blocked). joindre() : bout de garde-corps raccordé au garde-corps le plus proche
      (changement de tracé au bord de la gare ou d'une zone piétonne, garde-corps partagé, clôture de séparation, chemins qui partagent un nœud) à moins de QR_JOIN + la demi-largeur de l'allée. */
-  const libre=(a,b,ug)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(l/.12));for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;
-      if(inAlley(x,z,{ug:!!ug})||blocked(x,z,ug)||QJ.pts.some(o=>dPl(x,z,o.P)<o.w/2))return false;}return true;};
+  const libre=(a,b,ug,wid)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(l/.12));for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;
+      if(inAlley(x,z,{ug:!!ug,wid})||blocked(x,z,ug)||QJ.pts.some(o=>dPl(x,z,o.P)<o.w/2))return false;}return true;};
   const joindre=()=>{const L=PCS.concat(OSMQB.map(b=>({R:b.P,ug:false,osm:1}))),fait=new Set;
     PCS.forEach((p,pi)=>{for(const deb of [1,0]){if(fait.has(pi+','+deb))continue;
       const R=p.R,m=deb?R[0]:R[R.length-1],lim=QR_JOIN+(m[2]?m[2].w/2:.5);let bd=lim,bq=null,bk=null,bo=null;
-      const ess=(q,d,k,o)=>{if(d<bd&&(d<.02||libre(m,q,p.ug))){bd=d;bq=q;bk=k;bo=o;}};
+      const ess=(q,d,k,o)=>{if(d<bd&&!(m[2]&&q[2]&&autreNiveau(m[2].wid,q[2].wid,m[0],m[1]))&&(d<.02||libre(m,q,p.ug,m[2]&&m[2].wid))){bd=d;bq=q;bk=k;bo=o;}};
       const arc=[0];for(let i=1;i<R.length;i++)arc.push(arc[i-1]+Math.hypot(R[i][0]-R[i-1][0],R[i][1]-R[i-1][1]));
         const tot=arc[arc.length-1],loin=i=>(deb?arc[i]:tot-arc[i])>4;
       L.forEach((o,oi)=>{if(o.ug!==p.ug)return;
@@ -104,7 +104,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
           ess(q,Math.max(0,Math.hypot(q[0]-m[0],q[1]-m[1])-.15),oi+','+e,o);}
         for(let i=1;i<Q.length;i++){if(oi===pi&&!(loin(i)&&loin(i-1)))continue;const a=Q[i-1],b=Q[i],dx=b[0]-a[0],dz=b[1]-a[1];
           if(Math.abs(a[0]-m[0])>lim+Math.abs(dx)||Math.abs(a[1]-m[1])>lim+Math.abs(dz))continue;
-          const t=clamp(((m[0]-a[0])*dx+(m[1]-a[1])*dz)/(dx*dx+dz*dz||1e-9),0,1),q=[a[0]+dx*t,a[1]+dz*t];ess(q,Math.hypot(q[0]-m[0],q[1]-m[1]),null,o);}});
+          const t=clamp(((m[0]-a[0])*dx+(m[1]-a[1])*dz)/(dx*dx+dz*dz||1e-9),0,1),q=[a[0]+dx*t,a[1]+dz*t,(t<.5?a:b)[2]];ess(q,Math.hypot(q[0]-m[0],q[1]-m[1]),null,o);}});
       if(!bq)continue;p.lie=1;if(bo.R!==p.R)bo.lie=1;if(bk)fait.add(bk);if(Math.hypot(bq[0]-m[0],bq[1]-m[1])<.02)continue;const q=[bq[0],bq[1],m[2]];
         if(deb)R.unshift(q);else R.push(q);}});
     // bout isolé de moins de 1,5 m (raccordé à rien) : pas une barrière, non tracé (même seuil que la clôture de séparation)
@@ -120,7 +120,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
       if(R.q[0].ug){emit(R,QUG,QUGP,4,true);R.ug=1;R.forEach(m=>{m.ug=1;});}else emit(R,QRAIL,QRAILP,4);QMIDS.push(...R);
         QRUNS.push(R);}} // tronçons de moins de 1,5 m ignorés (pas de bout de main courante isolé)
   // une seule clôture entre deux allées collées : la main courante de délimitation (QSIDE, zones piétonnes et gare) du côté de la clôture de séparation n'est pas dessinée
-  for(const q of S)for(const e of [1,-1])if(QMIDS.some(m=>{if(!!m.ug!==!!q.ug)return false;const dx=m[0]-q.x,dz=m[1]-q.z;
+  for(const q of S)for(const e of [1,-1])if(QMIDS.some(m=>{if(!!m.ug!==!!q.ug||m[2]&&autreNiveau(m[2].wid,q.wid,q.x,q.z))return false;const dx=m[0]-q.x,dz=m[1]-q.z;
     return Math.abs(dx)<1.6&&Math.abs(dz)<1.6&&Math.abs(dx*q.tx+dz*q.tz)<.4&&(-q.tz*dx+q.tx*dz)*e>0&&Math.hypot(dx,dz)<1.6;}))(q.nf||(q.nf={}))[e]=1;
   // garde-corps partagé avec la jambe voisine : décidé pour les DEUX jambes à la fois (avant : l'une comptait sur l'autre, qui ne le traçait pas : trou). Milieu dans une troisième allée (coin d'un lacet
   // très court), ou côte à côte sur moins de 1,5 m sans se recouvrir (simple décrochement) : chacune garde le sien
@@ -145,7 +145,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
         if(inAlley(x,z,q)){if(!R)continue;R.att=1;
           continue;}} // dans une autre allée (coin intérieur, jonction) : pas de point ; le tracé reprend après le coin s'il ne traverse aucune allée (libre), sinon c'est un passage
       if(!md||blocked(x,z,q.ug)){out();continue;}
-      if(R&&(R.att||md!==mode)){const a=R[R.length-1];if(Math.hypot(a[0]-x,a[1]-z)>QR_JOIN+q.w||!libre(a,[x,z],q.ug))out();else R.att=0;}
+      if(R&&(R.att||md!==mode)){const a=R[R.length-1];if(Math.hypot(a[0]-x,a[1]-z)>QR_JOIN+q.w||!libre(a,[x,z],q.ug,q.wid))out();else R.att=0;}
       mode=md;(R||(R=[])).push([x,z,q]);if(x2!=null)R.push([x2,z2,q]);}
     out();}
   joindre();}

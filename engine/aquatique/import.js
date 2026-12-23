@@ -17,6 +17,15 @@
       d = 0; if (essai > 7 || H.every((x, k) => { d += L[k]; return x >= h1 - 1e-6 && (!monte[k] || x <= h0 - .1 * d); })) return H; }
   }
 
+  // abscisse de chaque point de contrôle dans le tracé du moteur (même courbe que engine/voies/trace.js : Catmull-Rom, 24 pas), puis longueur du tour
+  function abscisses(C) { const n = C.length, S = []; let len = 0, prev = null;
+    const pas = q => { if (prev) len += Math.hypot(q[0] - prev[0], q[1] - prev[1], q[2] - prev[2]); prev = q; };
+    for (let i = 0; i <= n; i++) { const p = [-1, 0, 1, 2].map(k => C[(i + k + n) % n]);
+      for (let j = 0; j < (i < n ? 24 : 1); j++) { const t = j / 24;
+        pas([0, 1, 2].map(k => .5 * (2 * p[1][k] + (p[2][k] - p[0][k]) * t + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * t * t + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * t * t * t)));
+        if (!j) S.push(len); } }
+    return S; }
+
   function circuit(K) {
     const { track, nds, W, tags, xy, dist, spec } = K, ids = [String(spec.start_way)];
     let seq = nds(W(ids[0])).slice(); if (spec.start_reversed) seq.reverse();
@@ -47,7 +56,8 @@
     const debutVoie = {}, finVoie = {};
     for (const q of marques) { const k = q.r === 'm' ? nm++ : q.r === 'd' ? nd++ : 0, a = q.r === 'station' ? 'st0' : q.r + k + 'a', b = q.r === 'station' ? 'st1' : q.r + k + 'b';
       (debutVoie[q.i] = debutVoie[q.i] || []).push(a); (finVoie[(q.j + 1) % n] = finVoie[(q.j + 1) % n] || []).push(b); }
-    chaine.forEach((c, i) => {
+    const debut = []; // premier point de contrôle de chaque voie
+    chaine.forEach((c, i) => { debut.push(cps.length);
       const h0 = H[(i + n - 1) % n], h1 = H[i], tot = long(c) || 1; let fait = 0; raw.push(...c.slice(0, -1).map(x => xy(x)));
       for (let j = 0; j + 1 < c.length; j++) { const a = xy(c[j]), b = xy(c[j + 1]), l = dist(a, b), pas = Math.max(1, Math.round(l / 2.5));
         for (let m = 0; m < pas; m++) { const u = m / pas, h = h0 + (h1 - h0) * (fait + l * u) / tot;
@@ -55,7 +65,12 @@
             .concat(!j && !m ? (finVoie[i] || []).concat(debutVoie[i] || []) : [])); }
         fait += l; }
     });
-    return { chain_ways: ids, raw, cps, cpsOut: cps, tunnels: [], inversions: [], elements: [], stations: [], ele_out: [], levels: [], track_nodes: [], tun_ways: [], mv_ways: [] };
+    // niveaux OSM des voies (layer, sinon level ; non nuls) -> OSM.levels=[[s0,s1,niveau],…], comme les montagnes russes (docs/ref/voie.md « Ordre vertical »)
+    const S = abscisses(cps), levels = [];
+    T.forEach((t, i) => { const v = parseFloat(t.layer !== undefined ? t.layer : t.level); if (!v) return;
+      const a = I.pyRound(S[debut[i]], 1), b = I.pyRound(S[i + 1 < n ? debut[i + 1] : cps.length], 1), d = levels[levels.length - 1], nv = Number.isInteger(v) ? BigInt(v) : v;
+      if (d && d[2] === nv && d[1] === a) d[1] = b; else levels.push([a, b, nv]); });
+    return { chain_ways: ids, raw, cps, cpsOut: cps, tunnels: [], inversions: [], elements: [], stations: [], ele_out: [], levels, track_nodes: [], tun_ways: [], mv_ways: [] };
   }
 
   const svg = d => '<g fill="none" stroke="#8b929c" stroke-width="4">' + d + '</g>';

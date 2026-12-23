@@ -61,11 +61,13 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   // jamais un liseré brun qui se lirait comme une barrière en bois sous le garde-corps (propriétaire 10/12)
   ctx.lineCap='round';{const k=pedClip(),m=LK.rail===RAILM.metal;
     for(const [w,P,id] of QWP){ctx.lineWidth=w+LK.rail.ew;ctx.strokeStyle=m?LK.qw[id]||LK.q:LK.rail.edge;ctx.stroke(P);if(m){ctx.strokeStyle=QEDGE_OMBRE;ctx.stroke(P);}}
+    if(m)drawQwj(LK.rail.ew,QEDGE_OMBRE);
     if(k)ctx.restore();}
   ctx.lineCap='butt';for(const [w,P,e] of QJ.stubs){ctx.strokeStyle=footFill(e);ctx.lineWidth=w;ctx.stroke(P);}
     ctx.lineCap='round'; // allées raccordées : sable par-dessus la bordure, sous le sol de la file (QJ)
   for(const [w,P,id] of QWP){ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;
     ctx.stroke(P);} // largeur adaptée (QWP), sol du chemin OSM (GAME.look.ways) sinon sol des allées
+  drawQwj(0); // limites droites entre matières
   if(QRAILP.length)railDraw(QRAIL,QRAILP,1.2,1); // barrières entre allées collées : ombre, main courante, poteaux (matériau GAME.look.rail, issue #45)
   for(const b of OSMQB)railDraw(b.Pa,b.Pp,1.2,1,osmRailM(b)); // barrières OSM le long de la file (matière OSM), à la place du garde-corps du moteur
   drawQSide(QSIDE,QSIDEP); // barrières de délimitation de la file (zones piétonnes)

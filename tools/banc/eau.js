@@ -1,6 +1,7 @@
 'use strict';
 /* Mini-site aquatique du banc (docs/ref/aquatique.md) : boucle fictive, gare, montée à tapis et sa descente, montée à planches et sa descente.
-   Reprend le mini-site commun (constructeur.js) et remplace le circuit. Options : shape ('bouee'), boats, water (objet fusionné dans SITE.water). */
+   Reprend le mini-site commun (constructeur.js) et remplace le circuit. Options : shape ('bouee'), boats, water (objet fusionné dans SITE.water),
+   passerelle n (file qui franchit la voie d'eau à z = 10 : way w171 en asphalte de x = 10 à 5, puis w170 en bois jusqu'à x = -12, layer = n) ; dessous : la file repasse ensuite sous w170, sans nœud commun (way w172, sans niveau, x = 0) ; niveauEau n (toute la voie d'eau au niveau OSM n). */
 const fs = require('fs'), path = require('path');
 const { source } = require('./constructeur.js');
 const X0 = -4, X1 = 56, Z0 = -40, Z1 = 36, R = 9;
@@ -13,12 +14,19 @@ function parcours() { // points tous les 2 m sur un rectangle arrondi, gare sur 
   return pts;
 }
 // File, quai et sortie de la gare (côté ouest de la boucle) : file à l'ouest, sortie à l'est ; tout est fictif
-function gare() {
+const DESSOUS = [[-12, 10], [-12, 16], [0, 16], [0, 4], [-10, 4], [-10, -1]];
+function gare(o) {
   const file = [[-28, 6], [-18, 6], [-10, -1], [-6.6, -7.4]], acces = [[-32, 22], [-28, 6]], sortie = [[-1.2, -9], [8, -9], [15, 0], [17, 20]];
-  return 'SITE.queue=' + JSON.stringify({ entry0: file[0], link: [[-28, 22]], ways: [file], parts: [{ pts: file }] }) + ';\nSITE.approach=' + JSON.stringify([{ w: 1, pts: acces }]) +
+  if (o.passerelle != null) { file.splice(0, 2, [10, 20], [10, 10], [5, 10], [-12, 10], ...(o.dessous ? DESSOUS.slice(1) : [])); acces.splice(0, 2, [17, 24], [10, 20]); }
+  return 'SITE.queue=' + JSON.stringify({ entry0: file[0], link: [o.passerelle != null ? [12, 21] : [-28, 22]], ways: [file], parts: [{ pts: file }] }) + ';\nSITE.approach=' + JSON.stringify([{ w: 1, pts: acces }]) +
     ';\nSITE.board=' + JSON.stringify({ via: [file[file.length - 1]] }) + ';\nSITE.exit=' + JSON.stringify({ door: sortie[0], path: sortie }) +
     ';\nSITE.stationPoly=' + JSON.stringify([[-6.4, -12], [-1.6, -12], [-1.6, -8.4], [-6.4, -8.4]]) + ';\nSITE.stationAt=[-4,-10,7];\nSITE.fade=[];\nSITE.paths=[];\n';
 }
+function niveaux(o) { let t = o.niveauEau ? 'OSM.levels=[[0,1e5,' + o.niveauEau + ']];\n' : '';
+  if (o.passerelle != null) { for (const [id, p, surface] of [['w171', [[10, 10], [5, 10]], 'asphalt'], ['w170', [[5, 10], [-12, 10]], 'wood'], ...(o.dessous ? [['w172', DESSOUS, 'concrete']] : [])])
+    t += 'OSM.feats.push(' + JSON.stringify({ k: 'highway=footway', n: null, c: 0, p, id, v: 1, t: { highway: 'footway', layer: id === 'w172' ? undefined : String(o.passerelle), surface, width: '2' } }) + ');\nOSM.attrs=[].concat(Array.isArray(OSM.attrs)?OSM.attrs:[],' + JSON.stringify({ role: 'queue', id, v: 1, l: 20, t: { surface }, p }) + ');\n';
+    t += 'OSM.paths.queue=SITE.queue.ways[0];OSM.src=Object.assign({},OSM.src,{paths:{queue:' + JSON.stringify((o.dessous ? ['w171', 'w170', 'w172'] : ['w171', 'w170']).map(i => [i, 1])) + '}});\n'; }
+  return t; }
 function sourceEau(o = {}) {
   const P = parcours(), S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   const L = S[S.length - 1] + Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]);
@@ -30,7 +38,7 @@ function sourceEau(o = {}) {
   const water = Object.assign({ boats: o.boats || 8, boat: o.shape ? { shape: o.shape } : {},
     sections: [t(.02, .09, 'station'), t(.14, .26, 'lift', 'tapis'), t(.30, .35, 'drop'), t(.52, .68, 'lift', 'planches'), t(.74, .81, 'drop')] }, o.water || {});
   return source({}) + '\nOSM.cps=' + JSON.stringify(cps) + ';\nSITE.extensions=["aquatique"];\nSITE.water=' + JSON.stringify(water) +
-    ';\n' + gare() + 'SITE.view=' + JSON.stringify({ x: 26, z: -2, w: 70, h: 84, bounds: [-20, 72, -56, 52] }) + ';\n';
+    ';\n' + gare(o) + niveaux(o) + 'SITE.view=' + JSON.stringify({ x: 26, z: -2, w: 70, h: 84, bounds: [-20, 72, -56, 52] }) + ';\n';
 }
 function ecrireEau(dossier, o) { fs.mkdirSync(dossier, { recursive: true }); const f = path.join(dossier, 'site.js'); fs.writeFileSync(f, sourceEau(o)); return f; }
 module.exports = { sourceEau, ecrireEau };

@@ -19,6 +19,8 @@ const SECT=((SITE.water||{}).sections||sectionsLues()).map(q=>q&&Object.assign({
 const aval=(a,b)=>(((b-a)%L)+L)%L; // distance de a à b dans le sens du courant
 const dans=(s,a,b)=>aval(a,s)<=aval(a,b);
 const secAt=s=>SECT.find(q=>dans(s,q.s0,q.s1));
+// niveaux OSM de la voie d'eau (OSM.levels, import.js) et rang d'ordre vertical commun (docs/ref/decor.md : layer > 0, sinon 0)
+const NIV=Array.isArray(OSM.levels)?OSM.levels:[],nivEau=s=>{const l=NIV.find(l=>s>=l[0]&&s<=l[1]);return l?l[2]:0;},rangEau=s=>rangOf(nivEau(((s%L)+L)%L));
 // descentes : point d'attente hp (avant du bateau arrêté en haut), libre à partir de fin (bas de la descente + gerbe + un bateau)
 const DROPS=SECT.filter(q=>q.t==='drop').map(q=>({s0:q.s0,s1:q.s1,hp:(q.s0-.3+L)%L,fin:(q.s1+EAU.splash+EAU.len)%L}));
 const STATION=SECT.find(q=>q.t==='station')||null,ARRET=STATION?(STATION.s1-.6+L)%L:null;
@@ -30,9 +32,9 @@ const bateaux=Array.from({length:Math.max(1,Math.min(EAU.boats,Math.floor(L/(EAU
 const GERBES=[]; // gouttes et écume : {x,z,h,vx,vz,t,vie,r}
 let graine=1;const alea=()=>(graine=(graine*16807)%2147483647)/2147483647; // suite fixe : même image d'une partie à l'autre
 function gerbe(o,force){const f=frameAt(o.s,mkF()),n=Math.round(14+force*5);
-  for(let i=0;i<n;i++){const cote=i%2?1:-1,av=alea()*.8,lat=(.35+alea())*cote;
+  const rg=rangEau(o.s);for(let i=0;i<n;i++){const cote=i%2?1:-1,av=alea()*.8,lat=(.35+alea())*cote;
     GERBES.push({x:f.p.x+f.R.x*cote*EAU.width*.4,z:f.p.z+f.R.z*cote*EAU.width*.4,h:f.p.y,
-      vx:(f.T.x*av+f.R.x*lat)*force*.55,vz:(f.T.z*av+f.R.z*lat)*force*.55,t:0,vie:.6+alea()*.9,r:.12+alea()*.28});}
+      vx:(f.T.x*av+f.R.x*lat)*force*.55,vz:(f.T.z*av+f.R.z*lat)*force*.55,t:0,rg,vie:.6+alea()*.9,r:.12+alea()*.28});}
   if(GERBES.length>700)GERBES.splice(0,GERBES.length-700);}
 const occupee=(d,self)=>bateaux.some(o=>o!==self&&(x=>x>.01&&x<=aval(d.hp,d.fin))(aval(d.hp,o.s))); // un bateau au-delà du point d'attente, pas encore sorti
 const enDescente=o=>DROPS.some(d=>(x=>x>.01&&x<=aval(d.hp,d.fin))(aval(d.hp,o.s)));

@@ -36,7 +36,7 @@ const UPS=(()=>{const U=[],dn=P=>{const o=[];
     if(!it&&e.cl)continue; // zone fermée (zone piétonne, pelouse, bois, eau…) sans voie dessous : passe d'avant, rang ignoré entre surfaces au sol (choix réservé au propriétaire, journal 1/12)
     e.up=1;U.push({c,e,r:e.rk,it});}
   return U;})(),UPR=[...new Set(UPS.filter(u=>!u.it).map(u=>u.r))].sort((a,b)=>a-b);
-const pplOn=(P,hw)=>{for(const v of G.queue)if(dPoly(v.x,v.z,P)<hw)person(v.x,v.z,v.ci,v.ph,v.mv,0,v.hd);
+const pplOn=(P,hw,sauf)=>{for(const v of G.queue)if(dPoly(v.x,v.z,P)<hw&&!(sauf&&sauf(v)))person(v.x,v.z,v.ci,v.ph,v.mv,0,v.hd);
   for(const k of G.walkers)if(dPoly(k.x,k.z,P)<hw)person(k.x,k.z,k.ci,k.ph,true);
   for(const p of strollers)if(dPoly(p.x,p.z,P)<hw)person(p.x,p.z,p.ci,p.ph,G.speed>0);}; // visiteurs d'une allée de rang > 0 dessinée dans la liste triée
 /* ── Décors en fichiers image (propriétaire 03/12 ; docs/ref/decor.md « Décors images ») : GAME.decors=[{id, src, x, z, w, h?, angle, haut, rang?}], posés dans l'éditeur.
