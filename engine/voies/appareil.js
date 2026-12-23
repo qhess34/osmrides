@@ -38,13 +38,13 @@ function yardPos(p){
     if(c&&p===PC){const MR=SITE.maxRun||VEHICULES.length,run=VEHICULES.filter(o=>o.st!=='garage').length;
       if(run>=MR)return refuse('Déjà '+run+' trains sur le circuit (au plus '+MR+') : '+c.name+' reste sur le chariot.');
       if(!raccordLibre(c))return refuse('Dernier canton occupé : '+c.name+' ne peut pas être remis sur le circuit (fermez au besoin un frein de bloc).');}
-    if(c&&posLane(p)&&VEHICULES.some(o=>o.st==='garage'&&o!==c&&o.lane===p-1))return refuse('Voie '+p+' ('+LANES[p-1].name+') occupée : '+c.name+' ne peut pas y être porté.');
-    const r=VEHICULES.find(o=>o.st==='run'&&atAnchor(o)&&G.dev.pos===PC);
+    const r=VEHICULES.find(o=>o.st==='run'&&atAnchor(o)&&G.dev.pos===PC),q=c||r; // q : train déjà sur le chariot, ou arrêté sur le rail et emporté par ce mouvement
+    if(q&&posLane(p)&&VEHICULES.some(o=>o.st==='garage'&&o!==q&&o.lane===p-1))return refuse('Voie '+p+' ('+LANES[p-1].name+') occupée : '+q.name+' ne peut pas y être porté.');
     if(r&&p!==PC){r.st='garage';r.lane=-1;r.g=G_B;r.mv=0;r.v=0;appel('quitteCircuit',r,true);
       log(r.name+' est emporté par le chariot.');}
   }
   G.dev.to=p;G.dev.k=0;G.dev.d=TRAV?Math.max(MV.t,Math.abs(OFF[p]-OFF[G.dev.pos])/MV.vc):MV.t;
-  log(DEVN+' commandé vers '+posName(p)+(RA?(G.dev.pos===PG?' : plus aucun rail en ligne, trains retenus avant le pont.':'.'):TRAV?(p===PG||!p?'.':' : rail du circuit hors ligne, trains retenus avant le pont.'):SWI?(raIn()?' : '+RAN.toLowerCase()+' toujours en ligne, circuit passant.':'.'):p?(YZ==='St'&&!LBK?' : un véhicule vide part de '+ANCH_NAME+' vers le garage.':YZ==='St'||HOLD_Z==='St'?' : départs bloqués.':ATT[YZ].horsP&&!LBK?ATT[YZ].horsP:' : VEHICULES retenus '+zSur(HOLD_Z)+'.'):'.'));
+  log(DEVN+' commandé vers '+posName(p)+(RA?(G.dev.pos===PG?' : plus aucun rail en ligne, trains retenus avant le pont.':'.'):TRAV?(p===PG||!p?'.':' : rail du circuit hors ligne, trains retenus avant le pont.'):SWI?(raIn()?' : '+RAN.toLowerCase()+' toujours en ligne, circuit passant.':'.'):p?(YZ==='St'&&!LBK?' : un véhicule vide part de '+ANCH_NAME+' vers le garage.':YZ==='St'||HOLD_Z==='St'?' : départs bloqués.':ATT[YZ].horsP&&!LBK?ATT[YZ].horsP:' : trains retenus '+zSur(HOLD_Z)+'.'):'.'));
   return true;
 }
 function raPos(p){ // rail A escamotable : 0 = sur le circuit, 1 = retiré

@@ -18,4 +18,9 @@ require('./lib.js').essai('pont-avant-lift', async ({ ouvrir, ok }) => {
   const j = await page.evaluate(() => $('log').textContent); ok('journal : aucun nom de variable du code (« VEHICULES », 23/12)', /trains retenus avant le pont/.test(j) && !/VEHICULES/.test(j), j.slice(0, 300));
   await run(120); e = await et(); ok('tour à vide terminé en gare', e.st === 'station', e);
   await page.close();
+  // voie pleine (Vol d'Icare, 5 trains, 23/12) : le train arrêté sur le rail du pont n'est pas emporté vers une voie occupée
+  const p2 = await ouvrir({ movs: [[0, 8, 0, 15]], trains: 2, yard: { at: 'pont', device: 'traverser', single: true, side: -1, laneGap: 0, lanes: [{ name: 'Voie 1', d: 3, len: 7, cap: 1 }] } });
+  const v = await p2.evaluate(() => { const go = s => { for (let i = 0; i < s * 20; i++) step(.05); }; act('auto'); act('zone', 'RB:m'); act('zone', 'RB:k'); act('depart'); go(20); act('pos', '1'); go(15);
+    return { g: trains[1].st, st: trains[0].st, v: trains[0].v, dev: G.dev.pos, log: /occupée/.test($('log').textContent) }; });
+  ok('voie pleine : le pont ne bouge pas, refus expliqué', v.g === 'garage' && v.st === 'run' && v.v === 0 && v.dev === 0 && v.log, v); await p2.close();
 });
