@@ -6,7 +6,7 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
 (async () => {
   let fails = 0, browser; const errors = [], out = [], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eau-'));
   const ok = (n, c, info) => { if (!c) fails++; out.push((c ? 'ok   ' : 'FAIL ') + n + (!c && info !== undefined ? ' ' + JSON.stringify(info) : '')); };
-  const ouvrir = async opt => { const f = ecrireEau(fs.mkdtempSync(path.join(tmp, 's')), opt), page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  const ouvrir = async opt => { const f = ecrireEau(fs.mkdtempSync(path.join(tmp, 's')), Object.assign({ water: { quai: false } }, opt)), page = await browser.newPage({ viewport: { width: 800, height: 600 } });
     page.on('pageerror', e => errors.push(String(e.message).slice(0, 200)));
     await page.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(f) + '&mode=sandbox' + (process.env.MOTEUR ? '&moteur=' + encodeURIComponent(process.env.MOTEUR) : ''));
     await page.waitForFunction(() => window.G && typeof EAU !== 'undefined', null, { timeout: 15000 });

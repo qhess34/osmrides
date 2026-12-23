@@ -7,7 +7,8 @@ const EAU=(()=>{const w=SITE.water||{},b=w.boat||{},shape=b.shape==='bouee'?'bou
   return {shape,len:num(b.len,shape==='bouee'?2.4:3.2),width:num(b.width,shape==='bouee'?2.4:1.3),seats:num(b.seats,shape==='bouee'?9:4),
     boats:num(w.boats,6),current:num(w.current,1.6),belt:num(w.belt,1.4),station:num(w.stationSpeed,.7),dwell:num(w.dwell,12), // m/s et s
     friction:w.friction>=0?+w.friction:.06,splash:num(w.splash,12),drag:num(w.drag,.11), // frottement sur la glissière ; longueur de la gerbe (m) ; freinage par l'eau (1/m)
-    brake:2,gap:.35,channel:num(w.channel,shape==='bouee'?4:2.1)};})(); // butée avant descente (m/s²), jeu entre deux bateaux (m), largeur d'eau (m)
+    brake:2,gap:.35,channel:num(w.channel,shape==='bouee'?4:2.1),
+    quai:w.quai!==false};})(); // butée avant descente (m/s²), jeu entre deux bateaux (m), largeur d'eau (m)
 const SECT=((SITE.water||{}).sections||[]).filter(q=>q&&q.s1>q.s0&&['station','lift','drop'].includes(q.t)).map(q=>Object.assign({},q)).sort((a,b)=>a.s0-b.s0);
 const aval=(a,b)=>(((b-a)%L)+L)%L; // distance de a à b dans le sens du courant
 const dans=(s,a,b)=>aval(a,s)<=aval(a,b);
@@ -15,7 +16,8 @@ const secAt=s=>SECT.find(q=>dans(s,q.s0,q.s1));
 // descentes : point d'attente hp (avant du bateau arrêté en haut), libre à partir de fin (bas de la descente + gerbe + un bateau)
 const DROPS=SECT.filter(q=>q.t==='drop').map(q=>({s0:q.s0,s1:q.s1,hp:(q.s0-.3+L)%L,fin:(q.s1+EAU.splash+EAU.len)%L}));
 const STATION=SECT.find(q=>q.t==='station')||null,ARRET=STATION?(STATION.s1-.6+L)%L:null;
-const bateaux=Array.from({length:Math.max(1,Math.min(EAU.boats,Math.floor(L/(EAU.len+2))))},(_,i)=>({i,s:0,v:0,dwell:0,served:false,held:-1,wet:false,tours:0,ang:0}));
+const bateaux=Array.from({length:Math.max(1,Math.min(EAU.boats,Math.floor(L/(EAU.len+2))))},(_,i)=>({i,s:0,v:0,dwell:0,served:false,held:-1,wet:false,tours:0,ang:0,
+  seats:new Array(EAU.seats).fill(null),arrete:false,go:false,debarque:false,attend:0})); // à la gare (quai.js) : arrêté, départ donné, débarquement en cours
 // départ : un à l'arrêt en gare, les autres répartis dans le canal (jamais sur une descente ni dans sa gerbe)
 {const libre=s=>!SECT.some(q=>q.t!=='station'&&dans(s,q.s0-EAU.len-1,q.s1+EAU.splash+EAU.len));
   let s=ARRET!=null?ARRET:0;bateaux.forEach((o,i)=>{if(i){let k=0;do{s=(s-EAU.len-EAU.gap-.5+L)%L;}while(!libre(s)&&++k<L);}o.s=s;});}
@@ -32,6 +34,7 @@ function pasBateau(o,dt){
   const c=(o.s-EAU.len/2+L)%L,q=secAt(c),f0=frameAt(c,mkF()),pente=-f0.T.y; // pente > 0 : la voie descend
   if(q&&q.t==='drop'){o.v=Math.max(.8,o.v+9.81*(pente-EAU.friction*Math.sqrt(Math.max(0,1-pente*pente)))*dt);o.wet=true;}
   else{let but=q&&q.t==='lift'?EAU.belt:q&&q.t==='station'?EAU.station:EAU.current;
+    if(G.estop&&q&&(q.t==='lift'||q.t==='station'))but=0; // arrêt d'urgence : tapis et convoyeur de gare coupés
     if(o.wet&&o.v>EAU.current+.3){ // bas de la descente : l'eau freine, gerbe en V
       if(!o.splashed){gerbe(o,o.v);o.splashed=true;}o.v=Math.max(but,o.v-EAU.drag*o.v*o.v*dt);if(alea()<dt*14)gerbe(o,o.v*.4);}
     else{o.wet=false;o.splashed=false;o.v+=clamp(but-o.v,-EAU.brake*dt,1.2*dt);}}
@@ -40,14 +43,20 @@ function pasBateau(o,dt){
   DROPS.forEach((d,k)=>{const x=aval(o.s,d.hp);if(x<8&&occupee(d,o)){lim=Math.min(lim,x);o.held=k;}});
   if(ARRET!=null&&!o.served){const x=aval(o.s,ARRET);if(x<6)lim=Math.min(lim,x);}
   for(const p of bateaux){if(p===o)continue;const x=aval(o.s,(p.s-EAU.len-EAU.gap+L)%L);if(x<L/2)lim=Math.min(lim,x);else if(aval(o.s,p.s)<EAU.len+EAU.gap)lim=0;}
+  if(o.arrete){o.v=0;if(!o.go||G.estop)return;o.arrete=o.go=false;o.served=true;} // départ donné au quai
   if(o.dwell>0){o.dwell-=dt;o.v=0;if(o.dwell<=0){o.dwell=0;o.served=true;}return;}
   if(!(q&&q.t==='drop')&&lim<8)o.v=Math.min(o.v,Math.sqrt(2*EAU.brake*Math.max(0,lim)));
   const d=Math.min(o.v*dt,lim);if(d<o.v*dt&&lim<.02)o.v=0;
   const av=o.s;o.s=(o.s+d)%L;if(o.s<av)o.tours++;
-  if(ARRET!=null){if(!o.served&&aval(o.s,ARRET)<.05){o.dwell=EAU.dwell;o.v=0;}
+  if(ARRET!=null){if(!o.served&&aval(o.s,ARRET)<.05){o.v=0;if(EAU.quai){o.arrete=true;o.debarque=o.seats.some(Boolean);o.attend=0;}else o.dwell=EAU.dwell;}
     else if(o.served&&!dans(o.s,STATION.s0,STATION.s1))o.served=false;}
   if(EAU.shape==='bouee'&&!(q&&q.t))o.ang+=dt*.25*(o.i%2?1:-1)*(o.v/EAU.current); // les bouées tournent sur elles-mêmes
 }
+// place i dans le repère du bateau (x vers l'avant), puis dans le monde
+const siegeLocal=i=>{if(EAU.shape==='bouee'){const a=i*6.283/EAU.seats,r=EAU.width*.27;return [Math.cos(a)*r,Math.sin(a)*r];}
+  const l=EAU.len/2,pas=l*1.45/EAU.seats;return [-l*.74+i*pas+pas*.17,0];};
+function siege(o,i){const f=frameAt((o.s-EAU.len/2+L)%L,mkF()),a=Math.atan2(f.T.z,f.T.x)+o.ang,[x,y]=siegeLocal(i);
+  return [f.p.x+x*Math.cos(a)-y*Math.sin(a),f.p.z+x*Math.sin(a)+y*Math.cos(a)];}
 let tapis=0,courant=0; // phases du dessin (m parcourus par les tapis et par l'eau)
 extension({nom:'aquatique',
   step(dt){tapis=(tapis+EAU.belt*dt)%1e4;courant=(courant+EAU.current*dt)%1e4;

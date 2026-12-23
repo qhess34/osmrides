@@ -7,7 +7,9 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 | Fichier | Rôle |
 |---|---|
 | `bateaux.js` | réglages `EAU`, tronçons, mouvement des bateaux, attente avant descente, gouttes (`GERBES`) |
-| `dessin.js` | canal, tapis et planches, glissière, écume, bateaux, gerbes, ombres |
+| `dessin.js` | canal, tapis et planches, glissière, écume, bateaux, voyageurs assis, gerbes, ombres |
+| `quai.js` | quai, portillons, places d'attente, embarquement, débarquement, départs, évacuation |
+| `pupitre.js` | pupitre commun : boutons utiles gardés, ceux des trains masqués |
 
 ## Données
 
@@ -22,10 +24,14 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 - Deux bateaux ne se chevauchent jamais (le suivant reste derrière).
 - Dessin : aucun support ni toit ; une ombre quand la voie est en hauteur.
 
+## Gare
+
+Un bateau à l'arrêt. Débarquement du côté opposé à la file, puis sortie par les chemins. Une place d'attente par siège derrière les portillons, côté file (`SITE.board.via`). Portillons au bouton seulement ; départ refusé portillons ouverts, débarquement ou embarquement en cours, arrêt d'urgence. En auto : départ seul, portillons refermés. Planchers et distances **estimés** (pas encore lus dans OSM). `water.quai: false` : pas de gare (essais de la physique).
+
 ## Pas encore fait
 
-Visiteurs à bord, quai, file, pupitre, pannes, sauvegarde, réglages dans l'éditeur, lecture d'OSM.
+Sauvegarde des bateaux et du quai, pannes et maintenance, zone d'attente éditable, synoptique et caméras de suivi, réglages dans l'éditeur, lecture d'OSM, texte d'aide propre à l'eau.
 
 ## Essai
 
-`node tools/batterie.js --seulement=eau` (`tools/banc/eau.test.js`, parcours fictif `tools/banc/eau.js`).
+`node tools/batterie.js --seulement=eau` (physique) et `--seulement=eau-gare` (gare) ; parcours fictif `tools/banc/eau.js`.
