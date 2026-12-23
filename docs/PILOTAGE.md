@@ -46,17 +46,15 @@ la session de pilotage :
 
 ## État courant
 
-_Mis à jour le 23/12 par le Chef moteur (session n° 7, passage à la n° 8)._
+_Mis à jour le 23/12 par le Chef moteur (session n° 8, passage à la n° 9)._
 
-**Où on en est** : phase (3) avancée sur Vol d'Icare (rejoué à la souris sur une copie des parcs, données OSM figées) et poussée sur `main` (d168588), **pas dans la 0.21.3 du propriétaire** : profil ESTIMÉ sans `ele` (`profile_auto`, le sommet tiré entraîne tout le parcours), modèles de train (onglet « Train »), essai automatique (« Essayer l'attraction », section Fichier ; les 5 attractions passent), sol qui disparaissait après une reconstruction corrigé. Testé : recette rapide, `editor-test` hauteurs / rechargement / attraction. **Non testé** : recette `--complete`, machine du propriétaire, trains avec visiteurs hors essai, autres modèles que 2 × 4 en ligne.
+**Où on en est** : **0.22.0 étiquetée** (95df0bf, recette complète PASS) et **adoptée par les parcs** (check, save, mobile des quatre). Elle contient : hauteurs estimées, garage créé depuis OSM (pont transbordeur), modèles de train dont nacelles à ailes, couleur Crème, voie couverte au-dessus du sol sans portails (couleur `roof:colour`), bâtiments transparents au zoom sur des rails, couche `engine/aquatique/` (fusionnée ; session aquatique archivée). Vol d'Icare : garage et manœuvre vérifiés dans le jeu avec les deux voies ajoutées en simulation ; non testés : manœuvre à la souris au pupitre, plusieurs trains, téléphone.
 
-**Reste de la phase (3)** : garage (OSM n'en a aucun pour Vol d'Icare : à dessiner dans OSM s'il existe) ; puis recréer les 4 attractions. Une version pour essayer les nouveautés n'a pas été demandée (proposée ; avant étiquette : `tools/recette.js --complete`, note de version, `index.html`). Un Vol d'Icare créé avant (0.21.3) n'a pas `profile_auto` : le supprimer et le recréer.
-
-**Session aquatique en parallèle** (`session_01UxooiT5AxxKauaGbKrCCPN`, à la demande du propriétaire : Grand Splatch, Menhir Express, Romus et Rapidus) : branche `claude/etude-aquatique` (couche `engine/aquatique/`, gare, sauvegarde, lecture OSM du Menhir `editor/import/eau.js`), rendu et gare validés par le propriétaire, **pas de merge** sans la liste des fichiers existants touchés. Autorisée à toucher `editor/creation.js`, `editor/server.js`, `editor/ed/` sur sa branche : la prévenir avant de reprendre ces fichiers.
+**Reste** : (1) **avant de fusionner la branche des parcs `convergence-2-origine`** (204348d, 4 attractions sur l'origine lue dans OSM, prévue « à l'étiquette », pas encore faite) : rappeler au propriétaire d'enregistrer ses modifications locales ; (2) propriétaire : ajouter les voies `1596838229` et `1596838230` à la relation 22754616, puis recréer Vol d'Icare ; (3) recréer les 4 attractions (phase 3) ; (4) « Nouvelle partie » perd `moteur=` de l'adresse (voir « Test d'adoption »).
 
 **Rôle** : Chef moteur d'`osmrides` **et d'`osmrides_parks`** (fusion du 27/11, #70) : il adopte lui-même chaque version dans les parcs. Ajouter `osmrides_parks` d'emblée (`add_repo` accès push, clone dans `../osmrides_parks`). Chef stations (`osmrides_skiresort`) : session séparée, dépôt hors de portée ; domaine skiable et branche `ski-s2-carte` **en pause**.
 
-**Versions** : étiquettes posées par le propriétaire seulement. Parcs en 0.21.3 ; **0.21.4 prête, non étiquetée** (il n'en veut pas pour l'instant : ne pas la redemander à chaque message). À l'étiquette : `sh tools/adopter.sh 0.21.4`, puis fusionner la branche des parcs `convergence-2-origine` (204348d, 4 attractions migrées) en rappelant au propriétaire d'enregistrer d'abord ses modifications locales. À faire dans les parcs : `tools/check.js`, page `p2` sans graine (`topHold` instable : `await seeded(p2)`).
+**Versions** : étiquettes posées par le propriétaire seulement. Courante : 0.22.0 (la 0.21.4 n'a jamais été étiquetée). Branche `claude/release-0.22.0` fusionnée, supprimable. À faire dans les parcs : `tools/check.js`, page `p2` sans graine (`topHold` instable).
 
 **Issues** : une seule ouverte, **#74** (suivi de tout le reste à faire). Trains réels à proposer comme modèles : `docs/ref/trains-reels.md`.
 
