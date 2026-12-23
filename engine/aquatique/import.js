@@ -5,7 +5,17 @@
    Voies : water_ride=track ; water_ride:track = station | lift_hill | wheeled | slide, le reste est du canal. OSM ne donne aucune hauteur : elles sont
    ESTIMÉES d'après layer, incline et les montées et descentes étiquetées (PAR_COUCHE m par couche). */
 (function (I) {
-  const PAR_COUCHE = 4, ROLE = { station: 'station', lift_hill: 'm', wheeled: 'd', slide: 'd' };
+  const PAR_COUCHE = 4, BOSSE = .25; // BOSSE : montée d'une bosse, en part de la hauteur de sa descente (ESTIMÉE)
+  const ROLE = { station: 'station', lift_hill: 'm', wheeled: 'd', slide: 'd' };
+
+  // Descente en plusieurs voies dont certaines remontent (incline=up) : hauteur à la fin de chaque voie. L : longueurs, monte : voies qui remontent.
+  // Chaque bosse monte de BOSSE x la hauteur totale ; moins si un creux passait sous l'arrivée, ou si une crête était trop haute pour l'élan du bateau (0,1 m perdu par mètre).
+  function bosses(h0, h1, L, monte) {
+    const D = h0 - h1, bas = L.reduce((s, l, k) => s + (monte[k] ? 0 : l), 0), nb = monte.filter(Boolean).length; if (!nb || !bas || D <= 0) return null;
+    for (let r = BOSSE * D, essai = 0; ; r /= 2, essai++) { let h = h0, d = 0;
+      const H = L.map((l, k) => { d += l; return h += monte[k] ? r : -(D + nb * r) * l / bas; });
+      d = 0; if (essai > 7 || H.every((x, k) => { d += L[k]; return x >= h1 - 1e-6 && (!monte[k] || x <= h0 - .1 * d); })) return H; }
+  }
 
   function circuit(K) {
     const { track, nds, W, tags, xy, dist, spec } = K, ids = [String(spec.start_way)];
@@ -25,6 +35,8 @@
     });
     for (let i = 0; i < n; i++) if (H[i] === null) { let j = i; while (H[j % n] === null && j < i + n) j++;
       const h0 = H[(i + n - 1) % n] || 0, L = []; for (let k = i; k <= j; k++) L.push(long(chaine[k % n]));
+      const B = role(i) === 'd' && bosses(h0, H[j % n], L, L.map((l, k) => T[(i + k) % n].incline === 'up'));
+      if (B) { for (let k = i; k < j; k++) H[k % n] = B[k - i]; continue; }
       const tot = L.reduce((a, b) => a + b, 0) || 1; let s = 0; for (let k = i; k < j; k++) { s += L[k - i]; H[k % n] = h0 + (H[j % n] - h0) * s / tot; } }
     // repères des tronçons : st0 / st1 (gare), m<k>a / m<k>b (montées), d<k>a / d<k>b (descentes) ; le moteur en déduit les tronçons (bateaux.js)
     const cps = [], raw = []; let nm = 0, nd = 0;

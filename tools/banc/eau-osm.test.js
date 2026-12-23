@@ -21,5 +21,14 @@ try {
   ok('configuration : couche aquatique, bateaux, ni train ni garage', /"extensions": \[\s*"aquatique"/.test(r.text) && /"shape": "bouee"/.test(r.text) && !/"trains"|"yard"|"car"/.test(r.text), r.text.slice(0, 600));
   const v = S.validate({ version: 1, site: { water: { boats: 10, belts: { 0: 'planches' } } } }), w = S.validate({ version: 1, site: { water: { belts: { 0: 'bois' } } } }), er = x => (Array.isArray(x) ? x : x.errors || []);
   ok('réglages des bateaux : acceptés, valeur inconnue refusée', !er(v).length && er(w).length === 1, [v, w]);
+  // descente en trois voies, la deuxième remonte (incline=up) : une bosse, sans creux sous l'arrivée ni crête plus haute que le départ
+  const E2 = JSON.parse(JSON.stringify(els)); [[7, 50, 44], [8, 50, 52]].forEach(([id, x, z]) => E2.push({ type: 'node', id, lat: 45 - z / 111320, lon: 5 + x / (111320 * Math.cos(45 * Math.PI / 180)), version: 1 }));
+  const w13 = E2.find(e => e.id === 13), rel = E2.find(e => e.id === 99); w13.nodes = [4, 7];
+  for (const [id, nodes, incline] of [[16, [7, 8], 'up'], [17, [8, 5], 'down']]) { E2.push({ type: 'way', id, nodes, version: 1, tags: Object.assign({}, w13.tags, { incline }) }); rel.members.push({ type: 'way', ref: id, role: '' }); }
+  const profil = E => { const M2 = I.mergeElements([E]), c = I.build(M2, JSON.parse(JSON.stringify(I.deduceSpec(M2, { rel: 99 }).spec))).res.cps, i0 = c.findIndex(p => p.includes('d0a')), i1 = c.findIndex(p => p.includes('d0b'));
+    return { h: c.slice(i0, i1 + 1).map(p => +p[1]), nb: c.flatMap(p => p.slice(4)).filter(t => /^d\d+a$/.test(t)).length }; };
+  const montees = h => h.filter((x, i) => i && x > h[i - 1] + .01).length, b = profil(E2), sans = profil(E2.map(e => e.id === 16 ? Object.assign({}, e, { tags: w13.tags }) : e));
+  ok('bosse : une seule descente, qui remonte puis finit au sol', b.nb === 1 && montees(b.h) > 1 && b.h[b.h.length - 1] === 0 && Math.min(...b.h) >= 0 && Math.max(...b.h) === b.h[0], b);
+  ok('sans incline=up : pente continue', sans.nb === 1 && montees(sans.h) === 0, sans);
 } catch (e) { fails++; out.push('FAIL exception ' + e.stack.split('\n').slice(0, 3).join(' ')); }
 console.log(out.join('\n')); console.log(fails ? 'FAIL (' + fails + ')' : 'PASS'); process.exit(fails ? 1 : 0);
