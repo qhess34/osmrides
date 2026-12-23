@@ -18,7 +18,7 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 
 ## Règles
 
-- Canal : le bateau rejoint la vitesse du courant. Montée : vitesse du tapis. Gare : arrêt `dwell` secondes.
+- Canal : le bateau rejoint la vitesse du courant. Montée : vitesse du tapis. Gare : au ralenti.
 - Descente : gravité selon la pente de la voie, moins le frottement ; à la réception, freinage par l'eau et gerbe.
 - **Avant une descente**, le bateau attend en haut tant qu'un autre est entre ce point et la fin de la gerbe (plus une longueur de bateau).
 - Deux bateaux ne se chevauchent jamais (le suivant reste derrière).
@@ -26,16 +26,20 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 
 ## Gare
 
-Un bateau à l'arrêt. Débarquement du côté opposé à la file, puis sortie par les chemins. Une place d'attente par siège derrière les portillons, côté file (`SITE.board.via`). Portillons au bouton seulement ; départ refusé portillons ouverts, débarquement ou embarquement en cours, arrêt d'urgence. En auto : départ seul, portillons refermés. Planchers et distances **estimés** (pas encore lus dans OSM). `water.quai: false` : pas de gare (essais de la physique).
+En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les bateaux traversent la gare au ralenti (`water.stationSpeed`, 0,4 m/s **estimé**), les opérateurs font signe de descendre (à 30 % de la gare, côté opposé à la file) puis de monter (à 65 %, côté file, `SITE.board.via`). Une place d'attente par siège au bord du quai. Arrêt d'urgence : convoyeur de gare et tapis coupés. Planchers, points de descente et de montée **estimés**. `water.quai: false` : pas de gare (essais de la physique, bateau arrêté `dwell` s).
+
+## Lecture d'OSM
+
+`editor/import/eau.js` : relation `type=site` dont les membres sont les voies `water_ride=track` (boucle dans le sens des voies), `water_ride:track` = `station`, `lift_hill`, `wheeled` ou `slide` ; bâtiments membres = seuls toits. **Hauteurs estimées** : 4 m par `layer`, 2 m de plus en haut d'une montée suivie de `incline=down`. Pas encore dans l'éditeur ; essai : `tools/eau-osm.js` (file et sortie **fictives**).
 
 ## Sauvegarde et aide
 
-La partie garde les bateaux (position, vitesse, voyageurs), les places du quai et les visiteurs qui montent. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. L'aide, le voyant « Montées » et le bilan parlent de bateaux.
+La partie garde les bateaux (position, vitesse, voyageurs), les places du quai et les voyageurs qui montent. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. L'aide, le voyant « Montées » et le bilan parlent de bateaux.
 
 ## Pas encore fait
 
-Pannes et maintenance, zone d'attente éditable, synoptique et caméras de suivi, réglages dans l'éditeur, lecture d'OSM.
+Pannes et maintenance, zone d'attente éditable, synoptique et caméras de suivi, réglages dans l'éditeur, import dans l'éditeur.
 
 ## Essai
 
-`node tools/batterie.js --seulement=eau` (physique) et `--seulement=eau-gare` (gare) ; parcours fictif `tools/banc/eau.js`.
+`node tools/batterie.js --seulement=eau` (physique) et `--seulement=eau-gare` (gare en marche) ; parcours fictif `tools/banc/eau.js`.

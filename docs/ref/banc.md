@@ -20,7 +20,7 @@ Options du constructeur (toutes fausses par défaut) : `railMobile` (rail mobile
 
 | Test (`--seulement=`) | Vérifie | Commit du défaut |
 |---|---|---|
-| `eau-gare` | gare des parcours d'eau : places derrière les portillons, embarquement, départ refusé portillons ouverts, débarquement, évacuation, arrêt d'urgence, bûches et bouées | 23/12 |
+| `eau-gare` | gare des parcours d'eau : places derrière les portillons, embarquement, départ refusé portillons ouverts, débarquement, évacuation, arrêt d'urgence, bûches et bouées | gare en marche : montée et descente sans arrêt, ni portillon, arrêt d'urgence, sauvegarde |
 | `eau` | couche aquatique (`eau.js`, parcours fictif) : boucle, attente avant une descente occupée, jamais deux bateaux l'un sur l'autre ni deux dans une descente, vitesses, gerbe, bouées, ordre de dessin (`docs/ref/aquatique.md`) | 23/12 |
 | `passerelle` | ordre de dessin d'un plancher de passerelle et du train : inversé, plancher avant le train suspendu ; assis, passerelle latérale avant le wagon (journal des appels `drawCatwalk` / `drawCar`) | c554d7b |
 | `passerelle-cotes` | côté des passerelles de service par zone (option `passerelle` = objet `{Lift, B1…}`) : `both` deux passerelles de côtés opposés et tour une seule fois, `left` / `right` / `-1` un côté, `none` aucune, absent = `auto` ; lift, zone surélevée (`freins` + `montee`) et zone au sol (`freins`) | 03/12 ; capture `docs/img/banc-passerelles.jpg` (`CAPTURE=`) |

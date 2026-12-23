@@ -5,11 +5,11 @@
    TOUTES les valeurs par défaut ci-dessous sont ESTIMÉES : OSM ne les donne pas. */
 const EAU=(()=>{const w=SITE.water||{},b=w.boat||{},shape=b.shape==='bouee'?'bouee':'buche',num=(v,d)=>v>0?+v:d;
   return {shape,len:num(b.len,shape==='bouee'?2.4:3.2),width:num(b.width,shape==='bouee'?2.4:1.3),seats:num(b.seats,shape==='bouee'?9:4),
-    boats:num(w.boats,6),current:num(w.current,1.6),belt:num(w.belt,1.4),station:num(w.stationSpeed,.7),dwell:num(w.dwell,12), // m/s et s
+    boats:num(w.boats,6),current:num(w.current,1.6),belt:num(w.belt,1.4),station:num(w.stationSpeed,w.quai===false?.7:.4),dwell:num(w.dwell,12), // m/s et s
     friction:w.friction>=0?+w.friction:.06,splash:num(w.splash,12),drag:num(w.drag,.11), // frottement sur la glissière ; longueur de la gerbe (m) ; freinage par l'eau (1/m)
     brake:2,gap:.35,channel:num(w.channel,shape==='bouee'?4:2.1),
     quai:w.quai!==false};})(); // butée avant descente (m/s²), jeu entre deux bateaux (m), largeur d'eau (m)
-const SECT=((SITE.water||{}).sections||[]).filter(q=>q&&q.s1>q.s0&&['station','lift','drop'].includes(q.t)).map(q=>Object.assign({},q)).sort((a,b)=>a.s0-b.s0);
+const SECT=((SITE.water||{}).sections||[]).map(q=>q&&Object.assign({},q,{s0:typeof q.s0==='string'?TAG[q.s0]:q.s0,s1:q.s1===null?L:typeof q.s1==='string'?TAG[q.s1]:q.s1})).filter(q=>q&&q.s1>q.s0&&['station','lift','drop'].includes(q.t)).map(q=>Object.assign({},q)).sort((a,b)=>a.s0-b.s0);
 const aval=(a,b)=>(((b-a)%L)+L)%L; // distance de a à b dans le sens du courant
 const dans=(s,a,b)=>aval(a,s)<=aval(a,b);
 const secAt=s=>SECT.find(q=>dans(s,q.s0,q.s1));
@@ -17,7 +17,7 @@ const secAt=s=>SECT.find(q=>dans(s,q.s0,q.s1));
 const DROPS=SECT.filter(q=>q.t==='drop').map(q=>({s0:q.s0,s1:q.s1,hp:(q.s0-.3+L)%L,fin:(q.s1+EAU.splash+EAU.len)%L}));
 const STATION=SECT.find(q=>q.t==='station')||null,ARRET=STATION?(STATION.s1-.6+L)%L:null;
 const bateaux=Array.from({length:Math.max(1,Math.min(EAU.boats,Math.floor(L/(EAU.len+2))))},(_,i)=>({i,s:0,v:0,dwell:0,served:false,held:-1,wet:false,tours:0,ang:0,
-  seats:new Array(EAU.seats).fill(null),arrete:false,go:false,debarque:false,attend:0})); // à la gare (quai.js) : arrêté, départ donné, débarquement en cours
+  seats:new Array(EAU.seats).fill(null),descendu:false,monte:false})); // gare (quai.js) : voyageurs déjà descendus, nouveaux déjà appelés
 // départ : un à l'arrêt en gare, les autres répartis dans le canal (jamais sur une descente ni dans sa gerbe)
 {const libre=s=>!SECT.some(q=>q.t!=='station'&&dans(s,q.s0-EAU.len-1,q.s1+EAU.splash+EAU.len));
   let s=ARRET!=null?ARRET:0;bateaux.forEach((o,i)=>{if(i){let k=0;do{s=(s-EAU.len-EAU.gap-.5+L)%L;}while(!libre(s)&&++k<L);}o.s=s;});}
@@ -41,14 +41,13 @@ function pasBateau(o,dt){
   let lim=1e9; // distance que l'avant peut encore parcourir
   o.held=-1;
   DROPS.forEach((d,k)=>{const x=aval(o.s,d.hp);if(x<8&&occupee(d,o)){lim=Math.min(lim,x);o.held=k;}});
-  if(ARRET!=null&&!o.served){const x=aval(o.s,ARRET);if(x<6)lim=Math.min(lim,x);}
+  if(ARRET!=null&&!EAU.quai&&!o.served){const x=aval(o.s,ARRET);if(x<6)lim=Math.min(lim,x);}
   for(const p of bateaux){if(p===o)continue;const x=aval(o.s,(p.s-EAU.len-EAU.gap+L)%L);if(x<L/2)lim=Math.min(lim,x);else if(aval(o.s,p.s)<EAU.len+EAU.gap)lim=0;}
-  if(o.arrete){o.v=0;if(!o.go||G.estop)return;o.arrete=o.go=false;o.served=true;} // départ donné au quai
   if(o.dwell>0){o.dwell-=dt;o.v=0;if(o.dwell<=0){o.dwell=0;o.served=true;}return;}
   if(!(q&&q.t==='drop')&&lim<8)o.v=Math.min(o.v,Math.sqrt(2*EAU.brake*Math.max(0,lim)));
   const d=Math.min(o.v*dt,lim);if(d<o.v*dt&&lim<.02)o.v=0;
   const av=o.s;o.s=(o.s+d)%L;if(o.s<av)o.tours++;
-  if(ARRET!=null){if(!o.served&&aval(o.s,ARRET)<.05){o.v=0;if(EAU.quai){o.arrete=true;o.debarque=o.seats.some(Boolean);o.attend=0;}else o.dwell=EAU.dwell;}
+  if(ARRET!=null&&!EAU.quai){if(!o.served&&aval(o.s,ARRET)<.05){o.v=0;o.dwell=EAU.dwell;}
     else if(o.served&&!dans(o.s,STATION.s0,STATION.s1))o.served=false;}
   if(EAU.shape==='bouee'&&!(q&&q.t))o.ang+=dt*.25*(o.i%2?1:-1)*(o.v/EAU.current); // les bouées tournent sur elles-mêmes
 }
