@@ -19,7 +19,13 @@
       svg: '<rect x="12" y="6" width="56" height="6" fill="#7d838c"/><rect x="37" y="0" width="6" height="8" fill="#7d838c"/><rect x="34" y="12" width="12" height="8" fill="#8b929c"/><rect x="18" y="20" width="44" height="14" rx="3" fill="#5d6f8f"/><rect x="24" y="34" width="6" height="12" fill="#a9a08c"/><rect x="50" y="34" width="6" height="12" fill="#a9a08c"/>' },
     { kind: 'bob', nom: 'Bobsleigh', aide: 'Pas de rail : les wagons roulent librement dans une gouttière en demi-tube.',
       svg: '<path d="M10 20 Q40 62 70 20" stroke="#8b929c" stroke-width="5" fill="none"/><rect x="26" y="26" width="28" height="12" rx="5" fill="#5d6f8f"/><rect x="32" y="20" width="7" height="7" rx="2" fill="#a9a08c"/><rect x="42" y="20" width="7" height="7" rx="2" fill="#a9a08c"/>' }];
-  const KINDS = TYPES.map(t => t.kind), nomType = k => (TYPES.find(t => t.kind === k) || {}).nom || k;
+  const KINDS = TYPES.map(t => t.kind), nomType = k => (TYPES.concat(...ajouts().map(a => a.creation.TYPES)).find(t => t.kind === k) || {}).nom || k;
+  // types d'attraction déclarés par les couches (engine/<couche>/import.js, registre de l'import)
+  const ajouts = () => ((typeof module === 'object' && module.exports ? require('./import/socle.js') : (typeof self !== 'undefined' && self.ImportOSMParts) || {}).types || []);
+  // ce que la création fait pour le type d'une fiche (spec.type ; absent = montagnes russes)
+  const pour = id => { const a = ajouts().find(t => t.id === id), c = a && a.creation;
+    return c ? { id, famille: c.famille, titre: c.titre, TYPES: c.TYPES, typeDepuisOSM: c.typeDepuisOSM, reconnu: c.reconnu, controles: () => [] }
+      : { id: '', famille: 'montagnes russes', titre: 'Type de montagnes russes', TYPES, typeDepuisOSM, reconnu, controles }; };
   // Étiquettes OSM lues pour le type (osmrides#74) ; les valeurs reconnues seulement, le reste est ignoré
   const TAG_TYPE = [
     ['roller_coaster:type', { inverted: 'inverted', suspended: 'inverted', flying: 'inverted', inverted_coaster: 'inverted', wooden: 'wood', wood: 'wood', bobsled: 'bob', bobsleigh: 'bob', bobsled_coaster: 'bob', sit_down: 'steel', 'sit-down': 'steel', steel: 'steel', family: 'steel', wild_mouse: 'steel', launched: 'steel', hyper: 'steel', giga: 'steel' }],
@@ -48,7 +54,8 @@
   // Défauts ESTIMÉS par type (aucune mesure) : wagon, places ; un seul train (aucun garage généré)
   const WAGON = { steel: { len: 1.5, n: 6, seats: 2 }, wood: { len: 1.5, n: 6, seats: 2, w: 1.4 }, inverted: { len: 1.8, n: 8, seats: 4, abreast: 4 }, bob: { len: 1.5, n: 4, seats: 2 } };
   function configTexte(o) {
-    const O = plain(o.data), C = O.cps || [], P = O.paths || {}, spec = o.spec || {}, kind = KINDS.includes(o.kind) ? o.kind : 'steel', lu = [], est = [];
+    const O = plain(o.data), C = O.cps || [], P = O.paths || {}, spec = o.spec || {}, A = (ajouts().find(t => t.id === spec.type) || {}).creation,
+      kind = A ? (A.TYPES.some(t => t.kind === o.kind) ? o.kind : A.TYPES[0].kind) : KINDS.includes(o.kind) ? o.kind : 'steel', lu = [], est = [];
     if (C.length < 3) throw new Error('données importées sans circuit');
     const tag = t => C.findIndex(c => c.slice(4).includes(t)), i0 = Math.max(0, tag('st0')), i1 = tag('st1') > i0 ? tag('st1') : Math.min(C.length - 1, i0 + 4);
     let lst = 0; for (let i = i0 + 1; i <= i1; i++) lst += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]);
@@ -94,6 +101,8 @@
     S.yard = { at: 'station', lanes: [] };
     if (O.movs && O.movs.length) lu.push('rail' + (O.movs.length > 1 ? 's' : '') + ' mobile' + (O.movs.length > 1 ? 's' : '') + ' du circuit (roller_coaster:track=moving : positions à régler dans l\'éditeur)');
     if (spec.note_garage) est.push('voie de garage présente dans OSM mais pas encore utilisée par le jeu');
+    if (A) { lu.shift(); est.splice(0, est.length, ...est.filter(t => !/^(wagons|type :|limites|un seul train|physique)/.test(t)), 'limites, cadrage et caméras ESTIMÉS');
+      const a = A.ajuste(S, { cps: C, kind }); lu.unshift(...a.lu); est.unshift(...a.est); }
     const body = JSON.stringify(S, null, 1).replace(/"@@((?:[^"\\]|\\.)*)"/g, (m, e) => JSON.parse('"' + e + '"'));
     const text = "'use strict';\n/* " + String(o.nom || o.el).replace(/\*\//g, '') + ' : configuration générée par l\'éditeur OSMrides (création depuis OSM, ' + (o.date || '') + ').\n'
       + '   Lu dans OSM (relu à chaque chargement depuis ' + o.el + '.data.js) : ' + lu.join(', ') + '.\n   Défauts : ' + est.join(' ; ') + '.\n'
@@ -183,5 +192,5 @@
     }
     return E;
   }
-  return { TYPES, KINDS, nomType, typeDepuisOSM, configTexte, reconnu, controles, alertes, GRAV, validerAlertes, plain };
+  return { TYPES, KINDS, nomType, pour, typeDepuisOSM, configTexte, reconnu, controles, alertes, GRAV, validerAlertes, plain };
 });

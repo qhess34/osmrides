@@ -34,7 +34,7 @@ window.T2ZEd = { open: id => ouvrir(id), showJeu, ask, api, esc, jeuUrl, modal: 
   perime: id => { if (id === garde || id === site) perime = true; } };
 // couches du moteur servies par editor/server.js (GET /api/couches) : schéma (sections de GAME) puis panneau, avant l'ouverture d'une attraction
 (async () => { let C = []; try { C = await api('/api/couches'); } catch (e) { }
-  for (const c of C) for (const f of c.fichiers) await new Promise(ok => { const sc = document.createElement('script'); sc.src = '/engine/' + c.nom + '/' + f;
+  for (const c of C) for (const f of c.fichiers) await new Promise(ok => { window.T2ZCouche = c.nom; const sc = document.createElement('script'); sc.src = '/engine/' + c.nom + '/' + f;
     sc.onload = sc.onerror = ok; document.head.appendChild(sc); });
   for (const d of SECS) if (d.titre) { const el = document.createElement('section'); el.id = d.id;
     el.innerHTML = '<h2>' + d.titre + '</h2><div id="' + d.box + '"></div>'; $('side').insertBefore(el, $(d.avant) || null); }
@@ -43,5 +43,5 @@ window.T2ZEd = { open: id => ouvrir(id), showJeu, ask, api, esc, jeuUrl, modal: 
       const b = document.createElement('button'); b.id = 'bBloc-' + d.id; b.textContent = d.sous || d.titreBouton || d.id; b.onclick = () => blocOuvrir(d.id);
       $(d.bloc === 'ajout' ? 'ajBox' : 'accBox').appendChild(b); }
   for (const d of SECS) if (d.ed) Object.assign(window.ED, d.ed(X));
-  loadSites(); })();
+  TOUTES = SECS.slice(); loadSites(); })();
 requestAnimationFrame(draw);

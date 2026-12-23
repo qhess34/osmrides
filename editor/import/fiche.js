@@ -153,21 +153,25 @@
   // ── Fiche d'import déduite de la relation type=site (osmrides#54, docs/ref/import-osm.md) ──
   // Entrée : extrait qui contient la relation et ses membres (relation/<id>/full.json). Sortie : { spec, site, notes, todo }.
   // spec = fiche complète (même forme que lieux/<type>/<lieu>/<el>.fiche.json) ; notes = ce qui a été déduit ; todo = ce que l'utilisateur confirme (profil, repères forcés, zones keep, figures, physique, skip).
+  // Types d'attraction : montagnes russes, puis ceux que les couches déclarent (engine/<couche>/import.js : {id, voie(t), gare(t), tag, circuit(K), creation})
+  const COASTER = { id: '', voie: t => t.roller_coaster === 'track', gare: t => t['roller_coaster:track'] === 'station', tag: 'roller_coaster=track' };
+  const typesDe = () => [COASTER].concat(I.types || []);
+  const typeDeSite = (site, WAY) => typesDe().find(T => site.mem.some(m => m.type === 'way' && WAY.has(m.ref) && T.voie(WAY.get(m.ref).t)));
   function deduceSpec(input, opt) {
     opt = opt || {};
     const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]);
     const { NODE, NTAG, WAY, RELS } = index(els), notes = [], todo = [];
-    const sites = RELS.filter(r => r.t.type === 'site' && r.mem.some(m => m.type === 'way' && WAY.has(m.ref) && WAY.get(m.ref).t.roller_coaster === 'track'));
+    const sites = RELS.filter(r => r.t.type === 'site' && typeDeSite(r, WAY));
     const named = opt.rel != null ? sites.filter(r => r.id === String(opt.rel)) : sites;
-    if (!named.length) throw new Error(opt.rel != null ? 'relation type=site ' + opt.rel + ' absente de l\'extrait, ou sans tronçon roller_coaster=track' :
-      'aucune relation type=site avec des tronçons roller_coaster=track dans l\'extrait');
+    if (!named.length) throw new Error(opt.rel != null ? 'relation type=site ' + opt.rel + ' absente de l\'extrait, ou sans tronçon ' + typesDe().map(T => T.tag).join(' ni ') :
+      'aucune relation type=site avec des tronçons ' + typesDe().map(T => T.tag).join(' ou ') + ' dans l\'extrait');
     if (named.length > 1) throw new Error('plusieurs relations type=site : ' + named.map(r => 'r' + r.id + ' « ' + (r.t.name ||
       '?') + ' »').join(', ') + ' (en choisir une)');
     const site = named[0], MW = site.mem.filter(m => m.type === 'way' && WAY.has(m.ref)).map(m => m.ref), nd = id => WAY.get(id).nd.filter(r => NODE.has(r));
-    const rc = MW.filter(m => WAY.get(m).t.roller_coaster === 'track' && nd(m).length > 1);
+    const TY = typeDeSite(site, WAY), rc = MW.filter(m => TY.voie(WAY.get(m).t) && nd(m).length > 1);
     // gare = tronçon roller_coaster:track=station (le premier de la relation) ; circuit = plus long cycle de tronçons membres qui la traverse
-    const stations = rc.filter(m => WAY.get(m).t['roller_coaster:track'] === 'station');
-    if (!stations.length) throw new Error('relation r' + site.id + ' : aucun tronçon roller_coaster:track=station parmi les membres');
+    const stations = rc.filter(m => TY.gare(WAY.get(m).t));
+    if (!stations.length) throw new Error('relation r' + site.id + ' : aucun tronçon de gare (' + (TY.id ? 'water_ride' : 'roller_coaster') + ':track=station) parmi les membres');
     if (stations.length > 1) todo.push('plusieurs tronçons de gare (' + stations.map(m => 'w' + m).join(', ') + ') : w' + stations[0] + ' pris comme départ');
     const start = stations[0], ends = new Map(), push = (k, v) => { if (!ends.has(k)) ends.set(k, []); ends.get(k).push(v); };
     for (const m of rc) { const n = nd(m); push(n[0], m); push(n[n.length - 1], m); }
@@ -181,15 +185,15 @@
       }
     };
     dfs(n0[n0.length - 1], new Set([start]), [start]);
-    if (!best) throw new Error('relation r' + site.id + ' : les tronçons roller_coaster=track membres ne forment pas un circuit fermé autour de la gare w' + start);
+    if (!best) throw new Error('relation r' + site.id + ' : les tronçons ' + TY.tag + ' membres ne forment pas un circuit fermé autour de la gare w' + start);
     const track = best, off = rc.filter(m => !track.includes(m));
     if (off.length) notes.push('tronçons de voie membres hors circuit (voies décoratives ou de garage, lues par les règles génériques) : ' + off.map(m => 'w' + m).join(', '));
     // origine : premier nœud de la gare (règle d'origine lue dans OSM, debutGare) ; fiche existante : son origine est gardée (opt.origin, mise à jour sans saut) ; zone : emprise ci-dessous
-    const O0 = opt.origin ? null : debutGare(site, WAY, NODE), lat0 = opt.origin ? opt.origin[0] : O0.origin[0], lon0 = opt.origin ? opt.origin[1] : O0.origin[1],
+    const O0 = opt.origin ? null : debutGare(site, WAY, NODE, TY), lat0 = opt.origin ? opt.origin[0] : O0.origin[0], lon0 = opt.origin ? opt.origin[1] : O0.origin[1],
       kx = 111320 * Math.cos(lat0 * RAD);
     if (O0) notes.push('origine du repère (0, 0) : premier nœud de la gare n' + O0.node + ' (tronçon w' + O0.way + ')');
     const pxz = i => { const q = NODE.get(i); return [(q.lo - lon0) * kx, -(q.la - lat0) * 111320]; };
-    const spec = { origin: [lat0, lon0], track_ways: track.map(Number), start_way: Number(start) };
+    const spec = { origin: [lat0, lon0], track_ways: track.map(Number), start_way: Number(start) }; if (TY.id) spec.type = TY.id;
     // gare : plus petit bâtiment fermé qui contient le milieu du tronçon de gare
     const sn = nd(start), mid = pxz(sn[sn.length >> 1]),
       inside = (pt, P) => { let c = false, j = P.length - 1;
@@ -206,7 +210,7 @@
     notes.push(...Q.notes); todo.push(...Q.todo);
     if (Object.keys(paths).length) spec.paths = paths;
     if (Q.queue_paths.length) spec.queue_paths = Q.queue_paths;
-    const Y = I.deduceYard({ WAY, NTAG, MW, track, nd, pxz, spec, paths, notes, todo }); if (Object.keys(paths).length) spec.paths = paths;
+    const Y = TY.id ? { questions: [], yard: null } : I.deduceYard({ WAY, NTAG, MW, track, nd, pxz, spec, paths, notes, todo }); if (Object.keys(paths).length) spec.paths = paths;
     const TP = trainPaths(paths); if (TP.length) spec.train_paths = TP; // voies de train, séparées des chemins piétons (file : queue_paths ; le reste de paths : allées, sortie) // garage et aiguillage (avant la zone : ils y entrent)
     const all = []; for (const m of track.concat(...Object.values(paths).map(v => [].concat(v).map(String))).concat(spec.polys ? [String(spec.polys.station)] :
       [])) for (const i of nd(m)) all.push(pxz(i));
@@ -219,7 +223,7 @@
     spec.level = 0; spec.flat = [0, 0]; spec.profile = [[0, 0]];
     if (PE && PE.profile) { spec.profile = PE.profile; spec.level = PE.level; spec.flat = PE.flat; }
     if (PE) { notes.push(...PE.notes); todo.push(...PE.todo); }
-    if (!PE || !PE.profile) { spec.profile_auto = true; todo.push('profil en hauteur ESTIMÉ depuis le lift et le frein tant que les nœuds de voie n\'ont pas « ele » ; à corriger dans l\'éditeur (Hauteurs du circuit)'); }
+    if (!TY.id && (!PE || !PE.profile)) { spec.profile_auto = true; todo.push('profil en hauteur ESTIMÉ depuis le lift et le frein tant que les nœuds de voie n\'ont pas « ele » ; à corriger dans l\'éditeur (Hauteurs du circuit)'); }
     todo.push('à confirmer dans l\'éditeur si besoin : repères forcés (tags, roles), zones keep, figures (inversions), physique (phys), clés écartées (skip)');
     notes.unshift('relation r' + site.id + ' « ' + (site.t.name || '?') + ' » : circuit de ' + track.length + ' tronçon(s) depuis la gare w' + start);
     return { spec, site: { id: site.id, name: site.t.name || null }, notes, todo, warnings, questions: questions.concat(Y.questions), yard: Y.yard };
@@ -228,10 +232,11 @@
   // Premier nœud de la gare : début, dans le sens du circuit (celui du tronçon de gare dans OSM), de la suite de tronçons roller_coaster:track=station membres de la relation
   // type=site qui contient le premier d'entre eux (ordre de la relation, comme deduceSpec). Coordonnées du nœud telles qu'OSM (7 décimales), sans arrondi. Ne bouge pas quand OSM
   // est complété à côté (chemins, bâtiments, autres tronçons, ordre des membres, tronçon de gare redécoupé) ; seul un déplacement de ce nœud la change.
-  function debutGare(site, WAY, NODE) {
+  function debutGare(site, WAY, NODE, TY) {
+    TY = TY || typeDeSite(site, WAY) || COASTER;
     const nd = id => WAY.get(id).nd.filter(r => NODE.has(r)),
-      st = site.mem.filter(m => m.type === 'way' && WAY.has(m.ref) && WAY.get(m.ref).t.roller_coaster === 'track' &&
-      WAY.get(m.ref).t['roller_coaster:track'] === 'station' && nd(m.ref).length > 1).map(m => m.ref);
+      st = site.mem.filter(m => m.type === 'way' && WAY.has(m.ref) && TY.voie(WAY.get(m.ref).t) &&
+      TY.gare(WAY.get(m.ref).t) && nd(m.ref).length > 1).map(m => m.ref);
     if (!st.length) throw new Error('relation r' + site.id + ' : aucun tronçon roller_coaster:track=station parmi les membres (origine du repère)');
     let w = st[0], a = nd(w)[0]; const vu = new Set([w]); // remonte les tronçons de gare amont (bout commun avec le début courant), quel que soit leur sens de dessin
     for (;;) { const p = st.find(m => !vu.has(m) && [nd(m)[0], nd(m)[nd(m).length - 1]].includes(a)); if (!p) break; vu.add(p); const n = nd(p);
@@ -246,7 +251,7 @@
     const ws = [opt.start_way].concat(opt.track_ways || []).filter(v => v != null).map(String), sites = RELS.filter(r => r.t.type === 'site');
     const site = opt.rel != null ? sites.find(r => r.id === String(opt.rel)) :
       sites.find(r => r.mem.some(m => m.type === 'way' && ws[0] === m.ref)) ||
-      sites.find(r => r.mem.some(m => m.type === 'way' && ws.includes(m.ref) && WAY.has(m.ref) && WAY.get(m.ref).t.roller_coaster === 'track'));
+      sites.find(r => r.mem.some(m => m.type === 'way' && ws.includes(m.ref) && WAY.has(m.ref)) && typeDeSite(r, WAY));
     if (!site) throw new Error(opt.rel != null ? 'relation type=site ' + opt.rel + ' absente de l\'extrait' :
       'aucune relation type=site ne contient les tronçons de la fiche');
     return debutGare(site, WAY, NODE);
@@ -255,7 +260,7 @@
   function siteRelations(input) {
     const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]), { WAY, RELS } = index(els);
     return RELS.filter(r => r.t.type === 'site').map(r => ({ id: r.id, name: r.t.name || null,
-      coaster: r.mem.some(m => m.type === 'way' && WAY.has(m.ref) && WAY.get(m.ref).t.roller_coaster === 'track') }));
+      coaster: !!typeDeSite(r, WAY) })); // coaster : attraction jouable (tout type déclaré)
   }
   const TRAIN_KEY = /^(garage|switch|moving|circuit|gar[AB]|gar\d+|gS)$/, trainPaths = P => Object.keys(P).filter(k => TRAIN_KEY.test(k));
   function withAnswers(spec, ans) { // réponses confirmées par l'utilisateur (fiche partielle) : ses clés l'emportent, polys, paths, tags et phys se complètent clé par clé

@@ -26,11 +26,13 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 
 ## Gare
 
-En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les bateaux traversent la gare au ralenti (`water.stationSpeed`, 0,4 m/s **estimé**), les opérateurs font signe de descendre (à 30 % de la gare, côté opposé à la file) puis de monter (à 65 %, côté file, `SITE.board.via`). Une place d'attente par siège au bord du quai. Arrêt d'urgence : convoyeur de gare et tapis coupés. Planchers, points de descente et de montée **estimés**. `water.quai: false` : pas de gare (essais de la physique, bateau arrêté `dwell` s).
+En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les bateaux traversent la gare au ralenti (`water.stationSpeed`, 0,4 m/s **estimé**), les opérateurs font signe de descendre (à 30 % de la gare, côté opposé à la file) puis de monter (à 65 %, côté file, `SITE.board.via`). Une place d'attente par siège au bord du quai. Pupitre : **Auto** (les opérateurs font signe seuls) ou **Manuel** (boutons Descente et Montée ; sans ordre, les passagers font un tour de plus, le bateau repart vide). Arrêt d'urgence : convoyeur de gare et tapis coupés. Planchers, points de descente et de montée **estimés**. `water.quai: false` : pas de gare (essais de la physique, bateau arrêté `dwell` s).
 
-## Lecture d'OSM
+## Création depuis OSM et éditeur
 
-`editor/import/eau.js` : relation `type=site` dont les membres sont les voies `water_ride=track` (boucle dans le sens des voies), `water_ride:track` = `station`, `lift_hill`, `wheeled` ou `slide` ; bâtiments membres = seuls toits. **Hauteurs estimées** : 4 m par `layer`, 2 m de plus en haut d'une montée suivie de `incline=down`. Pas encore dans l'éditeur ; essai : `tools/eau-osm.js` (file et sortie **fictives**).
+La couche se déclare à l'import générique (`import.js` : étiquettes, lecture du circuit, configuration). Éditeur, « Ajouter une attraction » : relation `type=site` dont les membres sont les voies `water_ride=track` (boucle), `water_ride:track` = `station`, `lift_hill`, `wheeled` ou `slide` ; `attraction=log_flume`/`flume_ride` (bûches) ou `river_rafting` (bouées). File, sortie, bâtiments et décor : comme pour les autres attractions. Le moteur lit les tronçons sur les repères de `OSM.cps` (`st0`/`st1`, `m<k>a`/`b`, `d<k>a`/`b`). **Hauteurs estimées** : 4 m par `layer`, 2 m de plus en haut d'une montée suivie de `incline=down`.
+
+Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : bûches ou bouées, nombre, places, vitesses, largeur d'eau, surface de chaque montée (tapis noir ou à planches).
 
 ## Sauvegarde et aide
 
@@ -38,7 +40,7 @@ La partie garde les bateaux (position, vitesse, voyageurs), les places du quai e
 
 ## Pas encore fait
 
-Pannes et maintenance, zone d'attente éditable, synoptique et caméras de suivi, réglages dans l'éditeur, import dans l'éditeur.
+Hauteurs réglables, pannes et maintenance, zone d'attente éditable, synoptique et caméras de suivi.
 
 ## Essai
 

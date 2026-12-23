@@ -201,10 +201,10 @@ async function creationRoute(sid, lid, req, res) {
     const [t, l, el] = sid.split('/'); if (req.method !== 'POST') return send(res, 405, { error: 'méthode refusée' });
     if (!checkLieu(t + '/' + l) || !S.EL_ID.test(el) || S.EL_RES.includes(el)) return send(res, 404, { error: 'attraction inconnue' });
     const b = await body(req), js = path.join(LIEUX, sid + '.js');
-    if (!CR.KINDS.includes(b.kind)) return send(res, 422, { error: 'type de montagnes russes inconnu' });
+    let spec = {}; try { spec = JSON.parse(fs.readFileSync(specPath(sid), 'utf8')); } catch (e) { }
+    if (!CR.pour(spec.type).TYPES.some(t => t.kind === b.kind)) return send(res, 422, { error: 'type d\'attraction inconnu' });
     if (fs.existsSync(js) || siteIds().some(s => s.split('/')[2] === el)) return send(res, 409, { error: 'cette attraction a déjà sa configuration' });
     if (!fs.existsSync(dataPath(sid))) return send(res, 409, { error: 'données importées absentes : refaire l\'import depuis OSM' });
-    let spec = {}; try { spec = JSON.parse(fs.readFileSync(specPath(sid), 'utf8')); } catch (e) { }
     let r; try { r = CR.configTexte({ el, nom: spec.site_name || el, kind: b.kind, kindLu: typeof b.kindLu === 'string' ? b.kindLu.slice(0, 120) : null, data: IMP.parseData(fs.readFileSync(dataPath(sid), 'utf8')), spec, date: new Date().toISOString().slice(0, 10) }); }
     catch (e) { return send(res, 422, { error: 'configuration impossible : ' + e.message }); }
     ecrire(js, r.text); console.log(new Date().toISOString(), 'écrit', path.relative(ROOT, js));
@@ -321,6 +321,11 @@ const server = http.createServer(async (req, res) => {
     const rel = path.normalize(p.endsWith('/') ? p + 'index.html' : p).replace(/^([/\\])+/, '');
     const base = /^(editor|engine)[/\\]/.test(rel) ? LIB : ROOT, f = path.resolve(base, rel); // éditeur et moteur : ceux de cette version
     if (!f.startsWith(base + path.sep) || /\.local\.json$/.test(f) || rel.split(/[/\\]/).some(s => s.startsWith('.')) || rel.split(/[/\\]/)[0] === 'node_modules') return send(res, 404, 'introuvable', 'text/plain');
+    if (rel === path.join('editor', 'index.html')) { // types d'attraction des couches (engine/<couche>/import.js), chargés avec l'import
+      const T = dirs(path.join(LIB, 'engine')).filter(d => fs.existsSync(path.join(LIB, 'engine', d, 'import.js'))).map(d => '<script src="/engine/' + d + '/import.js"></script>').join('\n');
+      const page = fs.readFileSync(f, 'utf8').replace('<script src="import-osm.js"></script>', m => T + '\n' + m);
+      res.writeHead(200, Object.assign({ 'Content-Type': TYPES['.html'], 'Content-Length': Buffer.byteLength(page) }, SEC)); return res.end(req.method === 'HEAD' ? undefined : page);
+    }
     fs.stat(f, (e, st) => {
       if (e || !st.isFile()) return send(res, 404, '', TYPES[path.extname(f).toLowerCase()] || 'text/plain'); // script absent (game.js facultatif) : simple 404
       res.writeHead(200, Object.assign({ 'Content-Type': TYPES[path.extname(f).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size }, SEC));

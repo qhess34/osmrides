@@ -9,7 +9,13 @@ const EAU=(()=>{const w=SITE.water||{},b=w.boat||{},shape=b.shape==='bouee'?'bou
     friction:w.friction>=0?+w.friction:.06,splash:num(w.splash,12),drag:num(w.drag,.11), // frottement sur la glissière ; longueur de la gerbe (m) ; freinage par l'eau (1/m)
     brake:2,gap:.35,channel:num(w.channel,shape==='bouee'?4:2.1),
     quai:w.quai!==false};})(); // butée avant descente (m/s²), jeu entre deux bateaux (m), largeur d'eau (m)
-const SECT=((SITE.water||{}).sections||[]).map(q=>q&&Object.assign({},q,{s0:typeof q.s0==='string'?TAG[q.s0]:q.s0,s1:q.s1===null?L:typeof q.s1==='string'?TAG[q.s1]:q.s1})).filter(q=>q&&q.s1>q.s0&&['station','lift','drop'].includes(q.t)).map(q=>Object.assign({},q)).sort((a,b)=>a.s0-b.s0);
+// tronçons : ceux du site, sinon lus sur les repères de OSM.cps posés par l'import (import.js : st0/st1, m<k>a/b montées, d<k>a/b descentes)
+function sectionsLues(){const w=SITE.water||{},out=[];
+  for(const tag in TAG){const m=/^(st|[md]\d+)(0|a)$/.exec(tag);if(!m||(m[1]==='st')!==(m[2]==='0'))continue;
+    const fin=m[1]==='st'?'st1':m[1]+'b',t=m[1]==='st'?'station':m[1][0]==='m'?'lift':'drop';if(TAG[fin]==null)continue;
+    out.push({t,s0:TAG[tag],s1:TAG[fin]||L,belt:t==='lift'?(w.belts&&w.belts[m[1].slice(1)])||w.belt_type:undefined});}
+  return out;}
+const SECT=((SITE.water||{}).sections||sectionsLues()).map(q=>q&&Object.assign({},q,{s0:typeof q.s0==='string'?TAG[q.s0]:q.s0,s1:q.s1===null?L:typeof q.s1==='string'?TAG[q.s1]:q.s1})).filter(q=>q&&q.s1>q.s0&&['station','lift','drop'].includes(q.t)).map(q=>Object.assign({},q)).sort((a,b)=>a.s0-b.s0);
 const aval=(a,b)=>(((b-a)%L)+L)%L; // distance de a à b dans le sens du courant
 const dans=(s,a,b)=>aval(a,s)<=aval(a,b);
 const secAt=s=>SECT.find(q=>dans(s,q.s0,q.s1));

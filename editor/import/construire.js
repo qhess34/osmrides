@@ -27,13 +27,15 @@
     // fiche d'une attraction ajoutée depuis sa relation type=site (site_rel) : si ses tronçons ne forment plus un circuit (tronçons redécoupés ou ajoutés dans OSM depuis
     // l'ajout, Vol d'Icare 07/12 : rail moving w1590758112 tracé après coup), la liste des tronçons est relue dans la relation (même règle que deduceSpec) ; B.fiche = fiche à jour
     let fiche = null;
-    if (!spec.base) try { C = circuit(K); } catch (e) {
+    const lire = spec.type ? (((I.types || []).find(t => t.id === spec.type) || {}).circuit) : circuit;
+    if (spec.type && !lire) warn('type d\'attraction inconnu de cet éditeur : ' + spec.type);
+    if (!spec.base && lire) try { C = lire(K); } catch (e) {
       if (!(e instanceof Missing || e instanceof Stop)) throw e;
       let D = null; if (Number.isInteger(spec.site_rel)) try { D = I.deduceSpec(els, { rel: spec.site_rel, origin: spec.origin }).spec; } catch (e2) { }
       const old = track.slice(), sw = spec.start_way, sr = spec.start_reversed;
       if (D && D.track_ways.join() !== old.join()) { track.splice(0, track.length, ...D.track_ways.map(String)); spec.start_way = D.start_way;
         if (sw !== D.start_way) delete spec.start_reversed;
-        try { C = circuit(K); fiche = Object.assign(plain(specRaw || spec), { track_ways: D.track_ways, start_way: D.start_way });
+        try { C = lire(K); fiche = Object.assign(plain(specRaw || spec), { track_ways: D.track_ways, start_way: D.start_way });
           if (!('start_reversed' in spec)) delete fiche.start_reversed;
           warn('tronçons du circuit changés dans OSM depuis l\'ajout de l\'attraction : liste relue dans la relation r' + spec.site_rel + ' (fiche d\'import mise à jour)'); }
         catch (e3) { if (!(e3 instanceof Missing || e3 instanceof Stop)) throw e3; track.splice(0, track.length, ...old); spec.start_way = sw;
