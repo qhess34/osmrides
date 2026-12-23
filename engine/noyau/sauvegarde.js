@@ -100,6 +100,6 @@
   $('bNewCancel').addEventListener('click',()=>{show(false);$('mHelp').classList.remove('hidden');});
   for(const [id,m] of [['bNewCareer','career'],['bNewSandbox','sandbox']])$(id).addEventListener('click',()=>{
     noSave=true;try{localStorage.removeItem(cle(SITE.type,SITE.lieu,SITE.id,m));localStorage.setItem('t2z.mode',m);}catch(e){}
-    location.href='jeu.html?type='+SITE.type+'&lieu='+SITE.lieu+'&el='+encodeURIComponent(SITE.id)+'&mode='+m;});
+    location.href='jeu.html?type='+SITE.type+'&lieu='+SITE.lieu+'&el='+encodeURIComponent(SITE.id)+'&mode='+m+(/[?&]moteur=[^&]*/.exec(location.search)||[''])[0].replace('?','&');}); // version du moteur demandée dans l'adresse : gardée
   window.t2zSave={save,capture,KEY,garder};
 })();

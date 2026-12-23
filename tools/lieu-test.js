@@ -45,10 +45,12 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     const page = await browser.newPage({ viewport: { width: 1000, height: 650 } });
     page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
     page.on('console', m => { if (m.type() === 'error' && !/\.(data|game)\.js/.test((m.location() || {}).url || '')) errors.push('console : ' + m.text().slice(0, 160)); });
+    // premier texte d'état affiché : « Dans le jeu » est remplacé par l'état réel dès que la fiche de l'attraction est lue, parfois avant la lecture du test (échec au hasard, 23/12)
+    await page.addInitScript(() => { window.ETATS1 = []; new MutationObserver(M => { for (const m of M) for (const n of m.addedNodes) if (n.querySelectorAll) for (const e of n.matches('.etat') ? [n] : n.querySelectorAll('.etat')) window.ETATS1.push(e.textContent); }).observe(document, { childList: true, subtree: true }); });
     await page.goto('file://' + path.join(tmp, 'lieu.html') + '?type=parc&lieu=test' + MOT);
     await page.waitForFunction(() => window.PAGE_LIEU, null, { timeout: 10000 });
     ok('titre = nom du lieu, 2 attractions dans la liste', await page.textContent('#titre') === "Parc d'essai" && (await page.$$('#liste button.el')).length === 2, [await page.textContent('#titre'), (await page.$$('#liste button.el')).length]);
-    ok('états en lecture seule « Dans le jeu » et lien de retour', /Dans le jeu/.test(await page.textContent('#liste')) && await page.getAttribute('#retour', 'href') === 'index.html' && /Retour au choix du lieu/.test(await page.textContent('#retour')));
+    ok('états en lecture seule « Dans le jeu » et lien de retour', await page.evaluate(() => ETATS1.length === 2 && ETATS1.every(t => /^Dans le jeu/.test(t)) && !document.querySelector('#liste input, #liste select')) && await page.getAttribute('#retour', 'href') === 'index.html' && /Retour au choix du lieu/.test(await page.textContent('#retour')), await page.evaluate(() => ETATS1));
     ok('2 points sur la carte, positions de lieu.js (a2 à l\'est et au nord de a1)', await page.evaluate(() => { const p = PAGE_LIEU.points; return p.length === 2 && p.every(x => x.connu) && p[1].x > p[0].x && p[1].y > p[0].y; }));
     ok('aucun moteur chargé dans la page du lieu', await page.evaluate(() => typeof G === 'undefined' && typeof act === 'undefined' && typeof SITE === 'undefined'));
     ok('cadre fermé au départ', await page.evaluate(() => document.getElementById('cadre').hidden && !document.querySelector('#cadre iframe')));
