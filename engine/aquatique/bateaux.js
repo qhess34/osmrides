@@ -73,7 +73,11 @@ function pasBateau(o,dt){
   if(EAU.shape==='bouee'&&!(q&&q.t))o.ang+=dt*.25*(o.i%2?1:-1)*(o.v/EAU.current); // les bouées tournent sur elles-mêmes
 }
 // place i dans le repère du bateau (x vers l'avant), puis dans le monde
-const siegeLocal=i=>{if(EAU.shape==='bouee'){const a=i*6.283/EAU.seats,r=EAU.width*.27;return [Math.cos(a)*r,Math.sin(a)*r];}
+// bûche : places également réparties, ou serrées par rangs (SITE.water.boat.rows, de l'avant vers l'arrière, ex. [3,2]) avec une séparation entre deux rangs ; écarts ESTIMÉS
+const RANGS=(()=>{const r=((SITE.water||{}).boat||{}).rows;if(EAU.shape!=='buche'||!Array.isArray(r)||r.reduce((a,b)=>a+b,0)!==EAU.seats)return null;
+  const E=.42,ES=.7,x=[],sep=[];let u=0;r.forEach((n,k)=>{if(k){sep.push(u-ES/2);u-=ES;}for(let i=0;i<n;i++){if(i)u-=E;x.push(u);}}); // u : du premier passager vers l'arrière
+  return {x:x.map(v=>v-u/2-EAU.len*.05).reverse(),sep:sep.map(v=>v-u/2-EAU.len*.05)};})(); // centré dans l'habitacle ; place 0 à l'arrière
+const siegeLocal=i=>{if(RANGS)return [RANGS.x[i],0];if(EAU.shape==='bouee'){const a=i*6.283/EAU.seats,r=EAU.width*.27;return [Math.cos(a)*r,Math.sin(a)*r];}
   const l=EAU.len/2,pas=l*1.45/EAU.seats;return [-l*.74+i*pas+pas*.17,0];};
 function siege(o,i){const f=frameAt((o.s-EAU.len/2+L)%L,mkF()),a=Math.atan2(f.T.z,f.T.x)+o.ang,[x,y]=siegeLocal(i);
   return [f.p.x+x*Math.cos(a)-y*Math.sin(a),f.p.z+x*Math.sin(a)+y*Math.cos(a)];}

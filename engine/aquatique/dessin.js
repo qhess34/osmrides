@@ -50,11 +50,12 @@ function coque(o){
     const disque=(r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();};
     disque(w,'#26282a');disque(w*.93,'#3a3c3e');disque(w*.72,'#77725f');disque(w*.3,'#55514a');
     for(let i=0;i<EAU.seats;i++){const a=i*6.283/EAU.seats;ctx.fillStyle='#4a5a66';ctx.fillRect(Math.cos(a)*w*.54-.17,Math.sin(a)*w*.54-.17,.34,.34);}}
-  else if(SITE.draw&&SITE.draw.bateau)SITE.draw.bateau(ctx,{len:EAU.len,width:EAU.width,seats:EAU.seats,siege:siegeLocal}); // coque propre au jeu, dans le repère du bateau (x vers l'avant)
+  else if(SITE.draw&&SITE.draw.bateau)SITE.draw.bateau(ctx,{len:EAU.len,width:EAU.width,seats:EAU.seats,siege:siegeLocal,separations:RANGS?RANGS.sep:[]}); // coque propre au jeu, dans le repère du bateau (x vers l'avant)
   else{ // barque allongée : étrave arrondie, intérieur creux, un banc par place
     const forme=(a,b)=>{ctx.beginPath();ctx.moveTo(-a,-b);ctx.lineTo(a*.55,-b);ctx.quadraticCurveTo(a,-b*.75,a,0);ctx.quadraticCurveTo(a,b*.75,a*.55,b);ctx.lineTo(-a,b);ctx.closePath();};
     forme(l,w);ctx.fillStyle='#6b4d36';ctx.fill();ctx.strokeStyle='#3d2b1d';ctx.stroke();forme(l*.82,w*.66);ctx.fillStyle='#3b3128';ctx.fill();
-    const n=EAU.seats,pas=l*1.45/n;for(let i=0;i<n;i++){ctx.fillStyle='#8c6e50';ctx.fillRect(-l*.74+i*pas,-w*.62,pas*.34,w*1.24);}}
+    const n=EAU.seats,pas=l*1.45/n;if(RANGS){ctx.fillStyle='#80858a';for(const x of RANGS.sep)ctx.fillRect(x-.06,-w*.62,.12,w*1.24);} // séparation grise entre deux rangs
+    else for(let i=0;i<n;i++){ctx.fillStyle='#8c6e50';ctx.fillRect(-l*.74+i*pas,-w*.62,pas*.34,w*1.24);}}
   if(EAU.shape!=='bouee'&&o.v>.5&&(secAt(c)||{}).t!=='lift'){ctx.strokeStyle=`rgba(214,230,230,${Math.min(.55,o.v*.09)})`;ctx.lineWidth=.14;
     for(const k of [-1,1]){ctx.beginPath();ctx.moveTo(l*.7,k*w);ctx.lineTo(-l-o.v*.25,k*(w+.35));ctx.stroke();}} // sillage
     for(let i=0;i<o.seats.length;i++){const v=o.seats[i];if(!v||!v.on)continue;const [x,y]=siegeLocal(i); // voyageurs assis : épaules et tête

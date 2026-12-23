@@ -40,6 +40,8 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
     const h = await ouvrir({ boats: 28 }), t = await h.evaluate(() => { const s0 = bateaux.map(o => o.s), g = dansStation(), c = va(20), fixe = bateaux.slice(0, surs()[0] + surs()[1] + g).every((o, i) => Math.abs(o.s - s0[i]) < .01); act('liftEau', 0); act('liftEau', 1); act('tapisGare'); return { fixe, n: bateaux.length, sur: surs(), g, c: c + va(900), tours: Math.min(...bateaux.map(o => o.tours)) }; });
     ok('trop de bateaux pour les lifts : la gare, tapis arrêté, puis le pied des lifts ; ensuite tout tourne', t.g >= 3 && t.fixe && t.c === 0 && t.tours >= 1 && t.sur[0] + t.sur[1] < t.n, t);
     const b = await ouvrir({ shape: 'bouee' }); ok('bouées : départ réparti, lifts en marche', await b.evaluate(() => G.lifts.every(Boolean)));
+    const q = await ouvrir({ water: { boat: { seats: 5, rows: [3, 2] } } }), p = await q.evaluate(() => { const x = [0, 1, 2, 3, 4].map(i => siegeLocal(i)[0]); return { x, sep: RANGS.sep, dedans: x.every(v => Math.abs(v) < EAU.len / 2 - .3) }; });
+    ok('places par rangs : 2 derrière, séparation, 3 devant, serrés sans se chevaucher', p.dedans && p.sep.length === 1 && p.x[1] < p.sep[0] && p.x[2] > p.sep[0] && p.x.slice(1).every((v, i) => v - p.x[i] > .35 && v - p.x[i] < .75), p);
   } catch (e) { fails++; out.push('FAIL exception ' + String(e.message).split('\n')[0]); }
   if (browser) await browser.close();
   if (errors.length) { fails++; out.push('FAIL pageerror ' + errors.slice(0, 2).join(' | ')); }
