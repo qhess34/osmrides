@@ -105,7 +105,18 @@
     };
     let pts = resample(raw, 1.0); const n = pts.length, S = i => i * L0 / n;
     const [sw, sp] = spec.smooth || [3, 2], sm = smooth(pts, sw, sp), keepZ = spec.keep || [], keep = s => keepZ.some(([a, b]) => a <= s && s <= b);
+    // rail mobile AVANT le lift (pont transbordeur de Vol d'Icare, propriétaire 23/12 : « rails de travers dans le garage ») : droit dans OSM, il le reste. Le lissage arrondissait
+    // le virage suivant jusque sur le rail, et les voies de garage, parallèles à sa corde, étaient tournées. Attractions ajoutées depuis leur relation seulement (site_rel).
+    const DROIT = !spec.site_rel || !lfv.length ? [] : osm_iv.filter(v => v[0] === 'brake' && v[2] <= lfv[0][1] + 1e-6 && tags(W(v[3]))['roller_coaster:track'] === 'moving')
+      .filter(v => { const q = nds(W(v[3])).map(i => xy(i)), a = q[0], b = q[q.length - 1], l = dist(a, b);
+        return l > 2 && q.every(c => Math.abs((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / l < .1); })
+      .map(v => [Math.floor(v[1] * n / L0), Math.ceil(v[2] * n / L0), v]);
+    const brut = pts, RAC = 8, leger = DROIT.length ? smooth(pts, 1, 2) : null; // RAC : raccord (m, ESTIMÉ) entre la droite et le tracé lissé, suivi au plus près d'OSM
     pts = smooth(pts.map((q, i) => keep(S(i)) ? q : sm[i]), 1, 1);
+    for (const [a, b, v] of DROIT) { const q = brut[Math.min(b - 1, n - 1)], o = brut[a + 1], l = dist(o, q); // points du rail et un point de chaque côté, sur la droite du rail
+      for (let i = a; i <= Math.min(b, n - 1); i++) { const t = (i - a - 1) * (L0 / n) / l; pts[i] = [o[0] + (q[0] - o[0]) * t, o[1] + (q[1] - o[1]) * t]; }
+      for (const [d0, sg] of [[b, 1], [a, -1]]) for (let d = 1; d <= RAC; d++) { const i = d0 + sg * d; if (i < 0 || i >= n) break; const w = d / (RAC + 1);
+        pts[i] = [0, 1].map(c => leger[i][c] * (1 - w) + pts[i][c] * w); } }
     // profil en hauteur (fiche ; « ele » des nœuds de voie si présent)
     let H = spec.profile, flat = spec.flat; const level = spec.level;
     const fnum = x => pyFloat(String(x == null ? 'None' : x).replace(/,/g, '.').replace(/m/g, '').trim());
@@ -209,6 +220,9 @@
     // s'arrêtait jusqu'à 3 m avant le bout du tronçon moving d'OSM, propriétaire 17/12, Vol d'Icare w1590758112) ; repère au bout du circuit : dernier point
     for (const k of ['stp', 'tr0', 'tr1']) if (T.has(k)) { const ti = Math.min(nr - 1, !inv_ground.length ? pyRoundInt(T.get(k) * n / L0) : argS(T.get(k)));
       if (!CR.includes(ti)) CR = CR.concat([ti]).sort((a, b) => a - b); }
+    if (!inv_ground.length) for (const [a, b] of DROIT) { // points de contrôle serrés et réguliers sur le rail et son raccord
+      const f = Math.min(nr - 1, b + RAC), X = [a, a + 1]; for (let i = a + 3; i < b - 2; i += 2) X.push(i); X.push(b - 1, b); for (let i = b + 2; i <= f; i += 2) X.push(i);
+      CR = CR.filter(i => i < a || i > f).concat(X).sort((x, y) => x - y); }
     const tagr = new Map();
     for (const [k, s] of T) { const ti = !inv_ground.length ? pyRoundInt(s * n / L0) : argS(s); let c = -1; for (const q of CR) if (q <= ti && q > c) c = q;
       if (!tagr.has(c)) tagr.set(c, []); tagr.get(c).push(k); }
@@ -218,7 +232,8 @@
     // abscisse du moteur (longueur 3D le long de la spline Catmull-Rom des points de contrôle, comme le moteur)
     const engine_s = sg => {
       const m = cps.length, SUB = 24; let fi;
-      if (inv_ground.length) { let r = nr - 1; for (let q = 1; q < nr; q++) if (SG[q] >= sg) { r = q; break; }
+      if (inv_ground.length || DROIT.length) { let r = nr - 1; // points de contrôle à pas inégal
+        for (let q = 1; q < nr; q++) if (SG[q] >= sg) { r = q; break; }
         const rf = r - 1 + (sg - SG[r - 1]) / ((SG[r] - SG[r - 1]) || 1); let jj = 0; CR.forEach((c, q) => { if (c <= rf) jj = q; });
         const nx_ = jj + 1 < CR.length ? CR[jj + 1] : nr; fi = jj + (rf - CR[jj]) / (nx_ - CR[jj]); }
       else fi = sg * n / L0 / step;

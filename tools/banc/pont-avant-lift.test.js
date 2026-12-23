@@ -15,6 +15,7 @@ require('./lib.js').essai('pont-avant-lift', async ({ ouvrir, ok }) => {
   await act('depart'); await run(3); ok('rail du pont hors du circuit : aucun départ', (await et()).st === 'garage', await et());
   await act('zone', 'L1:d'); await run(20); await act('pos', '0'); await run(12); e = await et();
   ok('retour : le train retrouve le circuit et repart vers le lift', e.st === 'run' && e.s > e.anch, e);
+  const j = await page.evaluate(() => $('log').textContent); ok('journal : aucun nom de variable du code (« VEHICULES », 23/12)', /trains retenus avant le pont/.test(j) && !/VEHICULES/.test(j), j.slice(0, 300));
   await run(120); e = await et(); ok('tour à vide terminé en gare', e.st === 'station', e);
   await page.close();
 });

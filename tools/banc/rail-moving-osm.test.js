@@ -19,6 +19,9 @@ const nd = new Map(X.actuel.filter(e => e.type === 'node').map(e => [e.id, e])),
 const xz = id => { const n = nd.get(id); return [(n.lon - lon0) * kx, -(n.lat - lat0) * 111320]; }, d = (c, q) => Math.hypot(c[0] - q[0], c[2] - q[1]);
 const w = X.actuel.find(e => e.type === 'way' && e.id === MOV), a = xz(w.nodes[0]), b = xz(w.nodes[w.nodes.length - 1]);
 ok(t0 && t1 && d(t0, a) <= .6 && d(t1, b) <= .6, 'repères tr0 → tr1 = rail moving w' + MOV + ' (écarts ' + (t0 && t1 ? d(t0, a).toFixed(1) + ' / ' + d(t1, b).toFixed(1) : '?') + ' m)');
+// rail droit dans OSM : droit dans le jeu (propriétaire 23/12, « rails de travers dans le garage » : le lissage du virage du lift courbait le bout du rail, voies de garage tournées)
+const i0 = P.cps.indexOf(t0), i1 = P.cps.indexOf(t1), ec = c => Math.abs((c[0] - a[0]) * (b[1] - a[1]) - (c[2] - a[1]) * (b[0] - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+const pire = Math.max(...P.cps.slice(i0, i1 + 2).map(ec)); ok(i1 > i0 && pire < .05, 'rail moving droit, bouts compris (écart à la droite d\'OSM ' + pire.toFixed(2) + ' m)');
 // sans relation dans la fiche (fiche écrite à la main) : rien ne change, circuit actuel gardé
 const Bm = I.build(X.actuel, JSON.stringify(Object.assign({}, fiche, { site_rel: undefined })));
 ok(!Bm.ok.circuit && !Bm.fiche && Bm.warnings.some(w => /circuit non importé/.test(w)), 'fiche sans relation : circuit actuel gardé comme avant');

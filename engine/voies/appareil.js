@@ -36,7 +36,7 @@ function yardPos(p){
     if(RA&&p===PG&&!raOut())return refuse(DEVN+' : le rail de garage ne vient en ligne que si '+RAN+' est retiré'+(raMoving()?' (en mouvement).':' : '+RAN+' est sur le circuit.'));
     const c=VEHICULES.find(o=>onCar(o));
     if(c&&p===PC){const MR=SITE.maxRun||VEHICULES.length,run=VEHICULES.filter(o=>o.st!=='garage').length;
-      if(run>=MR)return refuse('Déjà '+run+' VEHICULES sur le circuit (au plus '+MR+') : '+c.name+' reste sur le chariot.');
+      if(run>=MR)return refuse('Déjà '+run+' trains sur le circuit (au plus '+MR+') : '+c.name+' reste sur le chariot.');
       if(!raccordLibre(c))return refuse('Dernier canton occupé : '+c.name+' ne peut pas être remis sur le circuit (fermez au besoin un frein de bloc).');}
     if(c&&posLane(p)&&VEHICULES.some(o=>o.st==='garage'&&o!==c&&o.lane===p-1))return refuse('Voie '+p+' ('+LANES[p-1].name+') occupée : '+c.name+' ne peut pas y être porté.');
     const r=VEHICULES.find(o=>o.st==='run'&&atAnchor(o)&&G.dev.pos===PC);
@@ -44,7 +44,7 @@ function yardPos(p){
       log(r.name+' est emporté par le chariot.');}
   }
   G.dev.to=p;G.dev.k=0;G.dev.d=TRAV?Math.max(MV.t,Math.abs(OFF[p]-OFF[G.dev.pos])/MV.vc):MV.t;
-  log(DEVN+' commandé vers '+posName(p)+(RA?(G.dev.pos===PG?' : plus aucun rail en ligne, VEHICULES retenus avant le pont.':'.'):TRAV?(p===PG||!p?'.':' : rail du circuit hors ligne, VEHICULES retenus avant le pont.'):SWI?(raIn()?' : '+RAN.toLowerCase()+' toujours en ligne, circuit passant.':'.'):p?(YZ==='St'&&!LBK?' : un véhicule vide part de '+ANCH_NAME+' vers le garage.':YZ==='St'||HOLD_Z==='St'?' : départs bloqués.':ATT[YZ].horsP&&!LBK?ATT[YZ].horsP:' : VEHICULES retenus '+zSur(HOLD_Z)+'.'):'.'));
+  log(DEVN+' commandé vers '+posName(p)+(RA?(G.dev.pos===PG?' : plus aucun rail en ligne, trains retenus avant le pont.':'.'):TRAV?(p===PG||!p?'.':' : rail du circuit hors ligne, trains retenus avant le pont.'):SWI?(raIn()?' : '+RAN.toLowerCase()+' toujours en ligne, circuit passant.':'.'):p?(YZ==='St'&&!LBK?' : un véhicule vide part de '+ANCH_NAME+' vers le garage.':YZ==='St'||HOLD_Z==='St'?' : départs bloqués.':ATT[YZ].horsP&&!LBK?ATT[YZ].horsP:' : VEHICULES retenus '+zSur(HOLD_Z)+'.'):'.'));
   return true;
 }
 function raPos(p){ // rail A escamotable : 0 = sur le circuit, 1 = retiré
@@ -56,7 +56,7 @@ function raPos(p){ // rail A escamotable : 0 = sur le circuit, 1 = retiré
   if(!p&&(devMoving()||(SWI?posLane(G.dev.pos):G.dev.pos===PG)))return refuse(RAN+' ne revient sur le circuit que si '+(SWI?'le tronçon en S n\'est ni en ligne ni en mouvement : écartez-le d\'abord de la voie.':'le rail de garage n\'est pas en ligne : écartez d\'abord '+DEVL+' vers une voie.'));
   const o=raLock();if(o)return refuse(RAN+' verrouillé : '+o.name+' y est, y roule ou s\'en approche.');
   G.ra.to=p;G.ra.k=0;G.ra.d=Math.max(MV.t,RET/MV.vc);
-  log(RAN+' commandé '+(p?'vers l\'extérieur : circuit coupé, VEHICULES retenus avant '+(TRAV?'le pont':DEVL)+'.':'vers le circuit.'));return true;
+  log(RAN+' commandé '+(p?'vers l\'extérieur : circuit coupé, trains retenus avant '+(TRAV?'le pont':DEVL)+'.':'vers le circuit.'));return true;
 }
 // l'appareil ne bouge que sur commande de l'opérateur ; l'arrêt d'urgence le fige. Vrai quand l'appareil (G.dev) arrive en place.
 function avanceAppareils(dt){

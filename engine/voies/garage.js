@@ -209,7 +209,7 @@ function yardBack(t){
   if(t.mv<0)return false;
   if(G.job&&G.job.t===t)return refuse(t.name+' est en révision.');
   const MR=SITE.maxRun||VEHICULES.length,run=VEHICULES.filter(o=>o.st!=='garage').length; // au plus SITE.maxRun VEHICULES sur le circuit
-  if(run>=MR&&!sameLane(t).some(o=>o.g<t.g))return refuse('Déjà '+run+' VEHICULES sur le circuit (au plus '+MR+') : '+t.name+' reste au garage.');
+  if(run>=MR&&!sameLane(t).some(o=>o.g<t.g))return refuse('Déjà '+run+' trains sur le circuit (au plus '+MR+') : '+t.name+' reste au garage.');
   if(TRAV&&t.lane<0)return refuse(t.name+' est sur le chariot : positionnez '+DEVL+' sur '+posId(PC)+' pour le remettre sur le circuit.');
   const L_=LANES[t.lane],out=t.g-VL>=L_.dev-.01,lim=backLim(t);
   if(TRAV&&t.g-lim<.05)return refuse(t.name+' reste sur sa voie : '+(devOn(t.lane)?'le rail de garage est occupé.':DEVL+' n\'est pas en place face à '+posName(t.lane+1)+'.'));
