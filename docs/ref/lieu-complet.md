@@ -93,7 +93,7 @@ GL = {time, played, speed, money, sat, crowd, wx, stats, objectifs,
 | Élément | moteur actuel dans le cadre, plein écran de la carte | `<el>.data.js`, `SITE`, `GAME` |
 
 - On ouvre un élément d'un **clic** sur son tracé (puis « Retour au lieu ») ; le zoom continu qui ouvre tout seul est une étape possible plus tard (§7).
-- Couches figées : la page du lieu reprend le principe de `figee()` (`noyau/decor.js`) : fond dessiné une fois dans un canevas hors écran, recopié pendant les glissements ; on ne dessine que ce qui est à l'écran.
+- Couches figées : la page du lieu reprend le principe de `figee()` (`noyau/decor-image.js`) : fond dessiné une fois dans un canevas hors écran, recopié pendant les glissements ; on ne dessine que ce qui est à l'écran.
 - Budget visé : **≥ 30 images/s au zoom du lieu** sur téléphone moyen (essai : Chromium, émulation téléphone, processeur ralenti × 4), avec 40 éléments ; plein détail : la cadence actuelle de l'élément. Mémoire : page du lieu ≤ 40 Mo (carte, une couche figée ≈ 11 Mo, `GL`), + ≈ 50 Mo pour l'élément ouvert ; **≤ 100 Mo** au total sur téléphone.
 
 ## 5. Sauvegarde, éditeur, rôle par lieu

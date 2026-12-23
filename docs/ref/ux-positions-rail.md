@@ -25,6 +25,6 @@ Quand la lire : régler les positions d'un rail mobile (rail `moving` du circuit
 
 ## Données
 
-Format inchangé sauf un champ ajouté : `GAME.site.movs.<id>.start` = nom de la position de départ (absent = la position sur le circuit ; relu par le moteur `engine/voies/rails-mobiles.js`, `r.p0` ; schéma `engine/montagnes-russes/schema.js`). Anciens réglages (`movs` sans `start`, `yard.rails`, position « P ») relus à l'identique. Placement des fenêtres : `editor/editor.js` `mFree` (point cliqué, ou étendue donnée par la section : `X.evite`), valable pour toutes les fenêtres ouvertes par un clic sur la carte.
+Format inchangé sauf un champ ajouté : `GAME.site.movs.<id>.start` = nom de la position de départ (absent = la position sur le circuit ; relu par le moteur `engine/voies/rails-mobiles.js`, `r.p0` ; schéma `engine/montagnes-russes/schema.js`). Anciens réglages (`movs` sans `start`, `yard.rails`, position « P ») relus à l'identique. Placement des fenêtres : `editor/ed/` `mFree` (point cliqué, ou étendue donnée par la section : `X.evite`), valable pour toutes les fenêtres ouvertes par un clic sur la carte.
 
 Tests : `tools/recette/creation-test.js` (à la souris : deux positions glissées, renommer, départ, supprimer puis annuler, jeu et pupitre), `tools/editor-test.js --seulement=rail-mobile`, `--seulement=rails`.

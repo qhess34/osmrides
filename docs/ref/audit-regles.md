@@ -12,7 +12,7 @@ Précision du propriétaire (même jour) : « un rail moving est un rail mobile 
 | Moteur, noyau | `engine/noyau/` dont **`decor.js` 891 / 125 Ko**, `personnes.js` 464 / 61 Ko, `carte.js`, `types-osm.js` | — | `decor.js` mélange au moins 6 métiers : sol et surfaces, allées et promenade, file (largeur, raccords, garde-corps), escaliers et passerelles, toits et structures, textures |
 | Moteur, voies | `engine/voies/` (`garage.js` 260 / 31 Ko, `appareil.js`) | — | rail mobile et garage |
 | Moteur, montagnes russes | `engine/montagnes-russes/` (`dessin.js` 70 Ko, `exploitation.js` 49 Ko, `editeur.js` 78 Ko) | — | |
-| Éditeur | `editor/editor.js` 88 Ko, `jeu.js` 70 Ko, `schema.js` 48 Ko, `server.js`, `creation.js` | — | `creation.js` écrit un `SITE.yard` qui conditionne le rail mobile |
+| Éditeur | `editor/ed/` 88 Ko, `jeu.js` 70 Ko, `schema.js` 48 Ko, `server.js`, `creation.js` | — | `creation.js` écrit un `SITE.yard` qui conditionne le rail mobile |
 | Page du lieu | `tools/jeu/lieu*.js` (`lieu.js` 51 Ko) | — | séparée, propre |
 | Tests | `tools/batterie.js` + 61 micro-tests `tools/banc/`, `tools/editor-test*.js` (169 Ko pour le seul `editor-test.js`) | — | |
 

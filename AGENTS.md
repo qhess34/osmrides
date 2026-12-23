@@ -29,7 +29,9 @@ Aucune dépendance, aucun serveur pour le jeu : `file://`, sans `fetch` ni modul
 | `engine/noyau/` | commun à tous les jeux : inscription des couches (`base.js`), carte, visiteurs, file, zone d'attente, météo, partie, sauvegarde |
 | `engine/voies/` | mécanique partagée sans dessin : tracé, abscisse `s`, cantonnement facultatif, zones d'attente et arrêt, garage, aiguillage et pont transbordeur, commande par zones (le type déclare ses zones : `reseau.js`) |
 | `engine/montagnes-russes/` | propre au type : physique, lift, freins, zones de freinage déclarées à `voies/`, quai à portillons, pupitre, tout le dessin ; `schema.js`, `editeur.js` (sections de l'éditeur) |
-| `editor/` | éditeur local (`editor/README.md`) : sert `editor/` et `engine/` d'ici, `jeu.html` et `lieux/` du dépôt de jeu (`T2Z_ROOT`) |
+| `editor/` | éditeur local (`editor/README.md`) : sert `editor/` et `engine/` d'ici, `jeu.html` et `lieux/` du dépôt de jeu (`T2Z_ROOT`) ; page : `editor/ed/*.js` ; import OSM : `editor/import/*.js` |
+| `tools/adopter.sh`, `tools/integrer.sh` | adopter une version dans un dépôt de jeu ; intégrer une branche (à préférer à un agent) |
+| `tools/rendu-identique.js`, `tools/couper-lignes.js` | prouver qu'un remaniement ne change aucun pixel ; couper les longues lignes sans changer le code |
 | `tools/jeu/compose.yaml`, `tools/editeur.sh` | lancer l'éditeur d'une version depuis un dépôt de jeu |
 | `tools/banc/`, `tools/batterie.js` | banc d'essai : mini-sites synthétiques et micro-tests du moteur, sans donnée de parc (`docs/ref/banc.md`) |
 | `tools/recette.js`, `tools/recette/` | recette automatique : orchestre tous les tests, objets OSM réels figés, gestes de carte (`docs/ref/recette.md`) |
