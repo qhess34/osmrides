@@ -4,7 +4,7 @@
 (function (inscrit) {
   inscrit(function (S) {
   // GAME.site (lot 3, D9) : surcharges partielles de SITE, liste blanche ; bornes ESTIMÉES (sûres pour le moteur, pas des mesures).
-  const SK = { kind: ['wood', 'bob', 'inverted', 'steel'], restraint: ['lapbar', 'otsr', 'belt'], restraintPer: ['seat', 'row', 'group', 'car'], lift: ['chain', 'tyre'] }; // lift : chaîne ou roues de traction (GAME.site.lift.type)
+  const SK = { kind: ['wood', 'bob', 'inverted', 'steel'], restraint: ['lapbar', 'otsr', 'belt'], restraintPer: ['seat', 'row', 'group', 'car'], lift: ['chain', 'tyre'], look: ['ailes'] }; // lift : chaîne ou roues de traction (GAME.site.lift.type)
   const SL = { len: [0.5, 6], n: [1, 30], seats: [1, 8], abreast: [1, 8], trainLen: 40, trains: [1, 8], wear: [0, 100], lane: [1, 8], roll: [0, 0.3], drag: [0, 0.01], vmin: [1, 6], name: 40,
     w: [0.5, 3], pitch: [0.2, 3], rows: [1, 4], cols: [1, 4], group: [2, 8], liftV: [2, 12], // car.rows (rangées de places, liste 1 à 4) ; lift.v (vitesse du lift, m/s ; LIFT_VL de train.js)
     // car.w (largeur du wagon, m), car.pitch (m d'axe à axe, places l'une derrière l'autre) ; car.cols (places côte à côte par rangée, 1 = en ligne), car.group (rangées par lapbar, restraintPer 'group')
@@ -15,7 +15,7 @@
     rails: { d: [-40, 40], n: [1, 12] }, // positions des rails mobiles (osmrides#64) : distance du rail à l'axe du circuit (m), nombre de positions par rail (ESTIMÉES)
     plat: { load: [1.5, 30], exit: [0, 30], back: [0, 10], front: [0, 10] }, // profondeurs des quais (m) : embarquement, sortie, au-delà de l'arrière du dernier wagon, devant le premier
     txt: 40 }; // les bornes ci-dessus sont ESTIMÉES (sûres pour le moteur, pas des mesures)
-  const SITE_KEYS = { kind: 'enum', car: ['len', 'n', 'seats', 'abreast', 'restraint', 'w', 'inline', 'pitch', 'rows', 'cols', 'restraintPer', 'group'], lift: ['type', 'v'], trains: 'list', track: ['spine', 'rail', 'support'], trough: ['lo', 'hi', 'edge', 'deck', 'rim', 'shine'], phys: ['roll', 'drag', 'vmin'],
+  const SITE_KEYS = { kind: 'enum', car: ['len', 'n', 'seats', 'abreast', 'restraint', 'w', 'inline', 'pitch', 'rows', 'cols', 'restraintPer', 'group', 'look'], lift: ['type', 'v'], trains: 'list', track: ['spine', 'rail', 'support'], trough: ['lo', 'hi', 'edge', 'deck', 'rim', 'shine'], phys: ['roll', 'drag', 'vmin'],
     lap: 'num', stopBack: 'num', maxRun: 'int', holdBack: 'num', dropAfter: 'num', loadSide: 'enum2', preBrake: 'old', zones: 'zones', yard: ['move', 'devName', 'devLabel', 'rails', 'catwalks'], catwalks: 'catwalks', movs: 'movs', plat: ['load', 'exit', 'back', 'front'], station: ['drive'] };
   const YARD_OLD = ['post', 'laneGap', 'retract', 'laneD']; // réglages chiffrés du pont de 0.6.0 : tolérés en lecture (ignorés par le moteur), plus écrits (osmrides#64)
   const RAIL_IDS = ['circuit', 'garage']; // rails mobiles : rail du circuit, rail du chariot ou tronçon en S (engine/voies/garage.js)
@@ -90,7 +90,7 @@
     else if ('kind' in T) W.push('site.kind : changer le sous-type change le rendu, les sécurités par défaut et les supports ; la voie, la gare et le garage ne sont pas refaits (ESTIMÉ : à vérifier dans le jeu)');
     sub('car', SITE_KEYS.car, (f, v, p) => {
       if (f === 'len') { if (!S.num(v, SL.len[0], SL.len[1])) E.push(p + ' : longueur de ' + SL.len[0] + ' à ' + SL.len[1] + ' m'); }
-      else if (f === 'restraint' || f === 'restraintPer') { if (!SK[f].includes(v)) E.push(p + ' : ' + SK[f].join(' | ') + ' attendu'); }
+      else if (f === 'restraint' || f === 'restraintPer' || f === 'look') { if (!SK[f].includes(v)) E.push(p + ' : ' + SK[f].join(' | ') + ' attendu'); }
       else if (f === 'w' || f === 'pitch') { if (!S.num(v, SL[f][0], SL[f][1])) E.push(p + ' : de ' + SL[f][0] + ' à ' + SL[f][1] + ' m'); }
       else if (f === 'inline') { if (typeof v !== 'boolean') E.push(p + ' : oui ou non'); }
       else if (!isInt(v, SL[f][0], SL[f][1])) E.push(p + ' : entier de ' + SL[f][0] + ' à ' + SL[f][1]);

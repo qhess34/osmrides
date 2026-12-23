@@ -214,6 +214,15 @@ function drawCar(t,k,shadow){
     ctx.fillStyle='#17181c';ctx.beginPath();ctx.roundRect(-hl+.18,-hw+.12,2*hl-.44,CW-.24,.1);ctx.fill();
     ctx.fillStyle=t.col2;ctx.fillRect(-hl+.08,-hw,.16,CW);ctx.fillRect(-.35,-.32,.7,.64);
     if(k===0){ctx.fillStyle=t.col2;ctx.beginPath();ctx.moveTo(hl-.25,-.3);ctx.lineTo(hl+.05,0);ctx.lineTo(hl-.25,.3);ctx.fill();}
+  }else if(SITE.car.look==='ailes'){ // nacelle tressée à ailes sculptées sur les flancs (car.look, d'après photo ; formes et teintes ESTIMÉES), places en ligne
+    ctx.fillStyle='#1c1d22';ctx.fillRect(-hl+.12,-hw-.06,.3,CW+.12);ctx.fillRect(hl-.42,-hw-.06,.3,CW+.12); // roues
+    ctx.fillStyle='#9c3f1f';ctx.beginPath();ctx.roundRect(-hl,-hw,2*hl,CW,[.2,.34,.34,.2]);ctx.fill(); // bord orangé
+    ctx.fillStyle='#b9a574';ctx.beginPath();ctx.roundRect(-hl+.08,-hw+.08,2*hl-.16,CW-.16,[.14,.28,.28,.14]);ctx.fill(); // caisse tressée
+    ctx.fillStyle='#17181c';ctx.beginPath();ctx.roundRect(-hl+.2,-hw+.2,2*hl-.4,CW-.4,.12);ctx.fill(); // habitacle
+    ctx.fillStyle='#c4922a';for(const x of [-.14,-hl+.1])ctx.fillRect(x,-.2,.18,.4); // dossiers jaunes
+    for(const e of [-1,1]){const y=e*hw,w=(a,b)=>[a*hl,y+e*b];ctx.fillStyle='#b4bfae';ctx.strokeStyle='#848f80';ctx.lineWidth=.035;
+      ctx.beginPath();ctx.moveTo(...w(.72,-.1));ctx.quadraticCurveTo(...w(.55,.24),...w(.1,.24));ctx.quadraticCurveTo(...w(-.35,.22),...w(-.86,.04));ctx.quadraticCurveTo(...w(-.2,-.02),...w(.72,-.1));ctx.fill();ctx.stroke(); // aile
+      if(cam.s>8)for(const [a,b,c] of [[.42,.13,.0],[.1,.15,-.3],[-.22,.12,-.6]]){ctx.beginPath();ctx.moveTo(...w(a,b));ctx.quadraticCurveTo(...w((a+c)/2,b),...w(c,.04));ctx.stroke();}} // plumes
   }else if(STL){ // wagon posé sur les rails : caisse arrondie, siège et barre de maintien (lapbar) sombres, roues en bout
     ctx.fillStyle='#1c1d22';ctx.fillRect(-hl+.12,-hw-.12,.3,CW+.24);ctx.fillRect(hl-.42,-hw-.12,.3,CW+.24);
     ctx.fillStyle=t.col;ctx.beginPath();ctx.roundRect(-hl,-hw,2*hl,CW,k===0?[.14,.55,.55,.14]:.16);ctx.fill();

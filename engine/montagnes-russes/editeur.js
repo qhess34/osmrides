@@ -68,9 +68,10 @@
     ['Large : 9 wagons de 4 de front', { n: 9, seats: 4, cols: 4, len: 1.6 }],
     ['En ligne : 6 wagons de 2 places', { n: 6, seats: 2, cols: 1, len: 1.7 }],
     ['En ligne : 2 wagons de 4 places, une lap bar par paire', { n: 2, seats: 4, cols: 1, len: 2.9, restraint: 'lapbar', restraintPer: 'group', group: 2 }],
+    ['En ligne à ailes : 2 nacelles tressées de 4 places, une lap bar par paire', { n: 2, seats: 4, cols: 1, len: 2.9, restraint: 'lapbar', restraintPer: 'group', group: 2, look: 'ailes' }],
     ['Voiture seule : 4 places', { n: 1, seats: 4, cols: 2, len: 2.2 }]];
-  const MOD_F = ['n', 'seats', 'cols', 'len', 'restraint', 'restraintPer', 'group', 'rows', 'inline', 'abreast'];
-  const modeleCourant = () => { const c = (GM().site || {}).car; return c ? MODELES.findIndex(([, m]) => Object.keys(m).every(k => c[k] === m[k])) : -1; };
+  const MOD_F = ['n', 'seats', 'cols', 'len', 'restraint', 'restraintPer', 'group', 'rows', 'inline', 'abreast', 'look'];
+  const modeleCourant = () => { const c = (GM().site || {}).car; return c ? MODELES.findIndex(([, m]) => Object.keys(m).every(k => c[k] === m[k]) && (c.look || '') === (m.look || '')) : -1; };
   function trainHTML() { // modèle, wagons et disposition des places
     // ordre : wagon (longueur, nombre, places, sécurités), disposition des places et lap bars avec l'aperçu, largeur ; écart des places en ligne seulement quand les places sont en ligne
     const kind = SKIND(), F = f => fieldHTML(f, kind), fl = k => SF.car.find(f => f.p[1] === k), h = ['len', 'n', 'seats', 'restraint'].map(k => F(fl(k)));
