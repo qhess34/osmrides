@@ -4,7 +4,7 @@
 (function (inscrit) {
   inscrit(function (S) {
   // GAME.site (lot 3, D9) : surcharges partielles de SITE, liste blanche ; bornes ESTIMÉES (sûres pour le moteur, pas des mesures).
-  const SK = { kind: ['wood', 'bob', 'inverted', 'steel'], restraint: ['lapbar', 'otsr', 'belt'], restraintPer: ['seat', 'row', 'group', 'car'], lift: ['chain', 'tyre'], look: ['ailes'] }; // lift : chaîne ou roues de traction (GAME.site.lift.type)
+  const SK = { kind: ['wood', 'bob', 'inverted', 'steel'], restraint: ['lapbar', 'otsr', 'belt'], restraintPer: ['seat', 'row', 'group', 'car'], lift: ['chain', 'tyre'], look: ['classique', 'ailes'] }; // lift : chaîne ou roues de traction (GAME.site.lift.type)
   const SL = { len: [0.5, 6], n: [1, 30], seats: [1, 8], abreast: [1, 8], trainLen: 40, trains: [1, 8], wear: [0, 100], lane: [1, 8], roll: [0, 0.3], drag: [0, 0.01], vmin: [1, 6], name: 40,
     w: [0.5, 3], pitch: [0.2, 3], rows: [1, 4], cols: [1, 4], group: [2, 8], liftV: [2, 12], // car.rows (rangées de places, liste 1 à 4) ; lift.v (vitesse du lift, m/s ; LIFT_VL de train.js)
     // car.w (largeur du wagon, m), car.pitch (m d'axe à axe, places l'une derrière l'autre) ; car.cols (places côte à côte par rangée, 1 = en ligne), car.group (rangées par lapbar, restraintPer 'group')

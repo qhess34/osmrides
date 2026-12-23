@@ -55,6 +55,22 @@ function dessinCanal(o){
         const u=Math.sin(s*37.7+courant*.9)*W*.36;ctx.fillStyle=`rgba(226,234,232,${.45*Math.max(0,k)})`;ctx.beginPath();ctx.arc(f.p.x+f.R.x*u,f.p.z+f.R.z*u,.16+.22*k,0,7);ctx.fill();}}}
   for(const c of [-1,1])trait(o.P,.1,'#b4ae9c',c*(W/2+.2)); // arête claire des murets
   ctx.restore();}
+// modèles de coque des bûches (SITE.water.boat.look, éditeur « Bateaux ») ; repère du bateau : x vers l'avant, mètres. menhir : pierre claire couchée sur un radeau de rondins, d'après une photo du propriétaire (23/12)
+const COQUES={menhir:function(ctx,b){
+  const l=b.len/2,w=b.width/2,rond=(x0,x1,y)=>{ctx.beginPath();ctx.ellipse((x0+x1)/2,0,(x1-x0)/2,y,0,0,7);};
+  ctx.fillStyle='#5f412c';ctx.fillRect(-l,-w*.82,l*1.78,w*1.64); // radeau
+  ctx.strokeStyle='#3d291b';ctx.lineWidth=.05;ctx.beginPath();for(const y of [-.5,0,.5]){ctx.moveTo(-l,y*w);ctx.lineTo(l*.78,y*w);}ctx.stroke();
+  ctx.fillStyle='#74513a';for(const x of [-l,l*.68])ctx.fillRect(x,-w*.95,.17,w*1.9); // rondins en travers
+  ctx.beginPath();ctx.moveTo(l,0);ctx.bezierCurveTo(l*.86,-w*.5,l*.5,-w,-l*.1,-w);ctx.bezierCurveTo(-l*.6,-w,-l*.92,-w*.85,-l*.92,0); // coque
+  ctx.bezierCurveTo(-l*.92,w*.85,-l*.6,w,-l*.1,w);ctx.bezierCurveTo(l*.5,w,l*.86,w*.5,l,0);ctx.closePath();
+  ctx.fillStyle='#aea697';ctx.fill();ctx.strokeStyle='#6f685b';ctx.lineWidth=.07;ctx.stroke();
+  ctx.fillStyle='rgba(120,110,94,.45)';for(let i=0;i<14;i++){const a=i*2.4,r=.86;ctx.beginPath();ctx.arc(Math.cos(a)*l*.8*r-.05*l,Math.sin(a)*w*r,.04+.03*(i%3),0,7);ctx.fill();} // pierre usée
+  ctx.strokeStyle='#7f6f52';ctx.lineWidth=.09;for(const x of [.66,.74,-.84]){const y=w*(x>0?.62:.55);ctx.beginPath();ctx.moveTo(l*x-.05,-y);ctx.quadraticCurveTo(l*x+.1,0,l*x-.05,y);ctx.stroke();} // cordages
+  rond(-l*.8,l*.6,w*.68);ctx.fillStyle='#38332c';ctx.fill();ctx.strokeStyle='#857e70';ctx.lineWidth=.06;ctx.stroke(); // intérieur
+  ctx.fillStyle='#7f868c';for(const x of b.separations)ctx.fillRect(x-.07,-w*.62,.14,w*1.24); // séparation grise entre deux rangs
+  ctx.strokeStyle='#5d6873';ctx.lineWidth=.14;ctx.lineCap='round';ctx.beginPath();ctx.ellipse(-l*.1,0,l*.68,w*.66,0,-.75,.75);ctx.stroke(); // boudin avant
+  ctx.beginPath();ctx.ellipse(-l*.1,0,l*.68,w*.66,0,Math.PI-.6,Math.PI+.6);ctx.stroke(); // dossier arrière
+}};
 function coque(o){
   const c=(o.s-EAU.len/2+L)%L,f=frameAt(c,mkF()),l=EAU.len/2,w=EAU.width/2;
   ctx.save();ctx.translate(f.p.x,f.p.z);ctx.rotate(Math.atan2(f.T.z,f.T.x)+o.ang);ctx.lineWidth=.08;
@@ -62,7 +78,7 @@ function coque(o){
     const disque=(r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();};
     disque(w,'#26282a');disque(w*.93,'#3a3c3e');disque(w*.72,'#77725f');disque(w*.3,'#55514a');
     for(let i=0;i<EAU.seats;i++){const a=i*6.283/EAU.seats;ctx.fillStyle='#4a5a66';ctx.fillRect(Math.cos(a)*w*.54-.17,Math.sin(a)*w*.54-.17,.34,.34);}}
-  else if(SITE.draw&&SITE.draw.bateau)SITE.draw.bateau(ctx,{len:EAU.len,width:EAU.width,seats:EAU.seats,siege:siegeLocal,separations:RANGS?RANGS.sep:[]}); // coque propre au jeu, dans le repère du bateau (x vers l'avant)
+  else if(EAU.look!=='barque'&&(COQUES[EAU.look]||SITE.draw&&SITE.draw.bateau))(COQUES[EAU.look]||SITE.draw.bateau)(ctx,{len:EAU.len,width:EAU.width,seats:EAU.seats,siege:siegeLocal,separations:RANGS?RANGS.sep:[]}); // coque propre au jeu, dans le repère du bateau (x vers l'avant)
   else{ // barque allongée : étrave arrondie, intérieur creux, un banc par place
     const forme=(a,b)=>{ctx.beginPath();ctx.moveTo(-a,-b);ctx.lineTo(a*.55,-b);ctx.quadraticCurveTo(a,-b*.75,a,0);ctx.quadraticCurveTo(a,b*.75,a*.55,b);ctx.lineTo(-a,b);ctx.closePath();};
     forme(l,w);ctx.fillStyle='#6b4d36';ctx.fill();ctx.strokeStyle='#3d2b1d';ctx.stroke();forme(l*.82,w*.66);ctx.fillStyle='#3b3128';ctx.fill();

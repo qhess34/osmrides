@@ -1,0 +1,35 @@
+'use strict';
+/* Bloc « bateaux » de tools/editor-test.js (propriétaire 23/12 : refaire un parcours de bûches dans l'éditeur, sans code) : node tools/editor-test.js --seulement=bateaux
+   Une attraction aquatique du jeu est recréée à neuf (configuration générée, aucun réglage) dans un dossier temporaire, puis réglée dans le panneau « Bateaux » : nombre,
+   type de bateau (menhir, bouée), places par rangs, vitesse d'un lift. Rien n'est écrit dans le dépôt de jeu. */
+module.exports = async function bateaux(T) {
+  const { browser, ROOT, BASE, lancer, ed, sleep } = T, fs = require('fs'), path = require('path'), os = require('os'), S = require('../editor/schema.js'), IMP = require('../editor/import-osm.js'), CR = require('../editor/creation.js');
+  const out = [], errors = []; let fail = 0; const ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
+  const el = 'menhir-express', D = path.join('lieux', 'parc', 'asterix'), src = path.join(ROOT, D); if (!fs.existsSync(path.join(src, el + '.data.js'))) return 0;
+  const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'bateaux-')); fs.mkdirSync(path.join(TMP, D), { recursive: true });
+  for (const f of ['jeu.html', 'lieux/index.js', path.join(D, el + '.data.js'), path.join(D, el + '.fiche.json')]) fs.copyFileSync(path.join(ROOT, f), path.join(TMP, f));
+  const spec = JSON.parse(fs.readFileSync(path.join(src, el + '.fiche.json'), 'utf8'));
+  fs.writeFileSync(path.join(TMP, D, el + '.js'), CR.configTexte({ el, nom: spec.site_name, kind: 'buche', data: IMP.parseData(fs.readFileSync(path.join(src, el + '.data.js'), 'utf8')), spec, date: '2000-01-01' }).text);
+  const si = lancer({ T2Z_ROOT: TMP });
+  try {
+    await si.pret;
+    const p = await browser.newPage({ viewport: { width: 1280, height: 800 } }); p.on('pageerror', e => errors.push(String(e.message || e)));
+    const pret = () => p.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 });
+    await p.goto(BASE + '/editor/?site=parc/asterix/' + el); await pret(); await sleep(500);
+    const regle = async (sel, v) => { await p.waitForSelector(sel, { state: 'attached' }); await p.evaluate(([s, v]) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('change')); }, [sel, String(v)]); await sleep(300); await pret(); await sleep(300); };
+    ok(await ed(p, "ED.E('EAU.seats===4&&!RANGS&&!EAU.look')"), 'création : 4 places réparties, barque en bois');
+    await regle('[data-eau="boats"]', 30); await regle('#eauType', 'menhir'); await regle('#eauV0', 1.2);
+    const w = ((await ed(p, 'ED.draft().site')) || {}).water;
+    ok(JSON.stringify(w && [w.boats, w.boat, w.beltSpeeds]) === '[30,{"shape":"buche","look":"menhir","len":4,"width":1.3,"seats":5,"rows":[3,2]},{"0":1.2}]', 'réglages écrits : ' + JSON.stringify(w));
+    const e = await ed(p, "ED.E('({n:bateaux.length,seats:EAU.seats,len:EAU.len,look:EAU.look,sep:RANGS&&RANGS.sep.length,v:VL0[0]})')");
+    ok(JSON.stringify(e) === '{"n":30,"seats":5,"len":4,"look":"menhir","sep":1,"v":1.2}', 'appliqués dans le jeu : ' + JSON.stringify(e));
+    const v = S.validate(await ed(p, 'ED.draft()')); ok(!v.errors.length, 'schéma valide ' + v.errors.join(' | '));
+    ok(await p.evaluate(() => document.getElementById('eauType').value + document.getElementById('eauRangs').value) === 'menhir3+2', 'panneau : choix affichés');
+    await regle('#eauRangs', ''); ok(await ed(p, "ED.E('!RANGS')"), 'places de nouveau réparties');
+    await regle('#eauType', 'bouee'); ok(await ed(p, "ED.E('EAU.shape===\"bouee\"&&EAU.seats===9&&EAU.width===2.4')"), 'type bouée : 9 places, dimensions de la bouée');
+    ok(!errors.length, 'aucune erreur de page ' + errors.slice(0, 3).join(' | ')); await p.close();
+  } catch (e) { ok(false, 'bateaux : ' + (e && e.message || e)); }
+  finally { if (si.exitCode === null && !si.signalCode) { const w = new Promise(r => si.once('exit', r)); si.kill('SIGTERM'); await w; } fs.rmSync(TMP, { recursive: true, force: true }); }
+  console.log(el + ' (bateaux) :\n  ' + out.join('\n  '));
+  return fail;
+};

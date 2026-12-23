@@ -5,7 +5,7 @@
    un réglage par onglet écrit GAME.site (objectif, nom et couleur d'un train, couleur de la voie, roulement : à chaud ; wagons et sous-type : reconstruction discrète, fenêtre rouverte
    sur le même onglet) ; aucune valeur numérique à saisir ; côté du quai dans la fenêtre du quai ; poste de maintenance glissé sur la carte puis sa fenêtre (Origine). */
 module.exports = async function attraction(T) {
-  const { browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep } = T, fs = require('fs'), path = require('path');
+  const { browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep } = T, fs = require('fs'), S = require('../editor/schema.js'), path = require('path');
   const id = 'goudurix', out = [], errors = []; let fail = 0; const ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
   if (!fs.existsSync(path.join(ROOT, 'lieux', 'parc', 'asterix', id + '.js'))) return 0;
   const had = fs.existsSync(gp(id)) ? fs.readFileSync(gp(id), 'utf8') : null; if (had != null) fs.unlinkSync(gp(id));
@@ -64,6 +64,10 @@ module.exports = async function attraction(T) {
     await onglet('gen'); const k2 = await ed(p, `ED.chargements()`);
     await reconstruit(k2, () => change('#siteBox [data-p="kind"]', 'wood'));
     ok((await site()).kind === 'wood' && await ed(p, `ED.E('SITE.kind')`) === 'wood' && await ed(p, `ED.chargements()`) === n0 + 2 && !(await ed(p, `ED.onglets()`)).includes('look') && await ed(p, `ED.modal()&&ED.sel().tab==='gen'`), 'Général : sous-type bois : reconstruction discrète, onglet « Apparence » retiré (bois), fenêtre rouverte');
+    // type de wagon (propriétaire 23/12) : « à ailes » remplit le modèle, « Classique » ne change que l'allure
+    { const C = async v => { await onglet('train'); const k = await ed(p, `ED.chargements()`); await reconstruit(k, () => change('#siteBox [data-wagon]', v)); return ed(p, `ED.E('[SITE.car.look,NCARS,CSEATS,S_INL].join()')`); };
+      const a = await C('ailes'), v = S.validate(await ed(p, 'ED.draft()')); ok(a === 'ailes,2,4,true' && !v.errors.length && await p.inputValue('#siteBox [data-wagon]') === 'ailes', 'Train : type de wagon « à ailes » : 2 nacelles de 4 places en ligne, schéma valide (' + a + ' ' + v.errors.join(' | ') + ')');
+      const c = await C('classique'); ok(c === 'classique,2,4,true', 'Train : type de wagon « Classique » : allure seule (' + c + ')'); await onglet('gen'); }
     // 4) bouton « Attraction » de l'en-tête : dernier onglet
     await esc(); await p.click('#bAttr'); await sleep(200);
     ok(await ed(p, `ED.modal()&&ED.sel().t==='attr'&&ED.sel().tab==='gen'`) && (await titre()) === 'Attraction', 'en-tête : bouton « Attraction » = même fenêtre (dernier onglet)'); await esc();

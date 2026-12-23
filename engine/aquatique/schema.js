@@ -3,7 +3,8 @@
 (function (inscrit) {
   inscrit(function (S) {
     const NB = { boats: [1, 40], current: [0.3, 4], belt: [0.3, 4], stationSpeed: [0.1, 1.5], channel: [1, 8] }, B = { len: [1.5, 6], width: [0.8, 4], seats: [1, 12] };
-    const SURF = ['tapis', 'planches'], FORMES = ['buche', 'bouee'], objet = v => v && typeof v === 'object' && !Array.isArray(v);
+    const SURF = ['tapis', 'planches'], FORMES = ['buche', 'bouee'], COQUES = ['barque', 'menhir'],
+      rangs = v => Array.isArray(v) && v.length > 0 && v.length <= 6 && v.every(n => Number.isInteger(n) && n >= 1 && n <= 12), objet = v => v && typeof v === 'object' && !Array.isArray(v);
     S.sitePart({ keys: ['water'],
       validate(T, E) {
         if (!('water' in T)) return; const w = T.water; if (!objet(w)) { E.push('site.water : objet attendu'); return; }
@@ -12,7 +13,7 @@
           else if (k === 'belt_type') { if (!SURF.includes(v)) E.push('site.water.belt_type : ' + SURF.join(' | ')); }
           else if (k === 'belts') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !SURF.includes(x))) E.push('site.water.belts : {numéro de montée: ' + SURF.join(' | ') + '}'); }
           else if (k === 'beltSpeeds') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !S.num(x, NB.belt[0], NB.belt[1]))) E.push('site.water.beltSpeeds : {numéro de montée: vitesse de ' + NB.belt[0] + ' à ' + NB.belt[1] + '}'); }
-          else if (k === 'boat' && objet(v)) { for (const [q, x] of Object.entries(v)) if (q === 'shape' ? !FORMES.includes(x) : !B[q] || !S.num(x, B[q][0], B[q][1])) E.push('site.water.boat.' + q + ' : valeur refusée'); }
+          else if (k === 'boat' && objet(v)) { for (const [q, x] of Object.entries(v)) if (q === 'shape' ? !FORMES.includes(x) : q === 'look' ? !COQUES.includes(x) : q === 'rows' ? !rangs(x) : !B[q] || !S.num(x, B[q][0], B[q][1])) E.push('site.water.boat.' + q + ' : valeur refusée'); }
           else E.push('site.water.' + k + ' : clé refusée');
         }
       },

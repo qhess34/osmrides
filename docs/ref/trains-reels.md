@@ -8,7 +8,7 @@ Quand la lire : modèles de trains proposés à la création d'une attraction, n
 | Deux rangées de 2 | Goudurix 7 × 4 (28), Toutatis 5 × 4 (20), Blue Fire 5 × 4 (20) ; Eurosat 14 places, disposition inconnue | oui |
 | Une rangée de 4 | Silver Star 9 × 4 (36), Voltron 4 × 4 (16) | oui |
 | Inversé, 4 de front | OzIris 8 × 4 (32) | oui |
-| Places en ligne | Trace du Hourra 7 × 2 (14), Schweizer Bobbahn 6 × 2 (12), Vol d'Icare 2 wagons (4 places par train selon RCDB, 8 selon Parkz ; réglage du propriétaire : 2 × 4, une lap bar par paire ; allure « à ailes » : modèle « En ligne à ailes », `car.look:'ailes'`, d'après photo du propriétaire 23/12) | oui |
+| Places en ligne | Trace du Hourra 7 × 2 (14), Schweizer Bobbahn 6 × 2 (12), Vol d'Icare 2 wagons (4 places par train selon RCDB, 8 selon Parkz ; réglage du propriétaire : 2 × 4, une lap bar par paire ; allure « à ailes » : « Type de wagon » ou modèle « En ligne à ailes », `car.look:'ailes'`, d'après photo du propriétaire 23/12) | oui |
 | Voiture seule | Matterhorn-Blitz (4) | oui |
 | Wagons différents dans un train | Pegasus (18) et Alpenexpress : première voiture à une rangée ; Zeus : dernières places vers l'arrière | **non** |
 | Wagons tournants | Cétautomatix (4), Euro-Mir 4 × 4 (16, dernière saison 2026) | **non** |

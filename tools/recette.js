@@ -42,7 +42,7 @@ function unites(parcs) {
   add('lieu', 'page du lieu', node('lieu-test.js')); add('lieu', 'carte du lieu cachée', node('lieu-cache-test.js'));
   add('lieu', 'page du lieu sur téléphone émulé', node('lieu-telephone.js', '--cycles=2', '--secondes=5'), { echecs: s => lignesFail(s).concat(/\bNON\b/.test(s) ? ['vue immobile'] : []) });
   add('lieu', 'fluidité de la carte du lieu', node('lieu-perf.js', '--n=40'));
-  for (const b of ['base', 'rails', 'import', 'serveur', 'jeu', 'decors', 'freins', 'rechargement', 'attraction', 'lieu', 'modales', 'rail-mobile', 'hauteurs', 'perf', 'cameras', 'lift', 'perf-carte', 'entrainement', 'tunnel', 'ele'])
+  for (const b of ['base', 'rails', 'import', 'serveur', 'jeu', 'decors', 'freins', 'rechargement', 'attraction', 'lieu', 'modales', 'rail-mobile', 'hauteurs', 'perf', 'cameras', 'lift', 'perf-carte', 'entrainement', 'bateaux', 'tunnel', 'ele'])
     add('editeur', 'éditeur : ' + b, node('editor-test.js', '--seulement=' + b), { env: { JEU: parcs ? copie(parcs, b) : '' }, besoin: parcs, max: 420,
       echecs: s => { const f = s.split('\n').map(l => l.trim()).filter(l => /^FAIL /.test(l) && !/^FAIL \(\d+\)$/.test(l)).map(l => l.slice(5, 200)); return f.length || /\n\s*at /.test(s) ? f.concat(/\n\s*at /.test(s) && !f.length ? ['exception'] : []) : []; } });
   for (const t of ['check', 'save', 'mobile']) // une attraction après l'autre (batterie.js), moteur local vérifié dans le navigateur

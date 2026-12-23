@@ -4,7 +4,7 @@
    Hors de ces tronçons : canal, le bateau suit le courant. Les abscisses viendront d'OSM (water_ride:track) ; ici elles sont données par le site.
    TOUTES les valeurs par défaut ci-dessous sont ESTIMÉES : OSM ne les donne pas. */
 const EAU=(()=>{const w=SITE.water||{},b=w.boat||{},shape=b.shape==='bouee'?'bouee':'buche',num=(v,d)=>v>0?+v:d;
-  return {shape,len:num(b.len,shape==='bouee'?2.4:3.2),width:num(b.width,shape==='bouee'?2.4:1.3),seats:num(b.seats,shape==='bouee'?9:4),
+  return {shape,look:b.look,len:num(b.len,shape==='bouee'?2.4:3.2),width:num(b.width,shape==='bouee'?2.4:1.3),seats:num(b.seats,shape==='bouee'?9:4),
     boats:num(w.boats,6),current:num(w.current,1.6),belt:num(w.belt,1.4),station:num(w.stationSpeed,w.quai===false?.7:.4),dwell:num(w.dwell,12), // m/s et s
     friction:w.friction>=0?+w.friction:.06,splash:num(w.splash,12),drag:num(w.drag,.11), // frottement sur la glissière ; longueur de la gerbe (m) ; freinage par l'eau (1/m)
     brake:2,gap:.35,channel:num(w.channel,shape==='bouee'?4:2.1),

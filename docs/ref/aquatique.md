@@ -38,7 +38,7 @@ La couche se déclare à l'import générique (`import.js` : étiquettes, lectur
 
 Ordre vertical : l'import écrit les niveaux OSM des voies d'eau (`OSM.levels`, `layer` sinon `level`) ; canaux et bateaux prennent leur rang dans l'ordre commun (`docs/ref/decor.md`), si bien qu'une file `layer=1` passe au-dessus d'un canal sans niveau et sous un canal `layer=2`. Une attraction importée avant doit être réimportée pour avoir ses niveaux (sinon 0).
 
-Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : bûches ou bouées, nombre, places, vitesses, largeur d'eau, surface de chaque lift (tapis noir ou à planches).
+Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : **type de bateau** (barque en bois, menhir, bouée ronde : `boat.shape`, `boat.look` ; remplit places et dimensions **estimées** ; coques : `COQUES`, `dessin.js`), nombre, places (réparties ou en deux groupes : `boat.rows`), longueur, largeur, vitesses, largeur d'eau, surface de chaque lift (tapis noir ou à planches).
 
 ## Sauvegarde et aide
 
