@@ -8,11 +8,11 @@
   const SB = () => E('typeof SITE_LIEU==="object"?Object.assign({},SITE_BASE,SITE_LIEU):SITE_BASE'), cur = p => X.pth(X.GM().site || {}, p), base = p => X.pth(SB(), p), eff = (p, d) => { const v = cur(p); return v !== undefined ? v : base(p) !== undefined ? base(p) : d; };
   // Objectif (GAME.site.goal) : onglet « Général » de la fenêtre « Attraction » (editor/ed/), curseur borné à pas fixe (aucune valeur à saisir)
   function goalHTML() {
-    const goal = eff(['goal'], 400), T = E('({open:T_OPEN,close:T_CLOSE})'), L = NL().goal, mod = cur(['goal']) !== undefined;
-    return `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>Objectif : passagers par plage d'ouverture</span> : <b data-gv>${goal}</b></div>
+    const goal = E('objectif()'), possible = E('debitPossible()'), L = NL().goal, mod = cur(['goal']) !== undefined;
+    return `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>Objectif : passagers par heure</span> : <b data-gv>${goal}</b></div>
       <input data-n="goal" type="range" min="${L[0]}" max="${L[1]}" step="10" value="${goal}" aria-label="Objectif" style="width:100%">
-      <div class="row" style="margin-top:2px;align-items:center"><span class="orig" style="flex:1">origine : ${esc(base(['goal']) !== undefined ? base(['goal']) : '400 (défaut du moteur)')}${E('typeof SITE_LIEU==="object"&&SITE_LIEU.goal!==SITE_BASE.goal') ? ' (objectif commun du lieu)' : ''}</span><button data-rev="goal" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div></div>
-      <p class="note">Sert au bilan (« excellente exploitation » au-delà de l'objectif par heure sur la plage ${Math.floor(T.open / 60)} h à ${Math.floor(T.close / 60)} h ; les horaires et l'objectif commun se règlent dans la page du lieu, écran « Jeu » ; l'objectif réglé ici prime). Bornes ${L[0]} à ${L[1]} (ESTIMÉES).</p>`;
+      <div class="row" style="margin-top:2px;align-items:center"><span class="orig" style="flex:1">origine : ${esc(base(['goal']) !== undefined ? base(['goal']) : 'calculé (60 % du débit possible)')}${E('typeof SITE_LIEU==="object"&&SITE_LIEU.goal!==SITE_BASE.goal') ? ' (objectif commun du lieu)' : ''}</span><button data-rev="goal" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div></div>
+      <p class="note">Sert au bilan (« excellente exploitation » au-delà de l'objectif). Débit possible de l'attraction : environ ${possible} passagers par heure (ESTIMÉ : places, trains ou bateaux, durée du tour). L'objectif commun se règle dans la page du lieu, écran « Jeu » ; l'objectif réglé ici prime. Bornes ${L[0]} à ${L[1]} (ESTIMÉES).</p>`;
   }
   function goalBind(B) {
     const r = B.querySelector('[data-n="goal"]'), lab = B.querySelector('[data-gv]'); if (!r) return;

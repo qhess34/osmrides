@@ -11,7 +11,7 @@
   const obj = v => v && typeof v === 'object' && !Array.isArray(v);
   S.sitePart({ keys: KEYS,
     validate(T, E, W, ctx) {
-      if ('goal' in T && !(Number.isInteger(T.goal) && T.goal >= NL.goal[0] && T.goal <= NL.goal[1])) E.push('site.goal : entier de ' + NL.goal[0] + ' à ' + NL.goal[1] + ' passagers par plage d\'ouverture');
+      if ('goal' in T && !(Number.isInteger(T.goal) && T.goal >= NL.goal[0] && T.goal <= NL.goal[1])) E.push('site.goal : entier de ' + NL.goal[0] + ' à ' + NL.goal[1] + ' passagers par heure');
       if ('cams' in T) {
         const C = T.cams;
         if (!obj(C)) E.push('site.cams : objet {<id>:{label, x, z, s}} attendu');

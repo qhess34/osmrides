@@ -7,21 +7,24 @@
    - neuf(), pas(etat, p, dt, GL, alea) : un pas du régime estimé ; rend les variations pour l'état commun du lieu (argent, satisfaction, bilan), comme le message 'delta' du moteur.
    - reprendre(etat, p, profil) : l'attraction se ferme (plein détail → estimé) : l'état réel envoyé par le moteur (message 'profil') est repris tel quel.
    - versMoteur(etat) : l'attraction s'ouvre (estimé → plein détail) : l'état à imposer au moteur (message 'etat-attraction').
-   Durées en secondes de simulation (30 s de jeu chacune), comme le moteur. p = paramètres (profil mesuré en plein détail, sinon fiche) :
+   Durées en secondes de simulation, comme le moteur. p = paramètres (profil mesuré en plein détail, sinon fiche) :
    {capacite (places d'un train), trajet (s : de l'arrivée au quai, file libre), placesQuai (places d'attente du quai, où personne n'abandonne), intervalle (s entre deux départs), tour (s), enLigne (trains en service), prix (€), longFile (m), risques, train, mesure (vrai : profil mesuré)}. */
 const ESTIME={
   PAS:.42,        // m entre deux visiteurs de la file (SP de noyau/personnes.js, qui le lit ici)
-  SALAIRE:350,    // € par plage d'ouverture (WAGE de noyau/partie.js, qui le lit ici)
+  HORLOGE:1/60,   // minutes de l'horloge du jeu par seconde de simulation : l'heure avance comme les trains (propriétaire, 22/12 et 23/12 ; avant : 30 fois plus vite)
+  SALAIRE:1170,   // ESTIMÉ : € par heure, frais de fonctionnement (personnel, énergie, entretien courant) ; même dépense par tour de train qu'avec l'ancienne horloge (350 € toutes les 18 min)
   PRIX:5,         // € par passager sans profil mesuré : prix des montagnes russes du moteur (PRIX, montagnes-russes/exploitation.js)
   PATIENCE:[220,420],PAT_M:[.5,1,2,4,8,Infinity], // patience tirée à l'arrivée (joinQueue) et multiplicateurs (PAT_M, noyau/partie.js) : mêmes valeurs, micro-test estime-identite
   VMOY:9,         // ESTIMÉ : vitesse moyenne sur le circuit (m/s) = longueur / (tour − temps à quai) mesurés sur deux attractions (10,4 et 8,0 m/s, tools/lieu-ecart.js), pour une attraction jamais ouverte
   QUAI:26,        // ESTIMÉ : temps à quai d'un train (s : débarquement, embarquement, vérification) : moyenne des deux mêmes mesures (31 et 22 s)
+  COURT:p=>12+1.2*p, // ESTIMÉ : s, plus court intervalle entre deux départs d'un train de p places (débit possible) ; 20 s mesurées avec 8 places (3 trains en ligne)
   VACCES:3.2,VFILE:4.5, // m/s : marche d'un arrivant sur l'accès (joinQueue) et avance dans une file libre (updateVisitors) : durée du trajet jusqu'au quai
   attente:e=>e.file+e.fileQ+e.route, // tous ceux qui attendent : en chemin vers le quai, dans la file, aux places d'attente
   impatience:wx=>wx==='storm'?3:wx==='rain'?1.5:1, // l'attente compte triple sous l'orage, une fois et demie sous la pluie (updateVisitors)
   // arrivants attendus pendant dt (nombre moyen) : updateVisitors, noyau/personnes.js ; n = visiteurs déjà dans la file, long = longueur de la file (m)
   arrivees(crowd,time,open,close,wx,sat,n,long,dt){
-    const hourF=.6+.8*Math.sin(Math.PI*Math.max(0,Math.min(1,(time-open)/(close-open-60)))),wxF=wx==='storm'?.25:wx==='rain'?.6:1;
+    // affluence du jour (ESTIMÉ) : plateau atteint en 20 min après l'ouverture, baisse dans la dernière heure ; même moyenne que l'ancienne courbe de la journée (1,1), qu'une partie ne parcourt plus
+    const hourF=.6+.5*Math.max(0,Math.min(1,(time-open)/20,(close-time)/60)),wxF=wx==='storm'?.25:wx==='rain'?.6:1;
     return .42*crowd*hourF*wxF*(.5+sat/100)*Math.max(.1,1-n*ESTIME.PAS/long/Math.max(1,crowd*crowd))*dt;},
   // paramètres d'une attraction jamais ouverte, lus dans ses données (SITE, OSM, GAME facultatifs) : ESTIMÉ
   fiche(S,O,GM){if(!S||!S.car)return null;const g=GM&&GM.site||{},car=Object.assign({},S.car,g.car),nt=Math.max(1,(g.trains||S.trains||[]).length);
@@ -73,8 +76,8 @@ const ESTIME={
         if(!sb){const r=n*(p.prix||ESTIME.PRIX);B.income+=r;d.argent+=r;e.recettes+=r;e.recettesJour+=r;
           for(const r of p.risques||[]){const u=e.usures[r.cle]=Math.min(100,(e.usures[r.cle]||0)+r.parTour);if(r.panne&&!e.pannes[r.panne]&&ESTIME.tirage(r,u,a))e.pannes[r.panne]=true;}
           const R=p.train;if(t&&R){t.usure=Math.min(100,t.usure+R.parTour);if(n>0&&!t.panne&&ESTIME.tirage(R,t.usure,a))t.panne=R.panne;if(t.usure>=R.hs)t.hs=true;}}}}
-    // salaires : comme le moteur (SALAIRE par plage d'ouverture, prélevé en continu), seulement pour une attraction ouverte au public (plan §3)
-    if(!sb&&e.ouvert){e.salaire+=dt*.5*ESTIME.SALAIRE/(c-o);if(e.salaire>=1){const n=Math.floor(e.salaire);e.salaire-=n;d.argent-=n;B.costs+=n;}}
+    // salaires : comme le moteur (SALAIRE par heure, prélevé en continu), seulement pour une attraction ouverte au public (plan §3)
+    if(!sb&&e.ouvert){e.salaire+=dt*ESTIME.SALAIRE/3600;if(e.salaire>=1){const n=Math.floor(e.salaire);e.salaire-=n;d.argent-=n;B.costs+=n;}}
     return d;},
   // plein détail → estimé : état réel du moteur repris (message 'profil'), passagers déjà à bord comptés transportés ; rend les variations pour le lieu
   reprendre(e,p,P){const B={riders:0,income:0,costs:0,fines:0,quits:0,turned:0,disp:0},d={argent:0,satisfaction:0,bilan:B};if(!P)return d;

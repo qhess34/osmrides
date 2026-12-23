@@ -67,7 +67,8 @@ module.exports = async function attraction(T) {
     // type de wagon (propriétaire 23/12) : « à ailes » remplit le modèle, « Classique » ne change que l'allure
     { const C = async v => { await onglet('train'); const k = await ed(p, `ED.chargements()`); await reconstruit(k, () => change('#siteBox [data-wagon]', v)); return ed(p, `ED.E('[SITE.car.look,NCARS,CSEATS,S_INL].join()')`); };
       const a = await C('ailes'), v = S.validate(await ed(p, 'ED.draft()')); ok(a === 'ailes,2,4,true' && !v.errors.length && await p.inputValue('#siteBox [data-wagon]') === 'ailes', 'Train : type de wagon « à ailes » : 2 nacelles de 4 places en ligne, schéma valide (' + a + ' ' + v.errors.join(' | ') + ')');
-      const c = await C('classique'); ok(c === 'classique,2,4,true', 'Train : type de wagon « Classique » : allure seule (' + c + ')'); await onglet('gen'); }
+      for (const l of ['coccinelle', 'bois']) { const w = await C(l), e = S.validate(await ed(p, 'ED.draft()')).errors, m = await ed(p, `ED.E('Math.max(1,Math.min(6,Math.floor((TAG.st1-TAG.st0-1)/1.5)))')`); ok(w === l + ',' + m + ',2,false' && !e.length, 'Train : type de wagon « ' + l + ' » : 2 places côte à côte, pas plus long que la gare (' + w + ')'); }
+      await C('ailes'); const c = await C('classique'); ok(c === 'classique,2,4,true', 'Train : type de wagon « Classique » : allure seule (' + c + ')'); await onglet('gen'); }
     // 4) bouton « Attraction » de l'en-tête : dernier onglet
     await esc(); await p.click('#bAttr'); await sleep(200);
     ok(await ed(p, `ED.modal()&&ED.sel().t==='attr'&&ED.sel().tab==='gen'`) && (await titre()) === 'Attraction', 'en-tête : bouton « Attraction » = même fenêtre (dernier onglet)'); await esc();

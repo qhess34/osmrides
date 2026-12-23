@@ -11,7 +11,7 @@ Décisions du propriétaire déjà prises (#56, 24/11 et 26/11) : le mode « un 
 | Page | `jeu.html?type=&lieu=&el=` (dépôt de jeu) charge `lieux/index.js`, `<el>.data.js` (`OSM`), `<el>.js` (`SITE`), `<el>.game.js` (`GAME`), puis `engine/moteur.js`, qui charge `lieu.js` (`LIEU` : horaires) puis le noyau et les couches de `SITE.extensions`. |
 | État `G` (`noyau/base.js`) | **global à la page** : heure (`time`, `played`), argent, satisfaction, météo (`wx`), affluence (`crowd`), entrée ouverte, file (`queue`), visiteurs (`walkers`), travail en cours (`job`), bilan (`stats`) ; chaque couche y ajoute le sien (usures `wear`, pannes, zones). |
 | Propre à l'élément | trains (`trains[]` = `VEHICULES`), voie, garage, zones et commandes, quai et portillons, file et barrières, zone d'attente, caméra, décor. |
-| Boucle | `frame()` (`noyau/demarrage.js`) : `step(dt)` × vitesse puis `render(dt)` à chaque `requestAnimationFrame` ; 1 s réelle = 30 s de jeu (`partie.js`). |
+| Boucle | `frame()` (`noyau/demarrage.js`) : `step(dt)` × vitesse puis `render(dt)` à chaque `requestAnimationFrame` ; l'horloge avance comme les trains (`ESTIME.HORLOGE`, 0.24.0 ; avant : 30 fois plus vite). |
 | Sauvegarde | une clé par élément et par mode : `t2z.save.<type>.<lieu>.<el>.<mode>`, état complet (visiteurs compris), toutes les 30 s et à la sortie. |
 | Carte du lieu | `plan.html` + `plan.data.js` (`PARK` : zones piétonnes, eau, bâtiments, chemins, 133 voies, 54 attractions ; 150 Ko), propres au dépôt des parcs, sans simulation. |
 
@@ -173,7 +173,7 @@ L'éditeur propose les `type` du `ROLE` du lieu (choix, pas de saisie libre hors
 | abandons | attente prévue `W = max(0, file − placesQuai)/μ × impatience` (personne ne part une fois aux places d'attente du quai) ; part `(W − 220)/(420 − 220)` des arrivants partira, après sa patience moyenne ; sans départ de train, toute la file s'en va en 320 s en moyenne | `pat` tiré entre 220 et 420 s × `PAT_M`, attente comptée ×3 orage, ×1,5 pluie |
 | départs | un train toutes les `intervalle` s, avec `min(places, file)` ; aucun départ si panne, voie hors service, orage | intervalle **mesuré** (moyenne des 8 derniers écarts entre départs, `intervalleMes`), sinon `max(26 s ; tour / trains en service)` |
 | usure, pannes | à chaque départ, usures `parTour` et tirage `p·((u − seuil)/plage)²` (lift, freins) ou linéaire (lapbars), train hors service à 100 | table `RISQUES` de `montagnes-russes/exploitation.js`, lue par le moteur ET envoyée dans le profil |
-| argent | `+ prix` par passager ; salaire 350 € par plage tant que l'attraction est ouverte au public ; aucune amende (l'automate ne fait partir aucun train sous l'orage) | `PRIX`, `WAGE` (= `ESTIME.SALAIRE`) |
+| argent | `+ prix` par passager ; fonctionnement 1 170 € par heure (ESTIMÉ) tant que l'attraction est ouverte au public ; aucune amende (l'automate ne fait partir aucun train sous l'orage) | `PRIX`, `WAGE` (= `ESTIME.SALAIRE`) |
 | satisfaction | `+0,07 / 0,04 / 0,015` par passager selon `W` (< 80 s, < 180 s, au-delà), ×0,4 si voie usée > 75 ; −0,35 par abandon, −0,01 par refoulé | `updateStation`, `updateVisitors`, `joinQueue` |
 
   - **Automate** : l'orage suspend départs et entrée, sa fin les rend ; entrée fermée hors de la plage d'ouverture (jamais aujourd'hui : l'horloge du lieu y reste) ; il ne change JAMAIS `ouvert`, pannes, barrières, affluence, patience (décision du propriétaire) : une panne tirée en estimé reste jusqu'à la réparation par le joueur, dans l'attraction ouverte.

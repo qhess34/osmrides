@@ -69,16 +69,21 @@
     ['En ligne : 6 wagons de 2 places', { n: 6, seats: 2, cols: 1, len: 1.7 }],
     ['En ligne : 2 wagons de 4 places, une lap bar par paire', { n: 2, seats: 4, cols: 1, len: 2.9, restraint: 'lapbar', restraintPer: 'group', group: 2 }],
     ['En ligne à ailes : 2 nacelles tressées de 4 places, une lap bar par paire', { n: 2, seats: 4, cols: 1, len: 2.5, restraint: 'lapbar', restraintPer: 'group', group: 2, look: 'ailes' }],
+    ['Coccinelle : 6 wagons au plus, 2 places côte à côte', { n: 6, seats: 2, cols: 2, len: 1.5, restraint: 'lapbar', restraintPer: 'row', look: 'coccinelle' }],
+    ['Train en bois : 6 wagons au plus, 2 places côte à côte', { n: 6, seats: 2, cols: 2, len: 1.5, restraint: 'lapbar', restraintPer: 'row', look: 'bois' }],
     ['Voiture seule : 4 places', { n: 1, seats: 4, cols: 2, len: 2.2 }]];
   const MOD_F = ['n', 'seats', 'cols', 'len', 'restraint', 'restraintPer', 'group', 'rows', 'inline', 'abreast', 'look'];
-  const lk = c => c.look === 'ailes' ? c.look : '', modeleCourant = () => { const c = (GM().site || {}).car; return c ? MODELES.findIndex(([, m]) => Object.keys(m).every(k => c[k] === m[k]) && lk(c) === lk(m)) : -1; };
+  // modèle posé : pas plus de wagons que la gare n'en contient (marge 1 m, comme à la création)
+  const modele = m => { let g = 0; try { g = E('TAG.st1-TAG.st0'); } catch (e) { } return Object.assign({}, m, g > 0 ? { n: Math.max(1, Math.min(m.n, Math.floor((g - 1) / m.len))) } : {}); };
+  const WAGONS = [['classique', 'Classique'], ['ailes', 'Nacelle à ailes (tressée, places en ligne)'], ['coccinelle', 'Coccinelle (2 places côte à côte)'], ['bois', 'Train en bois (2 places côte à côte)']];
+  const lk = c => c.look && c.look !== 'classique' ? c.look : '', modeleCourant = () => { const c = (GM().site || {}).car; return c ? MODELES.map(q => modele(q[1])).findIndex(m => Object.keys(m).every(k => c[k] === m[k]) && lk(c) === lk(m)) : -1; };
   function trainHTML() { // modèle, wagons et disposition des places
     // ordre : wagon (longueur, nombre, places, sécurités), disposition des places et lap bars avec l'aperçu, largeur ; écart des places en ligne seulement quand les places sont en ligne
     const kind = SKIND(), F = f => fieldHTML(f, kind), fl = k => SF.car.find(f => f.p[1] === k), h = ['len', 'n', 'seats', 'restraint'].map(k => F(fl(k)));
     const mc = modeleCourant(); h.unshift(listeHTML('Modèle de train', `<select data-modele><option value="">${mc < 0 ? 'Réglé champ par champ' : 'Choisir…'}</option>${MODELES.map(([t], i) => `<option value="${i}"${i === mc ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`, '<span class="orig">remplit les réglages ci-dessous (longueurs estimées)</span>', '', mc >= 0));
-    if (kind === 'steel' || kind === 'wood') { // type de wagon (car.look) ; « à ailes » remplit aussi les réglages de son modèle
+    if (kind === 'steel' || kind === 'wood') { // type de wagon (car.look) ; les types autres que « Classique » remplissent aussi les réglages de leur modèle
       const v = lk(E('SITE.car')), o = (GM().site || {}).car, mod = !!o && o.look !== undefined;
-      h.splice(1, 0, listeHTML('Type de wagon', `<select data-wagon><option value="classique"${v ? '' : ' selected'}>Classique</option><option value="ailes"${v ? ' selected' : ''}>Nacelle à ailes (tressée, places en ligne)</option></select>`, '<span class="orig">à ailes : remplit aussi places et longueur</span>', `<button data-rev="car.look" ${mod ? '' : 'disabled'}>Origine</button>`, mod)); }
+      h.splice(1, 0, listeHTML('Type de wagon', `<select data-wagon>${WAGONS.map(([k, t]) => `<option value="${k}"${k === (v || 'classique') ? ' selected' : ''}>${t}</option>`).join('')}</select>`, '<span class="orig">sauf « Classique » : remplit aussi places et longueur</span>', `<button data-rev="car.look" ${mod ? '' : 'disabled'}>Origine</button>`, mod)); }
     h.push(placesHTML(), F(fl('w'))); if (E('S_INL&&S_ROWS>1')) h.push(F(fl('pitch')));
     const c = E('({len:CAR,n:NCARS})'), tl = c.len * c.n; h.push(`<p class="note${tl > S.SL.trainLen ? ' err' : ''}">Train : ${tl.toFixed(1).replace('.', ',')} m (${S.SL.trainLen} m au plus, ESTIMÉ). Les longueurs de wagon de SITE sont souvent ESTIMÉES.</p>`);
     return h.join('');
@@ -171,9 +176,9 @@
         setSite(p, v);
       }); }
     for (const el of B.querySelectorAll('[data-modele]')) el.addEventListener('change', () => { if (el.value === '') return;
-      siteChange(s => { const c = s.car = s.car || {}; for (const f of MOD_F) delete c[f]; Object.assign(c, MODELES[+el.value][1]); }); });
-    for (const el of B.querySelectorAll('[data-wagon]')) el.addEventListener('change', () => { if (el.value !== 'ailes') return setSite(['car', 'look'], el.value);
-      siteChange(s => { const c = s.car = s.car || {}; for (const f of MOD_F) delete c[f]; Object.assign(c, MODELES.find(m => m[1].look === 'ailes')[1]); }); });
+      siteChange(s => { const c = s.car = s.car || {}; for (const f of MOD_F) delete c[f]; Object.assign(c, modele(MODELES[+el.value][1])); }); });
+    for (const el of B.querySelectorAll('[data-wagon]')) el.addEventListener('change', () => { if (el.value === 'classique') return setSite(['car', 'look'], el.value);
+      siteChange(s => { const c = s.car = s.car || {}; for (const f of MOD_F) delete c[f]; Object.assign(c, modele(MODELES.find(m => m[1].look === el.value)[1])); }); });
     for (const el of B.querySelectorAll('[data-pl]')) el.addEventListener('change', () => { const v = el.value; // disposition des places et lap bars (placesHTML)
       if (el.dataset.pl === 'cols') return siteChange(s => { const c = s.car = s.car || {}, n = E('CSEATS'), r = Math.ceil(n / +v); c.cols = +v; delete c.rows; delete c.inline; delete c.abreast; // seule commande de la disposition
         const per = c.restraintPer || E('SITE.car.restraintPer'), g = c.group || E('SITE.car.group'); if (per === 'group' && !(g > 1 && g < r && r % g === 0)) { c.restraintPer = 'seat'; delete c.group; } }); // groupe devenu impossible : une lap bar par place

@@ -6,7 +6,7 @@ require('./lib.js').essai('estime-identite', async ({ ouvrir, ok }) => {
   const page = await ouvrir({}, { mode: 'career' });
   const r = await page.evaluate(() => {
     const graine = s => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-    const ancien = (crowd, time, wx, sat, n, long, dt) => { const hourF = .6 + .8 * Math.sin(Math.PI * clamp((time - T_OPEN) / (T_CLOSE - T_OPEN - 60), 0, 1)), wxF = wx === 'storm' ? .25 : wx === 'rain' ? .6 : 1;
+    const ancien = (crowd, time, wx, sat, n, long, dt) => { const hourF = .6 + .5 * clamp(Math.min((time - T_OPEN) / 20, (T_CLOSE - time) / 60), 0, 1), wxF = wx === 'storm' ? .25 : wx === 'rain' ? .6 : 1;
       return .42 * crowd * hourF * wxF * (.5 + sat / 100) * Math.max(.1, 1 - n * SP / long / Math.max(1, crowd * crowd)) * dt; };
     const R = graine(7), WX = ['clear', 'rain', 'warn', 'storm'], tire = () => ({ c: R() * 3, t: T_OPEN - 30 + R() * (T_CLOSE - T_OPEN + 60), w: WX[Math.floor(R() * 4)], s: R() * 100, n: Math.floor(R() * 120), L: 5 + R() * 80, dt: R() * .06 });
     let diff = 0; for (let i = 0; i < 20000; i++) { const x = tire(); if (ancien(x.c, x.t, x.w, x.s, x.n, x.L, x.dt) !== ESTIME.arrivees(x.c, x.t, T_OPEN, T_CLOSE, x.w, x.s, x.n, x.L, x.dt)) diff++; }

@@ -4,7 +4,7 @@
    (docs/ref/lieu-complet.md, étape 2). Même suite de tirages qu'avant pour un même générateur (micro-test du banc `meteo-identique`). Aucun journal, aucun son, aucun dessin ici :
    pas() rend seulement le changement survenu ('warn' orage en approche, 'rain' averse, 'storm' orage, 'stormEnd' fin d'orage, '' rien), l'appelant en fait ce qu'il veut.
    État w = {type:'clear'|'rain'|'warn'|'storm', t: secondes restantes de l'épisode, next: secondes avant le prochain épisode, over: « orage terminé » affiché encore over secondes}.
-   Durées en secondes de simulation (30 s de jeu chacune) ; alea = générateur dans [0, 1[ (Math.random par défaut). */
+   Durées en secondes de simulation ; alea = générateur dans [0, 1[ (Math.random par défaut). */
 const METEO={
   neuve(alea){const a=alea||Math.random;return {type:'clear',t:0,next:260+a()*(420-260)};},
   pas(w,dt,alea){const a=alea||Math.random,r=(x,y)=>x+a()*(y-x);let ev='';

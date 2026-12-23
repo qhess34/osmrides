@@ -70,6 +70,15 @@ const COQUES={menhir:function(ctx,b){
   ctx.fillStyle='#7f868c';for(const x of b.separations)ctx.fillRect(x-.07,-w*.62,.14,w*1.24); // séparation grise entre deux rangs
   ctx.strokeStyle='#5d6873';ctx.lineWidth=.14;ctx.lineCap='round';ctx.beginPath();ctx.ellipse(-l*.1,0,l*.68,w*.66,0,-.75,.75);ctx.stroke(); // boudin avant
   ctx.beginPath();ctx.ellipse(-l*.1,0,l*.68,w*.66,0,Math.PI-.6,Math.PI+.6);ctx.stroke(); // dossier arrière
+},
+// tronc : gros tronc d'arbre couché et creusé (bûche classique) : écorce, bouts sciés à cernes, creux avec un dossier par place ; formes et teintes ESTIMÉES (aucune photo)
+tronc(ctx,b){const l=b.len/2,w=b.width/2,dos=(b.len*.72)/b.seats;
+  ctx.fillStyle='#5a4330';ctx.beginPath();ctx.moveTo(-l+.12,-w*.94);for(let i=1;i<=12;i++){const x=-l+.12+(2*l-.3)*i/12;ctx.lineTo(x,-w*(.94+.05*Math.sin(i*2.3)));} // écorce : bord irrégulier
+  ctx.quadraticCurveTo(l+.02,0,l-.18,w*.94);for(let i=12;i>=0;i--){const x=-l+.12+(2*l-.3)*i/12;ctx.lineTo(x,w*(.94+.05*Math.sin(i*1.9+1)));}ctx.closePath();ctx.fill();ctx.strokeStyle='#33241a';ctx.lineWidth=.06;ctx.stroke();
+  ctx.strokeStyle='rgba(40,28,19,.55)';ctx.lineWidth=.035;ctx.beginPath();for(const e of [-1,1])for(let i=0;i<9;i++){const x=-l*.86+i*l*.19,y=e*w*(.78+.1*(i%2));ctx.moveTo(x,y);ctx.lineTo(x+l*.15,y+e*.02);}ctx.stroke(); // sillons de l'écorce
+  for(const [x,e] of [[l*.86,1],[-l*.93,-1]]){ctx.fillStyle='#b08d61';ctx.beginPath();ctx.ellipse(x,0,.13,w*.74,0,0,7);ctx.fill();ctx.strokeStyle='#8a6a45';ctx.lineWidth=.03;for(const k of [.72,.42]){ctx.beginPath();ctx.ellipse(x,0,.13*k,w*.74*k,0,0,7);ctx.stroke();}} // bouts sciés
+  ctx.beginPath();ctx.roundRect(-l*.82,-w*.62,l*1.58,w*1.24,.26);ctx.fillStyle='#a07d55';ctx.fill();ctx.beginPath();ctx.roundRect(-l*.82+.09,-w*.62+.09,l*1.58-.18,w*1.24-.18,.2);ctx.fillStyle='#352a20';ctx.fill(); // lèvre de bois clair, creux
+  ctx.fillStyle='#6d5238';if(b.separations.length)for(const x of b.separations)ctx.fillRect(x-.07,-w*.5,.14,w);else for(let i=0;i<b.seats;i++)ctx.fillRect(b.siege(i)[0]-dos*.42,-w*.5,.1,w); // dossiers
 }};
 function coque(o){
   const c=(o.s-EAU.len/2+L)%L,f=frameAt(c,mkF()),l=EAU.len/2,w=EAU.width/2;

@@ -82,7 +82,7 @@
       <p class="note">Communs à toutes les attractions du lieu : l'horloge du jeu tourne de l'ouverture à la fermeture ; ${S.LIEU_MIN / 60} h au moins (ESTIMÉ).</p>` };
     const LL = L.lieu.lieu || {}, np = (LL.postes || []).length, ob = objLieu(L);
     return `<section class="lieu" data-l="${L.id}"><h2><button class="lien lnom" data-page="${L.id}" title="Ouvrir la page du lieu">${esc(nom || L.id)}</button></h2>${tete}${att}
-      <p class="note lresume">Ouvert de ${o} à ${c} ; ${np ? np + ' poste(s) de maintenance du lieu' : 'postes de maintenance propres à chaque attraction'} ; ${ob ? 'objectif commun : ' + ob + ' passagers' : 'pas d\'objectif commun'}. <button data-page="${L.id}">Page du lieu</button></p></section>`;
+      <p class="note lresume">Ouvert de ${o} à ${c} ; ${np ? np + ' poste(s) de maintenance du lieu' : 'postes de maintenance propres à chaque attraction'} ; ${ob ? 'objectif commun : ' + ob + ' passagers par heure' : 'pas d\'objectif commun'}. <button data-page="${L.id}">Page du lieu</button></p></section>`;
   }
   // ── Page du lieu (osmrides#74, #57 point 1 ; docs/ref/editeur-general.md « Page du lieu ») : un clic sur le nom d'un lieu l'ouvre ; onglets Attractions, Horaires, Postes de maintenance,
   // Objectifs communs ; tout s'écrit dans lieu.js (validé par le serveur, editor/schema.js validateLieu) et vaut pour TOUTES les attractions du lieu (moteur : engine/noyau/base.js coucheLieu).
@@ -95,14 +95,14 @@
     return `<section class="lieu lpage" data-l="${L.id}"><div class="row"><button data-retour>Tous les lieux</button></div><h2>${esc(nom)}</h2>
       <div class="row ltabs" role="tablist" aria-label="Page du lieu">${LT.map(([k, t]) => `<button role="tab" data-ltab="${k}" aria-selected="${k === tab}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>${P.tete}${B}</section>`;
   }
-  // objectif commun : passagers par plage d'ouverture, pour chaque attraction sans objectif propre (curseur borné, défaut 400 ESTIMÉ = défaut du moteur)
+  // objectif commun : passagers par heure, pour chaque attraction sans objectif propre (curseur borné, départ 400 ESTIMÉ) ; sans objectif commun, le moteur le calcule
   function objHTML(L) {
     const v = objLieu(L), B = S.LIEU_OBJ;
     return `<h3>Objectif commun des attractions</h3>
-      <div class="fld${v ? ' mod' : ''}" style="display:block;max-width:440px"><div><span>Passagers par plage d'ouverture</span> : <b data-ov>${v || B.defaut}</b>${v ? '' : ' <span class="note">(aucun objectif commun)</span>'}</div>
+      <div class="fld${v ? ' mod' : ''}" style="display:block;max-width:440px"><div><span>Passagers par heure</span> : <b data-ov>${v || B.defaut}</b>${v ? '' : ' <span class="note">(aucun objectif commun : calculé pour chaque attraction)</span>'}</div>
       <input data-obj type="range" min="${B.valeur[0]}" max="${B.valeur[1]}" step="10" value="${v || B.defaut}" aria-label="Objectif commun" style="width:100%">
       <div class="row"><button data-orev ${v ? '' : 'disabled'} title="Plus d'objectif commun : chaque attraction garde le sien">Origine</button></div></div>
-      <p class="note">Vaut pour chaque attraction du lieu à la place de son objectif d'origine. Un objectif réglé dans l'attraction (fenêtre « Attraction », onglet Général) reste prioritaire. Bornes ${B.valeur[0]} à ${B.valeur[1]}, départ ${B.defaut} (ESTIMÉS, comme pour une attraction).</p>
+      <p class="note">Vaut pour chaque attraction du lieu ; sans lui, l'objectif de chacune est 60 % de son débit possible (ESTIMÉ). Un objectif réglé dans l'attraction (fenêtre « Attraction », onglet Général) reste prioritaire. Bornes ${B.valeur[0]} à ${B.valeur[1]}, départ ${B.defaut} (ESTIMÉS).</p>
       ${roleHTML(L)}
       <p class="note" data-msg>${msg[L.id] || ''}</p>`;
   }

@@ -224,6 +224,20 @@ function drawCar(t,k,shadow){
     for(const e of [-1,1]){const y=e*hw,w=(a,b)=>[a*hl,y+e*b];ctx.fillStyle='#b4bfae';ctx.strokeStyle='#848f80';ctx.lineWidth=.035;
       ctx.beginPath();ctx.moveTo(...w(.72,-.1));ctx.quadraticCurveTo(...w(.55,.24),...w(.1,.24));ctx.quadraticCurveTo(...w(-.35,.22),...w(-.86,.04));ctx.quadraticCurveTo(...w(-.2,-.02),...w(.72,-.1));ctx.fill();ctx.stroke(); // aile
       if(cam.s>8)for(const [a,b,c] of [[.42,.13,.0],[.1,.15,-.3],[-.22,.12,-.6]]){ctx.beginPath();ctx.moveTo(...w(a,b));ctx.quadraticCurveTo(...w((a+c)/2,b),...w(c,.04));ctx.stroke();}} // plumes
+  }else if(SITE.car.look==='coccinelle'){ // coccinelle (train pour enfants) : élytres rouge sourd à taches, wagon de tête avec tête noire, yeux et antennes ; formes et teintes ESTIMÉES (aucune photo)
+    ctx.fillStyle='#1c1d22';ctx.fillRect(-hl+.12,-hw-.1,.3,CW+.2);ctx.fillRect(hl-.42,-hw-.1,.3,CW+.2); // roues
+    if(k===0){ctx.strokeStyle='#1d1c1e';ctx.lineWidth=.05;ctx.beginPath();for(const e of [-1,1]){ctx.moveTo(hl-.05,e*.2);ctx.quadraticCurveTo(hl+.2,e*.24,hl+.3,e*.42);}ctx.stroke(); // antennes
+      ctx.fillStyle='#232225';ctx.beginPath();ctx.ellipse(hl-.2,0,.36,hw*.72,0,0,7);ctx.fill();ctx.fillStyle='#d9d5c8';for(const e of [-1,1]){ctx.beginPath();ctx.ellipse(hl-.04,e*hw*.4,.08,.11,0,0,7);ctx.fill();}}
+    ctx.fillStyle='#9e2f28';ctx.beginPath();ctx.roundRect(-hl,-hw,2*hl-(k===0?.34:0),CW,k===0?[.3,.42,.42,.3]:.3);ctx.fill();ctx.strokeStyle='#5f1c19';ctx.lineWidth=.05;ctx.stroke();
+    ctx.fillStyle='#232225';for(const e of [-1,1])for(const [x,q] of [[-hl*.72,.11],[-hl*.1,.12],[hl*.45,.1]]){ctx.beginPath();ctx.ellipse(x,e*(hw-.1),q,.08,0,0,7);ctx.fill();} // taches sur les flancs
+    ctx.fillStyle='#17181c';ctx.beginPath();ctx.roundRect(-hl+.24,-hw+.2,2*hl-.62-(k===0?.2:0),CW-.4,.12);ctx.fill();ctx.fillStyle='#3a3338';ctx.fillRect(-hl+.24,-hw+.22,.16,CW-.44); // habitacle, dossier
+  }else if(SITE.car.look==='bois'){ // train en bois : caisse de planches, montants et ferrures, places côte à côte ; formes et teintes ESTIMÉES (aucune photo)
+    ctx.fillStyle='#1c1d22';ctx.fillRect(-hl+.12,-hw-.12,.3,CW+.24);ctx.fillRect(hl-.42,-hw-.12,.3,CW+.24); // roues
+    ctx.fillStyle='#8a6640';ctx.beginPath();ctx.roundRect(-hl,-hw,2*hl,CW,k===0?[.05,.24,.24,.05]:.05);ctx.fill();
+    ctx.strokeStyle='#5c4128';ctx.lineWidth=.03;ctx.beginPath();for(const y of [-hw+.08,hw-.08]){ctx.moveTo(-hl+.04,y);ctx.lineTo(hl-.04,y);}for(let x=-hl+.09;x<hl;x+=.09+.0)if(x<-hl+.24||x>hl-.3){ctx.moveTo(x,-hw+.03);ctx.lineTo(x,hw-.03);}ctx.stroke(); // joints des planches
+    ctx.fillStyle='#4b3a2b';for(const x of [-hl+.02,hl-.1])for(const e of [-1,1])ctx.fillRect(x,e*(hw-.07)-.07,.08,.14); // ferrures d'angle
+    ctx.fillStyle='#2a211a';ctx.fillRect(-hl+.26,-hw+.15,2*hl-.58,CW-.3);ctx.fillStyle='#a37c50';ctx.fillRect(-hl+.26,-hw+.15,.14,CW-.3); // habitacle, dossier en planche
+    if(k===0){ctx.fillStyle='#4b3a2b';ctx.fillRect(hl-.05,-hw*.62,.12,hw*1.24);} // tampon avant
   }else if(STL){ // wagon posé sur les rails : caisse arrondie, siège et barre de maintien (lapbar) sombres, roues en bout
     ctx.fillStyle='#1c1d22';ctx.fillRect(-hl+.12,-hw-.12,.3,CW+.24);ctx.fillRect(hl-.42,-hw-.12,.3,CW+.24);
     ctx.fillStyle=t.col;ctx.beginPath();ctx.roundRect(-hl,-hw,2*hl,CW,k===0?[.14,.55,.55,.14]:.16);ctx.fill();

@@ -3,7 +3,7 @@
 /* Écart entre plein détail et régime estimé (docs/ref/lieu-complet.md, étape 3 ; objectif : ≤ 10 % sur les passagers, ≤ 20 % sur la file moyenne). Reproductible (aléa à graine fixe).
      node tools/lieu-ecart.js                                              attraction fabriquée du banc d'essai (tools/banc/constructeur.js)
      node tools/lieu-ecart.js --jeu=<dépôt de jeu> --type=<type> --lieu=<lieu> --el=<id>[,<id>…]     attractions d'un dépôt de jeu, avec le moteur de CE dépôt
-   Options : --chauffe=<min de jeu> (120), --mesure=<min de jeu> (240), --affluence=<a>[,<b>…] (1), --graine=<n> (1).
+   Options : --chauffe=<min> (4), --mesure=<min> (8), --affluence=<a>[,<b>…] (1), --graine=<n> (1).
    Déroulé, pour chaque attraction et chaque affluence : partie neuve, beau temps fixe, entrée ouverte, départs AUTO, pannes écartées (usures remises à zéro à chaque pas : « AUTO stable »),
    un opérateur scripté ouvre et ferme portillons et sécurités au pupitre (comme tools/check.js des parcs) ; chauffe, puis profil (lieuProfil : intervalle, tour, places mesurés) ; puis mesure :
    passagers partis (assis au départ d'un train) et file moyenne (tous ceux qui attendent : file, accès, places d'attente). Le régime estimé (ESTIME) repart du même profil, à la même heure,
@@ -13,7 +13,7 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const { pw } = require('./banc/lib.js'), { ecrire } = require('./banc/constructeur.js');
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const LIB = path.resolve(__dirname, '..'), ENGINE = path.join(LIB, 'engine');
-const CHAUFFE = +arg('chauffe', 120), MESURE = +arg('mesure', 240), AFF = arg('affluence', '1').split(',').map(Number), GRAINE = +arg('graine', 1) >>> 0;
+const CHAUFFE = +arg('chauffe', 4), MESURE = +arg('mesure', 8), AFF = arg('affluence', '1').split(',').map(Number), GRAINE = +arg('graine', 1) >>> 0;
 const JEU = arg('jeu', '') && path.resolve(arg('jeu')), ELS = JEU ? arg('el', '').split(',').filter(Boolean) : ['banc'];
 
 function adresse(el) {
@@ -23,7 +23,7 @@ function adresse(el) {
   return { url: `file://${JEU}/jeu.html?type=${arg('type', 'parc')}&lieu=${arg('lieu', '')}&el=${el}&mode=career&moteur=${rel}`, moteur: 'file://' + ENGINE + '/moteur.js' };
 }
 
-// dans la page : plein détail puis régime estimé ; durées en minutes de jeu (1 s de simulation = 0,5 min)
+// dans la page : plein détail puis régime estimé ; durées en minutes de jeu (1 s de simulation = 1 s de jeu)
 function essai([A, CH, ME, GR]) {
   let s = GR; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const DT = .05, att = () => { const q = fournit('attenteLieu', { quai: 0 }); return G.queue.length + q.quai; };
@@ -40,8 +40,8 @@ function essai([A, CH, ME, GR]) {
     else { if (G.gatesOpen) press(); if (!trains.some(t => t.st === 'station')) opened = null; } };
   const quai = new Map(), sejours = []; let partis = 0, n = 0, somme = 0;
   const pas = mes => { const avant = trains.map(t => t.st); step(DT); sain();
-    trains.forEach((t, i) => { if (avant[i] !== 'station' && t.st === 'station') quai.set(t, G.played * 2);
-      if (avant[i] === 'station' && t.st === 'run') { if (mes) partis += count(t); if (quai.has(t)) { sejours.push(G.played * 2 - quai.get(t)); quai.delete(t); } } }); };
+    trains.forEach((t, i) => { if (avant[i] !== 'station' && t.st === 'station') quai.set(t, G.played * 60);
+      if (avant[i] === 'station' && t.st === 'run') { if (mes) partis += count(t); if (quai.has(t)) { sejours.push(G.played * 60 - quai.get(t)); quai.delete(t); } } }); };
   const p0 = G.played; for (let i = 0; G.played - p0 < CH; i++) { pas(false); if (i % 40 === 0) operateur(); }
   const P = lieuProfil(), t0 = G.time, sat0 = G.sat, F0 = att(); P.usures = {}; P.pannes = {}; P.trains = (P.trains || []).map(t => Object.assign({}, t, { usure: 0, hs: false, panne: '' }));
   const q0 = G.stats.quits, r0 = G.stats.turned, p1 = G.played; for (let i = 0; G.played - p1 < ME; i++) { pas(true); if (i % 40 === 0) { operateur(); n++; somme += att(); } }
@@ -51,7 +51,7 @@ function essai([A, CH, ME, GR]) {
     ESTIME.reprendre(e, p, Object.assign({}, P, depuisProfil ? {} : { intervalle: 0, tour: 0, tourMesure: false, capacite: null, enLigne: null }));
     if (!depuisProfil) Object.assign(p, ESTIME.fiche(SITE, OSM, typeof GAME !== 'undefined' ? GAME : null)); p.risques = []; p.train = null;
     e.file = F0; e.affluence = A; e.ouvert = true; e.passagers = 0; let k = 0, n2 = 0, s2 = 0;
-    for (let tps = 0; tps < ME * 2 - 1e-9; tps += DT, k++) { GL.time += DT * .5; if (GL.time >= T_CLOSE) GL.time -= T_CLOSE - T_OPEN; const d = ESTIME.pas(e, p, DT, GL); GL.sat = clamp(GL.sat + d.satisfaction, 0, 100); if (k % 40 === 0) { n2++; s2 += ESTIME.attente(e); } }
+    for (let tps = 0; tps < ME * 60 - 1e-9; tps += DT, k++) { GL.time += DT / 60; if (GL.time >= T_CLOSE) GL.time -= T_CLOSE - T_OPEN; const d = ESTIME.pas(e, p, DT, GL); GL.sat = clamp(GL.sat + d.satisfaction, 0, 100); if (k % 40 === 0) { n2++; s2 += ESTIME.attente(e); } }
     return { passagers: e.passagers, file: s2 / n2, abandons: e.abandons, refoules: e.refoules, intervalle: p.intervalle, tour: p.tour, capacite: p.capacite, enLigne: p.enLigne }; };
   const L = (() => { const C = OSM.cps; let l = 0; for (let i = 1; i < C.length; i++) l += Math.hypot(C[i][0] - C[i - 1][0], C[i][1] - C[i - 1][1], C[i][2] - C[i - 1][2]); return l; })();
   return { detail, profil: estime({}, true), fiche: estime({}, false), mesures: { intervalle: P.intervalle, tour: P.tour, tourMesure: P.tourMesure, capacite: P.capacite, enLigne: P.enLigne, longueur: L, quai: sejours.length ? sejours.reduce((a, b) => a + b, 0) / sejours.length : 0, sat: Math.round(G.sat) } };

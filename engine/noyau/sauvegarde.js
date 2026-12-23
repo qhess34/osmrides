@@ -29,7 +29,7 @@
       const o={k:k.kind,x:R(k.x,2),z:R(k.z,2),ci:k.ci,sp:R(k.sp,2),ph:R(k.ph,1),p:flat(k.pts,k.i)};
       if(k.done)for(const v of SV)if(v.marcheur)v.marcheur(k,o); // marcheur qui gagne une place (couche du type)
       return o;});
-    const d={v:VER,site:SITE.id,mode:MODE,sig,ts:Date.now(),time:R(G.time,2),g,
+    const d={v:VER,site:SITE.id,mode:MODE,sig,ts:Date.now(),time:R(G.time,2),hl:1,g,
       job:G.job?Object.assign({},G.job,{t:G.job.t?G.job.t.i:-1}):null,
       q,sl:SEGS.map(e=>e.list.map(v=>G.queue.indexOf(v))),walkers,
       loops:LOOPS.map(l=>[l.on?1:0,R(l.t,3)]),bars:BARS.map(b=>[b.key,b.open?1:0]),
@@ -47,7 +47,8 @@
   }
   function restore(d){
     Object.assign(G,d.g);delete G.day;delete G.dayDone;delete G.closedMsg; // anciennes sauvegardes (journées) : champs ignorés, horloge ramenée dans la plage d'ouverture
-    if(!(G.time>=T_OPEN&&G.time<T_CLOSE))G.time=T_OPEN;if(!(G.played>=0))G.played=0;if(!(G.wage>=0))G.wage=0;
+    if(!(G.time>=T_OPEN&&G.time<T_CLOSE))G.time=T_OPEN;if(!(G.played>=0))G.played=0;if(!d.hl)G.played/=30; // partie d'avant l'horloge calée sur les trains (0.24.0) : durée comptée 30 fois trop vite
+    if(!(G.wage>=0))G.wage=0;
     for(const v of SV)if(v.restaure)v.restaure(d); // places d'attente, véhicules… (couche du type)
     G.job=d.job?Object.assign({},d.job,{t:d.job.t>=0?fournitSv('cible',undefined,d.job.t):undefined}):null;
     G.queue=d.q.map(a=>{const v={ci:a[0],w:a[1],pat:a[2],side:a[3],sp:a[4],ph:a[5],mv:!!a[6],y:0};
@@ -73,7 +74,7 @@
   const CLE_REP='t2z.reprise.'+KEY,EDIT=/[?&]editeur=/.test(location.search);
   const garder=()=>{try{sessionStorage.setItem(CLE_REP,JSON.stringify(capture()));return true;}catch(e){return false;}};
   const reprise=()=>{if(!EDIT)return null;try{const r=sessionStorage.getItem(CLE_REP);sessionStorage.removeItem(CLE_REP);return r;}catch(e){return null;}};
-  function partiel(d){for(const k of ['time','played','wage','money','sat','stats','crowd','patL','open'])if(d.g[k]!==undefined)G[k]=JSON.parse(JSON.stringify(d.g[k]));
+  function partiel(d){for(const k of ['time','played','wage','money','sat','stats','crowd','patL','open'])if(d.g[k]!==undefined)G[k]=JSON.parse(JSON.stringify(d.g[k]));if(!d.hl)G.played=(G.played||0)/30;
     if(!(G.time>=T_OPEN&&G.time<T_CLOSE))G.time=T_OPEN;$('crowd').value=Math.round(G.crowd*100);$('crowd').dispatchEvent(new Event('input'));$('patL').value=G.patL;$('patL').dispatchEvent(new Event('input'));
     window.t2zReprise={complete:false};log('Géométrie de l\'attraction modifiée : heure, budget et statistiques repris ; trains remis en gare et au garage, file vidée.','warn');ui();}
   function load(){

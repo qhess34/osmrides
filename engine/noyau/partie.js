@@ -21,11 +21,12 @@ function updateWeather(dt){
 }
 /* Jeu continu (propriétaire, 17/11 : « supprime la notion de jours qui réinitialise tout ») : aucune fin de journée, rien n'est remis à zéro ;
    l'attraction ne ferme qu'au bouton du joueur. L'horloge tourne sur la plage d'ouverture T_OPEN…T_CLOSE et repart à T_OPEN (affluence continue au raccord,
-   engine/queue.js hourF) ; G.played = minutes de jeu cumulées. Salaires : WAGE € par plage (9 h), prélevés en continu (G.wage = fraction due).
+   engine/queue.js hourF) ; G.played = minutes d'exploitation cumulées. L'horloge avance comme les trains (propriétaire, 22/12 : ESTIME.HORLOGE, une minute
+   par 60 s de simulation ; les boutons ×2 à ×8 accélèrent le tout). Frais de fonctionnement : WAGE € par heure, prélevés en continu (G.wage = fraction due).
    Budget sous OVER € (carrière) : fin de partie à tout moment. */
 /* Suivi de l'évacuation (issue #41, générique) : voyant « Évacuation en cours » du pupitre (#lEvac, engine/ui.js) tant que evacOn() ; à la fin, message au journal.
    Évacués arrêtés devant une barrière de file fermée (marcheur 'evac', k.bk = la barrière, engine/queue.js) : message qui nomme la barrière (numéro, tronçon,
-   distance à l'entrée le long de la file), une fois, puis rappel toutes les EVAC_REM s de simulation (30 min de jeu) tant qu'elle les retient ; barrière mise en
+   distance à l'entrée le long de la file), une fois, puis rappel toutes les EVAC_REM s de simulation tant qu'elle les retient ; barrière mise en
    évidence sur la carte (b.evHi, engine/render.js) jusqu'à son ouverture. État transitoire, non sauvegardé. */
 const EVW={on:false,bars:new Map()},EVAC_REM=60;
 function barWhere(b){let c=0;const fk=(e,l)=>(e===l.loop?'boucle':'raccourci')+(l.name?' « '+l.name+' »':'')+', ';
@@ -43,9 +44,8 @@ function evacTick(dt){const on=evacOn();
   for(const [key,c] of n){const b=BARS.find(b=>b.key===key),r=EVW.bars.get(key);b.evHi=true;
     if(!r){EVW.bars.set(key,{t:EVAC_REM});log('Évacuation bloquée : '+c+' évacué'+(c>1?'s attendent':' attend')+' devant la '+barName(b)+', fermée. Ouvrez-la d\'un clic sur la carte (barrière mise en évidence).','bad');}
     else if((r.t-=dt)<=0){r.t=EVAC_REM;log('Rappel : la '+barName(b)+' est fermée, '+c+' évacué'+(c>1?'s':'')+' bloqué'+(c>1?'s':'')+'. Personne n\'entre dans la file tant que l\'évacuation n\'est pas finie.','warn');}}}
-const WAGE=ESTIME.SALAIRE,OVER=-2000; // WAGE : 350 € par plage, commun avec le régime estimé (noyau/estime.js) // T_OPEN, T_CLOSE : horaires du lieu (engine/noyau/base.js)
-/* Débit en direct (propriétaire 23/12, premier pas de la gamification) : passagers revenus en gare par heure RÉELLE des trains ou des bateaux (secondes de simulation), et non de l'horloge du jeu,
-   30 fois plus rapide. Fenêtre glissante DEB_F s, par tranches de DEB_T s ; avant une fenêtre pleine, le temps écoulé depuis l'ouverture (au moins 1 min). G.deb : {t, n : total déjà compté,
+const WAGE=ESTIME.SALAIRE,OVER=-2000; // WAGE : € par heure, commun avec le régime estimé (noyau/estime.js) // T_OPEN, T_CLOSE : horaires du lieu (engine/noyau/base.js)
+/* Débit en direct (propriétaire 23/12, premier pas de la gamification) : passagers revenus en gare par heure (secondes de simulation). Fenêtre glissante DEB_F s, par tranches de DEB_T s ; avant une fenêtre pleine, le temps écoulé depuis l'ouverture (au moins 1 min). G.deb : {t, n : total déjà compté,
    b : tranches, k : tranche en cours, max : meilleur débit sur au moins 5 min, tot, dur : cumul pour la moyenne du bilan}. */
 const DEB_F=600,DEB_T=10,debNeuf=()=>({t:0,n:G.stats.riders,b:[],max:0,tot:0,dur:0});
 function pasDebit(dt){let d=G.deb;if(!d||!Array.isArray(d.b)||d.n>G.stats.riders||G.stats.riders-d.n>200)d=G.deb=debNeuf();
@@ -55,9 +55,14 @@ function pasDebit(dt){let d=G.deb;if(!d||!Array.isArray(d.b)||d.n>G.stats.riders
   d.b[d.b.length-1]+=n;}
 function debit(){const d=G.deb;if(!d||!d.b.length)return 0;return Math.round(d.b.reduce((a,b)=>a+b,0)*3600/Math.max(60,d.b.length*DEB_T-Math.max(0,d.t)));}
 const debitMoyen=()=>{const d=G.deb;return d&&d.dur>=60?Math.round(d.tot*3600/d.dur):0;};
+/* Objectif : passagers par heure. SITE.goal s'il est réglé (GAME.site.goal, éditeur), sinon OBJ_PART du débit possible (ESTIMÉ), arrondi à la dizaine. Débit possible : ce que le type
+   calcule (fournit('debitPossible') : places par véhicule et intervalle le plus court) ; type sans calcul : 0, donc aucun objectif. */
+const OBJ_PART=.6;
+const debitPossible=()=>Math.round(fournit('debitPossible',0)/10)*10;
+const objectif=()=>SITE.goal>0?SITE.goal:Math.round(debitPossible()*OBJ_PART/10)*10;
 function step(dt){
-  const m=dt*.5;if(!HOTE){G.time+=m;if(G.time>=T_CLOSE)G.time-=T_CLOSE-T_OPEN;}G.played=(G.played||0)+m;
-  if(!G.sandbox){G.wage=(G.wage||0)+m*WAGE/(T_CLOSE-T_OPEN);if(G.wage>=1){const n=Math.floor(G.wage);G.wage-=n;pay(n);}}
+  const m=dt*ESTIME.HORLOGE;if(!HOTE){G.time+=m;if(G.time>=T_CLOSE)G.time-=T_CLOSE-T_OPEN;}G.played=(G.played||0)+m;
+  if(!G.sandbox){G.wage=(G.wage||0)+dt*WAGE/3600;if(G.wage>=1){const n=Math.floor(G.wage);G.wage-=n;pay(n);}}
   if(G.sandbox)appel('bacASable'); // bac à sable : ni usure ni panne (chaque couche remet les siennes à zéro)
   updateWeather(dt);updateVisitors(dt);evacTick(dt);appel('step',dt); // couches : quai, véhicules…
   pasDebit(dt);
@@ -66,15 +71,15 @@ function step(dt){
 }
 /* Bilan cumulé (bouton « Bilan » #bBil, fenêtre #mBil) ; fin de partie : même fenêtre, bouton Recommencer */
 function bilan(){
-  const s=G.stats,net=s.income-s.costs,h=Math.max(1/60,(G.played||0)/60),rph=s.riders/h,H=(T_CLOSE-T_OPEN)/60,goal=(SITE.goal||400)/H;
+  const s=G.stats,net=s.income-s.costs,pl=G.played||0,dm=debitMoyen(),goal=objectif(),pc=goal?Math.round(dm*100/goal):0;
   $('bTitle').textContent=G.over?'Fin de partie':'Bilan de l\'exploitation';
-  $('bTable').innerHTML=[['Durée d\'exploitation',Math.floor(h)+' h '+String(Math.floor((G.played||0)%60)).padStart(2,'0')],['Passagers transportés',s.riders],['Débit moyen (temps réel)',debitMoyen()+' passagers par heure'],...(G.deb&&G.deb.max?[['Meilleur débit',G.deb.max+' passagers par heure']]:[]),...[].concat(...appel('bilan')),['Visiteurs repartis mécontents',s.quits],['Visiteurs refoulés (file pleine)',s.turned],
-    ...(G.sandbox?[]:[['Recettes',s.income+' €'],['Dépenses (dont salaires '+Math.round(WAGE/H)+' € par heure)',Math.round(s.costs)+' €'],['dont amendes',s.fines+' €'],
+  $('bTable').innerHTML=[['Durée d\'exploitation',Math.floor(pl/60)+' h '+String(Math.floor(pl%60)).padStart(2,'0')],['Passagers transportés',s.riders],['Débit moyen',dm+' passagers par heure'],...(goal?[['Objectif',goal+' passagers par heure ('+pc+' % atteint)']]:[]),...(G.deb&&G.deb.max?[['Meilleur débit',G.deb.max+' passagers par heure']]:[]),...[].concat(...appel('bilan')),['Visiteurs repartis mécontents',s.quits],['Visiteurs refoulés (file pleine)',s.turned],
+    ...(G.sandbox?[]:[['Recettes',s.income+' €'],['Dépenses (dont fonctionnement '+WAGE.toLocaleString('fr-FR')+' € par heure)',Math.round(s.costs)+' €'],['dont amendes',s.fines+' €'],
     ['Résultat',(net>=0?'+':'')+Math.round(net)+' €'],['Budget',Math.round(G.money)+' €']]),['Satisfaction',Math.round(G.sat)+' %']]
     .map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');
   $('bMsg').textContent=G.over?'Le budget est dans le rouge : la direction vous retire les clés de l\'attraction…'
-    :(G.played||0)<60?'Moins d\'une heure d\'exploitation : bilan encore partiel.'
-    :rph>=goal?msgSite('great'):rph>=goal/2?texte('bilanCorrect','Exploitation correcte.')
+    :(G.deb?G.deb.dur:0)<600?'Moins de 10 minutes d\'ouverture : bilan encore partiel.'
+    :goal&&dm>=goal?msgSite('great'):dm>=goal/2?texte('bilanCorrect','Exploitation correcte.')
     :texte('bilanDifficile','Exploitation difficile. Ouvrez l\'entrée.');
   $('bBtn').textContent=G.over?'Recommencer':'Reprendre';
   $('mBil').classList.remove('hidden');

@@ -8,7 +8,7 @@
    Un clic sur une attraction (point ou liste) l'ouvre dans UN SEUL cadre (iframe) plein écran : jeu.html?type=&lieu=&el=&mode=&dans=lieu ; le moteur y affiche « Retour au lieu » et envoie postMessage
    {quoi:'pret'|'ferme', el} à cette page (engine/noyau/demarrage.js). Fermer (bouton du jeu, bouton de la page ou Échap) DÉTRUIT le cadre ; ouvrir une autre attraction détruit d'abord l'ancien.
    ÉTAT COMMUN du lieu (étape 2) : GL = {time, played, day, speed, sandbox, money, sat, wx, stats, statsJour, horaires, el}, tenu ici et simulé même sans attraction ouverte (TICK_MS) :
-   horloge de jeu comme le moteur (30 s de jeu par seconde réelle × vitesse, de l'ouverture à la fermeture de LIEU.hours puis retour à l'ouverture : jour suivant, bilan du jour remis à zéro),
+   horloge de jeu comme le moteur (ESTIME.HORLOGE : elle avance comme les trains, × vitesse, de l'ouverture à la fermeture de LIEU.hours puis retour à l'ouverture : jour suivant, bilan du jour remis à zéro),
    météo du moteur (METEO de engine/noyau/meteo.js, chargé par lieu.html ; absent : beau temps fixe), argent et satisfaction communs (départ : mêmes valeurs que le moteur, 3000 € et 75 %).
    RÉGIME ESTIMÉ (étape 3, ESTIME de engine/noyau/estime.js, chargé par lieu.html ; absent : pas de régime estimé) : GL.el[id] = {etat, p, profil} ; chaque pas fait vivre toutes les
    attractions qui ne sont pas à l'écran (ESTIME.pas : arrivées, départs, usure, pannes, orage, recettes, salaires) ; p = fiche lue dans les données de l'attraction (cadre jetable, une à la
@@ -71,7 +71,7 @@ function lieuPage(o) {
     for (const k in d.bilan || {}) if (k in GL.stats && isFinite(d.bilan[k])) { GL.stats[k] += d.bilan[k]; GL.statsJour[k] += d.bilan[k]; } }
   function pasLieu() { // un pas de la page : horloge, météo, attractions estimées, puis état envoyé à l'attraction ouverte
     if (attente) { t0 = performance.now(); return; } // bandeau « Reprendre / Nouvelle partie » affiché : rien n'avance
-    const now = performance.now(), dt = Math.min(1, (now - t0) / 1000) * GL.speed, m = dt * .5; t0 = now; // dt en secondes de simulation ; plafonné (onglet en arrière-plan)
+    const now = performance.now(), dt = Math.min(1, (now - t0) / 1000) * GL.speed, m = dt * (ESTIME_OK && ESTIME.HORLOGE || 1 / 60); t0 = now; // dt en secondes de simulation ; plafonné (onglet en arrière-plan)
     GL.time += m; GL.played += m; if (GL.time >= T_CLOSE) { objectifs(true); GL.time -= T_CLOSE - T_OPEN; GL.day++; GL.statsJour = bilan0(); } // la journée se termine : objectifs conclus avant de remettre le bilan du jour à zéro
     if (GL.sandbox || !METEO_OK) { GL.wx.type = 'clear'; GL.wx.next = 1e6; } else METEO.pas(GL.wx, dt);
     if (ESTIME_OK) for (const id in GL.el) { const E = GL.el[id]; if (E.p && !enDetail(id)) ajoute(ESTIME.pas(E.etat, E.p, dt, GL)); } // l'attraction ouverte (ou qui se ferme) n'est pas estimée

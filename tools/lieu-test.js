@@ -57,7 +57,7 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     ok('météo du moteur de CE dépôt chargée dans la page (METEO), barre d\'état sobre', await page.evaluate(() => typeof METEO === 'object' && [...document.scripts].some(s => s.src === new URL(new URLSearchParams(location.search).get('moteur') + 'noyau/meteo.js', location.href).href))
       && /^Jour 1 · 10:0\d · (Beau temps|Pluie|Orage en approche|ORAGE) · 3 000 € · Satisfaction 75 %$/.test((await page.textContent('#etat')).replace(/\u202f|\u00a0/g, ' ')), await page.textContent('#etat'));
     let t1 = await page.evaluate(() => PAGE_LIEU.GL.time); await sleep(1200);
-    ok('horloge du lieu : avance sans attraction ouverte (≈ 0,5 min de jeu par seconde)', await page.evaluate(t => PAGE_LIEU.GL.time - t, t1) > .4);
+    ok('horloge du lieu : avance sans attraction ouverte (comme les trains : 1 s par seconde)', await page.evaluate(t => (d => d > .012 && d < .1)(PAGE_LIEU.GL.time - t), t1));
     if (SHOT) await page.screenshot({ path: SHOT });
     // clic sur le point de la carte (a2), à sa position écran
     const [cx, cy] = await page.evaluate(() => PAGE_LIEU.ecran('a2')); await page.mouse.move(cx, cy); await page.mouse.click(cx, cy);
@@ -82,7 +82,7 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     ok('bouton « Retour au lieu » : cadre détruit, carte visible', await page.evaluate(() => document.getElementById('cadre').hidden && PAGE_LIEU.ouverte() === ''));
     ok('la partie de l\'attraction est enregistrée à la fermeture, à part (clé …lieu-career, pas celle de la partie « un élément »)', await page.evaluate(() => Object.keys(localStorage).includes('t2z.save.parc.test.a2.lieu-career') && !Object.keys(localStorage).includes('t2z.save.parc.test.a2.career')));
     t1 = await page.evaluate(() => PAGE_LIEU.GL.time); await sleep(800);
-    ok('cadre fermé : état commun gardé (argent), l\'heure continue d\'avancer dans la page', await page.evaluate(([t, m]) => PAGE_LIEU.GL.time > t + .25 && Math.abs(PAGE_LIEU.GL.money - m) < 2 && PAGE_LIEU.GL.wx.type === 'rain', [t1, m1.m]));
+    ok('cadre fermé : état commun gardé (argent), l\'heure continue d\'avancer dans la page', await page.evaluate(([t, m]) => PAGE_LIEU.GL.time > t + .008 && Math.abs(PAGE_LIEU.GL.money - m) < 2 && PAGE_LIEU.GL.wx.type === 'rain', [t1, m1.m]));
     // ouverture par la liste, puis d'une autre attraction sans fermer : l'ancien cadre est détruit
     await page.click('#liste [data-el="a1"]'); await page.waitForFunction(() => document.getElementById('cadre').dataset.pret === '1', null, { timeout: 15000 });
     const f1 = page.frames().find(f => /el=a1/.test(f.url())); await f1.waitForFunction(() => window.G, null, { timeout: 15000 });
@@ -180,7 +180,7 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     const ch = await p7.evaluate(() => PAGE_LIEU.chargee()), n2 = JSON.parse(x2), nc = JSON.parse(ch);
     ok('Reprendre : heure, argent, satisfaction, météo, bilans et résumés des 2 attractions identiques à la sauvegarde (vitesse 0 = pause ramenée à 1)', nc.speed === 1 && (nc.speed = 0, JSON.stringify(nc) === JSON.stringify(n2)) && n2.el.a2.e.pannes.liftBroken === true && n2.el.a2.e.affluence === 1.7 && n2.sat === 61, [ch.length, x2.length]);
     ok('bandeau retiré, horloge repartie, fiches non relues (déjà sauvegardées)', await p7.evaluate(() => !document.querySelector('.reprise') && !PAGE_LIEU.attend()) && await p7.evaluate(() => PAGE_LIEU.GL.el.a1.p && PAGE_LIEU.GL.el.a1.p.mesure && PAGE_LIEU.GL.el.a2.p));
-    await sleep(700); ok('après la reprise, le lieu vit de nouveau (heure qui avance, a2 en panne reste en panne)', await p7.evaluate(t => PAGE_LIEU.GL.time > t + .1 && PAGE_LIEU.GL.el.a2.etat.pannes.liftBroken === true && /^En panne/.test(document.querySelector('#liste [data-el="a2"] .etat').textContent), tm0));
+    await sleep(700); ok('après la reprise, le lieu vit de nouveau (heure qui avance, a2 en panne reste en panne)', await p7.evaluate(t => PAGE_LIEU.GL.time > t + .005 && PAGE_LIEU.GL.el.a2.etat.pannes.liftBroken === true && /^En panne/.test(document.querySelector('#liste [data-el="a2"] .etat').textContent), tm0));
     // page rechargée avec une attraction OUVERTE : son état est écrit (profil du cadre) et rouvert tel quel
     await p7.evaluate(() => { PAGE_LIEU.GL.speed = 1; const a = PAGE_LIEU.GL.el.a1.etat; a.file = 11; a.pannes = { liftBroken: true }; a.affluence = 1.3; PAGE_LIEU.ouvrir('a1'); }); await att(p7, 'a1');
     f7 = p7.frames().find(f => /el=a1/.test(f.url())); await f7.waitForFunction(() => window.G && typeof lieuProfil === 'function', null, { timeout: 15000 }); await sleep(500);
@@ -224,7 +224,7 @@ const LIEUX=[{type:'parc',id:'test',nom:'Parc d\\'essai',elements:[{id:'a1',nom:
     const p4 = await browser.newPage(); p4.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
     await p4.goto('file://' + path.join(tmp, 'jeu.html') + '?type=parc&lieu=test&el=a1&mode=career' + MOT); await p4.waitForFunction(() => window.G && typeof act === 'function', null, { timeout: 15000 });
     const h0 = await p4.evaluate(() => { act('closeHelp'); act('speed', 1); return G.time; }); await sleep(1000);
-    ok('hors lieu : horloge propre du moteur, pas de bouton « Retour au lieu »', await p4.evaluate(h => !HOTE && G.time > h + .2 && !document.getElementById('bRetourLieu'), h0));
+    ok('hors lieu : horloge propre du moteur, pas de bouton « Retour au lieu »', await p4.evaluate(h => !HOTE && G.time > h + .01 && !document.getElementById('bRetourLieu'), h0));
     await p4.close();
     // autre lieu : sans lieu.js ni position
     const p2 = await browser.newPage({ viewport: { width: 400, height: 700 } }); p2.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));

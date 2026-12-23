@@ -61,6 +61,8 @@ function pasQuai(dt){
 // opérateurs : un à la descente (côté sortie), un à la montée (côté file), au bord de l'eau ; bras tendu pendant le signe
 const OPERATEURS=QUAI?[{u:QUAI.sD+EAU.len/2+.6,la:-(EAU.channel/2+.55),signe:()=>G.signeD},{u:QUAI.place(EAU.seats-1)+.9,la:EAU.channel/2+.55,signe:()=>G.signeM}]:[];
 extension({nom:'aquatique',
+  // débit possible (passagers par heure, ESTIMÉ) : un bateau plein après l'autre sur le tapis de la gare, ou au pied du lift le plus lent
+  debitPossible:()=>EAU.seats*3600*Math.min(EAU.station,...VL0)/(EAU.len+EAU.gap),
   step:pasQuai,
   // rang de la gare si la ligne pts passe sur l'un des deux planchers, sinon null (ordre vertical commun)
   rangQuaiSous(pts){if(!QUAI)return null;for(let u=0;u<=QUAI.long;u+=1)for(let la=-QUAI.gl-.9;la<=QUAI.allee+.5;la+=.6){const p=QUAI.at(u,la);if(dPl(p[0],p[1],pts)<.5)return rangEau(STATION.s0+QUAI.long/2);}return null;},

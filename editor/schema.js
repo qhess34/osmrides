@@ -31,7 +31,7 @@
   const LIEU_KEYS = ['rel', 'bbox', 'hours', 'objectifs', 'postes', 'origines', 'role']; // relation OSM du lieu (facultative), emprise (degrés, lue dans OSM ou autour d'un point), horaires, page du lieu (ci-dessous)
   /* Page du lieu (osmrides#74, #57 point 1 ; docs/ref/editeur-general.md « Page du lieu ») : réglages communs à TOUTES les attractions du lieu, lus par le moteur (engine/noyau/base.js coucheLieu ;
      priorité : GAME.site de l'attraction > lieu > SITE).
-     - objectifs : [{pour, type, valeur}] ; pour 'attraction' (chaque attraction du lieu, lu par le moteur) : type 'passagers' (passagers par plage d'ouverture, comme GAME.site.goal) ;
+     - objectifs : [{pour, type, valeur}] ; pour 'attraction' (chaque attraction du lieu, lu par le moteur) : type 'passagers' (passagers par heure, comme GAME.site.goal) ;
        pour 'lieu' (objectif du rôle du joueur, lu par la page du lieu seulement, étape 6) : un type de ROLE.OBJECTIFS (engine/noyau/role.js), valeur entière dans ses bornes ; si `role` est défini, un type de ce rôle seulement.
      - role : type de lieu = clé de ROLE.LIEUX ('parc', 'station') : le libellé du rôle du joueur (« Chef de parc », « Chef de station ») et ses actions en dépendent ; absent = pas de rôle.
      - postes : [{nom, pos: [lon, lat]}] (postes de maintenance du lieu, degrés) ; chaque travail d'une attraction va au poste le plus proche de sa position dans SITE.

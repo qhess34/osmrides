@@ -96,7 +96,7 @@ const ligne = (nom, r) => dit(nom.padEnd(40) + r.ims + ' images/s, 95e centile '
     const lt = await fr.evaluate(() => window.__lt || []); dit('  longues tâches (> 50 ms) dans le cadre : ' + lt.length + ', plus longue ' + Math.max(0, ...lt) + ' ms');
     // « nuit » et « jour » : le moteur n'a pas de rendu de nuit ; la fin de journée (fermeture du parc, jour suivant, retour à l'ouverture) en tient lieu
     const hh = await page.evaluate(() => PAGE_LIEU.GL.horaires || null), fin = hh ? hh[1] : 1140, ouv = hh ? hh[0] : 600, jour0 = await page.evaluate(() => PAGE_LIEU.GL.day);
-    await page.evaluate(t => { PAGE_LIEU.GL.time = t - .2; }, fin); await sleep(2500);
+    await page.evaluate(t => { PAGE_LIEU.GL.time = t - .02; }, fin); await sleep(2500);
     const apres = await page.evaluate(() => ({ d: PAGE_LIEU.GL.day, t: PAGE_LIEU.GL.time })), tcadre = await fr.evaluate(() => G.time);
     dit('fin de journée : jour ' + jour0 + ' -> ' + apres.d + ', heure de la page ' + apres.t.toFixed(1) + ' min (ouverture ' + ouv + '), heure du cadre ' + (+tcadre).toFixed(1) + ' : ' + (apres.d === jour0 + 1 && Math.abs(tcadre - apres.t) < 8 ? 'cadre aligné' : 'ÉCART'));
     ligne('jeu à vitesse 1 (6 s)', await (async () => { await fr.evaluate(() => act('speed', 1)); return images(page, async () => { await sleep(6000); }); })());

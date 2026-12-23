@@ -15,7 +15,7 @@ function ui(){
   {const ev=evacOn(),bk=[...EVW.bars.keys()];$('lEvac').className='lamp'+(!ev?' off':bk.length?' err':' occ');$('lEvacT').textContent=bk.length?'Évacuation bloquée — barrière n° '+bk.map(k=>k.replace(/^b/,'')).join(', '):'Évacuation en cours';} // issue #41 : voyant d'évacuation (ambre = en cours, rouge clignotant = bloquée par une barrière fermée)
   $('tech').textContent=G.job?G.job.label:'Équipe technique disponible';
   $('techBar').style.width=G.job?(100*(1-G.job.rem/G.job.dur))+'%':'0%';
-  $('techTxt').textContent=G.job?Math.ceil(G.job.rem*.5)+' min restantes':'';
+  $('techTxt').textContent=G.job?Math.ceil(G.job.rem)+' s restantes':'';
   if(document.body.classList.contains('fs')){ // barre du plein écran : heure, file, quai, dernier message du journal
     $('fsHud').textContent=fmtTime(G.time)+' · Débit '+debit()+'/h · File '+G.queue.length+appel('hud').join('')+' · '+Math.round(G.money).toLocaleString('fr-FR')+' €';
     const m=$('log').firstElementChild;$('fsMsg').textContent=m&&m.lastChild?m.firstChild.textContent+' '+m.lastChild.textContent:'';$('fsMsg').className=m?m.className:'';

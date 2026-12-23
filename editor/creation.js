@@ -81,7 +81,7 @@
     const car = Object.assign({}, WAGON[kind]); car.n = Math.max(1, Math.min(car.n, Math.floor((lst - 1) / car.len))); // train plus court que la gare
     lu.push('circuit et gare (' + Math.round(lst) + ' m de gare)'); est.push('type : ' + (o.kindLu ? 'lu dans OSM (' + o.kindLu + ')' : 'choisi dans l\'éditeur'), 'wagons : ' + car.n + ' de ' + car.len + ' m, ' + car.seats + ' places (ESTIMÉ)', 'un seul train, aucun garage (ESTIMÉ)', 'physique, quai, objectif, caméra : défauts (ESTIMÉS)');
     const X = '@@', S = {
-      id: o.el, title: o.nom || o.el, kind, trackName: 'Voie', goal: 100, car,
+      id: o.el, title: o.nom || o.el, kind, trackName: 'Voie', car,
       trains: [{ name: 'Train 1', col: '#3a5a8a', col2: '#d0d4da', wear: 20 }],
       stopBack: .5, phys: { roll: .08, drag: .001, vmin: 3 }, plat: { load: 5, exit: 3, back: .5, front: 1.5 }, catwalks: false };
     const sp = O.polys && O.polys.station; let cx = mid[0], cz = mid[2];

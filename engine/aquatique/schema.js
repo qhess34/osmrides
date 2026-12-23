@@ -3,7 +3,7 @@
 (function (inscrit) {
   inscrit(function (S) {
     const NB = { boats: [1, 40], current: [0.3, 4], belt: [0.3, 4], stationSpeed: [0.1, 1.5], channel: [1, 8] }, B = { len: [1.5, 6], width: [0.8, 4], seats: [1, 12] };
-    const SURF = ['tapis', 'planches'], FORMES = ['buche', 'bouee'], COQUES = ['barque', 'menhir'],
+    const SURF = ['tapis', 'planches'], FORMES = ['buche', 'bouee'], COQUES = ['barque', 'tronc', 'menhir'],
       rangs = v => Array.isArray(v) && v.length > 0 && v.length <= 6 && v.every(n => Number.isInteger(n) && n >= 1 && n <= 12), objet = v => v && typeof v === 'object' && !Array.isArray(v);
     S.sitePart({ keys: ['water'],
       validate(T, E) {
