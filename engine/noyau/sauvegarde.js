@@ -19,7 +19,7 @@
   const R=(v,d)=>{const k=Math.pow(10,d);return Math.round(v*k)/k;};
   const flat=(pts,from)=>{const o=[];for(let i=from||0;i<pts.length;i++)o.push(R(pts[i][0],2),R(pts[i][2],2));return o;};
   const simple=v=>v===null||typeof v==='number'||typeof v==='string'||typeof v==='boolean';
-  let noSave=false;
+  let noSave=/[?&]essai=1/.test(location.search); // essai automatique de l'éditeur (cadre caché) : ni reprise ni écriture
 
   function capture(){
     const g={};for(const k in G){if(HORS.includes(k))continue;const v=G[k];if(typeof v!=='function')g[k]=JSON.parse(JSON.stringify(v));}
@@ -77,6 +77,7 @@
     if(!(G.time>=T_OPEN&&G.time<T_CLOSE))G.time=T_OPEN;$('crowd').value=Math.round(G.crowd*100);$('crowd').dispatchEvent(new Event('input'));$('patL').value=G.patL;$('patL').dispatchEvent(new Event('input'));
     window.t2zReprise={complete:false};log('Géométrie de l\'attraction modifiée : heure, budget et statistiques repris ; trains remis en gare et au garage, file vidée.','warn');ui();}
   function load(){
+    if(/[?&]essai=1/.test(location.search))return;
     const rep=reprise(),raw=rep||rd();if(!raw)return;
     let d;try{d=JSON.parse(raw);}catch(e){d=null;}
     if(rep&&d&&d.g&&d.site===SITE.id&&d.mode===MODE&&d.sig!==sig){partiel(d);return;}
@@ -86,7 +87,7 @@
     try{restore(d);ui();render(0);log('Partie reprise : '+fmtTime(G.time)+'.','good');}
     catch(e){console.log('Sauvegarde illisible, effacée : '+e);del();location.reload();}
   }
-  try{localStorage.setItem('t2z.mode',MODE);}catch(e){}
+  try{if(!noSave)localStorage.setItem('t2z.mode',MODE);}catch(e){}
   load();
   addEventListener('pagehide',save);addEventListener('beforeunload',save);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save();});
