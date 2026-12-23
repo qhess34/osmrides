@@ -17,16 +17,19 @@ require('./lib.js').essai('estime-etats', async ({ ouvrir, ok }) => {
     G.liftBroken = false; BARS[0].open = true; qRoute(); lieuReprise(ESTIME.versMoteur(E));
     o.reprise = G.liftBroken === true && BARS[0].open === false && G.open === true;
     // orage : départs et entrée suspendus, puis rendus ; « ouvert » inchangé
+    // tirages imposés (5e argument de ESTIME.pas) : une panne tirée au hasard pendant l'essai cachait « Fermée » sous « En panne » (≈ 1 essai sur 10, 23/12)
+    const sansPanne = () => .999999;
     E.pannes = {}; E.file = 0; const d0 = E.departs, a0 = E.arrivees; GL.wx.type = 'storm';
-    for (let n = 0; n < 200; n++) ESTIME.pas(E, p, .5, GL);
+    for (let n = 0; n < 200; n++) ESTIME.pas(E, p, .5, GL, sansPanne);
     o.orage = E.suspendu && E.ouvert && E.departs === d0 && E.arrivees === a0 && /orage/.test(ESTIME.libelle(E, p));
-    GL.wx.type = 'clear'; for (let n = 0; n < 400; n++) ESTIME.pas(E, p, .5, GL);
+    GL.wx.type = 'clear'; for (let n = 0; n < 400; n++) ESTIME.pas(E, p, .5, GL, sansPanne);
     o.finOrage = !E.suspendu && E.departs > d0 && E.arrivees > a0;
     // entrée fermée par le joueur : plus d'arrivée, état « Fermée »
-    E.ouvert = false; const a1 = E.arrivees; for (let n = 0; n < 200; n++) ESTIME.pas(E, p, .5, GL);
+    E.ouvert = false; const a1 = E.arrivees; for (let n = 0; n < 200; n++) ESTIME.pas(E, p, .5, GL, sansPanne);
     o.ferme = E.arrivees === a1 && /^Fermée/.test(ESTIME.libelle(E, p));
     // panne tirée : usure de chaîne au maximum, lois du moteur (profil)
-    E.ouvert = true; E.usures.chain = 100; for (let n = 0; n < 2000 && !E.pannes.liftBroken; n++) ESTIME.pas(E, p, .5, GL);
+    E.ouvert = true; E.usures.chain = 100; for (let n = 0; n < 20000 && !E.pannes.liftBroken; n++) { ESTIME.pas(E, p, .5, GL); for (const k in E.pannes) if (k !== 'liftBroken') delete E.pannes[k];
+      for (const k in E.usures) if (k !== 'chain') E.usures[k] = 0; for (const t of E.trains) { t.panne = null; t.hs = false; t.usure = 0; } } // une autre panne tirée avant arrêterait les départs, donc les tirages : réparée
     o.tiree = E.pannes.liftBroken === true;
     return o;
   });
