@@ -1,0 +1,20 @@
+'use strict';
+// Micro-test : pont transbordeur au bout d'un rail moving placé ENTRE LA GARE ET LE LIFT (SITE.yard.at:'pont', Vol d'Icare, osmrides#74). Le rail est une zone de freinage 'RB' :
+// freins serrés, le train vide parti de la gare s'y arrête ; le pont l'emporte ; il entre dans la voie, en ressort, revient sur le circuit et repart vers le lift.
+require('./lib.js').essai('pont-avant-lift', async ({ ouvrir, ok }) => {
+  const page = await ouvrir({ movs: [[0, 8, 0, 15]], trains: 1, yard: { at: 'pont', device: 'traverser', single: true, side: -1, laneGap: 0, lanes: [{ name: 'Voie 1', d: 3, len: 7, cap: 1 }] } });
+  const run = s => page.evaluate(n => { for (let i = 0; i < n * 20; i++) step(.05); }, s);
+  const act = (a, v) => page.evaluate(([a, v]) => window.act(a, v), [a, v]);
+  const et = () => page.evaluate(() => { const t = trains[0]; return { st: t.st, s: +t.s.toFixed(1), z: tZone(t), lane: t.lane, anch: +ANCH.toFixed(1), mvr: MVR.length, R: [+R0.toFixed(1), +R1.toFixed(1)] }; });
+  let e = await et();
+  ok('rail du pont = way moving (8 m), sans rail mobile en double', e.mvr === 0 && Math.abs(e.R[1] - e.R[0] - 7) < .6, e);
+  await act('zone', 'RB:m'); await act('zone', 'RB:k'); await act('depart'); await run(20); e = await et();
+  ok('freins du rail serrés : le train parti de la gare s\'arrête sur le pont', e.st === 'run' && e.z === 'RB' && Math.abs(e.s - e.anch) < .1, e);
+  await act('pos', '1'); await run(20); await act('zone', 'RB:k'); await act('zone', 'L1:d'); await run(20); e = await et();
+  ok('pont sur la voie : le train est emporté puis garé', e.st === 'garage' && e.lane === 0 && e.z === 'L1', e);
+  await act('depart'); await run(3); ok('rail du pont hors du circuit : aucun départ', (await et()).st === 'garage', await et());
+  await act('zone', 'L1:d'); await run(20); await act('pos', '0'); await run(12); e = await et();
+  ok('retour : le train retrouve le circuit et repart vers le lift', e.st === 'run' && e.s > e.anch, e);
+  await run(120); e = await et(); ok('tour à vide terminé en gare', e.st === 'station', e);
+  await page.close();
+});

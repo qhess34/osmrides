@@ -49,6 +49,8 @@ const ZFR=ZRG(ZF),ZPR=ZRG(ZP);
 const BDRV=BLK.map((_,i)=>!!(ZONES.find(o=>o.id==='B'+(i+1))||{}).drive),BDV=BLK.map((_,i)=>BZONE(i).drv||drvCfg(false)); // BDV : entraînement de chaque frein de bloc (drvCfg)
 const STDRV=Object.assign({},(ZONES.find(o=>o.id==='St')||{}).drv||drvCfg(false)); // entraînement de la gare (SITE.station.drive) : départ du train, approche
 let VPROP=PH.vmin; // let : physique réglée à chaud (chaud.js)
+// PONT : pont transbordeur entre la gare et le lift (yard.at:'pont') ; TRAVF : pont dans la zone de freinage de fin de circuit (les autres ponts).
+const PONT=!!VOIES.pont,TRAVF=TRAV&&!PONT;
 // S_PRE : arrêt avant le chariot du pont droit (aucun rail en ligne, ZF serrée, rail occupé) = fin de la zone ZF lue dans OSM (repère fin) si elle est avant le pont.
 const S_PRE=TAG.fin!=null&&TAG.fin<R0-.4&&TAG.fin>S_BRK?TAG.fin:R0-.4;
 const DEV_HOLD=HOLD_Z?BI(HOLD_Z):-1,devHoldAt=i=>devHoldIn('B'+(i+1)); // frein de bloc qui retient le train avant l'appareil (engine/voies/garage.js HOLD_Z)
@@ -58,17 +60,18 @@ function tZone(t){ // zone où se trouve un train
   if(t.st==='garage')return TRAV&&(t.lane<0||onCar(t))?'RB':'L'+(t.lane+1);
   const z=zoneOf(t.s);
   if(z==='station')return 'St';
+  if(PONT&&z==='prelift'&&t.s>R0+.5)return 'RB';
   if(z==='lift'||z==='prelift')return 'Lift';
   if(z==='course'){for(let i=0;i<BLK.length;i++)if(t.s>BLK[i]-10&&t.s<BLK[i]+.6)return 'B'+(i+1);return '';}
   if(PSB&&t.s>PSB_A)return ZP;
-  if(TRAV&&t.s>R0+.5)return SG||bIn()?'RB':'RA';
+  if(TRAVF&&t.s>R0+.5)return SG||bIn()?'RB':'RA';
   return ZF;
 }
 /* Éditeur (engine/montagnes-russes/editeur.js, section « Freins et gare », #57 point 4) : zones de freinage Frein 1…n et gare, cliquables sur la carte. Pour chaque zone :
    tronçon du circuit (début a, fin b = point d'arrêt, points [x, z] tous les mètres environ), nom, réglages effectifs et défauts du moteur (sans SITE ni GAME). Gare : tronçon
    d'arrêt du train (S_ST − longueur du train → S_ST) et emprise (quai lu dans OSM, sinon SITE.stationPoly). Lift : tronçon lift0 → lift1, type (chaîne / roues de traction), vitesse (LIFT_V) et défauts par type. Lecture seule, rien ne change dans le jeu. */
 function freinsEd(){const f=mkF(),pts=(a,b)=>{if(b<a)b+=L;const n=Math.max(2,Math.ceil(b-a)),P=[];for(let i=0;i<=n;i++){frameAt((((a+(b-a)*i/n)%L)+L)%L,f);P.push([+f.p.x.toFixed(2),+f.p.z.toFixed(2)]);}return P;};
-  const Z=BLK.map((b,i)=>({id:'B'+(i+1),a:BZ0[i],b})).concat([{id:ZF,a:S_BRK!=null&&S_BRK<S_HOLD?S_BRK:S_HOLD-TLEN,b:TRAV?S_PRE:S_HOLD}],PSB?[{id:ZP,a:PSB_A,b:S_PSB}]:[]);
+  const Z=BLK.map((b,i)=>({id:'B'+(i+1),a:BZ0[i],b})).concat([{id:ZF,a:S_BRK!=null&&S_BRK<S_HOLD?S_BRK:S_HOLD-TLEN,b:TRAVF?S_PRE:S_HOLD}],PSB?[{id:ZP,a:PSB_A,b:S_PSB}]:[]);
   return {zones:Z.map(o=>{const C=ZONES.find(q=>q.id===o.id)||{},i=BI(o.id),R=i<0?ZRG(o.id):null;
       return Object.assign(o,{name:C.name||o.id,pts:pts(o.a,o.b),raccord:o.id===YZ,
         eff:i>=0?{trim:BTRIM[i],launch:BLAUNCH[i],stop:BSTOP[i],hold:BHOLD[i],drive:BDRV[i],drv:BDV[i]}:{trim:R.tr,launch:(l=>l&&R.tr?Math.min(l,R.tr):l)(+C.launch||0),stop:R.stop,hold:R.hold,drive:!!C.drive,drv:C.drv},

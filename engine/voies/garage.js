@@ -31,7 +31,7 @@ const YB=typeof SITE_BASE!=='undefined'&&SITE_BASE.yard||YD;
    distinct ni de position G : GAP = 0, le train arrêté à vide sur le rail en P est emporté par le chariot vers une voie. */
 const SG=TRAV&&!!YD.single;
 // Rail du pont : de R0 à R1 ; R0 = début du rail de transfert OSM (repère tr0) si yard.pre n'est pas donné et que le rail est assez long, sinon un train + pre.
-const R0=TRAV?(YD.pre==null&&TAG.tr0!=null&&TAG.tr0<ANCH-VL?TAG.tr0:ANCH-VL-(YD.pre!=null?YD.pre:.6)):0,R1=TRAV?ANCH+(YB.post!=null?YB.post:.6):0,G_B=ANCH-R0,
+const R0=VOIES.pont?VOIES.pont.a:TRAV?(YD.pre==null&&TAG.tr0!=null&&TAG.tr0<ANCH-VL?TAG.tr0:ANCH-VL-(YD.pre!=null?YD.pre:.6)):0,R1=VOIES.pont?VOIES.pont.b:TRAV?ANCH+(YB.post!=null?YB.post:.6):0,G_B=ANCH-R0,
   GAP=SG?0:YD.gap||3.2,U_LANE=R1-R0+(YB.laneGap!=null?YB.laneGap:.8);
 /* yard.s : le tronçon mobile (rotatif) a deux faces, l'une porte le tronçon droit du circuit, l'autre un S vers la voie de garage (courbe de Bézier, première partie de la voie). Aiguillage EN AMONT de la zone de raccordement (yard.back, appareil à aiguillage seulement ; gare, ou toute zone de freinage dont les moteurs ont la marche arrière,
    SITE.zones.<zone>.drive:true, issue #38) : le train entre dans la voie de garage en MARCHE ARRIÈRE depuis cette zone, la voie se détache du circuit en amont.
@@ -157,7 +157,7 @@ const yardBusy=o=>o.st==='garage'&&(nearDev(o)||(o.mv<0&&devOn(o.lane))); // tra
    Chariot face à une voie ou en mouvement : il ne bloque pas ; le train qui arrive est alors retenu à la zone de freinage avant le pont (aucun rail en ligne, circIn), jamais dans le vide. */
 // Canton qui mène à la zone de raccordement (issue #36) : se termine à son point d'arrêt (frein de bloc k : canton du frein k-1 ou du lift), ou à la fin du circuit
 // (dernières zones de freinage : dernier canton, blkEnd = L). Un train de garage qui occupe ou va occuper le raccordement (yardBusy) occupe CE canton (b = fin du canton testé, absent : ce canton) ; gare : stationBusy.
-const Y_CEND=YZ==='St'?null:ATT[YZ].bloc?ANCH:L;
+const Y_CEND=YZ==='St'||VOIES.pont?null:ATT[YZ].bloc?ANCH:L;
 const yardBlocks=(self,b)=>Y_CEND!=null&&(b==null||(Y_CEND>=L?b>=L:Math.abs(b-Y_CEND)<.01))&&(!TRAV||(!devMoving()&&G.dev.pos===PC))&&VEHICULES.some(o=>o!==self&&yardBusy(o));
 const onRail=o=>o.st==='run'&&o.s>R0-2.5&&o.s-VL<R1&&!(o.v===0&&o.s<R0); // pont droit : train du circuit sur le chariot ou qui y roule
 /* ══════════ MANŒUVRES DE GARAGE (docs/manoeuvres.md) : entrée, sortie, « Envoyer le train » d'une voie ══════════ */

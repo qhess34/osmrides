@@ -47,6 +47,23 @@
   const r1 = v => Math.round(v * 10) / 10;
   // Défauts ESTIMÉS par type (aucune mesure) : wagon, places ; un seul train (aucun garage généré)
   const WAGON = { steel: { len: 1.5, n: 6, seats: 2 }, wood: { len: 1.5, n: 6, seats: 2, w: 1.4 }, inverted: { len: 1.8, n: 8, seats: 4, abreast: 4 }, bob: { len: 1.5, n: 4, seats: 2 } };
+  // Pont transbordeur à rail unique entre la gare et le lift : voies de garage (OSM.paths.garage, gar1…) qui prolongent le rail moving, décalées sur le côté. null sinon.
+  function garagePont(O, C) {
+    const P = O.paths || {}, keys = Object.keys(P).filter(k => /^(garage|gar\d+)$/.test(k)).sort(), M = O.movs || [];
+    if (!keys.length || M.length !== 1) return null;
+    const m = M[0], at = tag => { let s = 0; for (let i = 0; i < C.length; i++) { if (i) s += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]); if (C[i].slice(4).includes(tag)) return s; } return null; };
+    const st = at('st1'), lift = at('lift0'), p0 = m.p[0], p1 = m.p[m.p.length - 1], n = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+    if (st == null || lift == null || m.s[0] < st - .5 || m.s[1] > lift + .5) return null;
+    const tx = (p1[0] - p0[0]) / n, tz = (p1[1] - p0[1]) / n, u = q => (q[0] - p1[0]) * tx + (q[1] - p1[1]) * tz, v = q => -(q[0] - p1[0]) * tz + (q[1] - p1[1]) * tx;
+    const lanes = keys.map(k => { const pts = P[k], us = pts.map(u), vm = pts.reduce((a, q) => a + v(q), 0) / pts.length;
+      return { u0: Math.min(...us), u1: Math.max(...us), v: vm }; });
+    const side = Math.sign(lanes[0].v);
+    if (!lanes.every(l => Math.sign(l.v) === side && Math.abs(l.v) > .8 && l.u0 > -1)) return null; // du même côté, à côté du circuit, au-delà du rail
+    lanes.sort((a, b) => Math.abs(a.v) - Math.abs(b.v));
+    const r2 = x => Math.round(x * 100) / 100;
+    return { at: 'pont', device: 'traverser', single: true, side, laneGap: r2(Math.max(0, lanes[0].u0)), devName: 'Pont transbordeur', devLabel: 'le pont transbordeur',
+      lanes: lanes.map((l, i) => ({ name: 'Voie ' + (i + 1), d: r2(Math.abs(l.v)), len: r2(l.u1 - Math.max(0, l.u0)), cap: 1 })) };
+  }
   function configTexte(o) {
     const O = plain(o.data), C = O.cps || [], P = O.paths || {}, spec = o.spec || {}, kind = KINDS.includes(o.kind) ? o.kind : 'steel', lu = [], est = [];
     if (C.length < 3) throw new Error('données importées sans circuit');
@@ -88,12 +105,15 @@
         if (dp(C[top], C[il]) > 15) S.cams.sommet = { label: 'Sommet', x: r1(C[top][0]), z: r1(C[top][2]), s: 6 };
         let low = top; for (let i = top + 1; i < C.length; i++) { if (C[i][1] < C[low][1]) low = i; else if (C[i][1] > C[low][1] + 3) break; } // pied de la première descente : premier creux
         if (low > top && dp(C[low], C[top]) > 15) S.cams.descente = { label: 'Descente', x: r1(C[low][0]), z: r1(C[low][2]), s: 7 }; } }
-    // garage (SITE.yard) : seulement les voies de garage (rails maintenance / storage d'OSM, propriétaire 17/12) ; la création n'en génère pas encore : aucune voie, donc AUCUN appareil
-    // de garage (engine/voies/garage.js NOGAR ; plus d'aiguillage « par défaut » posé 1 à 9 m après la gare, qui débordait du rail moving d'OSM). Les rails roller_coaster:track=moving
-    // du circuit sont des rails mobiles indépendants, lus dans OSM à chaque chargement (OSM.movs, engine/voies/rails-mobiles.js), positions réglées dans l'éditeur (GAME.site.movs)
-    S.yard = { at: 'station', lanes: [] };
+    // garage (SITE.yard) : seulement les voies de garage (rails maintenance / storage d'OSM, propriétaire 17/12). Les rails roller_coaster:track=moving du circuit sont des rails
+    // mobiles indépendants (OSM.movs, engine/voies/rails-mobiles.js). Généré aujourd'hui : le pont transbordeur au bout d'un rail moving placé entre la gare et le lift
+    // (garagePont, Vol d'Icare) ; autres formes : aucune voie, donc AUCUN appareil (engine/voies/garage.js NOGAR).
+    const pont = garagePont(O, C);
+    S.yard = pont || { at: 'station', lanes: [] };
+    if (pont) { lu.push(pont.lanes.length + ' voie' + (pont.lanes.length > 1 ? 's' : '') + ' de garage (pont transbordeur sur le rail moving, entre la gare et le lift)');
+      est.push('pont transbordeur : durée de déplacement et vitesses de manœuvre estimées, un train par voie'); }
     if (O.movs && O.movs.length) lu.push('rail' + (O.movs.length > 1 ? 's' : '') + ' mobile' + (O.movs.length > 1 ? 's' : '') + ' du circuit (roller_coaster:track=moving : positions à régler dans l\'éditeur)');
-    if (spec.note_garage) est.push('voie de garage présente dans OSM mais pas encore utilisée par le jeu');
+    if (spec.note_garage && !pont) est.push('voie de garage présente dans OSM mais pas encore utilisée par le jeu');
     const body = JSON.stringify(S, null, 1).replace(/"@@((?:[^"\\]|\\.)*)"/g, (m, e) => JSON.parse('"' + e + '"'));
     const text = "'use strict';\n/* " + String(o.nom || o.el).replace(/\*\//g, '') + ' : configuration générée par l\'éditeur OSMrides (création depuis OSM, ' + (o.date || '') + ').\n'
       + '   Lu dans OSM (relu à chaque chargement depuis ' + o.el + '.data.js) : ' + lu.join(', ') + '.\n   Défauts : ' + est.join(' ; ') + '.\n'

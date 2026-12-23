@@ -53,7 +53,7 @@ function stationStop(){const s0=TAG.stp!=null?TAG.stp:TAG.st1-(SITE.stopBack||0)
    Les valeurs déduites sont exposées dans DEDUIT (éditeur, comparaison avec SITE). */
 /* Arrêt dans la zone de freinage ZF (S_HOLD), même règle que les autres zones : fin de la zone lue dans OSM (repère fin), sinon 4 m avant la gare ; pont droit : bout du
    rail de transfert (tr1 - yard.post) ; ramené 0,6 m (ESTIMÉ) avant un aiguillage en amont de la gare (yard.back) qui commence dans la zone. SITE.holdBack : ignoré. */
-function holdStop(){const Y=SITE.yard||{},P=(SITE_BASE.yard||Y).post;if(Y.device==='traverser'&&TAG.tr1!=null)return TAG.tr1-(P!=null?P:.6);
+function holdStop(){const Y=SITE.yard||{},P=(SITE_BASE.yard||Y).post;if(Y.device==='traverser'&&Y.at!=='pont'&&TAG.tr1!=null)return TAG.tr1-(P!=null?P:.6);
   let s=TAG.fin!=null?TAG.fin:L-4;if(Y.back&&Y.device!=='traverser'&&(Y.at==null||Y.at==='station'||Y.at==='St')&&Y.b>0){const a=S_ST-Y.b+L;if(a>TAG.brk&&a-.6<s)s=a-.6;}return s;}
 const D_DROP=(()=>{if(TAG.lift1==null)return null;const a=TAG.lift1;for(let s=a;s<=a+150&&s<L-6;s+=.5)if(hAt(s)-hAt(s+5)>=1)return +(s-a).toFixed(1);return null;})(); // première descente : première pente soutenue après le haut du lift (>= 1 m perdu sur 5 m, 0,2 de pente : seuil ESTIMÉ)
 const S_ST=stationStop(),S_LIFT0=TAG.lift0,S_LIFT1=TAG.lift1,S_REL=S_LIFT1+TLEN*.75,S_BRK=TAG.brk,S_HOLD=holdStop(),S_DROP=S_LIFT1+(SITE.dropAfter!=null?SITE.dropAfter:D_DROP!=null?D_DROP:14);
@@ -83,9 +83,14 @@ if(PSB&&PSB_A<S_HOLD+1)throw new Error('Repères pre0/pre1 : pas de place entre 
    Pont transbordeur droit : seulement sur ZF (sa géométrie suit le rail de transfert OSM, S_HOLD). Aiguillage en amont (yard.back) : gare ou zone à marche arrière (contrôle après ZONES). */
 // Déclaration à la couche « voies » (engine/voies/reseau.js) : longueur des trains, hauteur du garage, zones d'attente dans l'ordre de marche, raccordement du garage.
 (()=>{const YD=SITE.yard;const YZ=(a=>a==null||a==='station'?'St':a==='brake'?ZF:String(a))(YD.at),k=/^B(\d+)$/.exec(YZ);
-if(YZ!=='St'&&!(k&&+k[1]>=1&&+k[1]<=BLK.length+(PSB?2:1)))throw new Error('SITE.yard.at : zone d\'attente inconnue « '+YD.at+' » (St, B1…B'+(BLK.length+(PSB?2:1))+', ou les alias station / brake)');
-if(YD.device==='traverser'&&(YD.lanes||[]).length&&YZ!==ZF)throw new Error('SITE.yard : pont transbordeur droit seulement sur la zone de freinage qui précède le pont (at:\'brake\')');
+// pont transbordeur ENTRE LA GARE ET LE LIFT (yard.at:'pont', osmrides#74) : le rail mobile OSM du circuit (OSM.movs) porte le train ; c'est une zone de freinage 'RB' avant le lift
+// (freins serrés au pupitre : le train s'y arrête, le pont l'emporte). Point d'arrêt à 0,6 m (ESTIMÉ) du bout du rail.
+const f=mkF(),sDe=q=>{let b=0,d=1e9;for(let s=S_ST-1;s<=S_LIFT0+1;s+=.05){frameAt(s,f);const e=Math.hypot(f.p.x-q[0],f.p.z-q[1]);if(e<d){d=e;b=s;}}return d<1.5?b:null;}; // bouts du way projetés sur le circuit du moteur
+const M=YZ==='pont'&&(OSM.movs||[]).map(m=>({s:[sDe(m.p[0]),sDe(m.p[m.p.length-1])]})).find(m=>m.s[0]!=null&&m.s[1]!=null&&m.s[0]>=S_ST-.3&&m.s[1]>m.s[0]+1&&m.s[1]<=S_LIFT0+.3);
+if(YZ==='pont'&&!(M&&YD.device==='traverser'&&YD.single&&(YD.lanes||[]).length))throw new Error('SITE.yard.at « pont » : il faut un pont à rail unique, des voies et un rail moving OSM entre la gare et le lift');
+if(!M&&YZ!=='St'&&!(k&&+k[1]>=1&&+k[1]<=BLK.length+(PSB?2:1)))throw new Error('SITE.yard.at : zone d\'attente inconnue « '+YD.at+' » (St, B1…B'+(BLK.length+(PSB?2:1))+', ou les alias station / brake)');
+if(YD.device==='traverser'&&(YD.lanes||[]).length&&YZ!==ZF&&!M)throw new Error('SITE.yard : pont transbordeur droit seulement sur la zone de freinage qui précède le pont (at:\'brake\')');
   const fr=(id,s,o)=>Object.assign({id,s,dit:'le frein '+id.slice(1)},o);
-  Object.assign(VOIES,{long:TLEN,hauteur:ST_Y,raccord:YZ,
+  Object.assign(VOIES,{long:TLEN,hauteur:ST_Y,raccord:M?'RB':YZ,pont:M?{a:M.s[0],b:M.s[1]}:null,
     attentes:[{id:'St',s:S_ST,dit:'la gare',conseil:' (passez au besoin un frein en MANU, serré, pour retenir l\'autre train).'}]
-      .concat(BLK.map((b,i)=>fr('B'+(i+1),b,{bloc:true})),[fr(ZF,S_HOLD)],PSB?[fr(ZP,S_PSB)]:[])});})();
+      .concat(BLK.map((b,i)=>fr('B'+(i+1),b,{bloc:true})),(M?[{id:'RB',s:M.s[1]-.6,dit:'le rail du pont',conseil:'.'}]:[]),[fr(ZF,S_HOLD)],PSB?[fr(ZP,S_PSB)]:[])});})();
