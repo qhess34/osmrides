@@ -64,7 +64,7 @@ async function executer(u) {
   // relance une fois : ce qui passe alors est « instable »
   const r2 = u.relance ? null : await lancer(u.cmd, u.env, u.max), E2 = [];
   if (u.relance) for (const n of E) { const x = await lancer(u.relance(n), u.env, u.max); if (u.echecs(x.sortie, x.code).includes(n) || (x.code !== 0 && !u.echecs(x.sortie, x.code).length)) E2.push(n); }
-  else { const F = u.echecs(r2.sortie, r2.code); for (const n of E) if (F.includes(n) || (r2.code !== 0 && !F.length)) E2.push(n); }
+  else { const F = u.echecs(r2.sortie, r2.code); for (const n of E) if (F.includes(n) || (r2.code !== 0 && (!F.length || F.some(f => /^exception/.test(f))))) E2.push(n); } // arrêtée par une exception, la relance n'a rien prouvé
   const inst = E.filter(n => !E2.includes(n)), dc = n => DEF.find(d => new RegExp(d.test).test(u.dom + ' : ' + u.nom + ' : ' + n)); // défaut connu d'une unité existante (attendu en échec)
   const E3 = E2.filter(n => !dc(n));
   return { etat: E3.length ? 'FAIL' : 'PASS', duree: r.duree + (r2 ? r2.duree : 0), instables: inst, echecs: E3, connus: connus + E2.length - E3.length, defauts: E2.filter(dc).map(n => n + ' (' + dc(n).raison + ')'), sortie: r.sortie };

@@ -6,7 +6,7 @@
 module.exports = [
   { id: 'vol-d-icare', nom: 'Vol d\'Icare', rel: 22754616, kind: 'steel', signales: [1590758100, 1590758112],
     // état d'OSM du 07/12 au matin (attraction ajoutée alors, avant le tracé du rail moving w1590758112) : relation v2, tronçons redécoupés depuis
-    ancien: { relation: 2, ways: { 937024763: 3, 1590617861: 1 } } },
+    ancien: { relation: 2, ways: { 937024763: 3, 1590617861: 1, 937024762: 2, 603259220: 6, 937024764: 3 } } },
   { id: 'zeus', nom: 'Tonnerre 2 Zeus', rel: 6267961, kind: 'wood' },
   { id: 'hourra', nom: 'Trace du Hourra', rel: 22231220, kind: 'bob' },
   { id: 'oziris', nom: 'OzIris', rel: 22231216, kind: 'inverted' },

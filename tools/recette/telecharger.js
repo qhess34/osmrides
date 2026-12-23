@@ -28,9 +28,12 @@ for (const a of A.filter(a => !ids.length || ids.includes(a.id))) {
   const els = I.mergeElements(lots), f = path.join(DIR, a.id + '.osm.json.gz');
   fs.writeFileSync(f, zlib.gzipSync(JSON.stringify({ elements: els }), { level: 9 }));
   fs.writeFileSync(path.join(DIR, a.id + '.source.json'), JSON.stringify({ attraction: a.nom, relation: a.rel, date: new Date().toISOString().slice(0, 10), source: API, licence: 'ODbL, © contributeurs OpenStreetMap', zone: P.bbox, adresses: urls, objets: els.length }, null, 1) + '\n');
-  if (a.ancien) { // état antérieur : relation et tronçons à leur version d'alors, le reste (nœuds, zone) d'aujourd'hui
+  if (a.ancien) { // état antérieur : relation et tronçons à leur version d'alors, le reste (nœuds, zone) d'aujourd'hui (tronçons : TOUS ceux de la relation changés depuis, sinon circuit ouvert)
     const R = get('/api/0.6/relation/' + a.rel + '/' + a.ancien.relation + '.json').elements, V = Object.entries(a.ancien.ways).flatMap(([w, v]) => get('/api/0.6/way/' + w + '/' + v + '.json').elements);
     const rep = new Set(R.concat(V).map(e => e.type + e.id)), old = els.filter(e => !rep.has(e.type + e.id)).concat(R, V);
+    // nœuds supprimés d'OSM depuis : leur dernière version visible
+    const N = new Set(old.filter(e => e.type === 'node').map(e => e.id));
+    for (const n of new Set(V.flatMap(w => w.nodes))) if (!N.has(n)) old.push(get('/api/0.6/node/' + n + '/history.json').elements.filter(e => e.visible !== false && e.lat !== undefined).pop());
     fs.writeFileSync(path.join(DIR, a.id + '.ancien.osm.json.gz'), zlib.gzipSync(JSON.stringify({ elements: old, versions: a.ancien }), { level: 9 }));
   }
   console.log(a.id + ' : ' + els.length + ' objets, ' + (fs.statSync(f).size / 1024).toFixed(0) + ' Ko (' + urls.length + ' téléchargements)');

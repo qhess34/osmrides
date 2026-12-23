@@ -69,7 +69,9 @@ async function creer(base, a, ancien) {
 // dépôt complet : toutes les attractions demandées, créées par le serveur, puis le catalogue ; rend { dir, L, srv, base, crees, arreter }
 async function depot(liste, port) { // liste : attractions ; une attraction qui a un état « ancien » est créée une seconde fois avec lui (<id>-ancien)
   const d = depotVide(), srv = lancerEditeur(d.dir, port), base = 'http://127.0.0.1:' + port; await srv.pret;
-  const crees = []; for (const a of liste) { crees.push(await creer(base, a)); if (a.ancien && fs.existsSync(path.join(FIX, a.id + '.ancien.osm.json.gz'))) crees.push(await creer(base, a, true)); }
+  const crees = [];
+  try { for (const a of liste) { crees.push(await creer(base, a)); if (a.ancien && fs.existsSync(path.join(FIX, a.id + '.ancien.osm.json.gz'))) crees.push(await creer(base, a, true)); } }
+  catch (e) { await srv.arreter(); fs.rmSync(d.dir, { recursive: true, force: true }); throw e; } // sinon le serveur garde le port et la relance échoue
   catalogue(d.dir, crees.map(c => ({ id: c.el, nom: c.nom, rel: c.rel })));
   return Object.assign(d, { srv, base, crees, arreter: async () => { await srv.arreter(); if (!process.env.GARDER) fs.rmSync(d.dir, { recursive: true, force: true }); } });
 }
