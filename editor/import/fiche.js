@@ -219,7 +219,7 @@
     spec.level = 0; spec.flat = [0, 0]; spec.profile = [[0, 0]];
     if (PE && PE.profile) { spec.profile = PE.profile; spec.level = PE.level; spec.flat = PE.flat; }
     if (PE) { notes.push(...PE.notes); todo.push(...PE.todo); }
-    if (!PE || !PE.profile) todo.push('profil en hauteur : plat (niveau 0) tant que les nœuds de voie n\'ont pas « ele » ; à régler (profile, level, flat)');
+    if (!PE || !PE.profile) { spec.profile_auto = true; todo.push('profil en hauteur ESTIMÉ depuis le lift et le frein tant que les nœuds de voie n\'ont pas « ele » ; à corriger dans l\'éditeur (Hauteurs du circuit)'); }
     todo.push('à confirmer dans l\'éditeur si besoin : repères forcés (tags, roles), zones keep, figures (inversions), physique (phys), clés écartées (skip)');
     notes.unshift('relation r' + site.id + ' « ' + (site.t.name || '?') + ' » : circuit de ' + track.length + ' tronçon(s) depuis la gare w' + start);
     return { spec, site: { id: site.id, name: site.t.name || null }, notes, todo, warnings, questions: questions.concat(Y.questions), yard: Y.yard };

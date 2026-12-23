@@ -112,7 +112,7 @@
     if (C.length) { (has('lift0') ? ok : av).push(has('lift0') ? 'Lift trouvé.' : 'Pas de lift marqué dans OSM.'); (has('brk') ? ok : av).push(has('brk') ? 'Zone de freinage trouvée.' : 'Pas de zone de freinage marquée dans OSM.'); }
     if (P.stair) ok.push('Escalier trouvé.');
     if (sp.note_garage) av.push('Voie de garage trouvée, mais le jeu ne l\'utilise pas encore (un seul train au départ).');
-    (sp.profile && sp.profile.length > 1 ? ok : av).push(sp.profile && sp.profile.length > 1 ? 'Hauteurs lues dans OSM.' : 'Pas de hauteurs dans OSM : circuit plat, à régler ensuite (Hauteurs du circuit).');
+    (sp.profile && sp.profile.length > 1 ? ok : av).push(sp.profile && sp.profile.length > 1 ? 'Hauteurs lues dans OSM.' : has('lift0') ? 'Pas de hauteurs dans OSM : elles sont estimées, à corriger ensuite (Hauteurs du circuit).' : 'Pas de hauteurs ni de lift dans OSM : circuit plat, à régler ensuite (Hauteurs du circuit).');
     if (T) (T.kind ? ok : av).push(T.kind ? 'Type lu dans OSM : ' + nomType(T.kind).toLowerCase() + '.' : 'Type de montagnes russes absent d\'OSM : à choisir ci-dessous.');
     return { ok, av };
   }
@@ -138,7 +138,7 @@
     [/hors relation qui relie deux morceaux de file/, 'pont', 'info', 'Un chemin hors de la relation relie deux morceaux de file (il est pris quand même).', 'L\'ajouter à la relation.'],
     [/files séparées/, 'files', 'info', 'Plusieurs files séparées : la plus longue est prise comme file principale.', 'Vérifier les nœuds entrance=main des files.'],
     [/sorties séparées/, 'sorties', 'info', 'Plusieurs sorties séparées.', 'Vérifier les nœuds entrance=exit.'],
-    [/profil en hauteur : plat|tous à la hauteur de la gare|aucun sur la gare/, 'ele', 'info', 'Pas de hauteurs utilisables sur la voie : le circuit sera plat.', 'Poser ele=* (altitude en m) sur les nœuds de voie, gare comprise ; ou régler les hauteurs dans l\'éditeur.'],
+    [/profil en hauteur ESTIMÉ depuis|tous à la hauteur de la gare|aucun sur la gare/, 'ele', 'info', 'Pas de hauteurs utilisables sur la voie : elles sont estimées (circuit plat sans lift).', 'Poser ele=* (altitude en m) sur les nœuds de voie, gare comprise ; ou régler les hauteurs dans l\'éditeur.'],
     [/profil ESTIMÉ \(interpolé\)/, 'ele-trous', 'info', 'Hauteurs connues sur une partie de la voie seulement : le reste est interpolé.', 'Poser ele=* sur plus de nœuds de voie.'],
     [/layer < 0/, 'layer', 'info', 'Tronçons souterrains (layer<0) sans profondeur connue.', 'Poser ele=* sur leurs nœuds, ou régler la profondeur dans l\'éditeur.'],
     [/garage : appareil non reconnu|voie de garage ramifiée/, 'garage', 'corr', 'Voie de garage présente mais l\'appareil (aiguillage ou pont) n\'est pas reconnu.', 'Marquer le rail mobile en roller_coaster:track=moving et relier la voie de garage au circuit.'],

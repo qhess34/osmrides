@@ -11,7 +11,7 @@
   const I = node ? require('./import/socle.js') : root.ImportOSMParts;
   if (node) for (const f of ['nombres', 'extraits', 'circuit', 'construire', 'reimport', 'fiche', 'garage']) require('./import/' + f + '.js');
   const API = {};
-  for (const k of ['build', 'deduceSpec', 'origineOSM', 'deduceQueues', 'profileFromEle', 'siteRelations', 'withAnswers', 'merge', 'summary', 'counts', 'text',
+  for (const k of ['estimateProfile', 'build', 'deduceSpec', 'origineOSM', 'deduceQueues', 'profileFromEle', 'siteRelations', 'withAnswers', 'merge', 'summary', 'counts', 'text',
     'parseData', 'parseRaw', 'dumps', 'plan', 'needed', 'mergeElements', 'xmlElements', 'CATS', 'catOfFeat', 'pyRound', 'pyRepr', 'pysum', 'Raw']) API[k] = I[k];
   if (node) module.exports = API; else root.ImportOSM = API;
 })(typeof self !== 'undefined' ? self : this);

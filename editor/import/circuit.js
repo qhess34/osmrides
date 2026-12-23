@@ -107,7 +107,7 @@
     const [sw, sp] = spec.smooth || [3, 2], sm = smooth(pts, sw, sp), keepZ = spec.keep || [], keep = s => keepZ.some(([a, b]) => a <= s && s <= b);
     pts = smooth(pts.map((q, i) => keep(S(i)) ? q : sm[i]), 1, 1);
     // profil en hauteur (fiche ; « ele » des nœuds de voie si présent)
-    let H = spec.profile; const level = spec.level;
+    let H = spec.profile, flat = spec.flat; const level = spec.level;
     const fnum = x => pyFloat(String(x == null ? 'None' : x).replace(/,/g, '.').replace(/m/g, '').trim());
     const ELE = []; for (let i = 0; i < N0; i++) { const e = fnum((NTAG.get(chain[i]) || {}).ele); if (e != null) ELE.push([cumr[i], e]); }
     let ele_pts = [];
@@ -122,12 +122,14 @@
         p(`  hauteurs relevées (ele, sol ${g0.toFixed(2)} m) : ${ele_pts.length} points ; le reste du profil est ESTIMÉ`);
       }
     } else p('  aucune hauteur relevée (ele) sur la voie : profil ESTIMÉ (fiche)');
+    const est = spec.profile_auto && !ELE.length ? estimateProfile(T, L0, level) : null;
+    if (est) { H = est.profile; flat = est.flat; p(`  profil ESTIMÉ (aucune hauteur dans OSM) : haut du lift ${est.h} m, puis descente jusqu'au frein`); }
     const hraw = s => { for (let k = 0; k + 1 < H.length; k++) { const a = H[k], b = H[k + 1];
       if (a[0] <= s && s <= b[0]) { let f = (s - a[0]) / (b[0] - a[0]); if (a.length < 3) f = (1 - Math.cos(Math.PI * f)) / 2;
       return [a[1] + (b[1] - a[1]) * f, false]; } } return [level, levelInt]; };
     const hr = Array.from({ length: n }, (x, i) => hraw(S(i)));
     const hs = smooth(hr.map(q => [q[0]]), 3, 2, hr.map(q => q[1])).map(q => q[0]), hInt = Array(n).fill(false);
-    const [fa, fb] = spec.flat; for (let i = 0; i < n; i++) if (S(i) < fa || S(i) > fb) { hs[i] = level; hInt[i] = levelInt; }
+    const [fa, fb] = flat; for (let i = 0; i < n; i++) if (S(i) < fa || S(i) > fb) { hs[i] = level; hInt[i] = levelInt; }
     // inversions (fiche) : vrilles, loopings estimés, loopings dessinés dans OSM
     let rows = Array.from({ length: n }, (x, i) => { const r = [pts[i][0], hs[i], pts[i][1], 0.0, S(i)]; r.hi = hInt[i]; return r; });
     const tan2 = i => { const a = pts[pmod(i - 1, n)], b = pts[(i + 1) % n], l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
@@ -258,5 +260,17 @@
       tun_ways: tun_ways.map(([m, a, b]) => [m, pyRound(engine_s(a), 1), pyRound(engine_s(b), 1)]),
       mv_ways: mv_ways.map(([m, a, b]) => ({ id: 'w' + m, s: [pyRound(engine_s(a), 1), pyRound(engine_s(b), 1)], p: nds(W(m)).map(i => xy(i, 1)) })), warnOpen: null };
   }
-  Object.assign(I, { circuit });
+  /* Profil ESTIMÉ d'une attraction à lift sans aucune hauteur dans OSM (fiche `profile_auto`), à corriger dans l'éditeur (« Hauteurs du circuit »). Gare et frein au niveau de la
+     gare ; montée sur le lift ; première descente, puis pente régulière jusqu'au frein, sans bosse inventée. Hauteur du lift : celle qu'il faut pour vaincre le roulement et la
+     traînée à une vitesse de croisière VC qui grandit avec la longueur (toutes les constantes sont ESTIMÉES), dans la limite d'un lift à 50 %. null sans lift. */
+  function estimateProfile(T, L0, level) {
+    const a = T.get('lift0'), b = T.get('lift1'), end = T.get('brk') ?? L0 - 4;
+    if (a == null || b == null || !(b > a) || !(end - b > 30)) return null;
+    const G = 9.81, V0 = 5.5, ROLL = .089, DRAG = .001, D = end - b, VC = Math.min(16, Math.max(7, 6 + D / 150)), loss = ROLL + DRAG * VC * VC,
+      drop = Math.min(30, D / 6), first = (VC * VC - V0 * V0) / (2 * G) + loss * drop / G;
+    const h = Math.round(2 * Math.max(3, Math.min(.5 * (b - a), 60, first + loss * (D - drop) / G))) / 2, d1 = Math.min(first, .6 * h);
+    const r = x => Math.round(x * 100) / 100;
+    return { h, flat: [a, end], profile: [[r(a), level, 'lin'], [r(b), level + h, 'lin'], [r(b + drop), r(level + h - d1), 'lin'], [r(end), level]] };
+  }
+  Object.assign(I, { circuit, estimateProfile });
 })(typeof module === 'object' && module.exports ? require('./socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));

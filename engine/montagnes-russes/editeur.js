@@ -413,12 +413,14 @@
     for (const [s, h] of ch) { const v = Math.round(clamp(h, PL().h[0], PL().h[1]) * 100) / 100, i = P.findIndex(q => Math.abs(q[0] - s) < .05); if (i >= 0) P[i][1] = v; else P.push([s, v]); }
     if (P.length > PL().n[1]) { hMsg = `Trop de points réglés (${P.length}, ${PL().n[1]} au plus) : régler moins de points à la fois.`; panel(); return false; }
     hMsg = ''; return pCommit(P, true); }
-  const hStep = d => hWrite(new Map(hSel().map(o => [o.s, o.h + d])));
+  const hStep = d => hWrite(hSommet() ? hMove(d) : new Map(hSel().map(o => [o.s, o.h + d])));
   const hFlat = () => { const A = hSel(); if (A.length < 2) return false; const m = A.reduce((a, o) => a + o.h, 0) / A.length; return hWrite(new Map(A.map(o => [o.s, m]))); };
   const hSmooth = () => { const A = hSel(); if (A.length < 3) return false; const a = A[0], b = A[A.length - 1]; return hWrite(new Map(A.map(o => [o.s, a.h + (b.h - a.h) * (o.s - a.s) / ((b.s - a.s) || 1)]))); };
   const hOrig = () => hWrite(new Map(hSel().map(o => [o.s, o.o])));
+  const hSommet = () => { const A = hSel(), m = Math.max(...hLoad().map(o => o.h)); return A.length === 1 && m > 1 && A[0].h >= m - .3 ? A[0] : null; }; // un seul point choisi, le plus haut du circuit (à 0,3 m près)
   function hMove(dh) { // sélection montée de dh ; avec « Entraîner les voisins », les points proches suivent (raccord en cosinus sur VOIS m)
-    const L = hLoad(), A = L.filter(o => hs.has(o.s)), ch = new Map(A.map(o => [o.s, o.h + dh]));
+    const L = hLoad(), A = L.filter(o => hs.has(o.s)), ch = new Map(A.map(o => [o.s, o.h + dh])), top = hSommet();
+    if (top) { const k = Math.max(0, top.h + dh) / top.h; return new Map(L.filter(o => o.h > 0 && !inFixP(o.s)).map(o => [o.s, o.h * k])); } // le sommet entraîne tout : hauteurs en proportion, ni pointe ni bosse
     if (hvois && A.length) for (const o of L) if (!hs.has(o.s)) { const d = Math.min(...A.map(q => dS(q.s, o.s))); if (d < VOIS) ch.set(o.s, o.h + dh * .5 * (1 + Math.cos(Math.PI * d / VOIS))); }
     return ch; }
   const pente = (a, b) => (b.h - a.h) / ((b.s - a.s) || 1), pTxt = g => (g > 0 ? '+' : '') + Math.round(g * 100) + ' % (' + (g > 0 ? '+' : '') + Math.round(Math.atan(g) * 180 / Math.PI) + '°)';
@@ -495,7 +497,7 @@
       const hh = A.map(o => o.h), txt = A.length === 1 ? `Point s = ${fr1(A[0].s)} m${A[0].n ? ' (' + esc(A[0].n) + ')' : ''} : <b>${fr1(A[0].h)} m</b> (origine ${fr1(A[0].o)} m)`
         : `${A.length} points, de s = ${fr1(A[0].s)} à ${fr1(A[A.length - 1].s)} m : <b>${fr1(Math.min(...hh))} à ${fr1(Math.max(...hh))} m</b>`;
       const pt = []; if (av) pt.push('avant ' + pTxt(pente(av, A[0]))); if (A.length > 1) { let g = 0; for (let i = 1; i < A.length; i++) if (Math.abs(pente(A[i - 1], A[i])) > Math.abs(g)) g = pente(A[i - 1], A[i]); pt.push('la plus forte dans la sélection ' + pTxt(g)); } if (ap) pt.push('après ' + pTxt(pente(A[A.length - 1], ap)));
-      h.push(`<div class="fld mod" style="display:block"><div id="hVal">${txt}</div><div class="orig">Pente ${pt.join(', ')}.</div>`,
+      h.push(`<div class="fld mod" style="display:block"><div id="hVal">${txt}</div><div class="orig">Pente ${pt.join(', ')}.</div>${hSommet() ? '<div class="orig">C\'est le sommet : le monter ou le descendre entraîne tout le parcours en proportion.</div>' : ''}`,
         `<div class="row" role="group" aria-label="Monter ou descendre">${[-5, -1, -.1, .1, 1, 5].map(d => `<button data-hs="${d}">${d > 0 ? '+' : '−'}${fr1(Math.abs(d))} m</button>`).join('')}</div>`,
         `<div id="hPad" style="margin-top:6px;padding:10px;border:1px dashed var(--line);border-radius:6px;text-align:center;cursor:ns-resize;touch-action:none;user-select:none">Tirer vers le haut ou le bas : hauteur de la sélection (0,1 m par pas)</div>`,
         `<div class="row"><button id="hFlat" ${A.length > 1 ? '' : 'disabled'} title="Même hauteur (moyenne) pour tous les points choisis">Aplatir</button><button id="hSmooth" ${A.length > 2 ? '' : 'disabled'} title="Hauteurs en ligne droite entre le premier et le dernier point choisis">Lisser</button><button id="hOrig" title="Hauteurs d'origine (OSM ou d'avant) des points choisis">Origine</button><button id="hVois" aria-pressed="${hvois}" title="Les points voisins (${VOIS} m) suivent en douceur">Entraîner les voisins</button></div></div>`); }
