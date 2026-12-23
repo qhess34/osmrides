@@ -237,10 +237,12 @@ module.exports = async (C) => {
       const pc = await browser.newPage(); pc.on('pageerror', e => errors.push('choix: ' + String(e.message || e))); await pc.goto(BASE + '/choix-essai.html');
       const t1 = await pc.textContent('#t'), l1 = await pc.$$eval('#b a', a => a.map(x => x.textContent));
       await pc.click('#b a:first-child'); const tt2 = await pc.textContent('#t'), l2 = await pc.$$eval('#b a', a => a.map(x => x.getAttribute('href')));
-      ok(t1 === 'Choisir un lieu' && l1.length === 2 && /Lieu d'essai/.test(l1[0]) && tt2 === 'Choisir une attraction' &&
+      ok(t1 === 'Choisir un lieu' && l1.length === 2 && /Lieu d'essai/.test(l1[0]) && tt2 === 'Lieu d\'essai' &&
         l2.join() === [id, nw, 'vol'].map(e => 'jeu.html?type=parc&lieu=asterix&el=' + e + '&mode=sandbox').join()
         && await pc.evaluate(() => CH.retour() && document.getElementById('t').textContent === 'Choisir un lieu'),
           'jeu : écran de choix modèle : lieux du catalogue, puis attractions dans l\'ordre du registre, retour au choix du lieu');
+      ok(await pc.evaluate(() => { while (LIEUX.length > 1) LIEUX.pop(); CH.dessiner(); const u = document.querySelectorAll('#b a').length === 1 && document.getElementById('t').textContent === 'Choisir un lieu'; return u && CH.choisir('parc', 'asterix') && !CH.choisir('parc', 'inconnu') && CH.lieu() === null; }),
+        'jeu : écran de choix : un seul lieu = quand même listé ; lieu inconnu = liste des lieux');
       await pc.close();
     } finally { await arreter(si); fk.close(); fs.rmSync(TMP, { recursive: true, force: true }); }
     ok(!errors.length, 'jeu : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));

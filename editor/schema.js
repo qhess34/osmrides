@@ -115,7 +115,7 @@
   }
   // Lecture : JSON strict (fichier écrit par l'éditeur) ou littéral JS simple écrit à la main ; `elements` d'un lieu.js de la branche précédente lu pour la migration vers le catalogue
   function parseLieu(src) { const m = /const\s+LIEU\s*=\s*/.exec(src); if (!m) throw new Error('`const LIEU =` introuvable'); return lit(src, m.index + m[0].length)[0]; }
-  // CATALOGUE du jeu (décision du propriétaire 04/12) : lieux/index.js du dépôt de jeu, DONNÉES seules : `const TYPES = [{id, nom}]; const LIEUX = [{type, id, nom, elements: [{id, nom, rel?, resume?, img?}]}];`
+  // CATALOGUE du jeu (décision du propriétaire 04/12) : lieux/index.js du dépôt de jeu, DONNÉES seules : `const TYPES = [{id, nom}]; const LIEUX = [{type, id, nom, img?, elements: [{id, nom, rel?, resume?, img?}]}];`
   // = registre des attractions de chaque lieu (ordre du menu ; nom = `name` de la relation OSM type=site `rel`), lu par l'écran de choix du jeu et par l'éditeur. Tout autre code du fichier
   // (fonctions, migration) empêche l'éditeur de l'écrire (`code` : ce qui reste à déplacer côté jeu).
   function parseCat(src) {
@@ -138,7 +138,8 @@
       if (!txt(t.nom, EL_NOM)) E.push(at + '.nom : texte de 1 à ' + EL_NOM + ' caractères attendu'); });
     const lx = new Set(), els = new Set();
     C.lieux.forEach((l, i) => { const at = 'LIEUX[' + i + ']'; if (!l || typeof l !== 'object' || Array.isArray(l)) return E.push(at + ' : objet {type, id, nom, elements} attendu');
-      for (const k of Object.keys(l)) if (!['type', 'id', 'nom', 'elements'].includes(k)) E.push(at + '.' + k + ' : clé refusée (autorisées : type, id, nom, elements)');
+      for (const k of Object.keys(l)) if (!['type', 'id', 'nom', 'img', 'elements'].includes(k)) E.push(at + '.' + k + ' : clé refusée (autorisées : type, id, nom, img, elements)');
+      if ('img' in l && !(typeof l.img === 'string' && IMG.test(l.img))) E.push(at + '.img : image du dépôt de jeu attendue (img/….jpg)');
       if (!ty.has(l.type)) E.push(at + '.type : type absent de TYPES');
       const lid = l.type + '/' + l.id;
       if (typeof l.id !== 'string' || !ID.test(l.id) || lx.has(lid)) E.push(at + '.id : identifiant de dossier attendu, unique'); else lx.add(lid);
@@ -162,7 +163,7 @@
   const CAT_HEAD = '// Catalogue du jeu (docs/hierarchie.md), DONNÉES seules, écrit par l\'éditeur OSMrides (écran « Jeu ») : types de lieux, lieux, et pour chaque lieu le registre de ses attractions\n'
     + '// dans l\'ordre du menu (nom = `name` de la relation OSM type=site `rel`). Lu par l\'écran de choix, plan.html, jeu.html et l\'éditeur. Aucun code ici.\n';
   const textCat = C => CAT_HEAD + 'const TYPES = ' + JSON.stringify(C.types.map(t => ({ id: t.id, nom: t.nom.trim() })), null, 2) + ';\nconst LIEUX = '
-    + JSON.stringify(C.lieux.map(l => ({ type: l.type, id: l.id, nom: l.nom.trim(), elements: l.elements.map(e => Object.assign({ id: e.id, nom: e.nom.trim() }, e.rel ? { rel: e.rel } : {}, e.resume ? { resume: e.resume.trim() } : {}, e.img ? { img: e.img } : {})) })), null, 2) + ';\n';
+    + JSON.stringify(C.lieux.map(l => ({ type: l.type, id: l.id, nom: l.nom.trim(), ...(l.img ? { img: l.img } : {}), elements: l.elements.map(e => Object.assign({ id: e.id, nom: e.nom.trim() }, e.rel ? { rel: e.rel } : {}, e.resume ? { resume: e.resume.trim() } : {}, e.img ? { img: e.img } : {})) })), null, 2) + ';\n';
   // GAME.look (issue #45, D11) : apparence de la file et des quais ; textures et matériaux générés par le moteur (engine/render.js mkLook).
   const LOOK = { tex: ['concrete', 'asphalt', 'sand', 'pavers', 'deck'], rail: ['metal', 'wood', 'stone'] };
   const LIM = { xz: 5000, ang: 720, len: [0.2, 20], size: [0.5, 40], rooms: 1, barriers: 500, areas: 1, pts: [3, 64], qeLen: [0, 30], qeAng: 360, local: 60 }; // qeLen / qeAng : entrée de file (issue #39), longueur en m (même borne que le moteur, QE_MAX) et orientation en degrés // depth (travées) : engine/montagnes-russes/schema.js
