@@ -13,7 +13,7 @@ const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
         P.push({s,x:f.p.x,z:f.p.z,h:f.p.y,rx:f.R.x/l,rz:f.R.z/l});h=Math.max(h,f.p.y);hm+=f.p.y/(m+1);
         x0=Math.min(x0,f.p.x-W);x1=Math.max(x1,f.p.x+W);z0=Math.min(z0,f.p.z-W);z1=Math.max(z1,f.p.z+W);}
       const mid=(s0+s1)/2,q=secAt(mid),gerb=!q&&DROPS.some(d=>dans(mid,d.s1,(d.s1+EAU.splash)%L));
-      out.push({s0,s1,P,h,hm,r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',belt:q&&q.belt==='planches'?'planches':'tapis'});}}
+      out.push({s0,s1,P,h,hm,r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',k:q?LIFTS.indexOf(q):-1,belt:q&&q.belt==='planches'?'planches':'tapis'});}}
   return out;})();
 const axe=(P,d=0)=>{ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p.x+p.rx*d,p.z+p.rz*d):ctx.moveTo(p.x+p.rx*d,p.z+p.rz*d));};
 const trait=(P,w,c,d)=>{axe(P,d);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();};
@@ -21,14 +21,15 @@ const trait=(P,w,c,d)=>{axe(P,d);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();
 function travers(o,pas,phase,fn){const f=mkF();for(let s=Math.ceil((o.s0-phase)/pas)*pas+phase;s<o.s1;s+=pas){frameAt(s,f);const l=Math.hypot(f.R.x,f.R.z)||1;fn(f.p.x,f.p.z,f.R.x/l,f.R.z/l);}}
 function barre(x,z,rx,rz,demi,ep,c){ctx.strokeStyle=c;ctx.lineWidth=ep;ctx.beginPath();ctx.moveTo(x-rx*demi,z-rz*demi);ctx.lineTo(x+rx*demi,z+rz*demi);ctx.stroke();}
 function dessinCanal(o){
-  const W=EAU.channel;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
-  trait(o.P,W+.5,o.t==='lift'?'#6c675c':'#8c8779'); // murets de la goulotte
-  if(o.t==='lift'){
-    if(o.belt==='tapis'){trait(o.P,W,'#46484a');trait(o.P,W*.72,'#1d1e1f'); // tapis en caoutchouc noir
-      travers(o,1.1,tapis,(x,z,rx,rz)=>barre(x,z,rx,rz,W*.36,.09,'#3b3d3e')); // jointures
+  const W=EAU.channel,gare=o.t==='station'&&EAU.shape==='buche',lift=o.t==='lift'||gare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées : canal
+  ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
+  trait(o.P,W+.5,lift?'#6c675c':'#8c8779'); // murets de la goulotte
+  if(lift){
+    if(gare||o.belt==='tapis'){trait(o.P,W,'#46484a');trait(o.P,W*.72,'#1d1e1f'); // tapis en caoutchouc noir
+      travers(o,1.1,gare?tapisGare:tapis[o.k],(x,z,rx,rz)=>barre(x,z,rx,rz,W*.36,.09,'#3b3d3e')); // jointures
       for(const c of [-1,1])trait(o.P,.06,'rgba(200,198,188,.35)',c*W*.38);}
     else{trait(o.P,W,'#2b2a27'); // planches de bois sur la bande
-      travers(o,.55,tapis,(x,z,rx,rz)=>{barre(x,z,rx,rz,W*.4,.34,'#7d6248');barre(x,z,rx,rz,W*.4,.07,'#9a7d5e');});
+      travers(o,.55,tapis[o.k],(x,z,rx,rz)=>{barre(x,z,rx,rz,W*.4,.34,'#7d6248');barre(x,z,rx,rz,W*.4,.07,'#9a7d5e');});
       for(const c of [-1,1])trait(o.P,.1,'#55565a',c*W*.43);}
   }else if(o.t==='drop'){trait(o.P,W,'#7c97a0');trait(o.P,W*.62,'#93adb4'); // glissière mouillée, lame d'eau
     ctx.setLineDash([1.4,1.1]);ctx.lineDashOffset=-(courant*4)%2.5-o.s0%2.5;
@@ -49,6 +50,7 @@ function coque(o){
     const disque=(r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();};
     disque(w,'#26282a');disque(w*.93,'#3a3c3e');disque(w*.72,'#77725f');disque(w*.3,'#55514a');
     for(let i=0;i<EAU.seats;i++){const a=i*6.283/EAU.seats;ctx.fillStyle='#4a5a66';ctx.fillRect(Math.cos(a)*w*.54-.17,Math.sin(a)*w*.54-.17,.34,.34);}}
+  else if(SITE.draw&&SITE.draw.bateau)SITE.draw.bateau(ctx,{len:EAU.len,width:EAU.width,seats:EAU.seats,siege:siegeLocal}); // coque propre au jeu, dans le repère du bateau (x vers l'avant)
   else{ // barque allongée : étrave arrondie, intérieur creux, un banc par place
     const forme=(a,b)=>{ctx.beginPath();ctx.moveTo(-a,-b);ctx.lineTo(a*.55,-b);ctx.quadraticCurveTo(a,-b*.75,a,0);ctx.quadraticCurveTo(a,b*.75,a*.55,b);ctx.lineTo(-a,b);ctx.closePath();};
     forme(l,w);ctx.fillStyle='#6b4d36';ctx.fill();ctx.strokeStyle='#3d2b1d';ctx.stroke();forme(l*.82,w*.66);ctx.fillStyle='#3b3128';ctx.fill();

@@ -18,6 +18,9 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 
 ## Règles
 
+- Gare des bûches : tapis roulant noir (propriétaire, 23/12), il avance à `stationSpeed` et s'arrête à l'arrêt d'urgence ; gare des bouées : canal.
+- **Lifts commandés un par un** (propriétaire, 23/12) : `G.lifts[k]`, bouton Marche / Arrêt par lift au pupitre (action `liftEau`), avec le nombre de bateaux présents et la place. Lift arrêté : ses bateaux restent sur le tapis, les suivants se serrent à son pied. **Attraction fermée : les bûches sont rangées sur les lifts à l'arrêt** ; c'est l'état de départ d'une partie. Les bateaux en trop attendent dans l'eau au pied des lifts, la plus longue réserve d'abord (**estimé**). `water.range: false` et bouées : départ réparti, lifts en marche. Fermer l'entrée ne range rien tout seul : c'est au joueur.
+- Coque propre à un jeu : `SITE.draw.bateau(ctx, { len, width, seats, siege })` dans le dépôt du jeu (Menhir Express : menhir couché, d'après la photo du propriétaire).
 - Canal : le bateau rejoint la vitesse du courant. Montée : vitesse du tapis. Gare : au ralenti.
 - Descente : gravité selon la pente de la voie, moins le frottement ; à la réception, freinage par l'eau et gerbe.
 - **Avant une descente**, le bateau attend en haut tant qu'un autre est entre ce point et la fin de la gerbe (plus une longueur de bateau).
@@ -34,11 +37,11 @@ La couche se déclare à l'import générique (`import.js` : étiquettes, lectur
 
 Ordre vertical : l'import écrit les niveaux OSM des voies d'eau (`OSM.levels`, `layer` sinon `level`) ; canaux et bateaux prennent leur rang dans l'ordre commun (`docs/ref/decor.md`), si bien qu'une file `layer=1` passe au-dessus d'un canal sans niveau et sous un canal `layer=2`. Une attraction importée avant doit être réimportée pour avoir ses niveaux (sinon 0).
 
-Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : bûches ou bouées, nombre, places, vitesses, largeur d'eau, surface de chaque montée (tapis noir ou à planches).
+Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : bûches ou bouées, nombre, places, vitesses, largeur d'eau, surface de chaque lift (tapis noir ou à planches).
 
 ## Sauvegarde et aide
 
-La partie garde les bateaux (position, vitesse, voyageurs), les places du quai et les voyageurs qui montent. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. L'aide, le voyant « Montées » et le bilan parlent de bateaux.
+La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, les voyageurs qui montent et l'état de chaque lift. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. L'aide, le voyant « Lifts » et le bilan parlent de bateaux.
 
 ## Pas encore fait
 
@@ -46,4 +49,4 @@ Hauteurs réglables, pannes et maintenance, zone d'attente éditable, synoptique
 
 ## Essai
 
-`node tools/batterie.js --seulement=eau` (physique) et `--seulement=eau-gare` (gare en marche) ; parcours fictif `tools/banc/eau.js`.
+`node tools/batterie.js --seulement=eau` (physique) et `--seulement=eau-gare` (gare en marche), `--seulement=eau-lifts` (lifts et rangement) ; parcours fictif `tools/banc/eau.js`.

@@ -105,4 +105,6 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 - `banc.html` copie le squelette DOM de `jeu.html` des jeux : un identifiant ajouté à l'interface du moteur doit y être ajouté (l'oubli se voit à une erreur de page à l'ouverture).
 - Le site fabriqué n'a ni parc, ni plan, ni catalogue : la sauvegarde (`cleSauvegarde`) et les lieux ne sont pas testés ici.
 | `eau-osm` | parcours d'eau lu dans OSM : fiche, repères, hauteurs, configuration, réglages |
+| `eau-lifts` | bûches rangées sur les lifts au départ, chaque lift commandé seul, rangement à la main, partie reprise |
 | `eau-file` | file et voie d'eau : ordre des niveaux, garde-corps par niveau quand la file se croise, visiteur du dessous, limite droite entre deux matières |
+| `toits-rang` | deux toits qui se recouvrent : ordre de leurs `layer` |

@@ -146,6 +146,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     {const cs=cutStairs(p);addFoot(cs.map(q=>mkPath(q)),cs,f?rangOf(lvOf(f)):0,f);}if(f)way(f,fwOf(f)/2+.3);stroll(p);}          // allées ajoutées par la configuration
   for(const f of PW)if(QIDS.has(f.id)&&!QWAYS.some(a=>a.id===f.id))way(f,.6); // chemin de la file hors OSM.feats : dessiné par la file, cliquable
   for(const b of SITE.buildings||[])addBld(b.p,Object.assign({col:'#8a8f96',un:vrai('sousVoie',b.p)},b)); // bâtiments ajoutés par la configuration
+  LY.bld.sort((a,b)=>a.r-b.r); // toits entre eux : ordre vertical commun (layer / level), sinon l'ordre de la liste OSM (propriétaire 23/12, Menhir Express : toits layer=5 sur un toit layer=4)
   partParents(LY.part,LY.bld); // parent de chaque partie de bâtiment, tri par rang (parties.js)
   // arbres : dans les bois cartographiés + arbres isolés relevés
   ctx.setTransform(1,0,0,1,0,0);

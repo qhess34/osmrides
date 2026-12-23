@@ -26,9 +26,18 @@ const DROPS=SECT.filter(q=>q.t==='drop').map(q=>({s0:q.s0,s1:q.s1,hp:(q.s0-.3+L)
 const STATION=SECT.find(q=>q.t==='station')||null,ARRET=STATION?(STATION.s1-.6+L)%L:null;
 const bateaux=Array.from({length:Math.max(1,Math.min(EAU.boats,Math.floor(L/(EAU.len+2))))},(_,i)=>({i,s:0,v:0,dwell:0,served:false,held:-1,wet:false,tours:0,ang:0,
   seats:new Array(EAU.seats).fill(null),descendu:false,monte:false})); // gare (quai.js) : voyageurs déjà descendus, nouveaux déjà appelés
-// départ : un à l'arrêt en gare, les autres répartis dans le canal (jamais sur une descente ni dans sa gerbe)
+// montées commandées une par une au pupitre (propriétaire 23/12) : G.lifts[k] vrai = en marche. Attraction fermée : les bûches sont rangées sur les montées, à l'arrêt ; les bouées restent réparties dans le canal
+const LIFTS=SECT.filter(q=>q.t==='lift'),RANGE=EAU.shape==='buche'&&LIFTS.length>0&&(SITE.water||{}).range!==false;
+G.lifts=LIFTS.map(()=>!RANGE);
+const surLift=k=>bateaux.filter(o=>secAt((o.s-EAU.len/2+L)%L)===LIFTS[k]).length,capLift=k=>Math.max(1,Math.floor((LIFTS[k].s1-LIFTS[k].s0-.5)/(EAU.len+EAU.gap)));
+const liftMarche=q=>!G.estop&&G.lifts[LIFTS.indexOf(q)]!==false;
+// départ, attraction en marche : un à l'arrêt en gare, les autres répartis dans le canal (jamais sur une descente ni dans sa gerbe)
 {const libre=s=>!SECT.some(q=>q.t!=='station'&&dans(s,q.s0-EAU.len-1,q.s1+EAU.splash+EAU.len));
-  let s=ARRET!=null?ARRET:0;bateaux.forEach((o,i)=>{if(i){let k=0;do{s=(s-EAU.len-EAU.gap-.5+L)%L;}while(!libre(s)&&++k<L);}o.s=s;});}
+  const horsTout=s=>!SECT.some(q=>dans(s,q.s0,q.t==='drop'?q.s1+EAU.splash+EAU.len:q.s1));
+  const P=[];if(RANGE)LIFTS.forEach((q,k)=>{for(let i=0;i<capLift(k);i++)P.push(q.s1-.5-i*(EAU.len+EAU.gap));}); // places de rangement, du haut de chaque montée vers le bas
+    // en trop : dans l'eau, serrés au pied des montées, la plus longue réserve d'abord (hors gare, descentes et gerbes)
+    const F=LIFTS.map(q=>{const r=[];for(let s=q.s0-.1;r.length<bateaux.length;s-=EAU.len+EAU.gap){const n=(s+L)%L,c=(s-EAU.len+L)%L;if(!horsTout(n)||!horsTout(c))break;r.push(n);}return r;});if(RANGE)P.push(...F.sort((a,b)=>b.length-a.length).flat());
+  let s=RANGE?LIFTS[0].s0:ARRET!=null?ARRET:0;bateaux.forEach((o,i)=>{if(i<P.length){o.s=P[i];return;}if(i||RANGE){let k=0;do{s=(s-EAU.len-EAU.gap-.5+L)%L;}while(!libre(s)&&++k<L);}o.s=s;});}
 const GERBES=[]; // gouttes et écume : {x,z,h,vx,vz,t,vie,r}
 let graine=1;const alea=()=>(graine=(graine*16807)%2147483647)/2147483647; // suite fixe : même image d'une partie à l'autre
 function gerbe(o,force){const f=frameAt(o.s,mkF()),n=Math.round(14+force*5);
@@ -42,13 +51,14 @@ function pasBateau(o,dt){
   const c=(o.s-EAU.len/2+L)%L,q=secAt(c),f0=frameAt(c,mkF()),pente=-f0.T.y; // pente > 0 : la voie descend
   if(q&&q.t==='drop'){o.v=Math.max(.8,o.v+9.81*(pente-EAU.friction*Math.sqrt(Math.max(0,1-pente*pente)))*dt);o.wet=true;}
   else{let but=q&&q.t==='lift'?EAU.belt:q&&q.t==='station'?EAU.station:EAU.current;
-    if(G.estop&&q&&(q.t==='lift'||q.t==='station'))but=0; // arrêt d'urgence : tapis et convoyeur de gare coupés
+    if(q&&(q.t==='lift'?!liftMarche(q):q.t==='station'&&G.estop))but=0; // arrêt d'urgence : tapis et convoyeur de gare coupés
     if(o.wet&&o.v>EAU.current+.3){ // bas de la descente : l'eau freine, gerbe en V
       if(!o.splashed){gerbe(o,o.v);o.splashed=true;}o.v=Math.max(but,o.v-EAU.drag*o.v*o.v*dt);if(alea()<dt*14)gerbe(o,o.v*.4);}
     else{o.wet=false;o.splashed=false;o.v+=clamp(but-o.v,-EAU.brake*dt,1.2*dt);}}
   let lim=1e9; // distance que l'avant peut encore parcourir
   o.held=-1;
   DROPS.forEach((d,k)=>{const x=aval(o.s,d.hp);if(x<8&&occupee(d,o)){lim=Math.min(lim,x);o.held=k;}});
+  LIFTS.forEach(l=>{if(l!==q&&!liftMarche(l)){const x=aval(o.s,l.s0);if(x<8)lim=Math.min(lim,x);}}); // montée arrêtée : l'avant du bateau bute au pied du tapis
   if(ARRET!=null&&!EAU.quai&&!o.served){const x=aval(o.s,ARRET);if(x<6)lim=Math.min(lim,x);}
   for(const p of bateaux){if(p===o)continue;const x=aval(o.s,(p.s-EAU.len-EAU.gap+L)%L);if(x<L/2)lim=Math.min(lim,x);else if(aval(o.s,p.s)<EAU.len+EAU.gap)lim=0;}
   if(o.dwell>0){o.dwell-=dt;o.v=0;if(o.dwell<=0){o.dwell=0;o.served=true;}return;}
@@ -64,9 +74,10 @@ const siegeLocal=i=>{if(EAU.shape==='bouee'){const a=i*6.283/EAU.seats,r=EAU.wid
   const l=EAU.len/2,pas=l*1.45/EAU.seats;return [-l*.74+i*pas+pas*.17,0];};
 function siege(o,i){const f=frameAt((o.s-EAU.len/2+L)%L,mkF()),a=Math.atan2(f.T.z,f.T.x)+o.ang,[x,y]=siegeLocal(i);
   return [f.p.x+x*Math.cos(a)-y*Math.sin(a),f.p.z+x*Math.sin(a)+y*Math.cos(a)];}
-let tapis=0,courant=0; // phases du dessin (m parcourus par les tapis et par l'eau)
+const tapis=LIFTS.map(()=>0);let tapisGare=0,courant=0; // phases du dessin (m parcourus par les tapis des montées, celui de la gare et l'eau)
 extension({nom:'aquatique',
-  step(dt){tapis=(tapis+EAU.belt*dt)%1e4;courant=(courant+EAU.current*dt)%1e4;
+  step(dt){LIFTS.forEach((q,k)=>{if(liftMarche(q))tapis[k]=(tapis[k]+EAU.belt*dt)%1e4;});if(!G.estop){tapisGare=(tapisGare+EAU.station*dt)%1e4;} // arrêt d'urgence : tapis arrêtés
+    courant=(courant+EAU.current*dt)%1e4;
     // dans le sens aval d'abord : un bateau avance avant celui qui le suit
     for(const o of bateaux)pasBateau(o,dt);
     for(let i=GERBES.length-1;i>=0;i--){const g=GERBES[i];g.t+=dt;g.x+=g.vx*dt;g.z+=g.vz*dt;const k=Math.pow(.2,dt);g.vx*=k;g.vz*=k;if(g.t>g.vie)GERBES.splice(i,1);}}});

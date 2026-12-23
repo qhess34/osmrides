@@ -11,7 +11,7 @@
     const choix = (id, v, o) => '<select id="' + id + '">' + o.map(([k, n]) => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
     B.innerHTML = '<div class="fld"><span>Bateaux</span>' + choix('eauForme', eau.shape, [['buche', 'bûches'], ['bouee', 'bouées rondes']]) + '</div>' +
       NB.map(([k, l, st]) => '<div class="fld"><span>' + l + '</span><input type="number" step="' + st + '" data-eau="' + k + '" value="' + eau[EN[k]] + '"></div>').join('') +
-      montees.map((s, i) => '<div class="fld"><span>Montée ' + (i + 1) + '</span>' + choix('eauM' + i, s, [['tapis', 'tapis noir'], ['planches', 'tapis à planches']]) + '</div>').join('') +
+      montees.map((s, i) => '<div class="fld"><span>Lift ' + (i + 1) + '</span>' + choix('eauM' + i, s, [['tapis', 'tapis noir'], ['planches', 'tapis à planches']]) + '</div>').join('') +
       '<p class="note">Valeurs estimées tant qu\'elles ne sont pas réglées. Gare, montées et descentes se corrigent dans OSM.</p>';
     $('eauForme').onchange = e => X.setSite(['water', 'boat', 'shape'], e.target.value);
     for (const i of B.querySelectorAll('[data-eau]')) i.onchange = () => { const v = +i.value; if (v > 0) X.setSite(['water', ...i.dataset.eau.split('.')], v); panel(X); };
