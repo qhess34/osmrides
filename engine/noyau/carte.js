@@ -66,8 +66,8 @@ camBoutons(); // boutons de caméra, refaits à chaud quand GAME.site.cams chang
 // Textures procédurales. Cache de page (propriétaire 10/12 : « modifier un frein régénère les textures, c'est lourd ») : chaque motif (canevas) est généré une seule fois par page,
 // clé = ses paramètres, et réutilisé par les reconstructions du jeu dans l'éditeur (cadre rechargé : cache gardé par la page de l'éditeur, même origine ; jeu seul : cache de la page).
 // TEX.__gen = nombre de motifs générés par CE chargement du jeu (0 après une reconstruction : tout vient du cache ; test tools/editor-test-perf.js).
-const TEXC=(()=>{try{const t=window.top;if(t!==window&&t.location.origin===location.origin)return t.__t2zTexC||(t.__t2zTexC={});}catch(e){}return {};})();let TEX_GEN=0;
-function motif(cle,fn){let c=TEXC[cle];if(!c){c=document.createElement('canvas');fn(c);TEXC[cle]=c;TEX_GEN++;}return c;} // canevas du motif, généré au premier appel seulement
+const [TEXC,TEXDOC]=(()=>{try{const t=window.top;if(t!==window&&t.location.origin===location.origin)return [t.__t2zTexC||(t.__t2zTexC={}),t.document];}catch(e){}return [{},document];})();let TEX_GEN=0; // TEXDOC : les canevas gardés appartiennent à la page qui les garde (créés par le cadre du jeu, ils se vident avec lui : sol disparu après une reconstruction, 23/12)
+function motif(cle,fn){let c=TEXC[cle];if(!c){c=TEXDOC.createElement('canvas');fn(c);TEXC[cle]=c;TEX_GEN++;}return c;} // canevas du motif, généré au premier appel seulement
 function texture(n,base,spread,blobs){const c=motif('tex|'+n+'|'+base+'|'+spread+'|'+JSON.stringify(blobs),c=>{
   c.width=c.height=n;const x=c.getContext('2d');
   x.fillStyle=`rgb(${base})`;x.fillRect(0,0,n,n);
