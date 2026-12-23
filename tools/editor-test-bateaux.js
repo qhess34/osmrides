@@ -26,6 +26,7 @@ module.exports = async function bateaux(T) {
     const v = S.validate(await ed(p, 'ED.draft()')); ok(!v.errors.length, 'schéma valide ' + v.errors.join(' | '));
     ok(await p.evaluate(() => document.getElementById('eauType').value + document.getElementById('eauRangs').value) === 'menhir3+2', 'panneau : choix affichés');
     await regle('#eauRangs', ''); ok(await ed(p, "ED.E('!RANGS')"), 'places de nouveau réparties');
+    await regle('#eauType', 'tronc'); ok(await ed(p, "ED.E('EAU.shape===\"buche\"&&EAU.look===\"tronc\"&&EAU.seats===4&&EAU.len===3.6')"), 'type tronc d\'arbre : 4 places, dimensions du tronc');
     await regle('#eauType', 'bouee'); ok(await ed(p, "ED.E('EAU.shape===\"bouee\"&&EAU.seats===9&&EAU.width===2.4')"), 'type bouée : 9 places, dimensions de la bouée');
     ok(!errors.length, 'aucune erreur de page ' + errors.slice(0, 3).join(' | ')); await p.close();
   } catch (e) { ok(false, 'bateaux : ' + (e && e.message || e)); }
