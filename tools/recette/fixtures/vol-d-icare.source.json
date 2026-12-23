@@ -1,20 +1,20 @@
 {
  "attraction": "Vol d'Icare",
  "relation": 22754616,
- "date": "2026-12-17",
+ "date": "2026-12-23",
  "source": "https://api.openstreetmap.org",
  "licence": "ODbL, © contributeurs OpenStreetMap",
  "zone": [
-  2.5714535,
-  49.1314727,
-  2.5760665,
-  49.1344191
+  2.5714574,
+  49.1314738,
+  2.5760704,
+  49.1344112
  ],
  "adresses": [
   "/api/0.6/relation/22754616/full.json",
-  "/api/0.6/map.json?bbox=2.5714535,49.1314727,2.5760665,49.1344191",
+  "/api/0.6/map.json?bbox=2.5714574,49.1314738,2.5760704,49.1344112",
   "/api/0.6/relation/8427120/full.json",
   "/api/0.6/relation/8427168/full.json"
  ],
- "objets": 4968
+ "objets": 4976
 }
