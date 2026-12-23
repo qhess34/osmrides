@@ -48,7 +48,7 @@ la session de pilotage :
 
 _Mis à jour le 23/12 par le Chef moteur (session n° 8, passage à la n° 9)._
 
-**En attente (23/12, n° 9)** : **0.23.0 prête, à étiqueter par le propriétaire** (note dans `docs/versions.md` ; recette complète rejouée après le correctif du rail mobile droit). À l'étiquette : fusionner dans `main` des parcs la branche `menhir-express-essai` (Menhir Express **et** Vol d'Icare, demande du propriétaire), puis `sh tools/adopter.sh 0.23.0 --tous --pousser`, puis la ligne « Jeux qui l'utilisent » d'`index.html`. Vol d'Icare : relu dans OSM le 23/12 avec son garage (2 voies, pont transbordeur), 5 trains (propriétaire : 2 au garage, 3 sur le circuit), nacelles de 2,5 m (ESTIMÉ), rails rouges et supports crème ; sortie w1590758114 tracée à 0,8 m de l'axe de la voie dans OSM (défaut connu de `tools/offpath.js` des parcs).
+**0.23.0 (23/12, n° 9)** : étiquetée par le propriétaire (45117cd, recette complète PASS) ; **adoption par les parcs en cours de test**, avec Menhir Express et Vol d'Icare (`tools/adopter.sh 0.23.0 --tous` ; check, save, mobile des cinq montagnes russes, eau.js de Menhir Express). Vol d'Icare : relu dans OSM le 23/12 avec son garage (2 voies, pont transbordeur), 5 trains (propriétaire : 2 au garage, 3 sur le circuit), nacelles de 2,5 m (ESTIMÉ), rails rouges et supports crème ; sortie w1590758114 tracée à 0,8 m de l'axe de la voie dans OSM (défaut connu de `tools/offpath.js` des parcs). Recette : la partie « parcs » lit `origin/main` des parcs (`--parcs=<clone>` pour essayer une branche) et ne couvre que quatre attractions ; `check-goudurix` instable une fois, cause inconnue (12 essais PASS ensuite).
 
 **Où on en est** : **0.22.0 étiquetée** (95df0bf, recette complète PASS) et **adoptée par les parcs** (check, save, mobile des quatre). Elle contient : hauteurs estimées, garage créé depuis OSM (pont transbordeur), modèles de train dont nacelles à ailes, couleur Crème, voie couverte au-dessus du sol sans portails (couleur `roof:colour`), bâtiments transparents au zoom sur des rails, couche `engine/aquatique/` (fusionnée ; session aquatique archivée). Vol d'Icare : garage et manœuvre vérifiés dans le jeu avec les deux voies ajoutées en simulation ; non testés : manœuvre à la souris au pupitre, plusieurs trains, téléphone.
 
@@ -56,7 +56,7 @@ _Mis à jour le 23/12 par le Chef moteur (session n° 8, passage à la n° 9)._
 
 **Rôle** : Chef moteur d'`osmrides` **et d'`osmrides_parks`** (fusion du 27/11, #70) : il adopte lui-même chaque version dans les parcs. Ajouter `osmrides_parks` d'emblée (`add_repo` accès push, clone dans `../osmrides_parks`). Chef stations (`osmrides_skiresort`) : session séparée, dépôt hors de portée ; domaine skiable et branche `ski-s2-carte` **en pause**.
 
-**Versions** : étiquettes posées par le propriétaire seulement. Courante : 0.22.0 (la 0.21.4 n'a jamais été étiquetée). Branche `claude/release-0.22.0` fusionnée, supprimable. À faire dans les parcs : `tools/check.js`, page `p2` sans graine (`topHold` instable).
+**Versions** : étiquettes posées par le propriétaire seulement. Courante : 0.23.0 (la 0.21.4 n'a jamais été étiquetée). Branche `claude/release-0.22.0` fusionnée, supprimable. À faire dans les parcs : `tools/check.js`, page `p2` sans graine (`topHold` instable).
 
 **Issues** : une seule ouverte, **#74** (suivi de tout le reste à faire). Trains réels à proposer comme modèles : `docs/ref/trains-reels.md`.
 
