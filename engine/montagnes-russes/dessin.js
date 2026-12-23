@@ -8,7 +8,7 @@
 // Dessinée sur la galerie (under 'roof') seulement. Appliquée à chaud (chaud.js 'tunnels' : tunMat de chaque tunnel).
 const tunMatOSM=ids=>{for(const o of ids||[]){const t=o.t||{},m=t.material||t['tunnel:material'];if(m)return m;}return null;};
 const tunMatGM=ids=>{const T=GM.tunnels;if(!T||typeof T!=='object')return null;for(const o of ids||[]){const g=T[o.id];if(g&&g.material)return g.material;}return null;};
-function tunMat(t){const m=tunMatGM(t.ids)||t.osm||null;t.mat=m;t.col=matOf(m)||'#77746c';t.conc=/^(concrete|cement|reinforced_concrete)$/.test(String(m||'').split(';')[0].trim().toLowerCase());return t;}
+function tunMat(t){const m=tunMatGM(t.ids)||t.osm||null;t.mat=m;const rc=colOf(((t.ids||[]).map(o=>(o.t||{})['roof:colour']).filter(Boolean))[0]);t.col=rc||matOf(m)||'#77746c';t.conc=/^(concrete|cement|reinforced_concrete)$/.test(String(m||'').split(';')[0].trim().toLowerCase());return t;}
 const TUN=(function(){
   const pip=(poly,x,z)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++)if((poly[i][1]>z)!==(poly[j][1]>z)&&x<(poly[j][0]-poly[i][0])*(z-poly[i][1])/(poly[j][1]-poly[i][1])+poly[i][0])c=!c;return c;};
   const fr=i=>{const f=TR[((i%N)+N)%N],g=TR[(((i+1)%N)+N)%N],l=Math.hypot(f.R.x,f.R.z)||1,tl=Math.hypot(g.p.x-f.p.x,g.p.z-f.p.z)||1;return {x:f.p.x,z:f.p.z,nx:f.R.x/l,nz:f.R.z/l,tx:(g.p.x-f.p.x)/tl,tz:(g.p.z-f.p.z)/tl};};
@@ -47,6 +47,7 @@ function drawTunnel(t){
   else if(t.under==='rock'||t.under==='bld'){} // sous un rocher ou un bâtiment OSM : couverture = le rocher (drawRock) ou le bâtiment lui-même, pas de galerie dessinée en plus (propriétaire 03/12 : la galerie ne s'affiche que hors bâtiment et hors relation)
   else{ctx.globalAlpha=.3+.7*ra;ctx.fillStyle=TEX.dirt;ctx.fill(t.cover);ctx.fillStyle=TEX.lawn;ctx.fill(t.core);ctx.fillStyle='rgba(20,40,16,.18)';ctx.fill(t.core);if(t.poly){ctx.strokeStyle=TEX.dirt;lw(.6,1);ctx.stroke(t.cover);}} // polygone : remblai enherbé bordé de terre
   ctx.globalAlpha=1;
+  if(t.under==='roof'){ctx.restore();return;} // au-dessus du sol : la couverture seule, sans portails, murs de rampe ni ombre d'entrée (propriétaire 23/12)
   if(t.under!=='rock'&&t.under!=='bld'){ctx.strokeStyle='rgba(30,30,28,.35)';lw(.5,1);ctx.translate(.18,.14);ctx.stroke(t.walls);ctx.translate(-.18,-.14); // murs de la rampe (pas sous un rocher : voie en hauteur) et têtes de portail
   ctx.strokeStyle=TEX.stone;lw(.34,.8);ctx.stroke(t.walls);ctx.fillStyle=TEX.stone;ctx.fill(t.heads);ctx.strokeStyle='#8a867a';lw(.1,.6);ctx.stroke(t.heads);}
   else{ctx.fillStyle='rgba(52,46,38,.92)';ctx.fill(t.heads);} // sous un rocher (propriétaire, 2026-11-16, lot 4) : portail sobre et sombre, taillé dans la roche (pas de dalle claire)

@@ -297,7 +297,7 @@
       const a = attr_of('rail', wid, ['barrier', 'material']); if (a && ('material' in a.t || a.t.barrier === 'wall')) attrs.push(a); } }
     if (C) for (const m of C.chain_ways) attrs.push(attr_of('track', m, ['colour'], true));
     if (C && !opt.sansNouveaux && C.mv_ways.length) res.movs = C.mv_ways; // rails mobiles du circuit (OSM.movs)
-    if (C && !opt.sansNouveaux) for (const [m, a, b] of C.tun_ways) { const o = attr_of('tunnel', m, ['material', 'tunnel:material'], true); o.s = [a, b];
+    if (C && !opt.sansNouveaux) for (const [m, a, b] of C.tun_ways) { const o = attr_of('tunnel', m, ['material', 'tunnel:material', 'roof:colour'], true); o.s = [a, b];
       attrs.push(o); } // tunnels de voie : matière (#74)
     if (attrs.length) res.attrs = attrs;
     for (const k of spec.skip || []) delete res[k];
