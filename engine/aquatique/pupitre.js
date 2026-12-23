@@ -3,8 +3,14 @@
 {const cache=e=>{if(e)e.style.display='none';};
   for(const id of ['bRes','bByp','lOp0'])cache($(id)&&$(id).closest('.ctl'));cache($('lBrake'));
   for(const id of ['trains','tech'])cache($(id)&&$(id).closest('section'));}
+// aide et voyants : les textes communs parlent de trains
+{const p=$('mHelp').querySelector('p');if(p)p.textContent='Vous êtes chef d\'attraction. Ouvrez l\'entrée de la file. Quand un bateau s\'arrête à quai, les voyageurs descendent ; ouvrez les portillons, laissez embarquer, '+
+    'refermez-les, puis donnez le départ (en mode automatique, le bateau part seul une fois les portillons fermés). Avant chaque descente, un bateau attend tant qu\'elle n\'est pas libre.';
+  const l=$('lLift');if(l&&l.lastChild)l.lastChild.textContent='Montées';}
 const voyant=(id,etat)=>{const e=$(id);if(e)e.className='lamp'+(etat===2?' err':etat?' occ':' off');};
 extension({nom:'aquatique',
+  textes:{bilanCorrect:'Exploitation correcte. Des départs plus réguliers feraient mieux.',bilanDifficile:'Exploitation difficile. Ouvrez l\'entrée et ne laissez pas les bateaux attendre à quai.'},
+  bilan:()=>[['Bateaux envoyés',G.stats.disp]],
   ui(){const b=aQuai(),n=G.plat.filter(Boolean).length,r=refusDepart(b);
     $('hPlat').textContent=n+'/'+EAU.seats;
     const it=intervalles.length?intervalles.reduce((a,v)=>a+v,0)/intervalles.length:25;$('hWait').textContent=Math.round(G.queue.length/EAU.seats*it*.5)+' min';

@@ -31,6 +31,16 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
       ok(t + 'jamais deux visiteurs sur la même place', r.proche > .5, r);
       ok(t + 'arrêt d\'urgence : montées arrêtées', r.stop, r);
       ok(t + 'évacuation : le quai se vide', r.evac === 0, r);
+      // sauvegarde : rechargement en plein embarquement, on retrouve bateaux, voyageurs et places, et l'embarquement se termine
+      const avant = await page.evaluate(() => { for (let i = 0; i < 4000 && !(aQuai() && !aQuai().debarque && !aQuai().seats.some(Boolean)); i++) step(.05); if (!G.open) act('open');
+        for (let i = 0; i < 1200; i++) step(.05); act('gates'); for (let i = 0; i < 18; i++) step(.05); const e = t2zSave.capture(); t2zSave.save();
+        return { b: JSON.stringify(e.eau.b.map(a => [a[0], a[11].map(s => s && s[0])])), monte: G.walkers.filter(k => k.kind === 'board').length }; });
+      await page.reload(); await page.waitForFunction(() => window.G && window.t2zSave && typeof QUAI !== 'undefined', null, { timeout: 15000 });
+      const apres = await page.evaluate(() => { const b = JSON.stringify(t2zSave.capture().eau.b.map(a => [a[0], a[11].map(s => s && s[0])])); act('speed', 0); for (let i = 0; i < 200; i++) step(.05);
+        const q = aQuai(); return { b, assis: q ? q.seats.filter(s => s && s.on).length : -1, aide: document.querySelector('#mHelp p').textContent }; });
+      ok(t + 'partie reprise : mêmes bateaux et voyageurs', avant.b === apres.b, { avant, apres });
+      ok(t + 'les visiteurs qui montaient finissent de s\'asseoir', avant.monte > 0 && apres.assis === r.n, { avant, apres });
+      ok(t + 'aide propre à l\'eau', /bateau/.test(apres.aide) && !/trains/.test(apres.aide), apres.aide);
       await page.close();
     }
   } catch (e) { fails++; out.push('FAIL exception ' + String(e.message).split('\n')[0]); }

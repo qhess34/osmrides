@@ -27,7 +27,7 @@ function pasQuai(dt){
   const fr=SEG_OUT.list[0];
   if(G.platT<=0&&fr&&fr.r<.4){const i=QUAI.ordre.find(i=>!G.plat[i]);
     if(i!=null){removeVisitor(fr);const r=G.plat[i]={ci:fr.ci,ph:fr.ph,on:false};G.platT=.45;
-      walker([[fr.x,0,fr.z],...SITE.board.via.map(p=>P3q(p[0],p[1])),P3q(...QUAI.at(QUAI.entree,QUAI.allee)),P3q(...QUAI.at(QUAI.lon(i),QUAI.allee)),placeQuai(i)],r.ci,()=>{r.on=true;},3,0,'wait');}}
+      walker([[fr.x,0,fr.z],...SITE.board.via.map(p=>P3q(p[0],p[1])),P3q(...QUAI.at(QUAI.entree,QUAI.allee)),P3q(...QUAI.at(QUAI.lon(i),QUAI.allee)),placeQuai(i)],r.ci,()=>{r.on=true;},3,0,'wait');G.walkers[G.walkers.length-1].place=i;}}
   G.gate=clamp(G.gate+(G.gatesOpen||G.walkers.some(k=>k.kind==='board')?dt:-dt)/.7,0,1); // un portillon ne se referme pas sur un visiteur qui le franchit
   if(!b)return;
   if(b.debarque){ // un voyageur descend toutes les 0,35 s, du côté opposé à la file, puis sort par les chemins
@@ -38,7 +38,7 @@ function pasQuai(dt){
     walker(exitPath([[x,0,z],P3q(...QUAI.at(QUAI.lon(i),-QUAI.gl-.3)),P3q(D[0],D[1])]),v.ci,null,2.8,0,'alight');return;}
   if(G.gate>.9&&G.gatesOpen)for(let i=0;i<EAU.seats;i++){const r=G.plat[i];
     if(r&&r.on&&!b.seats[i]){G.plat[i]=null;const s=b.seats[i]={ci:r.ci,on:false},[x,z]=siege(b,i);
-      walker([placeQuai(i),P3q(...QUAI.at(QUAI.lon(i),QUAI.gl-.25)),[x,0,z]],r.ci,()=>{s.on=true;},1.8,0,'board');}}
+      walker([placeQuai(i),P3q(...QUAI.at(QUAI.lon(i),QUAI.gl-.25)),[x,0,z]],r.ci,()=>{s.on=true;},1.8,0,'board');Object.assign(G.walkers[G.walkers.length-1],{bat:b.i,place:i});}}
   if(G.auto&&!refusDepart(b)){b.attend+=dt; // départ automatique : portillons refermés à la main
     const n=b.seats.filter(Boolean).length;if(n?b.attend>2:b.attend>8&&!G.queue.length&&!G.plat.some(Boolean))departEau(b);}else b.attend=0;
 }
@@ -51,7 +51,18 @@ extension({nom:'aquatique',
       G.gatesOpen=true;log('Portillons ouverts : embarquement.');},
     depart(){const b=aQuai(),r=refusDepart(b);if(r)refuseEau('Départ refusé : '+r+'.');else departEau(b);},
     estop(){G.estop=!G.estop;if(G.estop)sfx.alarm();log(G.estop?'⛔ Arrêt d\'urgence : tapis coupés, départs bloqués.':'Arrêt d\'urgence réarmé.',G.estop?'bad':'good');}},
-  sauvegarde:{horsEtat:['plat']}, // places d'attente et bateaux non sauvegardés (pas encore fait)
+  // partie sauvegardée : bateaux (position, vitesse, état à quai, voyageurs), places d'attente, visiteurs en train de gagner une place ou un siège
+  sauvegarde:{horsEtat:['plat'],
+    signature:n=>[n.segs,n.loops,n.long,'eau',L.toFixed(1),bateaux.length,EAU.seats,SECT.map(q=>q.t+':'+q.s0+':'+q.s1).join(',')],
+    capture(d,R){d.eau={plat:G.plat.map(r=>r?[r.ci,R(r.ph,1),r.on?1:0]:0),
+      b:bateaux.map(o=>[R(o.s,3),R(o.v,3),R(o.dwell,2),+o.served,+o.arrete,+o.go,+o.debarque,+o.wet,+!!o.splashed,o.tours,R(o.ang,3),o.seats.map(s=>s?[s.ci,+s.on]:0)])};},
+    marcheur(k,o){if(k.place!=null){o.place=k.place;if(k.bat!=null)o.bat=k.bat;}},
+    restaure(d){const e=d.eau;G.plat=e.plat.map(a=>a?{ci:a[0],ph:a[1],on:!!a[2]}:null);
+      e.b.forEach((a,i)=>{const o=bateaux[i];[o.s,o.v,o.dwell]=a;[o.served,o.arrete,o.go,o.debarque,o.wet,o.splashed]=a.slice(3,9).map(Boolean);o.tours=a[9];o.ang=a[10];
+        o.seats=a[11].map(s=>s?{ci:s[0],on:!!s[1]}:null);});},
+    finMarcheur(o){if(o.place==null)return null;
+      const v=o.bat!=null?bateaux[o.bat].seats[o.place]:G.plat[o.place];
+      return v?()=>{v.on=true;}:null;}},
   aEvacuer:()=>G.plat.some(Boolean),
   evacuer(){let n=0;if(!QUAI)return {n};
     G.plat.forEach((r,i)=>{if(!r)return;n++;const p=placeQuai(i);walker([p,P3q(...QUAI.at(QUAI.lon(i),QUAI.allee)),P3q(...QUAI.at(QUAI.entree,QUAI.allee)),

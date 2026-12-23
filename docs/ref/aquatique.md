@@ -28,9 +28,13 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 
 Un bateau à l'arrêt. Débarquement du côté opposé à la file, puis sortie par les chemins. Une place d'attente par siège derrière les portillons, côté file (`SITE.board.via`). Portillons au bouton seulement ; départ refusé portillons ouverts, débarquement ou embarquement en cours, arrêt d'urgence. En auto : départ seul, portillons refermés. Planchers et distances **estimés** (pas encore lus dans OSM). `water.quai: false` : pas de gare (essais de la physique).
 
+## Sauvegarde et aide
+
+La partie garde les bateaux (position, vitesse, voyageurs), les places du quai et les visiteurs qui montent. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. L'aide, le voyant « Montées » et le bilan parlent de bateaux.
+
 ## Pas encore fait
 
-Sauvegarde des bateaux et du quai, pannes et maintenance, zone d'attente éditable, synoptique et caméras de suivi, réglages dans l'éditeur, lecture d'OSM, texte d'aide propre à l'eau.
+Pannes et maintenance, zone d'attente éditable, synoptique et caméras de suivi, réglages dans l'éditeur, lecture d'OSM.
 
 ## Essai
 
