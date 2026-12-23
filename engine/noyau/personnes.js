@@ -151,7 +151,7 @@ const QMOUTH_MAX=QS.mouthMax!=null?QS.mouthMax:.2; // part maximale de la profon
   // plafond (propriétaire, issue #9) : la file ne s'avance pas dans la zone de plus de QMOUTH_MAX (20 %) de sa profondeur, mesurée depuis le bord où la file sort de la zone,
   // dans la direction du prolongement ; au-delà, le raccord (QS.link / QS.lead, jamais la file OSM après la barrière d'entrée) est COUPÉ à ce plafond.
   let D=0;while(D<400&&pin(Z,[X[0]+ux*(D+.2),X[1]+uz*(D+.2)]))D+=.2;const cap=QMOUTH_MAX*D;QS.mouthDepth=+D.toFixed(1);
-  const fix=M=>{QS.mouthAt=M;for(const A of SITE.approach){const P=A.pts=A.pts.slice();while(P.length>1&&dPl(P[P.length-1][0],P[P.length-1][1],[M,C[0]])<1.6)P.pop();P.push(M.slice());}}; // accès jusqu'à la bouche du couloir
+  const fix=M=>{QS.mouthAt=M;for(const A of SITE.approach){const P=A.pts=A.pts.slice();while(P.length&&dPl(P[P.length-1][0],P[P.length-1][1],[M,C[0]])<1.6)P.pop();P.push(M.slice());}}; // accès jusqu'à la bouche du couloir (accès réduit à l'entrée de la file, attraction créée : remplacé par la bouche, sinon les arrivants font l'aller-retour et se bloquent)
   if(inL>cap+.05){const nE=(QS.link||[]).length;let cut=inL-cap,acc=0,k=1;for(;k<=nE;k++){const sl=Math.hypot(C[k][0]-C[k-1][0],C[k][1]-C[k-1][1]);if(acc+sl>=cut)break;acc+=sl;}
     if(k>nE){QS.link=[];QS.lead=[];QS.mouthCut=1;fix(ENTRY0.slice());return;} // raccord entièrement retiré : la file commence à son entrée
     const f=(cut-acc)/(Math.hypot(C[k][0]-C[k-1][0],C[k][1]-C[k-1][1])||1),M=[+(C[k-1][0]+(C[k][0]-C[k-1][0])*f).toFixed(2),+(C[k-1][1]+(C[k][1]-C[k-1][1])*f).toFixed(2)];
@@ -185,7 +185,7 @@ function qeCalc(){QS.link=QE_AUTO.link.slice();QS.lead=QE_AUTO.lead.slice();SITE
   const want=clamp(+o.len,0,QE_MAX),t=+o.ang*Math.PI/180,ux=Math.cos(t),uz=Math.sin(t),at=d=>d>.05?[r2(ENTRY0[0]+ux*d),r2(ENTRY0[1]+uz*d)]:ENTRY0.slice();let d=0;
   while(d<want-1e-6){const n=Math.min(want,d+.2);if(!walk([ENTRY0[0]+ux*n,ENTRY0[1]+uz*n]))break;d=n;}
   // accès : derniers points le long de l'ancienne entrée (QE_SAVE.link) ou de la nouvelle retirés, puis raccord droit jusqu'au bout ; raccord non praticable : entrée raccourcie
-  const OLD=QE_SAVE.link.concat([ENTRY0]),apps=M=>QE_SAVE.app.map(P0=>{const P=P0.slice();while(P.length>1&&(dPl(P[P.length-1][0],P[P.length-1][1],[M,ENTRY0])<1.6||(OLD.length>1&&dPl(P[P.length-1][0],P[P.length-1][1],OLD)<1.6)))P.pop();P.push(M.slice());return P;});
+  const OLD=QE_SAVE.link.concat([ENTRY0]),apps=M=>QE_SAVE.app.map(P0=>{const P=P0.slice();while(P.length&&(dPl(P[P.length-1][0],P[P.length-1][1],[M,ENTRY0])<1.6||(OLD.length>1&&dPl(P[P.length-1][0],P[P.length-1][1],OLD)<1.6)))P.pop();P.push(M.slice());return P;});
   const conOk=M=>apps(M).every(P=>{const a=P[P.length-2],b=P[P.length-1];if(!a)return true;const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.25);for(let i=1;i<n;i++)if(!walk([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]))return false;return true;});
   while(d>.05&&!conOk(at(d)))d=Math.max(0,d-.2);
   const M=at(d);QS.link=d>.05?[M]:[];QS.lead=[];QS.mouthAt=M;apps(M).forEach((P,i)=>SITE.approach[i].pts=P); // accès jusqu'au bout de l'entrée
