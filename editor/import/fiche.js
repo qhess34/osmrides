@@ -194,15 +194,17 @@
     if (O0) notes.push('origine du repère (0, 0) : premier nœud de la gare n' + O0.node + ' (tronçon w' + O0.way + ')');
     const pxz = i => { const q = NODE.get(i); return [(q.lo - lon0) * kx, -(q.la - lat0) * 111320]; };
     const spec = { origin: [lat0, lon0], track_ways: track.map(Number), start_way: Number(start) }; if (TY.id) spec.type = TY.id;
-    // gare : plus petit bâtiment fermé qui contient le milieu du tronçon de gare
-    const sn = nd(start), mid = pxz(sn[sn.length >> 1]),
+    // gare : plus petit bâtiment fermé qui contient le milieu (en longueur) du tronçon de gare ; un simple toit (building=roof) seulement à défaut d'un vrai bâtiment
+    const milieu = Q => { const l = Q.slice(1).map((q, k) => Math.hypot(q[0] - Q[k][0], q[1] - Q[k][1])); let r = l.reduce((a, b) => a + b, 0) / 2, k = 0;
+      while (k < l.length - 1 && r > l[k]) r -= l[k++]; const u = l[k] ? r / l[k] : 0; return [0, 1].map(c => Q[k][c] + (Q[k + 1][c] - Q[k][c]) * u); };
+    const mid = milieu(nd(start).map(pxz)),
       inside = (pt, P) => { let c = false, j = P.length - 1;
       for (let i = 0; i < P.length; i++) { if ((P[i][1] > pt[1]) !== (P[j][1] > pt[1]) &&
       pt[0] < (P[j][0] - P[i][0]) * (pt[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; j = i; } return c; };
     const area = P => Math.abs(P.reduce((a, q, i) => a + q[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * q[1], 0) / 2);
     let st = null; for (const [id, w] of WAY) {
       if (!('building' in w.t) || w.nd.length < 4 || w.nd[0] !== w.nd[w.nd.length - 1] || w.nd.some(r => !NODE.has(r))) continue; const P = w.nd.map(pxz);
-      if (inside(mid, P)) { const a = area(P); if (!st || a < st[1]) st = [id, a]; } }
+      if (inside(mid, P)) { const a = area(P), toit = w.t.building === 'roof'; if (!st || (toit === st[2] ? a < st[1] : st[2])) st = [id, a, toit]; } }
     if (st) { spec.polys = { station: Number(st[0]) };
       notes.push('bâtiment de la gare : w' + st[0]); } else todo.push('aucun bâtiment ne contient la gare : fiche sans polys.station');
     // chemins : composantes de tronçons highway membres (files, sorties, autres) — deduceQueues

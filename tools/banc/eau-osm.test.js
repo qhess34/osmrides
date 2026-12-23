@@ -30,5 +30,10 @@ try {
   const montees = h => h.filter((x, i) => i && x > h[i - 1] + .01).length, b = profil(E2), sans = profil(E2.map(e => e.id === 16 ? Object.assign({}, e, { tags: w13.tags }) : e));
   ok('bosse : une seule descente, qui remonte puis finit au sol', b.nb === 1 && montees(b.h) > 1 && b.h[b.h.length - 1] === 0 && Math.min(...b.h) >= 0 && Math.max(...b.h) === b.h[0], b);
   ok('sans incline=up : pente continue', sans.nb === 1 && montees(sans.h) === 0, sans);
+  // bâtiment de la gare : contient le milieu du tronçon (deux nœuds, un bout dehors) ; le petit toit au-dessus ne passe pas avant lui, mais sert s'il est seul
+  const carre = (id, x0, x1, z, building) => { const c = [[x0, -z], [x1, -z], [x1, z], [x0, z]].map(([x, y], i) => ({ type: 'node', id: id * 10 + i, lat: 45 - y / 111320, lon: 5 + x / (111320 * Math.cos(45 * Math.PI / 180)), version: 1 }));
+    return c.concat({ type: 'way', id, nodes: [0, 1, 2, 3, 0].map(i => id * 10 + i), version: 1, tags: { building } }); };
+  const bat = carre(50, -2, 28, 6, 'yes'), toit = carre(51, 10, 20, 3, 'roof'), gare = E => (I.deduceSpec(I.mergeElements([E]), { rel: 99 }).spec.polys || {}).station;
+  ok('gare : vrai bâtiment avant le toit, quel que soit l\'ordre ; toit à défaut', gare(els.concat(bat, toit)) === 50 && gare(els.concat(carre(49, 10, 20, 3, 'roof'), bat)) === 50 && gare(els.concat(toit)) === 51, [gare(els.concat(bat, toit)), gare(els.concat(toit))]);
 } catch (e) { fails++; out.push('FAIL exception ' + e.stack.split('\n').slice(0, 3).join(' ')); }
 console.log(out.join('\n')); console.log(fails ? 'FAIL (' + fails + ')' : 'PASS'); process.exit(fails ? 1 : 0);
