@@ -46,9 +46,13 @@ la session de pilotage :
 
 ## État courant
 
-_Mis à jour le 23/12 par le Chef moteur (session n° 6, passage à la n° 7)._
+_Mis à jour le 23/12 par le Chef moteur (session n° 7, passage à la n° 8)._
 
-**Où on en est** : phase (2) finie et poussée (ef763a2, sans changement de comportement) ; **phase (3) validée par le propriétaire le 23/12, à commencer** (référence : Vol d'Icare, relation OSM 22754616, qu'il crée de zéro dans l'éditeur). `tools/integrer.sh` pas encore essayé sur une vraie branche. Tests au hasard : la vérification « salle dessinée » du lot 1 peut tomber sur un arbre ; `perf-carte` et `estime-etats` instables sous charge.
+**Où on en est** : phase (3) avancée sur Vol d'Icare (rejoué à la souris sur une copie des parcs, données OSM figées) et poussée sur `main` (d168588), **pas dans la 0.21.3 du propriétaire** : profil ESTIMÉ sans `ele` (`profile_auto`, le sommet tiré entraîne tout le parcours), modèles de train (onglet « Train »), essai automatique (« Essayer l'attraction », section Fichier ; les 5 attractions passent), sol qui disparaissait après une reconstruction corrigé. Testé : recette rapide, `editor-test` hauteurs / rechargement / attraction. **Non testé** : recette `--complete`, machine du propriétaire, trains avec visiteurs hors essai, autres modèles que 2 × 4 en ligne.
+
+**Reste de la phase (3)** : garage (OSM n'en a aucun pour Vol d'Icare : à dessiner dans OSM s'il existe) ; puis recréer les 4 attractions. Une version pour essayer les nouveautés n'a pas été demandée (proposée ; avant étiquette : `tools/recette.js --complete`, note de version, `index.html`). Un Vol d'Icare créé avant (0.21.3) n'a pas `profile_auto` : le supprimer et le recréer.
+
+**Session aquatique en parallèle** (`session_01UxooiT5AxxKauaGbKrCCPN`, à la demande du propriétaire : Grand Splatch, Menhir Express, Romus et Rapidus) : branche `claude/etude-aquatique` (couche `engine/aquatique/`, gare, sauvegarde, lecture OSM du Menhir `editor/import/eau.js`), rendu et gare validés par le propriétaire, **pas de merge** sans la liste des fichiers existants touchés. Autorisée à toucher `editor/creation.js`, `editor/server.js`, `editor/ed/` sur sa branche : la prévenir avant de reprendre ces fichiers.
 
 **Rôle** : Chef moteur d'`osmrides` **et d'`osmrides_parks`** (fusion du 27/11, #70) : il adopte lui-même chaque version dans les parcs. Ajouter `osmrides_parks` d'emblée (`add_repo` accès push, clone dans `../osmrides_parks`). Chef stations (`osmrides_skiresort`) : session séparée, dépôt hors de portée ; domaine skiable et branche `ski-s2-carte` **en pause**.
 
