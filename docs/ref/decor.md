@@ -122,7 +122,7 @@ Non pris en charge : `roof:edge`, `quadruple_saltbox`, `roof:slope:direction`, `
 
 - **Règle** : une ligne `roof:ridge=yes` donne le vrai faîtage ; chaque versant descend perpendiculairement à son faîtage. Elle remplace le faîtage calculé sur le rectangle d'emprise (faux en position ou en direction pour un toit irrégulier).
 - **Import** : objet `{k:'roof:ridge=yes', c:0, p}` de `OSM.feats`, catégorie « Bâtiments et toits ». Un jeu importé avant doit être réimporté.
-- **Rattachement** : le plus petit bâtiment qui contient toute la ligne (bout admis sur le contour).
+- **Rattachement** : le plus petit bâtiment qui contient toute la ligne (bout admis sur le contour). Capture : `docs/img/faitages-avant-apres.jpg`.
 - **Formes** : `gabled`, `hipped`, `half-hipped`, `saltbox`, `skillion` sans `roof:direction`, ou aucune `roof:shape` ; les autres gardent leur calcul (`flat` : plat).
 - **Plusieurs faîtages** (L, T, Y) : noues et arêtiers sur la bissectrice, pentes égales ESTIMÉES. Croupe : versant de bout si le faîtage s'arrête avant le contour.
 
