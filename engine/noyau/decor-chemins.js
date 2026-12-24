@@ -27,6 +27,7 @@ const fwOf=f=>{const w=numOf(f,'width')||(OSM.widths||[]).reduce((v,o)=>v||(o[2]
 let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
   COVP=new Path2D; // COV/COVP : chemins couverts OSM (passages sous la gare…), redessinés quand le toit s'efface
 (function scenery(){
+  const ABRI_COL='#85837c'; // toit d'un abri amenity=shelter sans roof:colour, roof:material, colour ni material : gris sourd ESTIMÉ
   const ROOFS=['#a9553f','#b0694a','#9d6350','#8a8f96','#b9ab93','#7f8a8f','#a35f47'];
   const SPOLY=SITE.stationPoly||[],inSt=(x,z)=>{let c=false;
     for(let i=0,j=SPOLY.length-1;i<SPOLY.length;j=i++)if((SPOLY[i][1]>z)!==(SPOLY[j][1]>z)&&
@@ -63,8 +64,9 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     const b=Object.assign({p:mkPath(pts,true),pts,m,lit,dark,st:near(SITE.stationAt),h:7,canopy:false,fade:(SITE.fade||[]).some(near),
       cvb:COV.some(P=>P.some(q=>pin(pts,q[0],q[1]))),yd:!near(SITE.stationAt)&&vrai('couvreVoie',pts)},
       o); // yd : remise au-dessus d'une voie de garage (toit effaçable comme la gare, bldA) // cvb : couvre un chemin couvert, effacé seulement par « Masquer la gare »
+    if(b.abri)b.st=false; // un abri voisin de la gare (SITE.stationAt) n'est pas la gare : ni sa couleur, ni son dessin
     if(!b.cvb&&(b.canopy||SHP.some(q=>pin(pts,q[0],
-      q[1]))))b.fade=b.ab=true; // abri (issue #15) : auvent OSM building=roof, ou bâtiment au-dessus de la file ou du quai : s'efface comme les toits SITE.fade
+      q[1])))||b.abri)b.fade=b.ab=true; // abri (issue #15) : auvent OSM building=roof, ou bâtiment au-dessus de la file ou du quai : s'efface comme les toits SITE.fade ; abri amenity=shelter (b.abri) : toujours, même au-dessus d'un chemin couvert
     if(!b.st&&!b.canopy&&hasOffLine(pts))b.yd=true; // voie hors circuit sous le toit : toit effaçable comme celui d'une remise
     if(!b.canopy||SHP.some(q=>pin(pts,q[0],q[1]))||hasOffLine(pts)||
       pathIn(pts))b.fl=b.fc||FLOOR_COL; // SOL DE TOUT BÂTIMENT (propriétaire 04/12, règle unique : docs/ref/decor.md) : gare, remise, abri, chemin couvert, volume à min_height compris ; pas sous un auvent building=roof seul (sans mur) sauf s'il couvre file, quai, voie ou chemin ; dessiné par drawFloors seulement quand le toit n'est plus opaque
@@ -133,9 +135,9 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
       w:k==='barrier=wall'});} // barrière OSM : trait gris discret, remplacé par une vraie barrière si elle longe la file (osmFile)
     else if(k==='man_made=tunnel'){if(!tunnelP){tunnelP=1;
       tunnelC=cen(f.p);}} // polygone man_made=tunnel : seulement l'étiquette (le premier) ; couverture le long de la voie (TPOLY, drawTunnel, issue #42)
-    else if(k.startsWith('building'))addBld(f.p,
+    else if(k.startsWith('building')||c&&estAbri(f))addBld(f.p,
       {r:lvOf(f), // rf, rc : forme et couleur du toit lues dans OSM (f.t, issue #68) ; mh : min_height (sans effet en vue aérienne)
-      col:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rcs:colsOf(tagOf(f,'roof:colour')),
+      col:estAbri(f)?colOf(tagOf(f,'colour'))||matOf(tagOf(f,'material'))||ABRI_COL:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof'||estAbri(f),abri:estAbri(f),un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rcs:colsOf(tagOf(f,'roof:colour')),
         toile:/^(fabric|canvas|textile)$/.test(String(tagOf(f,'roof:material')||'').split(';')[0].trim().toLowerCase()),
         rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),fc:matOf(tagOf(f,'floor:material'))||matOf(tagOf(f,'surface')),mh:numOf(f,'min_height'),
         ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
