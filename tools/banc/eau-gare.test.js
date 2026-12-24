@@ -3,6 +3,7 @@
    pupitre, arrêt d'urgence, évacuation, sauvegarde, aide. Mini-site fabriqué par eau.js. */
 const path = require('path'), fs = require('fs'), os = require('os');
 const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
+const GRAINE = +process.env.GRAINE || 84; // tirage fixe, l'un des plus lents à remplir le quai (97 s : l'ancien contrôle à 90 s échouait) ; GRAINE=<n> : un autre
 (async () => {
   let fails = 0, browser; const errors = [], out = [], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eau-'));
   const ok = (n, c, info) => { if (!c) fails++; out.push((c ? 'ok   ' : 'FAIL ') + n + (!c && info !== undefined ? ' ' + JSON.stringify(info) : '')); };
@@ -16,15 +17,16 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
       { const c = await page.evaluate(() => { const i = Math.floor(N * .6), q = TR[i].p, car = (x, z) => [[x - 3, z - 3], [x + 3, z - 3], [x + 3, z + 3], [x - 3, z + 3], [x - 3, z - 3]]; const bas = [...Array(N).keys()].find(i => nivEau(i * DS) <= 0), b = TR[bas].p;
         return { sur: vrai('couvreVoie', car(b.x, b.z)), loin: vrai('couvreVoie', car(9e3, 9e3)) }; }); ok(shape + ' : bâtiment au-dessus du parcours reconnu (toit effacé au zoom), pas un bâtiment éloigné', c.sur === true && !c.loin, c); }
       { const q = await page.evaluate(() => ({ n: SUPPORTS.length, haut: [...Array(N).keys()].some(i => TR[i].p.y > 2 && (secAt(i * DS) || {}).t !== 'station'), bas: SUPPORTS.filter(o => o.h < SUP_H).length })); ok(shape + ' : supports sous le canal en hauteur, aucun au sol', (!q.haut || q.n > 0) && !q.bas, q); }
-      const r = await page.evaluate(() => { act('closeHelp'); act('speed', 0); G.wx.next = 1e6; act('open'); const r = {};
+      const r = await page.evaluate(n => { let al = n * 7919; Math.random = () => (al = (al * 16807) % 2147483647) / 2147483647; act('closeHelp'); act('speed', 0); G.wx.next = 1e6; act('open'); const r = {};
         const va = s => { for (let i = 0; i < s * 20; i++) { step(.05); for (const o of bateaux) if (dansGare(o) > 3) { r.max = Math.max(r.max || 0, o.v); } } };
-        va(90); r.places = G.plat.filter(x => x && x.on).length; r.n = EAU.seats; r.max = 0; va(420); r.riders = G.stats.riders; r.disp = G.stats.disp;
+        r.n = EAU.seats; const places = () => G.plat.filter(x => x && x.on).length; for (r.t = 0; r.t < 180 && places() < r.n; r.t++) va(1); r.places = places(); // arrivées au hasard : quai plein en 27 à 105 s sur 400 tirages
+        r.max = 0; va(420); r.riders = G.stats.riders; r.disp = G.stats.disp;
         r.pupitre = $('bRes').closest('.ctl').style.display === 'none' && $('bGo').textContent === 'MONTÉE';
         act('auto'); va(20); const av = G.stats.riders, d0 = G.stats.disp; va(400); r.sansOrdre = [G.stats.riders - av, G.stats.disp - d0]; const av2 = G.stats.riders;
         for (let i = 0; i < 12000; i++) { step(.05); if (i % 10 === 0) { if (aDescendre()) act('gates'); if (aMonter() && G.plat.some(x => x && x.on)) act('depart'); } } r.ordres = G.stats.riders - av2; act('auto');
         const P = G.plat.map((x, i) => x && x.on ? placeQuai(i) : null).filter(Boolean); r.proche = Math.min(9, ...P.flatMap((p, i) => P.slice(i + 1).map(q => Math.hypot(p[0] - q[0], p[2] - q[2]))));
         act('estop'); va(5); const s = bateaux.map(o => o.s); const u = bateaux.map(o => dansGare(o) != null); va(3); r.stop = bateaux.every((o, i) => !u[i] || Math.abs(o.s - s[i]) < .01); act('estop');
-        return r; });
+        return r; }, GRAINE);
       const t = shape + ' : ';
       ok(t + 'les places au bord du quai se remplissent', r.places === r.n, r);
       ok(t + 'montée et descente, les voyageurs font le tour', r.riders >= r.n * 3 && r.disp >= 4, r);
