@@ -29,6 +29,13 @@ require('./lib.js').essai('scripts', async ({ ouvrir, ok }) => {
   ok('rail verrouillé par un train : demande refusée avec sa raison, sans remplir le journal', f.refus && f.silence, f);
   const h = await page.evaluate(() => { const n = JSON.parse(GM_VU); n.site.scripts.liste = []; const r = applyGame(n); va(.1); return { r, scr: G.scr, zs: G.zs }; });
   ok('scripts changés à chaud, sans recharger ; plus de script : plus de retenue', !h.r.reconstruire.length && h.scr === null && !h.zs.B1, h);
+  // moteurs du frein : reculer 3 s, arrêter 2 s, avancer 2 s, puis reculer au-delà de la zone (retenu à son début)
+  const m = await page.evaluate(() => { const t = trains[0], R = {}, bl = (e, s) => ({ b: 'moteur', z: 'B1', e, s }); SITE.scripts = { capteurs: [], liste: [{ id: 's1', name: 'm', quand: { q: 'depart' }, blocs: [{ b: 'frein', z: 'B1', e: 'serre' }, bl('ar', 3), bl('stop', 2), bl('av', 2), bl('ar', 60)] }] };
+    G.scr = null; G.zs = {}; t.st = 'run'; t.s = BLK[0]; t.v = 0; t.blk = true; const s0 = t.s; va(3); R.ar = s0 - t.s; va(1); const s1 = t.s; va(.8); R.stop = Math.abs(t.s - s1); va(2.2); R.av = t.s - s1; va(20); R.butee = t.s - zPlage('B1')[0]; R.vit = t.v; R.zm = !!G.zm.B1;
+    G.scr = null; SITE.scripts.liste[0].blocs = [bl('av', 20)]; t.s = BLK[0] - 1; va(12); R.parti = t.s > BLK[0] + 3 || t.st === 'station'; R.zv = t.zv || 0;
+    const o = Object.assign({}, t, { i: 99, name: 'X' }); t.st = 'run'; t.s = BLK[0]; t.v = 0; t.zv = 0; o.st = 'run'; o.s = BLK[0] - 12; trains.push(o); R.derriere = scrZone('B1').moteur.ar(); trains.pop(); return R; });
+  ok('moteurs du frein : reculer 3 s, arrêter, avancer ; le train ne recule pas au-delà du début de sa zone', m.ar > 2 && m.ar < 5 && m.stop < .05 && m.av > .5 && Math.abs(m.butee) < .3 && m.vit < .05 && !m.zm, m);
+  ok('avancer, section suivante libre : le train repart ; reculer refusé si un train est derrière', m.parti && !m.zv && /derrière/.test(m.derriere), m);
   // bateaux
   const fs = require('fs'), os = require('os'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'scr-')), site = ecrireEau(path.join(tmp, 's'), { freins: true, water: { boats: 6, station: 'arret', boat: { look: 'large', len: 4, width: 2.2, seats: 12, cols: 4 } } });
   await page.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(site) + '&mode=sandbox'); await page.waitForFunction(() => window.G && window.t2zSave && typeof QUAI !== 'undefined');

@@ -19,13 +19,16 @@
   function cond(q, r, j) { const o = q.t + ':' + (q.c || q.z || q.r), ra = q.t === 'rail' && j.rails.find(a => a.id === q.r);
     return liste('co', objets(r, j), o) + (q.t === 'rail' ? ' en position ' + liste('cp', (ra ? ra.pos : []).map(p => [p, p]), q.p) : ' ' + liste('ce', q.t === 'zone' ? [['libre', 'libre'], ['occupe', 'occupé'], ['arret', 'occupé, véhicule arrêté']] : [['libre', 'libre'], ['occupe', 'occupé']], q.e)); }
   const condNeuve = (v, j) => { const [t, id] = v.split(':'); if (t === 'rail') { const a = j.rails.find(q => q.id === id); return { t, r: id, p: a ? a.pos[0] : '' }; } return t === 'zone' ? { t, z: id, e: 'libre' } : { t, c: id, e: 'libre' }; };
+  const sec = b => '<input type="number" data-k="s" min="0.1" max="600" step="0.5" value="' + b.s + '" style="width:70px"> s';
   function texte(b, r, j) {
     if (b.b === 'rail') { const a = j.rails.find(q => q.id === b.r); return 'mettre ' + liste('r', j.rails.map(q => [q.id, q.name]), b.r) + ' en position ' + liste('p', (a ? a.pos : []).map(p => [p, p]), b.p); }
     if (b.b === 'frein') return liste('e', [['serre', 'retenir'], ['lache', 'laisser repartir'], ['un', 'laisser passer un seul']], b.e) + ' au ' + liste('z', j.zones.filter(z => z.frein).map(z => [z.id, z.name]), b.z);
-    if (b.b === 'attends') return 'attendre <input type="number" data-k="s" min="0.5" max="600" step="0.5" value="' + b.s + '" style="width:70px"> s';
+    if (b.b === 'moteur') { const M = j.zones.filter(z => z.moteur && z.moteur.length), z = M.find(q => q.id === b.z), O = { av: 'faire avancer', ar: 'faire reculer', stop: 'arrêter' };
+      return liste('e', (z ? z.moteur : []).map(k => [k, O[k]]), b.e) + ' au ' + liste('z', M.map(q => [q.id, q.name]), b.z) + ' pendant ' + sec(b); }
+    if (b.b === 'attends') return 'attendre ' + sec(b);
     return (b.b === 'jusqua' ? 'attendre : ' : 'si ') + cond(b.si, r, j); }
   const ajout = (ch, r, j) => '<select data-add="' + ch + '"><option value="">Ajouter un bloc…</option>' + (j.rails.length ? '<option value="rail">Rail : changer de position</option>' : '') + (j.zones.some(z => z.frein) ? '<option value="frein">Frein : retenir, laisser repartir</option>' : '') +
-    '<option value="attends">Attendre un temps</option>' + (objets(r, j).length ? '<option value="jusqua">Attendre un capteur, une zone, un rail</option><option value="si">Si … sinon …</option>' : '') + '</select>';
+    (j.zones.some(z => z.moteur && z.moteur.length) ? '<option value="moteur">Frein : avancer, reculer, arrêter pendant un temps</option>' : '') + '<option value="attends">Attendre un temps</option>' + (objets(r, j).length ? '<option value="jusqua">Attendre un capteur, une zone, un rail</option><option value="si">Si … sinon …</option>' : '') + '</select>';
   function blocs(L, ch, r, j) { return L.map((b, i) => { const c = ch + i; return '<div class="scb" data-ch="' + c + '"><div class="scl"><span class="sct">' + texte(b, r, j) + '</span><span class="scx"><button data-mv="-1"' + (i ? '' : ' disabled') + ' title="Monter">Monter</button><button data-mv="1"' + (i < L.length - 1 ? '' : ' disabled') + ' title="Descendre">Descendre</button><button data-del="1">Retirer</button></span></div><div class="scq"></div>' +
       (b.b === 'si' ? '<div class="scs">' + blocs(b.alors, c + '.a.', r, j) + '</div><div>sinon</div><div class="scs">' + blocs(b.sinon, c + '.s.', r, j) + '</div>' : '') + '</div>'; }).join('') + ajout(ch, r, j); }
   function quand(q, r, j) { return 'Quand ' + liste('q', [['depart', 'les scripts démarrent']].concat(r.capteurs.length ? [['arrive', 'un véhicule arrive sur'], ['quitte', 'un véhicule a quitté']] : [], j.zones.length ? [['arret', 'un véhicule s\'arrête à']] : []), q.q, 'data-q="1"') +
@@ -43,7 +46,7 @@
   function supprime(id) { const r = R(), c = r.capteurs.find(q => q.id === id); if (utilise(r, id)) { const m = $('scMsg'); if (m) m.textContent = '« ' + c.name + ' » sert dans un script : retirez-le d\'abord du script.'; return false; } maj(q => { q.capteurs = q.capteurs.filter(a => a.id !== id); }); return true; }
   function poser() { glisse = 'pose'; rendre(); X.pick(p => { glisse = null; const v = voie(p); if (v.k > 6) { rendre(); $('scMsg').textContent = 'Trop loin de la voie : cliquez sur la voie.'; return; } // m (ESTIMÉ)
     maj(r => { const id = neuf(r.capteurs, 'c'); r.capteurs.push({ id, name: 'Capteur ' + id.slice(1), x: X.R2(v.x), z: X.R2(v.z), y: X.R2(v.y) }); }); }); }
-  const blocNeuf = (t, r, j) => { const o = objets(r, j)[0]; return t === 'rail' ? { b: t, r: j.rails[0].id, p: j.rails[0].pos[0] } : t === 'frein' ? { b: t, z: j.zones.find(z => z.frein).id, e: 'serre' } : t === 'attends' ? { b: t, s: 2 } : t === 'jusqua' ? { b: t, si: condNeuve(o[0], j) } : { b: 'si', si: condNeuve(o[0], j), alors: [], sinon: [] }; };
+  const blocNeuf = (t, r, j) => { const o = objets(r, j)[0]; return t === 'rail' ? { b: t, r: j.rails[0].id, p: j.rails[0].pos[0] } : t === 'frein' ? { b: t, z: j.zones.find(z => z.frein).id, e: 'serre' } : t === 'moteur' ? (z => ({ b: t, z: z.id, e: z.moteur[0], s: 2 }))(j.zones.find(z => z.moteur && z.moteur.length)) : t === 'attends' ? { b: t, s: 2 } : t === 'jusqua' ? { b: t, si: condNeuve(o[0], j) } : { b: 'si', si: condNeuve(o[0], j), alors: [], sinon: [] }; };
   function lie(B, j) {
     $('scCap').onclick = poser; $('scUndo').onclick = () => { const a = undo.pop(); if (a) { ecrit(a); rendre(); } };
     $('scNeuf').onclick = () => maj(r => { const id = neuf(r.liste, 's'); r.liste.push({ id, name: 'Script ' + id.slice(1), quand: r.capteurs.length ? { q: 'arrive', c: r.capteurs[0].id } : { q: 'depart' }, blocs: [] }); });
@@ -59,8 +62,8 @@
       for (const s of P.querySelectorAll('[data-add]')) s.onchange = () => maj(r => { if (!s.value) return false; const t = s.dataset.add; lieu(o(r), t + '0').L.push(blocNeuf(s.value, r, j)); });
       for (const D of P.querySelectorAll('.scb')) { const ch = D.dataset.ch, l = D.querySelector(':scope>.scl');
         for (const c of l.querySelectorAll('[data-k]')) c.onchange = () => maj(r => { const q = lieu(o(r), ch), b = q.L[q.i], k = c.dataset.k, v = c.value;
-          if (k === 's') b.s = X.clamp(Math.round(+v * 10) / 10 || .5, .5, 600); else if (k === 'co') b.si = condNeuve(v, j); else if (k === 'cp') b.si.p = v; else if (k === 'ce') b.si.e = v;
-          else { b[k] = v; if (k === 'r') b.p = j.rails.find(a => a.id === v).pos[0]; } });
+          if (k === 's') b.s = X.clamp(Math.round(+v * 10) / 10 || .1, .1, 600); else if (k === 'co') b.si = condNeuve(v, j); else if (k === 'cp') b.si.p = v; else if (k === 'ce') b.si.e = v;
+          else { b[k] = v; if (k === 'r') b.p = j.rails.find(a => a.id === v).pos[0]; if (k === 'z' && b.b === 'moteur') { const M = j.zones.find(q => q.id === v).moteur; if (!M.includes(b.e)) b.e = M[0]; } } });
         for (const m of l.querySelectorAll('[data-mv]')) m.onclick = () => maj(r => { const q = lieu(o(r), ch), b = q.L.splice(q.i, 1)[0]; q.L.splice(q.i + +m.dataset.mv, 0, b); });
         l.querySelector('[data-del]').onclick = () => maj(r => { const q = lieu(o(r), ch); q.L.splice(q.i, 1); }); } } }
   // état en direct : bloc en cours, raison d'attendre, capteurs allumés

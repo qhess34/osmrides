@@ -42,9 +42,9 @@ if(LBK&&YZ!=='St'&&YD.a<TLEN+1)console.warn('SITE.yard.back : a = '+YD.a+' m, mo
 /* Mêmes réglages pour les zones de freinage sans canton propre (ZF, ZP ; #57 point 4 : toutes les zones de freinage sont identiques, éditeur : fenêtre au clic sur la zone).
    ZRG(z) : trim.v = vitesse limite à l'approche (défaut 6 m/s, ZP 4 m/s : vitesses d'avant) ; launch = vitesse de relance vers la section suivante (défaut 6 m/s vers la gare,
    4 m/s de ZF vers ZP, au plus trim.v) ; stop = arrêt obligatoire (défaut OUI : ces zones arrêtaient toujours le train ; NON : il continue sans s'arrêter si la section suivante
-   est libre, comme une zone suivie d'un canton) ; hold = temps d'arrêt (s, au moins 1 s, défaut d'avant). Sans ces clés rien ne change. */
+   est libre, comme une zone suivie d'un canton) ; hold = temps d'arrêt (s, dès 0 ; 1 s sans réglage). Sans ces clés rien ne change. */
 // Entraînement réglé (Z.drv.v, plus haut) : sa vitesse remplace la vitesse de lancement, son accélération celle des pneus (2 m/s², valeur d'avant).
-const ZRG=z=>{const Z=ZONES.find(o=>o.id===z)||{},D=Z.drv||{},tr=Z.trim&&+Z.trim.v||0,la=D.v||+Z.launch||0,st=Z.stop!==false;return {tr,la:la&&tr?Math.min(la,tr):la,stop:st,hold:Math.max(1,st&&+Z.hold||0),acc:D.v?D.acc:2};};
+const ZRG=z=>{const Z=ZONES.find(o=>o.id===z)||{},D=Z.drv||{},tr=Z.trim&&+Z.trim.v||0,la=D.v||+Z.launch||0,st=Z.stop!==false;return {tr,la:la&&tr?Math.min(la,tr):la,stop:st,hold:st&&Z.hold!=null&&isFinite(+Z.hold)?Math.max(0,+Z.hold):1,acc:D.v?D.acc:2};};
 const ZFR=ZRG(ZF),ZPR=ZRG(ZP);
 const BDRV=BLK.map((_,i)=>!!(ZONES.find(o=>o.id==='B'+(i+1))||{}).drive),BDV=BLK.map((_,i)=>BZONE(i).drv||drvCfg(false)); // BDV : entraînement de chaque frein de bloc (drvCfg)
 const STDRV=Object.assign({},(ZONES.find(o=>o.id==='St')||{}).drv||drvCfg(false)); // entraînement de la gare (SITE.station.drive) : départ du train, approche

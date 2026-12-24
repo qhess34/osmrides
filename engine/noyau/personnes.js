@@ -425,7 +425,8 @@ function qRetreat(e,dt){const f=e.fk,l=e.list;
     if(nr>v.r){qSpot(v,e,nr);if(qNear(v,e,_qo.x,_qo.z))nr=v.r;} // près du début de la branche : ni sur celui de l'autre branche ni sur celui du tronçon précédent
     v.mv=nr>v.r+1e-6;v.rk+=nr-v.r;v.r=nr;
     // tout près de la fourche, gêné par la tête de file qui attend derrière lui (vantail d'aiguillage, 24/12) : il rejoint l'autre allée en biais, à pied (v.gl : écart qui se résorbe à QRET m/s), à la première place libre
-    if(nr>=v.r&&!v.mv&&j===l.length-1&&e.len-v.r<.8&&room(o)){const x0=v.x,z0=v.z;let ok=false;for(let d=.1;d<=1.2&&d<firstShut(o)&&!ok;d+=.1){qSpot(v,o,o.len-d);if(!qNear(v,o,_qo.x,_qo.z)&&(!o.list.length||qBehind(o,o.list[o.list.length-1].r)<=o.len-d)){ok=true;l.splice(j,1);v.e=o;v.r=o.len-d;v.rv=false;o.list.push(v);v.gl=null;qPlace(v);v.gl=[x0-v.x,z0-v.z];v.x=x0;v.z=z0;}}if(ok)continue;}
+    if(nr>=v.r&&!v.mv&&j===l.length-1&&e.len-v.r<.8){const x0=v.x,z0=v.z;let ok=false;for(let d=.1;d<=1.2&&d<firstShut(o)&&!ok;d+=.1){qSpot(v,o,o.len-d);const r=o.len-d,Q=o.list;let k=Q.length;while(k&&Q[k-1].r>r)k--; // k : sa place dans l'autre allée, au besoin devant celui qui vient d'y entrer (sinon les deux s'attendent)
+      if(!qNear(v,o,_qo.x,_qo.z)&&!Q.slice(k).some(w=>dPl(w.x,w.z,[[x0,z0],[_qo.x,_qo.z]])<.32)&&(!k||qBehind(o,Q[k-1].r)<=r)&&(k===Q.length||qBehind(o,r)<=Q[k].r)){ok=true;l.splice(j,1);v.e=o;v.r=r;v.rv=false;Q.splice(k,0,v);v.gl=null;qPlace(v);v.gl=[x0-v.x,z0-v.z];v.x=x0;v.z=z0;}}if(ok)continue;}
     if(v.r>=e.len-1e-6&&room(o)){l.splice(j,1);v.e=o;v.r=o.len;v.rv=false;o.list.push(v);}
     qPlace(v);}}
 function updateVisitors(dt){
@@ -455,6 +456,7 @@ function updateVisitors(dt){
     const l=e.list,sh=arrets(e),n0=l.length?nextSeg(e):null,t0=n0&&n0.list[n0.list.length-1],f0=n0&&n0.fk,a0=f0&&(n0===f0.loop?f0.short:f0.loop).list.at(-1),h0=Math.max(0,t0?SP-(n0.len-t0.r):0,a0?SP-(a0.e.len-a0.r):0); // premier du tronçon : écart SP avec le dernier du tronçon suivant et avec celui resté à l'entrée de l'autre allée de la fourche (a0)
     for(let j=0;j<l.length;j++){const v=l[j];if(v.rv)continue; // recule (qRetreat)
       if(v.gl){const g=Math.hypot(v.gl[0],v.gl[1]),k=Math.max(0,1-QRET*dt/(g||1));v.gl=k>0?[v.gl[0]*k,v.gl[1]*k]:null;v.mv=true;qPlace(v);continue;} // change d'allée à la fourche (qRetreat)
+      if(j&&l[j-1].gl){v.mv=false;continue;} // celui de devant n'a pas fini de changer d'allée : il passe d'abord
       let nr=Math.max(j?qBehind(e,l[j-1].r):h0,v.r-4.5*dt*stepK(v.x,v.z));
       if(sh)for(const x of sh)if(v.r>e.len-x.d-1e-6)nr=Math.max(nr,Math.min(v.r,e.len-Math.max(0,x.d-.3))); // barrière fermée devant : arrêt à 0,3 m
       v.mv=v.r-nr>1e-4;

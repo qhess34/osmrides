@@ -24,10 +24,12 @@ module.exports = async function scripts(T) {
     await clic('#scNeuf'); await choix('.scp [data-add=""]', 'frein'); await choix('.scp [data-add=""]', 'attends'); await choix('.scp [data-add=""]', 'si'); await choix('.scp [data-add="2.a."]', 'attends');
     await choix('.scp .scb[data-ch="0"] [data-k="e"]', 'un'); await clic('.scp .scb[data-ch="1"] > .scl [data-mv="-1"]'); d = await def();
     const L = d.liste && d.liste[0] || {}; ok(L.quand && L.quand.q === 'arrive' && L.quand.c === 'c1' && L.blocs.map(b => b.b).join() === 'attends,frein,si' && L.blocs[1].e === 'un' && L.blocs[2].alors.length === 1, 'script composé : ' + JSON.stringify(L));
+    await choix('.scp [data-add=""]', 'moteur'); await choix('.scp .scb[data-ch="3"] [data-k="e"]', 'ar'); await p.fill('.scp .scb[data-ch="3"] [data-k="s"]', '1.5'); await p.press('.scp .scb[data-ch="3"] [data-k="s"]', 'Tab'); await sleep(200);
+    { const b = (await def()).liste[0].blocs[3]; ok(JSON.stringify(b) === '{"b":"moteur","z":"B1","e":"ar","s":1.5}', 'bloc « faire reculer pendant 1,5 s » ' + JSON.stringify(b)); }
     { const v = S.validate(await ed(p, 'ED.draft()')); ok(!v.errors.length, 'données valables ' + v.errors.join(' | ')); }
     ok(await ed(p, 'ED.chargements()') === n0 && await ed(p, "ED.E('SITE.scripts.liste.length===1')"), 'appliqué à chaud, sans recharger le jeu');
     await clic('#scriptsBox [data-c] [data-sup]'); ok((await def()).capteurs.length === 1 && /sert dans un script/.test(await p.textContent('#scMsg')), 'capteur utilisé : pas supprimé, raison écrite');
-    await clic('.scp .scb[data-ch="2"] > .scl [data-del]'); await clic('#scUndo'); ok((await def()).liste[0].blocs.length === 3, 'bloc retiré puis Annuler : rendu');
+    await clic('.scp .scb[data-ch="2"] > .scl [data-del]'); await clic('#scUndo'); ok((await def()).liste[0].blocs.length === 4, 'bloc retiré puis Annuler : rendu');
     await choix('.scp [data-q][data-k="q"]', 'depart'); await choix('.scp .scb[data-ch="1"] [data-k="e"]', 'serre'); await p.evaluate(() => ED.E('for(let i=0;i<5;i++)step(.05)')); await sleep(500);
     ok(await p.evaluate(() => document.querySelector('.scb.on') && document.querySelector('.scb.on').dataset.ch) === '0', 'bloc en cours encadré pendant que le jeu tourne');
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
