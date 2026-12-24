@@ -117,4 +117,4 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `eau-file` | file et voie d'eau : ordre des niveaux, garde-corps par niveau quand la file se croise, visiteur du dessous, limite droite entre deux matières |
 | `toits-rang` | deux toits qui se recouvrent : ordre de leurs `layer` |
 | `scripts` | scripts et capteurs : données refusées, capteur, rail, frein retenu, attente avec raison, arrêt d'urgence, Manuel, partie reprise, un seul bateau |
-| `abri` | abri `amenity=shelter` : toit ouvert (rang `layer` / `level`, teinte OSM sinon gris ESTIMÉ), jamais pris pour la gare, effacé au zoom avec contour ; option `abri` | propriétaire 24/12 (La Revanche des Pirates) |
+| `abri` | abri `amenity=shelter` : toit ouvert (rang `layer` / `level`, teinte OSM sinon gris ESTIMÉ), jamais pris pour la gare, effacé au zoom avec contour, comme tout toit au-dessus de la file ; `building=yes` + `amenity=shelter` = abri ; toits voisins : pas de mur intérieur ; options `abri`, `abriBati`, `abriVoisin` | propriétaire 24/12 (La Revanche des Pirates) |

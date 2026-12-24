@@ -67,7 +67,8 @@ ok(O.paths.queue.length === 2 && O.doors.length === 1 && O.trees.length === 1 &&
 // abri amenity=shelter : tags du toit transportés même sans layer ni level (propriétaire 24/12, La Revanche des Pirates)
 { const E = extrait(), N = (id, x, z) => E.elements.push(Object.assign({ type: 'node', id }, ll(x, z))); N(4201, 60, 30); N(4202, 70, 30); N(4203, 70, 38); N(4204, 60, 38);
   E.elements.push({ type: 'way', id: 420, version: 1, nodes: [4201, 4202, 4203, 4204, 4201], tags: { amenity: 'shelter', 'roof:shape': 'gabled', 'roof:material': 'thatch' } });
-  const f = I.build(E, FICHE).res.feats.find(f => f.id === 'w420'); ok(f && f.k === 'amenity=shelter' && f.t && f.t['roof:shape'] === 'gabled' && f.t['roof:material'] === 'thatch', 'amenity=shelter : roof:shape et roof:material transportés sans layer'); }
+  const f = I.build(E, FICHE).res.feats.find(f => f.id === 'w420'); ok(f && f.k === 'amenity=shelter' && f.t && f.t['roof:shape'] === 'gabled' && f.t['roof:material'] === 'thatch', 'amenity=shelter : roof:shape et roof:material transportés sans layer');
+  E.elements[E.elements.length - 1].tags.building = 'yes'; const g = I.build(E, FICHE).res.feats.find(f => f.id === 'w420'); ok(g.k === 'building=yes' && g.t.amenity === 'shelter', 'building=yes + amenity=shelter : abri gardé dans les tags'); }
 // area:highway : seules les valeurs piétonnes donnent une zone piétonne ; service et autres : aire au sol area:highway=<valeur> avec surface (t), rien d'écarté (1/12) ; playground=tunnel_tube importé
 { const E = extrait(), N = (id, x, z) => E.elements.push(Object.assign({ type: 'node', id }, ll(x, z)));
   for (const [i, v] of ['service', 'footway'].entries()) { const b = 3000 + i * 10; N(b + 1, 60, 30 + i * 12); N(b + 2, 70, 30 + i * 12); N(b + 3, 70, 38 + i * 12); N(b + 4, 60, 38 + i * 12);

@@ -16,6 +16,8 @@ const GM=(()=>{let g=typeof GAME!=='undefined'&&GAME&&typeof GAME==='object'?GAM
      surVoieDeGarage(P), couvreVoie(P), voiesHorsCircuit(), sousVoie(P), pointsAbri(), presDeLaVoie(x, z, r), degagement(S), horsGardeCorps(x, z), hauteurRocher(P), angleQuai(), rangMinSous(P, ferme, d), rangMaxA(x, z, d), rangQuaiSous(P),
      surQuai(k), dessin(étape, s, dt, dry, vis), objets(items, dt, vis), dessinObjet(o), boutonsCamera(), suivi(i), sons(), clicEcran(x, y), surEcran(x, y), revisionEnCours(), clicCarte(x, z) (clic sur la carte, m, hors barrière) ;
    - règles qu'un type fournit à la couche voies : liste en tête de engine/voies/reseau.js. */
+// Abri OSM (amenity=shelter, seul ou avec building=* ; propriétaire 24/12) : un toit ouvert, traité partout comme un auvent building=roof (visiteurs, chemins, carte, décor)
+const estAbri=f=>!!f&&(f.k==='amenity=shelter'||/^building=/.test(f.k)&&!!f.t&&f.t.amenity==='shelter');
 const EXTENSIONS=[];
 function extension(def){if(def.surcharges)fusionSite(def.surcharges);EXTENSIONS.push(def);return def;}
 function appel(nom,...a){const r=[];for(const e of EXTENSIONS)if(typeof e[nom]==='function')r.push(e[nom](...a));return r;} // résultats de chaque couche qui déclare `nom`
