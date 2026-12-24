@@ -61,14 +61,14 @@ function chaumeGeom(b){const h=aleaFixe(germe(b.m)),r=(a,c)=>a+(c-a)*h(),g=b.rf|
   for(let i=0;i<b.pts.length-1;i++){const p=b.pts[i],q=b.pts[i+1],l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l<.05)continue; // bord effiloché : brins courts qui dépassent du contour
     const t=[(q[0]-p[0])/l,(q[1]-p[1])/l];let e=[t[1],-t[0]];if(pipXZ(b.pts,(p[0]+q[0])/2+e[0]*.05,(p[1]+q[1])/2+e[1]*.05))e=[-e[0],-e[1]];
     for(let u=0;u<l;u+=r(.05,.13)){const o=r(.05,.2),d=r(-.07,.07),x=p[0]+t[0]*u,z=p[1]+t[1]*u,f=h()<.6?k.fr:k.ff;f.moveTo(x-e[0]*.15,z-e[1]*.15);f.lineTo(x+e[0]*o+t[0]*d,z+e[1]*o+t[1]*d);}}
-  if(g.ridge&&g.shape!=='flat'){const A=g.ridge[0],B=g.ridge[1],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L>.5){const t=[(B[0]-A[0])/L,(B[1]-A[1])/L],e=[-t[1],t[0]],w=Math.min(CHAUME_FAIT,g.hw*.24),
+  k.faits=[];if(g.shape!=='flat')for(const [A,B] of g.ridges||(g.ridge?[g.ridge]:[])){const T={},L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L>.5){const t=[(B[0]-A[0])/L,(B[1]-A[1])/L],e=[-t[1],t[0]],w=Math.min(CHAUME_FAIT,g.hw*.24),
     at=(u,v)=>[A[0]+t[0]*u+e[0]*v,A[1]+t[1]*u+e[1]*v],F=[[],[]];
-    k.fait=new Path2D;k.brins=new Path2D;k.cout=new Path2D;
+    T.brins=new Path2D;T.cout=new Path2D;k.faits.push(T);
     for(const s of [0,1])for(let u=-.4;u<=L+.4;u+=.3)F[s].push(at(u,(s?-1:1)*(w+r(-.05,.05)))); // rives du faîtage, inégales
-    k.fait=chemin(F[0].concat(F[1].reverse()));
-    for(let u=-.3;u<L+.3;u+=r(.05,.11)){const a=at(u,-w*r(.6,1)),c=at(u+r(-.06,.06),w*r(.6,1));k.brins.moveTo(a[0],a[1]);k.brins.lineTo(c[0],c[1]);}
-    for(const s of [-1,1]){let i=0;const a=at(-.3,s*w*.72),c=at(L+.3,s*w*.72);k.cout.moveTo(a[0],a[1]);k.cout.lineTo(c[0],c[1]); // couture : baguette et points croisés
-      for(let u=-.3;u<L+.3;u+=.28,i++){const q=at(u,s*w*(i%2?.72:.3));i?k.cout.lineTo(q[0],q[1]):k.cout.moveTo(q[0],q[1]);}}}}
+    T.fait=chemin(F[0].concat(F[1].reverse()));
+    for(let u=-.3;u<L+.3;u+=r(.05,.11)){const a=at(u,-w*r(.6,1)),c=at(u+r(-.06,.06),w*r(.6,1));T.brins.moveTo(a[0],a[1]);T.brins.lineTo(c[0],c[1]);}
+    for(const s of [-1,1]){let i=0;const a=at(-.3,s*w*.72),c=at(L+.3,s*w*.72);T.cout.moveTo(a[0],a[1]);T.cout.lineTo(c[0],c[1]); // couture : baguette et points croisés
+      for(let u=-.3;u<L+.3;u+=.28,i++){const q=at(u,s*w*(i%2?.72:.3));i?T.cout.lineTo(q[0],q[1]):T.cout.moveTo(q[0],q[1]);}}}}
   return k;}
 function drawChaume(b,col,a){if(b.kc===undefined)b.kc=chaumeGeom(b);if(!b.kc)return false;toitImage(b,'chaume'+col,a,a=>dessineChaume(b,col,a));return true;}
 function dessineChaume(b,col,a){const k=b.kc,s=cam.s,neutre=b.rcs&&b.rcs.length||b.st&&LK.roof,brins=neutre?'chaumeNeutre':'chaume';
@@ -81,9 +81,9 @@ function dessineChaume(b,col,a){const k=b.kc,s=cam.s,neutre=b.rcs&&b.rcs.length|
   else if(b.rf&&b.rf.pans.length)drawPans(b.rf,a,1);
   const q=k.pans[0];ctx.fillStyle=matFill('usure',q.o,q.n,q.m);ctx.fill(b.p);
   for(const [w,o] of [[2.6,.035],[2,.04],[1.5,.05],[1.05,.06],[CHAUME_BORD*2,.13],[CHAUME_BORD,.12]]){ctx.strokeStyle=`rgba(34,25,13,${o})`;ctx.lineWidth=w;ctx.stroke(b.p);} // le bord s'arrondit et s'assombrit
-  if(k.fait){ctx.save();ctx.translate(.14,.11);ctx.fillStyle='rgba(18,14,8,.28)';ctx.fill(k.fait);ctx.restore(); // faîtage : bourrelet plus épais, plus sombre
-    ctx.fillStyle=col;ctx.fill(k.fait);ctx.fillStyle=neutre?'rgba(24,24,24,.5)':'rgba(42,31,17,.52)';ctx.fill(k.fait);
-    if(s>5){ctx.strokeStyle='rgba(222,200,148,.2)';lw(.03,.5);ctx.stroke(k.brins);ctx.strokeStyle='rgba(24,17,9,.55)';lw(.035,.5);ctx.stroke(k.cout);}}
+  for(const T of k.faits){ctx.save();ctx.translate(.14,.11);ctx.fillStyle='rgba(18,14,8,.28)';ctx.fill(T.fait);ctx.restore(); // faîtage : bourrelet plus épais, plus sombre
+    ctx.fillStyle=col;ctx.fill(T.fait);ctx.fillStyle=neutre?'rgba(24,24,24,.5)':'rgba(42,31,17,.52)';ctx.fill(T.fait);
+    if(s>5){ctx.strokeStyle='rgba(222,200,148,.2)';lw(.03,.5);ctx.stroke(T.brins);ctx.strokeStyle='rgba(24,17,9,.55)';lw(.035,.5);ctx.stroke(T.cout);}}
   if(k.rond){ctx.fillStyle='rgba(42,31,17,.3)';ctx.fill(k.rond);ctx.strokeStyle='rgba(42,31,17,.22)';for(const w of [.5,.22]){ctx.lineWidth=w;ctx.stroke(k.rond);}} // coiffe du cône
   ctx.restore();}
 

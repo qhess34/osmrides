@@ -113,10 +113,18 @@ Toit d'un bâtiment OSM : `roofGeom` (`engine/noyau/carte.js`, calculé une fois
 | `roof:material` | `roof_tiles` / `tile` / `clay_tiles`, `concrete_tiles`, `metal` / `metal_sheet` / `tin` / `steel`, `zinc`, `aluminium`, `copper`, `slate`, `stone`, `concrete`, `eternit`, `glass`, `thatch` / `reed`, `grass` / `green`, `gravel`, `asphalt` / `tar_paper` / `roofing_felt`, `wood` / `wood_shingle`, `plastic` / `membrane` (teintes sourdes, `ROOF_MAT`) | couleur par défaut du bâtiment |
 | `height`, `building:levels` (× 3 m), `f.bh`, `min_height` | hauteur du bâtiment (« Bâtiment survolé ») ; `min_height` lu (`b.mh`), sans effet en vue aérienne | hauteur ESTIMÉE par type |
 
-Non pris en charge : `roof:ridge`, `roof:edge`, `quadruple_saltbox`, `roof:slope:direction`, `building:colour` (inchangé : non lu pour le toit). Test : `tools/banc/toits.test.js` (`banc.md`).
+Non pris en charge : `roof:edge`, `quadruple_saltbox`, `roof:slope:direction`, `building:colour` (inchangé : non lu pour le toit). Test : `tools/banc/toits.test.js` (`banc.md`).
 
 - gare : couleur `GAME.look.roof` > `roof:colour` OSM (`OSM.attrs` ou `f.t`) > `SITE.stationRoofCol` ; forme OSM > `SITE.draw.stationRoof` (ancien dessin d'un jeu, gardé seulement si OSM ne donne aucune `roof:shape`). Le toit est le polygone OSM tel quel (`quai.md`).
 - jamais de toit hors d'un bâtiment ou abri OSM (`AGENTS.md`).
+
+## Faîtages d'OSM (`roof:ridge=yes`, propriétaire 24/12, `engine/noyau/faitages.js`)
+
+- **Règle** : une ligne `roof:ridge=yes` donne le vrai faîtage ; chaque versant descend perpendiculairement à son faîtage. Elle remplace le faîtage calculé sur le rectangle d'emprise (faux en position ou en direction pour un toit irrégulier).
+- **Import** : objet `{k:'roof:ridge=yes', c:0, p}` de `OSM.feats`, catégorie « Bâtiments et toits ». Un jeu importé avant doit être réimporté.
+- **Rattachement** : le plus petit bâtiment qui contient toute la ligne (bout admis sur le contour).
+- **Formes** : `gabled`, `hipped`, `half-hipped`, `saltbox`, `skillion` sans `roof:direction`, ou aucune `roof:shape` ; les autres gardent leur calcul (`flat` : plat).
+- **Plusieurs faîtages** (L, T, Y) : noues et arêtiers sur la bissectrice, pentes égales ESTIMÉES. Croupe : versant de bout si le faîtage s'arrête avant le contour.
 
 ## Matières vues du ciel (`engine/noyau/textures.js`, propriétaire 24/12)
 
@@ -124,6 +132,7 @@ Non pris en charge : `roof:ridge`, `roof:edge`, `quadruple_saltbox`, `roof:slope
 - **Motifs** : `matiere(nom, côté en m, graine, dessin)` ; carreau raccordé (`neuf`), aléa à graine fixe (`aleaFixe`), finesses 48 à 3 px/m (`FIN`), fabriqués une fois par page (`motif`). `matFill` : motif orienté dans la pente.
 - **Toit fini en image** (`toitImage`) : dessiné une fois à la finesse utile, puis recopié ; mémoire bornée (`TOIT_PX`, `TOIT_TOTAL`), rien hors de la vue.
 - **Chaume** (`roof:material=thatch|reed`) : brins, touffes, usure, faîtage cousu, bord effiloché et ombre douce ; opaque même en auvent ; cône (`conical` lu comme `cone`) à brins rayonnants ; sans `roof:shape`, ni pente ni faîtage. Capture : `docs/img/chaume-avant-apres.jpg`.
+
 - **Toits ordinaires** (`drawToit`) : motif selon `roof:material` (`MAT_TOIT` : tuiles, métal, planches ; autre : étanchéité) ; sans matière, ESTIMÉ (`motifToit` : rouge non plat = tuiles, gris à pans = métal, sinon étanchéité). Sans `roof:shape` : rangs parallèles au grand axe, ESTIMÉ. Toile : aucun motif. Capture : `docs/img/toits-avant-apres.jpg`.
 - **Eau** (`TEX.water`), **arbres** (`drawArbre` : houppiers types ESTIMÉS, OSM ne donne que l'emplacement ; ombres sans cumul), **sols** (`texture`, `carte.js` : taches fondues). Capture : `docs/img/eau-arbres-sols-avant-apres.jpg`.
 

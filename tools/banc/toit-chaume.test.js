@@ -11,7 +11,7 @@ require('./lib.js').essai('toit-chaume', async ({ ouvrir, ok }) => {
       return { m: m.map(v => v / n), lum: (.3 * m[0] + .59 * m[1] + .11 * m[2]) / n, gx: gx / n, gz: gz / n, h: h_ }; };
     const o = { n: px(8, 62.3, 8, 2), s: px(8, 67.7, 8, 2), fait: px(8, 65, 8, .6), bleu: px(52, 62.5, 8, 2), platN: px(74, 62.5, 6, 2), platS: px(74, 67.5, 6, 2), coneE: px(33.3, 65, 1.6, 1.2), coneS: px(30, 68.3, 1.2, 1.6), loin: px(8, 62.3, 8, 2, 3) };
     const g0 = TEX.__gen; for (const s of [3, 6, 9, 13]) px(30, 65, 4, 4, s); o.gen = TEX.__gen - g0;
-    const b = LY.bld.find(q => q.kc && q.kc.omb); o.cone = !!b && b.rf.shape === 'cone'; o.nb = LY.bld.filter(q => q.kc).length; o.platSansFaite = LY.bld.filter(q => q.kc && !q.rf).every(q => !q.kc.fait); return o; });
+    const b = LY.bld.find(q => q.kc && q.kc.omb); o.cone = !!b && b.rf.shape === 'cone'; o.nb = LY.bld.filter(q => q.kc).length; o.platSansFaite = LY.bld.filter(q => q.kc && !q.rf).every(q => !q.kc.faits.length); return o; });
   const vue = { width: 800, height: 600 }, page = await ouvrir({ matieres: M }, vue), r = await mesure(page);
   ok('cinq toits en chaume, le toit sans matière garde son dessin ; conical = cône', r.nb === 5 && r.cone, [r.nb, r.cone]);
   ok('brins dans le sens de la pente (faîtage est-ouest : variation en travers bien plus forte qu\'en long)', r.n.gx > 1.6 * r.n.gz && r.s.gx > 1.6 * r.s.gz, [r.n, r.s]);
