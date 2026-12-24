@@ -53,7 +53,7 @@ const cheminA=(x,z,t)=>{let b=null,bd=1e9;
   if(b){const v=fournit('rangMaxA',null,x,z,t);b.sur=b.rk>0&&!(v!=null&&v>=b.rk);}return b;};
 /* Sol de la file à son rang (propriétaire 22/12, Vol d'Icare, way 1590758100 layer=1 sur une voie sans layer ; docs/ref/decor.md « Ordre vertical commun ») : tout chemin de la file de rang > 0
    qui recouvre une voie ou un sol de quai de rang inférieur (rangMinSous, rangQuaiSous du type) entre dans la liste triée à ce rang, comme une allée (UPS) : bordure, sol, garde-corps, visiteurs.
-   QUP : un élément par rang {r, ids (chemins, escaliers), W:[largeur, tracé, [[tracé, id du chemin]…]], B (bouts : arrondis, carrés contre un escalier, dessiné par-dessus), P (points), rl, rlp, rl0, rl0p (garde-corps : buildRails)}. Passerelle bridge=* : dessin propre (BRIDGES). */
+   QUP : un élément par rang {r, ids (chemins, escaliers), W:[largeur, tracé, [[tracé, id du chemin]…]], B (bouts : arrondis, carrés contre un escalier, dessiné par-dessus), P (points et largeur, escaliers compris : visiteurs redessinés dessus), rl, rlp, rl0, rl0p (garde-corps : buildRails)}. Passerelle bridge=* : dessin propre (BRIDGES). */
 let QUP=[];
 // Chemin de la file (ou escalier : 'marches i') sous chaque point S (wid), et niveaux : deux chemins de rangs différents SANS nœud commun à moins de NIV_R de l'endroit (x, z) se croisent l'un au-dessus de l'autre (propriétaire 23/12,
 // Menhir Express : passerelle layer=1 sur une allée layer=0) : ni carrefour, ni allées collées, ni garde-corps commun (buildRails).
@@ -86,7 +86,8 @@ function qupCalc(S){QUP=[];const br=new Set(OSM.feats.filter(f=>f.br).map(f=>f.i
           STAIRS.some(o=>[o.p[0],o.p[o.p.length-1]].some(m=>Math.hypot(m[0]-e[0],m[1]-e[1])<.3))?Math.atan2(e[1]-f[1],e[0]-f[0]):null]);}T=null;};
     for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i],id=a.pi!==b.pi||a.cv&&b.cv?'':mid(a,b),w=Math.min(a.w,b.w);
       if(!u.ids.has(id)||id.startsWith('marches ')){finT();continue;}
-      if(T&&Math.abs(T.w-w)>.05)finT();if(!T){T=[a];T.w=w;T.W=[];}T.push(b);if(L&&L.id!==id)finL();if(!L){L=[a];L.id=id;}L.push(b);}finT();}}
+      if(T&&Math.abs(T.w-w)>.05)finT();if(!T){T=[a];T.w=w;T.W=[];}T.push(b);if(L&&L.id!==id)finL();if(!L){L=[a];L.id=id;}L.push(b);}finT();
+    for(const o of STAIRS)if(o.rkU===u.r)u.P.push([o.p,o.w||1.5]);}} // escaliers de ce rang (dessin propre, drawStep) : leurs visiteurs sont redessinés avec ceux des chemins
 // Limite entre deux matières de la file : droite, en travers de l'allée (propriétaire 23/12), jamais le bout arrondi d'un tracé sur l'autre. QWJ : un élément par point où plusieurs
 // matières se touchent (suite de deux chemins, ou branche qui rejoint une allée) : les deux bras alignés, redessinés à bouts carrés chacun de sa couleur ; la branche s'arrête au bord de l'allée.
 let QWJ=[];
@@ -116,7 +117,8 @@ function drawQup(u){const m=LK.rail===RAILM.metal,ew=LK.rail.ew,sol=id=>LK.qw[id
       ctx.fill();}};
   ctx.save();ctx.lineCap='butt';ctx.lineJoin='miter';if(m)trace(ew);trace(ew,m?QEDGE_OMBRE:LK.rail.edge);trace(0);for(const o of STEPD)if(o.o.rkU===u.r)drawStep(o);
     ctx.lineCap='round';ctx.lineJoin='round';
-  if(m&&u.rl0p.length)railDraw(u.rl0,u.rl0p,1,1);if(u.rlp.length)railDraw(u.rl,u.rlp,1,1);ctx.restore();for(const [P,w] of u.P)pplOn(P,w/2+.1,v=>dessousQup(u,v));}
+  if(m&&u.rl0p.length)railDraw(u.rl0,u.rl0p,1,1);if(u.rlp.length)railDraw(u.rl,u.rlp,1,1);ctx.restore();
+  const vus=new Set;for(const [P,w] of u.P)pplOn(P,w/2+.1,v=>vus.has(v)||dessousQup(u,v)||!vus.add(v));} // vus : une seule fois au raccord d'un chemin et d'un escalier
 let OSMQB=[],QWS=[],QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[];
   const QMIDS=[],QW_MAX=2.2,QW_MIN=.9; // let : recalculés par reFile
 function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1),S=[];

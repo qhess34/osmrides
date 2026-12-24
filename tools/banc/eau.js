@@ -1,7 +1,7 @@
 'use strict';
 /* Mini-site aquatique du banc (docs/ref/aquatique.md) : boucle fictive, gare, montée à tapis et sa descente, montée à planches et sa descente.
    Reprend le mini-site commun (constructeur.js) et remplace le circuit. Options : shape ('bouee'), boats, water (objet fusionné dans SITE.water),
-   passerelle n (file qui franchit la voie d'eau à z = 10 : way w171 en asphalte de x = 10 à 5, puis w170 en bois jusqu'à x = -12, layer = n) ; dessous : la file repasse ensuite sous w170, sans nœud commun (way w172, sans niveau, x = 0) ; freins (deux lignes de frein et un tunnel) ; niveauEau n (toute la voie d'eau au niveau OSM n). */
+   passerelle n (file qui franchit la voie d'eau à z = 10 : way w171 en asphalte de x = 10 à 5, puis w170 en bois jusqu'à x = -12, layer = n) ; dessous : la file repasse ensuite sous w170, sans nœud commun (way w172, sans niveau, x = 0) ; escalier : w170 commence par un escalier OSM w173 (même layer) de x = 3 à -3, au-dessus de w172 ; freins (deux lignes de frein et un tunnel) ; niveauEau n (toute la voie d'eau au niveau OSM n). */
 const fs = require('fs'), path = require('path');
 const { source } = require('./constructeur.js');
 const X0 = -4, X1 = 56, Z0 = -40, Z1 = 36, R = 9;
@@ -24,7 +24,8 @@ function gare(o) {
 }
 function niveaux(o) { let t = o.niveauEau ? 'OSM.levels=[[0,1e5,' + o.niveauEau + ']];\n' : '';
   if (o.freins) t += 'OSM.tunnels=[[96,108]];\n';
-  if (o.passerelle != null) { for (const [id, p, surface] of [['w171', [[10, 10], [5, 10]], 'asphalt'], ['w170', [[5, 10], [-12, 10]], 'wood'], ...(o.dessous ? [['w172', DESSOUS, 'concrete']] : [])])
+  if (o.escalier) t += 'OSM.stairs=[].concat(OSM.stairs||[],' + JSON.stringify({ p: [[3, 10], [-3, 10]], up: 0, w: 2, id: 'w173', v: 1, t: { surface: 'wood', layer: String(o.passerelle) } }) + ');\n';
+  if (o.passerelle != null) { for (const [id, p, surface] of [['w171', [[10, 10], [o.escalier ? 3 : 5, 10]], 'asphalt'], ['w170', [[o.escalier ? -3 : 5, 10], [-12, 10]], 'wood'], ...(o.dessous ? [['w172', DESSOUS, 'concrete']] : [])])
     t += 'OSM.feats.push(' + JSON.stringify({ k: 'highway=footway', n: null, c: 0, p, id, v: 1, t: { highway: 'footway', layer: id === 'w172' ? undefined : String(o.passerelle), surface, width: '2' } }) + ');\nOSM.attrs=[].concat(Array.isArray(OSM.attrs)?OSM.attrs:[],' + JSON.stringify({ role: 'queue', id, v: 1, l: 20, t: { surface }, p }) + ');\n';
     t += 'OSM.paths.queue=SITE.queue.ways[0];OSM.src=Object.assign({},OSM.src,{paths:{queue:' + JSON.stringify((o.dessous ? ['w171', 'w170', 'w172'] : ['w171', 'w170']).map(i => [i, 1])) + '}});\n'; }
   return t; }
