@@ -91,6 +91,7 @@ TEX.rows=(()=>{const c=motif('rows',c=>{c.width=c.height=2;const x=c.getContext(
 Object.defineProperty(TEX,'__gen',{get:()=>TEX_GEN}); // compteur (non énuméré)
 const SHX=.55,SHZ=.42;
 // Rochers OSM (natural=rock|stone fermé) : massif dessiné en relief au-dessus de la voie et des chemins qui le traversent en tunnel (voir ROCKS plus bas)
+const FLOOR_COL='#8b8c88'; // sol d'un bâtiment ou d'un rocher : béton gris sourd, ESTIMÉ (OSM ne donne pas le sol) ; remplacé par floor:material ou surface du bâtiment s'ils existent (b.fc)
 const ROCKP=OSM.feats.filter(f=>f.c&&f.p.length>3&&/^natural=(rock|stone)$/.test(f.k)).map(f=>f.p);
 // aBati : objet OSM qui porte un toit, bâtiment ou abri (estAbri, base.js)
 const aBati=f=>/^building(=|$)/.test(f.k)||estAbri(f);

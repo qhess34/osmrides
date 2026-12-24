@@ -76,8 +76,9 @@ function pourtour(b,q){const c='pt_'+q;if(b[c])return b[c];const eff=o=>(o.fade|
       if(V.some(o=>pipXZ(o.pts,x,z))){trace=false;continue;}
       if(!trace)p.moveTo(a[0]+dx*k/n,a[1]+dz*k/n);p.lineTo(a[0]+dx*(k+1)/n,a[1]+dz*(k+1)/n);trace=true;}}
   return b[c]=p;}
-function drawFloors(r){for(const b of LY.bld)if(b.fl&&b.r===r&&bldA(b)<.98){ctx.fillStyle=b.fl;ctx.fill(b.p);ctx.save();ctx.clip(b.p);ctx.globalAlpha=.2;
-  ctx.fillStyle=TEX.rows;ctx.fill(b.p);ctx.restore();ctx.strokeStyle='rgba(45,46,44,.55)';lw(.3,.8);ctx.stroke(pourtour(b,'sol'));}} // dalle : aplat sourd, texture légère, pied de mur (pourtour de l'ensemble)
+function drawFloors(r){const dalle=(p,c,q)=>{ctx.fillStyle=c;ctx.fill(p);ctx.save();ctx.clip(p);ctx.globalAlpha=.2;ctx.fillStyle=TEX.rows;ctx.fill(p);ctx.restore();ctx.strokeStyle='rgba(45,46,44,.55)';lw(.3,.8);ctx.stroke(q||p);};
+  if(r===0)for(const k of ROCKS)if(k.cov&&rocheA(k)<.98)dalle(k.pa,FLOOR_COL); // un rocher est un bâtiment : effacé, il montre un sol en béton, pas l'herbe (propriétaire 24/12)
+  for(const b of LY.bld)if(b.fl&&b.r===r&&bldA(b)<.98)dalle(b.p,b.fl,pourtour(b,'sol'));} // dalle : aplat sourd, texture légère, pied de mur (pourtour de l'ensemble)
 const ROOF_BANDE=1; // largeur d'une bande de toit à couleurs multiples (m) : ESTIMÉE (OSM ne donne que la liste des couleurs)
 function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
   ctx.globalAlpha=bldA(b);ctx.fillStyle=(b.st?LK.roof||b.rc||SITE.stationRoofCol:b.rc)||

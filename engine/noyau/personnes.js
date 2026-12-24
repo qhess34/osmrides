@@ -31,10 +31,11 @@ const _np=(P,x,z)=>{let bd=1e9,best=0,acc=0,t=[1,0];for(let i=1;i<P.length;i++){
 // long des deux chemins = boucle, le plus court = raccourci. Sens : celui des chemins OSM (oneway) ; si le graphe orienté n'a pas de trajet, sens déduit du trajet
 // lui-même (QS.auto.dir = 0). Nom d'une fourche : celui du tronçon de SITE.queue.parts dont les pointes coïncident (clés GAME.barriers inchangées), sinon 'fourche <n>'.
 // Repli : SITE.queue.parts écrit à la main, gardé tant que la déduction échoue (pas de trajet, fourches imbriquées) ou que ways est absent. QS.auto = bilan (outil, éditeur).
-function deduceParts(W,end){ // points repris par référence (pas de copie) : les décalages ultérieurs (escaliers en applique) suivent board.via, comme pour parts
+function deduceParts(W,end,debut){ // debut : entrée de la file (SITE.queue.entry0) ; si c'est un nœud des chemins, la file part de là, quel que soit l'ordre de W (24/12 : sinon ligne droite de l'entrée au premier chemin, et vraie file prise pour une allée de promenade)
+  // points repris par référence (pas de copie) : les décalages ultérieurs (escaliers en applique) suivent board.via, comme pour parts
   const K=q=>q[0].toFixed(2)+','+q[1].toFixed(2),N=new Map(),node=q=>{const k=K(q);if(!N.has(k))N.set(k,{k,p:q,o:[],i:[]});return N.get(k);};
   for(const P of W)for(let j=1;j<P.length;j++){const a=node(P[j-1]),b=node(P[j]);if(a===b)continue;const l=Math.hypot(b.p[0]-a.p[0],b.p[1]-a.p[1]);a.o.push({n:b,l});b.i.push({n:a,l});}
-  const s=N.get(K(W[0][0]));if(!s)return null;let t=null,bd=1e9;for(const n of N.values()){const d=Math.hypot(n.p[0]-end[0],n.p[1]-end[1]);if(d<bd){bd=d;t=n;}}
+  const s=debut&&N.get(K(debut))||N.get(K(W[0][0]));if(!s)return null;let t=null,bd=1e9;for(const n of N.values()){const d=Math.hypot(n.p[0]-end[0],n.p[1]-end[1]);if(d<bd){bd=d;t=n;}}
   const path=dir=>{const D=new Map([[s,0]]),pr=new Map(),todo=new Set([s]);while(todo.size){let u=null;for(const n of todo)if(!u||D.get(n)<D.get(u))u=n;todo.delete(u);if(u===t)break;
       for(const e of dir?u.o:u.o.concat(u.i)){const d=D.get(u)+e.l;if(!D.has(e.n)||d<D.get(e.n)-1e-9){D.set(e.n,d);pr.set(e.n,u);todo.add(e.n);}}}
     if(!D.has(t))return null;const S=[t];while(S[0]!==s)S.unshift(pr.get(S[0]));return S;};
@@ -53,7 +54,7 @@ function deduceParts(W,end){ // points repris par référence (pas de copie) : l
 const plen=P=>P.reduce((n,q,i)=>i?n+Math.hypot(q[0]-P[i-1][0],q[1]-P[i-1][1]):0,0); // chemin court (moins de 2·at + 0,8 m) : barrières à 20 % de sa longueur de chaque bout
 QS.auto=(()=>{if(!QS.ways||!QS.ways.length)return {used:false,why:'SITE.queue.ways absent : SITE.queue.parts écrit à la main'};
   const door=(OSM.doors||[]).filter(d=>d[2]==='main').map(d=>[d[0],d[1]]),last=QS.ways[QS.ways.length-1],E=QS.end||door.sort((a,b)=>Math.hypot(a[0]-last[last.length-1][0],a[1]-last[last.length-1][1])-Math.hypot(b[0]-last[last.length-1][0],b[1]-last[last.length-1][1]))[0]||last[last.length-1];
-  const r=deduceParts(QS.ways,E);if(!r||r.fail)return {used:false,why:'déduction impossible ('+(r&&r.fail||'pas de trajet')+') : SITE.queue.parts gardé'};
+  const r=deduceParts(QS.ways,E,QS.entry0);if(!r||r.fail)return {used:false,why:'déduction impossible ('+(r&&r.fail||'pas de trajet')+') : SITE.queue.parts gardé'};
   const H=QS.parts||[];let n=0;for(const p of r.parts)if(p.loop){const m=H.find(h=>h.loop&&h.short&&[0,1].every(e=>{const a=e?p.short[p.short.length-1]:p.short[0],b=e?h.short[h.short.length-1]:h.short[0];return Math.hypot(a[0]-b[0],a[1]-b[1])<3;}));
     p.name=m&&m.name||('fourche '+(++n));if(m&&(m.gate||m.gates)){p.gate=m.gate;p.gates=m.gates;}}
   if(QS.entry0&&Math.hypot(QS.entry0[0]-r.start[0],QS.entry0[1]-r.start[1])>.05)r.parts[0].pts.unshift(QS.entry0); // raccord écrit avant le début de la file (devient QS.lead)

@@ -29,6 +29,18 @@ const trait=(P,w,c,d)=>{axe(P,d);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();
 // traverses du tapis ou planches : positions fixes dans le repère de la bande qui avance (phase)
 function travers(o,pas,phase,fn){const f=mkF();for(let s=Math.ceil((o.s0-phase)/pas)*pas+phase;s<o.s1;s+=pas){frameAt(s,f);const l=Math.hypot(f.R.x,f.R.z)||1;fn(f.p.x,f.p.z,f.R.x/l,f.R.z/l);}}
 function barre(x,z,rx,rz,demi,ep,c){ctx.strokeStyle=c;ctx.lineWidth=ep;ctx.beginPath();ctx.moveTo(x-rx*demi,z-rz*demi);ctx.lineTo(x+rx*demi,z+rz*demi);ctx.stroke();}
+/* Frein à roues de friction (SITE.water.brake='roues' ; propriétaire 24/12, La Revanche des Pirates : « roue de friction avec axe perpendiculaire au parcours ») : une rangée au milieu du canal, chaque roue dans le
+   sens de la marche sur un axe en travers, tenu par un palier de chaque côté. Diamètre, largeur, écartement et teintes ESTIMÉS (OSM ne les donne pas). */
+const ROUE={d:.75,l:.42,pas:1.2};
+function dessinRoues(o,k){const W=EAU.channel,f=mkF(),q=FREINS[k],n=Math.max(1,Math.floor((aval(q.s0,q.s1)-ROUE.d)/ROUE.pas)+1),u0=(aval(q.s0,q.s1)-(n-1)*ROUE.pas)/2;
+  for(let i=0;i<n;i++){const s=(q.s0+u0+i*ROUE.pas)%L;if(s<o.s0||s>=o.s1)continue;frameAt(s,f);const m=ROUE.d/2,l=ROUE.l/2;
+    ctx.save();ctx.translate(f.p.x,f.p.z);ctx.rotate(Math.atan2(f.T.z,f.T.x)); // x : sens de la marche ; y : en travers
+    ctx.fillStyle='#2f3233';ctx.fillRect(-.09,-W/2,.18,W);ctx.fillStyle='#9da19f';ctx.fillRect(-.05,-W/2,.08,W); // axe
+    for(const c of [-1,1]){ctx.fillStyle='#5d6163';ctx.fillRect(-.2,c*(W/2-.13)-.13,.4,.26);} // paliers
+    ctx.fillStyle='rgba(12,24,28,.35)';ctx.fillRect(-m+.08,-l+.08,ROUE.d,ROUE.l);
+    ctx.beginPath();ctx.roundRect(-m,-l,ROUE.d,ROUE.l,.09);ctx.fillStyle='#232526';ctx.fill();ctx.fillStyle='rgba(150,154,152,.28)';ctx.fillRect(-m*.45,-l,m*.9,ROUE.l); // bandage, dessus éclairé
+    ctx.strokeStyle='rgba(176,180,176,.5)';ctx.lineWidth=.035;ctx.beginPath();for(let a=(rouesFr[k]/m)%(Math.PI/4)-Math.PI/2;a<Math.PI/2;a+=Math.PI/4){const x=Math.sin(a)*m*.96;ctx.moveTo(x,-l);ctx.lineTo(x,l);}ctx.stroke(); // sculptures : avancent avec la rotation
+    ctx.restore();}}
 function dessinCanal(o){
   const W=EAU.channel,gare=o.t==='station'&&EAU.shape==='buche'&&!EAU.arret,lift=o.t==='lift'||gare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées : canal
   ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
@@ -51,7 +63,8 @@ function dessinCanal(o){
   }else{trait(o.P,W,o.t==='station'?'#4f6a70':'#55757c');
     ctx.setLineDash([.7,2.3]);ctx.lineDashOffset=-((courant+o.s0)%3);
     for(const c of [-.22,.27])trait(o.P,.07,'rgba(196,214,214,.42)',c*W);ctx.setLineDash([]);
-    if(o.t==='frein'){for(const c of [-1,1]){trait(o.P,.2,'#3b3d3e',c*W*.43);trait(o.P,.07,'#8d8f8c',c*W*.43);} // ligne de frein : garnitures le long des murets, butée au bout (formes ESTIMÉES)
+    if(o.t==='frein'&&EAU.roues)dessinRoues(o,FREINS.findIndex(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)));
+    else if(o.t==='frein'){for(const c of [-1,1]){trait(o.P,.2,'#3b3d3e',c*W*.43);trait(o.P,.07,'#8d8f8c',c*W*.43);} // ligne de frein : garnitures le long des murets, butée au bout (formes ESTIMÉES)
       const f=FREINS.find(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)),k=FREINS.indexOf(f);if(f&&f.hp>=o.s0&&f.hp<o.s1){const g=frameAt((f.hp+.2)%L,mkF()),l=Math.hypot(g.R.x,g.R.z)||1;barre(g.p.x,g.p.z,g.R.x/l,g.R.z/l,W*.42,.2,freinLache(k)?'#59786a':'#8e4a3a');}}
     if(o.t==='splash'){ // écume du bassin de réception, plus dense au pied de la descente
       const d=DROPS.find(d=>dans((o.s0+o.s1)/2,d.s1,(d.s1+EAU.splash)%L)),f=mkF();
@@ -117,8 +130,13 @@ const TUNNELS=(()=>{const f=mkF(),couvre=(OSM.feats||[]).filter(q=>q.c&&/^(natur
   for(const [a,b] of (OSM.tunnels||[])){const l=aval(a,b),n=Math.max(1,Math.ceil(l/.5));let run=null;for(let i=0;i<=n;i++){const s=(a+l*i/n)%L;frameAt(s,f);const m=Math.hypot(f.R.x,f.R.z)||1,p={x:f.p.x,z:f.p.z,rx:f.R.x/m,rz:f.R.z/m,h:f.p.y,s};
     if(couvre.some(P=>pipXZ(P,p.x,p.z))){run=null;continue;}if(!run)out.push(run=[]);run.push(p);}}
   return out.filter(P=>P.length>3).map(P=>({P,h:Math.max(...P.map(p=>p.h))+2.6,r:rangEau(P[P.length>>1].s)}));})();
-function dessinTunnel(t){const W=EAU.channel,P=t.P;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';ctx.globalAlpha=.12+.88*roofA;trait(P,W+2.6,TEX.dirt);trait(P,W+1.7,TEX.lawn);trait(P,W*.5,'rgba(230,236,205,.1)');
-  for(const p of [P[0],P[P.length-1]]){barre(p.x,p.z,p.rx,p.rz,W/2+.9,.5,'#6f6a5e');barre(p.x,p.z,p.rx,p.rz,W/2+.85,.3,'#a39c8b');}ctx.restore();}
+function dessinTunnel(t){const W=EAU.channel,P=t.P;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';const n=P.length-1;ctx.globalAlpha=.12+.88*roofA;
+  trait(P,W+2.8,'rgba(18,26,14,.55)');trait(P,W+2.5,TEX.dirt);trait(P,W+1.7,TEX.lawn);for(const [c,k] of [['rgba(14,26,10,.34)',1],['rgba(14,26,10,.2)',.62]])for(const e of [-1,1])trait(P,W*.3,c,e*(W/2+.85-W*.15)*k); // talus : flancs à l'ombre
+  trait(P,W*.34,'rgba(236,240,206,.2)'); // sommet éclairé
+  // portails toujours lisibles, même couverture effacée : ombre de l'ouverture sur le canal, puis tête de pierre
+  ctx.globalAlpha=.5+.5*roofA;for(const [p,q] of [[P[0],P[1]],[P[n],P[n-1]]]){const l=Math.hypot(p.x-q.x,p.z-q.z)||1,ox=(p.x-q.x)/l,oz=(p.z-q.z)/l,h=W/2,g=ctx.createLinearGradient(p.x,p.z,p.x+ox*2,p.z+oz*2);g.addColorStop(0,'rgba(8,10,12,.85)');g.addColorStop(1,'rgba(8,10,12,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(p.x+p.rx*h,p.z+p.rz*h);ctx.lineTo(p.x+p.rx*h+ox*2,p.z+p.rz*h+oz*2);ctx.lineTo(p.x-p.rx*h+ox*2,p.z-p.rz*h+oz*2);ctx.lineTo(p.x-p.rx*h,p.z-p.rz*h);ctx.fill();
+    barre(p.x,p.z,p.rx,p.rz,W/2+1.25,.75,'#4f4b42');barre(p.x,p.z,p.rx,p.rz,W/2+1.18,.5,'#aaa392');}ctx.restore();}
 function dessinGerbes(){for(const g of GERBES){const k=1-g.t/g.vie;ctx.fillStyle=`rgba(232,240,240,${.75*k})`;ctx.beginPath();ctx.arc(g.x,g.z,g.r*(1.4-k*.4),0,7);ctx.fill();}}
 // place(s) d'un bateau dans l'ordre vertical : après les tronçons qu'il recouvre (marge 0,6 m à chaque bout) ; à cheval sur deux rangs (layer OSM) : entier au rang le plus bas,
 // puis la seule partie posée sur le canal de rang supérieur redessinée à ce rang (part [u0, u1], m depuis son centre), comme les wagons

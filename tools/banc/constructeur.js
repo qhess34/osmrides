@@ -37,6 +37,7 @@
      niveauCircuit n  tout le circuit au niveau OSM n (OSM.levels)
      niveauxVoie  [[s0, s1, n]…] OSM.levels tel quel
      rochers      quatre rochers : r62 sur la file, r63 traversé par un chemin couvert w166 (aucun sommet dedans), r64 où un chemin couvert w167 s'arrête au bord, r65 sans rien dessous
+     rocherFile   rocher r62 au-dessus de la file (x -22..-10, z 4..12) et rocher isolé r63 (x -60..-48, z 60..70)
      rocherTunnel  un rocher natural=rock qui couvre tout le mini-site (test : un tunnel dessous ne dessine rien : ni galerie, ni portails)
      solBat       sol des chemins dans un bâtiment (04/12) : herbe landuse=grass x -70..-20, z 95..130 ; bâtiment w110 (x -60..-48, z 100..110, effaçable : SITE.fade) qui abrite un escalier building_passage w111 (cv, level 1, surface asphalt, width 1) et un chemin w112 (width 2, paving_stones) ; bâtiment w113 (x -60..-48, z 115..125, non effaçable ailleurs) sans chemin ; chemin w114 et escalier w115 hors bâtiment (x -40..-30)
      batTunnel    un bâtiment building=yes qui couvre tout le mini-site (test : une galerie dessous n'est pas dessinée)
@@ -223,6 +224,7 @@ function construire(opt) {
   if (o.batTunnel) OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(-80, -80, 80, 80), id: 'w60', v: 1, t: { building: 'yes' } }); // bâtiment qui couvre tout le mini-site
   if (o.rochers) { [['r62', rect(-19, 6, -14, 10)], ['r63', rect(-60, 60, -50, 70)], ['r64', rect(-45, 60, -35, 70)], ['r65', rect(-30, 60, -20, 70)]].forEach(([id, p]) => OSM.feats.push({ k: 'natural=rock', n: null, c: 1, p, id, v: 1, t: { natural: 'rock' } }));
     OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[-55, 55], [-55, 75]], id: 'w166', v: 1, cv: 1, t: { highway: 'footway' } }, { k: 'highway=footway', n: null, c: 0, p: [[-40, 50], [-40, 60]], id: 'w167', v: 1, cv: 1, t: { highway: 'footway' } }); }
+  if (o.rocherFile) OSM.feats.push({ k: 'natural=rock', n: null, c: 1, p: rect(-22, 4, -10, 12), id: 'r62', v: 1, t: { natural: 'rock' } }, { k: 'natural=rock', n: null, c: 1, p: rect(-60, 60, -48, 70), id: 'r63', v: 1, t: { natural: 'rock' } }); // rocher sur la file, rocher isolé
   if (o.rocherTunnel) OSM.feats.push({ k: 'natural=rock', n: null, c: 1, p: rect(-80, -80, 80, 80), id: 'r61', v: 1, t: { natural: 'rock' } }); // rocher (relation) qui couvre tout le mini-site
   if (o.niveauxVoie) OSM.levels = o.niveauxVoie; // [[s0, s1, niveau]…] tels quels
   if (o.niveauCircuit) OSM.levels = [[0, 1e5, o.niveauCircuit]]; // tout le circuit au niveau OSM donné (rang de tri)
