@@ -1,6 +1,6 @@
 # Scripts d'automatisme et rebroussements : étude (24/12/2026)
 
-Demande du propriétaire (24/12) : un éditeur de scripts « type Scratch » dans l'éditeur (capteurs de présence des trains et bateaux, actions : changer un rail mobile de position, avancer ou reculer un train sur un frein, attendre…), pour préparer des attractions comme Pégase Express. **Étude avant code, à valider.** Rien n'est codé.
+Demande du propriétaire (24/12) : un éditeur de scripts « type Scratch » dans l'éditeur (capteurs de présence des trains et bateaux, actions : changer un rail mobile de position, avancer ou reculer un train sur un frein, attendre…), pour préparer des attractions comme Pégase Express. **Ordre choisi (24/12) : « Scripts d'abord ».** Lot 1 codé en 0.27.0 : `docs/ref/scripts.md`.
 
 ## 1. Pégase Express dans OSM (API openstreetmap.org, lue le 24/12)
 

@@ -116,3 +116,4 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `revision` | entretien des trains : états, vérification plus longue, révision au garage, équipe technique libre |
 | `eau-file` | file et voie d'eau : ordre des niveaux, garde-corps par niveau quand la file se croise, visiteur du dessous, limite droite entre deux matières |
 | `toits-rang` | deux toits qui se recouvrent : ordre de leurs `layer` |
+| `scripts` | scripts et capteurs : données refusées, capteur, rail, frein retenu, attente avec raison, arrêt d'urgence, Manuel, partie reprise, un seul bateau |

@@ -44,6 +44,7 @@ const { LIB, ROOT, BASE, SITES, ONLY, fs, path, gp, ed, drag, sleep, lancer, sta
     // ── entraînement des zones de freinage et de la gare (propriétaire 11/12) : --seulement=entrainement ; bloc dans tools/editor-test-entrainement.js
     if (!ONLY || ONLY === 'entrainement') fail += await require('./editor-test-entrainement.js')({ browser, ROOT, BASE, lancer, ed, sleep });
     if (!ONLY || ONLY === 'bateaux') fail += await require('./editor-test-bateaux.js')({ browser, ROOT, BASE, lancer, ed, sleep });
+    if (!ONLY || ONLY === 'scripts') fail += await require('./editor-test-scripts.js')({ browser, ROOT, BASE, lancer, ed, sleep });
     // ── matière des tunnels et renvoi de ele vers OSM (#74, propriétaire 11/12) : --seulement=tunnel, ele ou tunnel-ele ; blocs dans tools/editor-test-tunnel.js et tools/editor-test-ele.js
     if (!ONLY || ONLY === 'tunnel' || ONLY === 'tunnel-ele') fail += await require('./editor-test-tunnel.js')({ browser, ROOT, BASE, lancer, ed, sleep });
     if (!ONLY || ONLY === 'ele' || ONLY === 'tunnel-ele') fail += await require('./editor-test-ele.js')({ browser, ROOT, BASE, lancer, ed, sleep });

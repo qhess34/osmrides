@@ -48,7 +48,9 @@ la session de pilotage :
 
 _Mis à jour le 23/12 par le Chef moteur (session n° 8, passage à la n° 9)._
 
-**0.26.0 (24/12, n° 9), à étiqueter par le propriétaire** : gare à portillons, lignes de frein et cantons des parcours d'eau. La Revanche des Pirates attend l'étiquette sur la branche `revanche-des-pirates` de `osmrides_parks` : fusionner dans `main` avec l'adoption.
+**0.27.0 en préparation** : lot 1 des scripts fait (`docs/ref/scripts.md`), suite : lot 2 (blocs à glisser), 3 (rebroussement), 4 (Pégase), plan `docs/plans/scripts.md`. Axes et butoirs des barrières trop gros : session séparée, branche `claude/barrieres-axes-butoirs` à intégrer.
+
+**0.26.0 (24/12, n° 9), étiquetée** : gare à portillons, lignes de frein et cantons des parcours d'eau ; adoptée par les parcs avec La Revanche des Pirates.
 
 **0.25.1 (24/12, n° 9), étiquetée, adoptée par les parcs** : barrière de fourche = aiguillage (vantail ouvert qui barre l'autre allée).
 
