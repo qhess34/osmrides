@@ -179,7 +179,7 @@ function qeCalc(){QS.link=QE_AUTO.link.slice();QS.lead=QE_AUTO.lead.slice();SITE
   const AUTO_APP=SITE.approach.map(A=>A.pts); // accès du calcul (déjà praticables, raccord compris)
   QS.link=QE_SAVE.link.slice();QS.lead=QE_SAVE.lead.slice();SITE.approach.forEach((A,i)=>A.pts=QE_SAVE.app[i]);delete QS.mouthAt;delete QS.mouthCut; // calcul annulé
   const pin=(P,q)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++)if((P[i][1]>q[1])!==(P[j][1]>q[1])&&q[0]<(P[j][0]-P[i][0])*(q[1]-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c;return c;};
-  const PED=OSM.feats.filter(f=>f.k==='highway=pedestrian'&&f.c&&f.p.length>3),LN=[],BLD=OSM.feats.filter(f=>/^building=/.test(f.k)&&f.k!=='building=roof'&&f.c&&f.p.length>3).map(f=>f.p);
+  const PED=OSM.feats.filter(f=>f.k==='highway=pedestrian'&&f.c&&f.p.length>3),LN=[],BLD=OSM.feats.filter(f=>/^building=/.test(f.k)&&f.k!=='building=roof'&&!estAbri(f)&&f.c&&f.p.length>3).map(f=>f.p);
   for(const f of OSM.feats)if(/^highway=(footway|steps|pedestrian|path)$/.test(f.k)&&!(f.c&&f.p.length>3))LN.push([f.p,f.w?f.w/2:1.2]);
   {const CO=cheminsOSM();for(const k in CO)if(CO[k]&&CO[k].length>1)LN.push([CO[k],1.2]);}for(const P of QE_SAVE.app.concat(AUTO_APP))if(P.length>1)LN.push([P,1.2]); // accès écrits (SITE.approach) et calculés : praticables
   const walk=q=>!BLD.some(P=>pin(P,q))&&(dPl(q[0],q[1],C.length>1?C:[ENTRY0,ENTRY0])<1.5||PED.some(f=>pin(f.p,q)&&!(f.h||[]).some(H=>pin(H,q)))||LN.some(([P,hw])=>dPl(q[0],q[1],P)<hw));
