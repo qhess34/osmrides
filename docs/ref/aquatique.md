@@ -50,6 +50,7 @@ La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, 
 
 - **Deux tapis** : la gare est coupée juste en amont du bateau en face du treuil (`ATL.coupe`, calculée depuis la position du local). `G.convoyeur` = amont, `G.convoyeur2` = devant le local ; « Tapis gare » commande les deux.
 - **Un seul treuil sur un IPN** perpendiculaire au parcours, au droit du local : le bateau est soulevé, reste parallèle au tapis et va droit aux étagères (tolérance de 0,8 m sous la poutre, estimée).
+- **Deux parties** sous la poutre : réparation (un bateau, côté tapis) et stockage sur étagères (`places`, au fond) ; disposition **estimée**. Un bateau sorti va à la réparation si elle est libre, sinon au stockage ; l'équipe du local fait les échanges avec le même treuil, seulement quand le tapis devant le local tourne.
 - **Sortir** : clic sur le bateau (carte ou pupitre ; plus personne n'y monte), tapis devant le local arrêté, bateau vide en face, bouton Sortir. **Remettre** : même tapis arrêté, place libre en face, bouton Retour. Le tapis reste verrouillé tant que le bateau est au-dessus.
 - Usure par tour, avarie (le bateau tourne à vide), révision au local un bateau à la fois : table `ENTRETIEN`, tout **ESTIMÉ**.
 - Bateau hors du canal : `o.at`, `absent(o)`. Micro-test `eau-atelier`.

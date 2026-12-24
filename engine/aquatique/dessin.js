@@ -103,7 +103,7 @@ function coque(o){
   ctx.restore();}
 function dessinGerbes(){for(const g of GERBES){const k=1-g.t/g.vie;ctx.fillStyle=`rgba(232,240,240,${.75*k})`;ctx.beginPath();ctx.arc(g.x,g.z,g.r*(1.4-k*.4),0,7);ctx.fill();}}
 // rang et hauteur de tri d'un bateau : au-dessus du plus haut des tronçons qu'il recouvre (marge 0,6 m à chaque bout)
-const dessus=o=>{if(o.at)return {h:ATL.h+.03+(o.at.e==='stock'?Math.floor(o.at.k/ATL.cols)*.01:.1),r:rangEau(ATL.sc)};let h=-1e9,r=0;const a=(o.s-EAU.len-.6+L)%L,l=EAU.len+1.2;for(const t of TRONCONS)if(aval(a,t.s0)<l||aval(t.s0,a)<t.s1-t.s0){if(t.r>r){r=t.r;h=t.h;}else if(t.r===r)h=Math.max(h,t.h);}return {h:h+.1,r};};
+const dessus=o=>{if(o.at)return {h:ATL.h+.03+(o.at.e==='stock'?Math.max(0,Math.floor(o.at.k/ATL.cols))*.01:.1),r:rangEau(ATL.sc)};let h=-1e9,r=0;const a=(o.s-EAU.len-.6+L)%L,l=EAU.len+1.2;for(const t of TRONCONS)if(aval(a,t.s0)<l||aval(t.s0,a)<t.s1-t.s0){if(t.r>r){r=t.r;h=t.h;}else if(t.r===r)h=Math.max(h,t.h);}return {h:h+.1,r};};
 // points de la voie d'eau (tous les 0,5 m) : ce qui la croise prend place au-dessus ou au-dessous selon les niveaux OSM (ordre vertical commun, docs/ref/decor.md)
 const surEau=(on,fn)=>{for(let i=0;i<N;i++){const q=TR[i].p;if(on(q.x,q.z))fn(i*DS);}};
 extension({nom:'aquatique',

@@ -24,6 +24,11 @@ const path = require('path'), fs = require('fs'), os = require('os'), { pw } = r
     ok('tapis devant le local arrêté : ses bateaux ne bougent pas, les suivants attendent à la jonction', r.fixe && r.jonction, r); ok('commande centrale : les deux parties ensemble', r.central0 && r.central1, r);
     ok('clic sur la carte : bateau sélectionné, personne n\'y monte', r.clic && r.vide, r); ok('treuil refusé tapis en marche, accepté à l\'arrêt', r.refusMarche && r.pris, r);
     ok('tapis verrouillé tant que le bateau est au-dessus, puis libre', r.verrou && r.verrou2 && r.libere && r.repart, r); ok('bateau rangé dans le local, en ligne droite sous la poutre', r.range && r.droit < .01 && r.pose[0] < 2 && r.pose[1] < 4.5, r);
+    // deux parties (propriétaire 24/12) : réparation prise, le bateau suivant attend au stockage, puis l'équipe échange les places, tapis en marche seulement
+    const q = await sb.evaluate(() => { const o = {}, [a, b] = bateaux, pose = (x, k, rev) => { x.at = { e: 'stock', s: ATL.sc, d: finA(k), t: 0, k, rev }; }, va = s => { for (let i = 0; i < s * 20; i++) step(.05); }; act('speed', 0); G.wx.next = 1e6; act('tapisGare'); if (!G.convoyeur2) act('tapisGare');
+      pose(a, -1, 5); o.dest = placeLocal(); pose(b, 0, ENTRETIEN.duree); o.ordre = finA(-1) < finA(0); va(3); o.attend = b.at.rev === ENTRETIEN.duree; act('tapisPartie', 'aval'); va(20); o.arret = a.at.k === -1 && a.at.rev <= 0; act('tapisPartie', 'aval'); va(60);
+      o.echange = a.at.k >= 0 && a.at.e === 'stock' && b.at.k === -1 && b.at.e === 'stock' && b.at.rev < ENTRETIEN.duree; o.pret = prets()[0] === a; a.at = b.at = null; a.s = aval(0, a.s); return o; });
+    ok('réparation et stockage : attente sur étagère, échange tapis en marche seulement', q.dest === 0 && q.ordre && q.attend && q.arret && q.echange && q.pret, q);
     const d = await p.evaluate(() => [t2zSave.KEY, JSON.stringify(t2zSave.capture())]);
     const p2 = await browser.newPage({ viewport: { width: 1000, height: 700 } }); p2.on('pageerror', e => errors.push(String(e.message).slice(0, 200))); await p2.addInitScript(([k, d]) => localStorage.setItem(k, d), d); await p2.goto(p.url());
     await p2.waitForFunction(() => window.G && window.t2zSave && typeof ATL !== 'undefined' && window.act); await p2.evaluate(init);

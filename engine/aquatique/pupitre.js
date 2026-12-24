@@ -22,9 +22,9 @@ for(const [id,texte,nom,aide] of [['bGate','DESC.','Descente','Faire descendre l
 function uiAtelier(){if(!ATL||!$('atB'))return;const T=auTreuil(),r=enRevision(),n=bateaux.filter(o=>!o.at&&aRevoir(o)).length,s=bateaux[G.atelier.sel],p=prets().length;
   for(const [id,m] of [['bTapA',tapisAmont()],['bTapB',tapisAval()]]){$(id).classList.toggle('lit',m);$(id).textContent=m?'MARCHE':'ARRÊT';}
   for(const [id,q] of [['bAtS','sortir'],['bAtR','remettre']]){const non=refusTreuil(q);$(id).classList.toggle('lit',!non);$(id).title=non||(q==='sortir'?'Treuil : sortir le bateau sélectionné':'Treuil : remettre un bateau révisé sur le tapis');}
-  $('nAt').textContent=auLocal().length+' / '+ATL.places;
-  $('atTxt').textContent=(T?'Treuil : bateau '+(T.i+1)+(T.at.e==='sort'?' en sortie.':' vers le tapis.'):s?'Bateau '+(s.i+1)+' sélectionné. '+(refusTreuil('sortir')||'Prêt à sortir.'):'Cliquez sur un bateau pour le sélectionner.')+(r?' Révision du bateau '+(r.i+1)+' : '+Math.ceil(r.at.rev)+' s.':'')+(p?' '+p+(p>1?' révisés à remettre.':' révisé à remettre.'):'')+(n?' '+n+' à réviser.':'');
-  for(const o of bateaux){const e=$('atB'+o.i),et=o.at?o.at.e==='stock'?o.at.rev>0?'au local, à réviser':'au local, révisé':'au treuil':o.hs?'hors service':aRevoir(o)?'à réviser':'bon état';
+  $('nAt').textContent=auLocal().length+' / '+(ATL.places+1);
+  $('atTxt').textContent=(T?'Treuil : bateau '+(T.i+1)+(T.at.e==='sort'?' en sortie.':T.at.e==='mut'?' déplacé dans le local.':' vers le tapis.'):s?'Bateau '+(s.i+1)+' sélectionné. '+(refusTreuil('sortir')||'Prêt à sortir.'):'Cliquez sur un bateau pour le sélectionner.')+(r?' Réparation du bateau '+(r.i+1)+' : '+Math.ceil(r.at.rev)+' s.':'')+(p?' '+p+(p>1?' révisés à remettre.':' révisé à remettre.'):'')+(n?' '+n+' à réviser.':'');
+  for(const o of bateaux){const e=$('atB'+o.i),et=o.at?o.at.e==='stock'?o.at.k<0&&o.at.rev>0?'en réparation':o.at.rev>0?'stocké, à réviser':'au local, révisé':'au treuil':o.hs?'hors service':aRevoir(o)?'à réviser':'bon état';
     e.textContent=o.i+1;e.title='Bateau '+(o.i+1)+' : '+et+', usure '+Math.round(o.wear)+' %';e.style.background=o.hs?'var(--bad)':o.wear>=ENTRETIEN.revoir?'var(--warn)':'var(--ok)';e.style.opacity=o.at?.45:1;e.style.borderColor=cible(o)?'#fff':'transparent';}}
 // aide et voyants : les textes communs parlent de trains
 {const p=$('mHelp').querySelector('p');if(p)p.textContent='Vous êtes chef d\'attraction. Ouvrez l\'entrée de la file. Les bateaux traversent la gare au ralenti, sans s\'arrêter : les opérateurs font signe aux passagers de descendre, '+
