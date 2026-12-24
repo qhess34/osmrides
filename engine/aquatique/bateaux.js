@@ -47,7 +47,7 @@ const surAval=o=>!!ATL&&dans(o.s,(ATL.coupe+.03)%L,(STATION.s1+EAU.len)%L);
 const tapisAmont=()=>!G.estop&&G.convoyeur!==false,tapisAval=()=>ATL?!G.estop&&G.convoyeur2!==false:tapisAmont(),tapisDe=o=>surAval(o)?tapisAval():tapisAmont();
 const gareMarche=()=>tapisAmont()||tapisAval(),dansStation=()=>STATION?bateaux.filter(o=>!absent(o)&&dans((o.s-EAU.len/2+L)%L,STATION.s0,STATION.s1)).length:0;
 const dansCanton=(k,self)=>bateaux.filter(o=>o!==self&&!absent(o)&&(x=>x>.02&&x<=FREINS[k].long)(aval(FREINS[k].hp,o.s))).length,surFrein=k=>bateaux.filter(o=>!absent(o)&&dans(o.s,FREINS[k].s0,FREINS[k].hp)).length;
-const freinLache=(k,o)=>!G.estop&&(G.freins[k]||G.lacher[k])&&dansCanton(k,o)<FREINS[k].adm;
+const freinLache=(k,o)=>!G.estop&&(G.lacher[k]||G.freins[k]&&!(G.zs&&G.zs['F'+(k+1)]))&&dansCanton(k,o)<FREINS[k].adm;
 const liftMarche=q=>!G.estop&&G.lifts[LIFTS.indexOf(q)]!==false;
 // départ, attraction en marche : un à l'arrêt en gare, les autres répartis dans le canal (jamais sur une descente ni dans sa gerbe)
 {const libre=s=>!SECT.some(q=>q.t!=='station'&&dans(s,q.s0-EAU.len-1,q.s1+EAU.splash+EAU.len));
@@ -105,7 +105,11 @@ const siegeLocal=i=>{if(EAU.cols>1){const n=Math.ceil(EAU.seats/EAU.cols),r=Math
 function siege(o,i){const f=frameAt((o.s-EAU.len/2+L)%L,mkF()),a=Math.atan2(f.T.z,f.T.x)+o.ang,[x,y]=siegeLocal(i);
   return [f.p.x+x*Math.cos(a)-y*Math.sin(a),f.p.z+x*Math.sin(a)+y*Math.cos(a)];}
 const tapis=LIFTS.map(()=>0);let tapisGare=0,tapisGare2=0,courant=0; // phases du dessin (m parcourus par les tapis des montées, celui de la gare et l'eau)
-extension({nom:'aquatique',
+extension({nom:'aquatique',scripts:{ // scripts (engine/noyau/scripts.js) : lignes de frein F1…n ; la gare se lit seulement
+    vehicules:()=>bateaux.filter(o=>!absent(o)).map(o=>({i:o.i,s:o.s,l:EAU.len})),
+    zones:()=>(STATION?[{id:'St',name:'Gare',frein:false,dedans:()=>bateaux.filter(o=>!absent(o)&&dans(o.s,STATION.s0,STATION.s1)).map(o=>({i:o.i,arret:o.v<.01}))}]:[]).concat(FREINS.map((f,k)=>({id:'F'+(k+1),name:'Frein '+(k+1),frein:true,
+      dedans:()=>bateaux.filter(o=>!absent(o)&&dans(o.s,f.s0,(f.hp+.02)%L)).sort((a,b)=>aval(a.s,f.s1)-aval(b.s,f.s1)).map(o=>({i:o.i,arret:o.v<.01})),
+      libre:()=>!G.freins[k]?'Frein '+(k+1)+' serré au pupitre.':dansCanton(k)<f.adm||'canton après le frein '+(k+1)+' complet.'})))},
   step(dt){LIFTS.forEach((q,k)=>{if(liftMarche(q))tapis[k]=(tapis[k]+G.vLifts[k]*dt)%1e4;});if(tapisAmont())tapisGare=(tapisGare+G.vGare*dt)%1e4;if(tapisAval())tapisGare2=(tapisGare2+G.vGare*dt)%1e4; // arrêt d'urgence : tapis arrêtés
     courant=(courant+EAU.current*dt)%1e4;
     // dans le sens aval d'abord : un bateau avance avant celui qui le suit
