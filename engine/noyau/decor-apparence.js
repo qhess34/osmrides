@@ -12,10 +12,10 @@ const PLAT_COL=SITE.platCol||'#d6d1c6';
 // vert / rouge sur le poteau-pivot).
 const FLOOR_DEF={concrete:'#bdb8ad',asphalt:'#6f7175',sand:'#c6b48f',pavers:'#8f8577',deck:'#8a6c4c'},FLOOR_PX=32,FLOOR_N=256; // 32 px par m, motif de 8 m
 const QEDGE_OMBRE='rgba(20,20,18,.32)'; // bordure de file sous un garde-corps métal : ombre discrète sur le sol de l'allée (ESTIMÉ)
-const RAILM={metal:{c:'#4a4f56',k:1,hi:'rgba(205,210,214,.5)',hk:1,post:'#2f3338',pk:1,edge:'#56575a',ew:.3,lf:'#4f555c',lfh:'#aeb5bd',lfp:'#23262b',lpk:1},
-  wood:{c:'#6a5136',k:1.15,hi:'rgba(196,166,124,.45)',hk:1.2,post:'#3f2f1f',pk:1.2,edge:'#54402a',ew:.34,lf:'#6a5136',lfh:'rgba(196,166,124,.6)',lfp:'#3f2f1f',lpk:1.1},
+const RAILM={metal:{c:'#4a4f56',k:1,hi:'rgba(205,210,214,.5)',hk:1,post:'#2f3338',pk:1,edge:'#56575a',ew:.3,lf:'#4f555c',lfh:'#aeb5bd',lfp:'#23262b',axe:.12,but:.08},
+  wood:{c:'#6a5136',k:1.15,hi:'rgba(196,166,124,.45)',hk:1.2,post:'#3f2f1f',pk:1.2,edge:'#54402a',ew:.34,lf:'#6a5136',lfh:'rgba(196,166,124,.6)',lfp:'#3f2f1f',axe:.12,but:.1},
   stone:{c:'#8d877b',k:1.9,hi:'rgba(214,208,196,.7)',hk:2.2,post:'#777166',pk:1.6,edge:'#7a7468',ew:.45,lf:'#3a3d40',lfh:'#6d7277',lfp:'#8d877b',
-    lpk:1.6}}; // largeurs ESTIMÉES (muret ≈ 30 cm)
+    axe:.25,but:.2}}; // largeurs ESTIMÉES (muret ≈ 30 cm) ; axe, but : côté (m, ESTIMÉ) du poteau-pivot et des butoirs d'une barrière pivotante (poteau 8 à 12 cm, pilier de pierre 20 à 25 cm)
 const FLOORC={};
 function floorTex(kind,col,rot,joints){const key=kind+col+rot+(joints?1:0);if(FLOORC[key])return FLOORC[key];
   const n=FLOOR_N,P=FLOOR_PX,c=motif('sol|'+kind+col+(joints?1:0),
@@ -121,7 +121,8 @@ function leaf(g,t){if(g.off)return; // vantail métallique : pivot h en bordure,
   const m=LK.rail; // matériau assorti aux garde-corps (GAME.look.rail, issue #45)
   ctx.strokeStyle=m.lf;lw(.2,1.4);ctx.beginPath();ctx.moveTo(g.h[0],g.h[1]);ctx.lineTo(ex,ez);ctx.stroke();
   ctx.strokeStyle=m.lfh;lw(.07,.5);ctx.beginPath();ctx.moveTo(g.h[0],g.h[1]);ctx.lineTo(ex,ez);ctx.stroke();
-  ctx.fillStyle=m.lfp;for(const [q,r0] of [[g.h,.2],[g.a,.13],[g.b,.13]]){const r=r0*m.lpk;ctx.fillRect(q[0]-r,q[1]-r,2*r,2*r);}
+  // axe et butoirs à leur taille réelle, au moins 2 et 1,5 px pour rester visibles : jamais plus de 1,5 fois l'épaisseur du vantail (propriétaire 24/12)
+  ctx.fillStyle=m.lfp;for(const [q,w,px] of [[g.h,m.axe,2],[g.a,m.but,1.5],[g.b,m.but,1.5]]){const r=Math.max(w,px/cam.s)/2;ctx.fillRect(q[0]-r,q[1]-r,2*r,2*r);}
 }
 function drawQSide(P,PP){if(!PP.length)return;railDraw(P,PP,1,1);}
 // Pans d'un toit OSM (roofGeom) : chaque pan éclairé selon sa normale et sa pente (lumière du nord-ouest, comme les arêtes des toits plats), faîtage et arêtiers clairs
