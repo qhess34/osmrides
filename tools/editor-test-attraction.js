@@ -34,7 +34,8 @@ module.exports = async function attraction(T) {
       await p.click('#bBloc-secCadrage'); await sleep(200);
       ok(await ed(p, 'ED.modal()') && /Vue, limites et caméras/.test(await p.textContent('#mSelT')) && await p.isVisible('#mSel #bVueSel') && await p.isVisible('#mSel #bCamAdd'), 'bloc « Vue, limites et caméras » : ouvert dans la fenêtre commune');
       await p.click('#mSel #bVueSel'); await sleep(200);
-      ok(await ed(p, `ED.sel().t==='secCadrage'`) && await p.isVisible('#mSel #bCamAdd'), 'bloc : « Régler sur la carte » garde les boutons du bloc dans la fenêtre');
+      ok(await ed(p, `ED.sel().t==='secCadrage'`) && !(await ed(p, 'ED.modal()')), 'bloc : « Régler sur la carte » ferme la fenêtre (elle couvrait les rectangles à glisser) et garde la sélection');
+      await p.click('#bBloc-secCadrage'); await sleep(200); ok(await p.isVisible('#mSel #bCamAdd'), 'bloc « Vue, limites et caméras » : rouvert avec ses boutons');
       await p.click('#bBloc-freins'); await sleep(200);
       ok(await p.isVisible('#mSel [data-fsel]') && !(await p.isVisible('#bCamAdd')), 'bloc « Lift, freins et gare » : remplace le précédent dans la fenêtre');
       await p.keyboard.press('Escape'); await sleep(100); }

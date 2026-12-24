@@ -63,10 +63,10 @@ module.exports = async (C) => {
       const sc = (x, z) => ed(pd, `ED.toScr(${x},${z})`);
       // image réellement dessinée par le jeu affiché (cadre non rechargé : marqueur de page) : centre, angle, largeur, et ordre par rapport aux toits (piliers de la statue) dessinés au même endroit
       await ed(pd, `ED.E('window.__vivant=1')`);
-      const vu = () => ed(pd, `ED.E('(()=>{const d=GM.decors[0],im=decorImg(d.src),seq=[],f=ctx.fill,di=ctx.drawImage;let on=false,a0=appel,r={};const bl=new Map(LY.bld.map(b=>[b.p,b]));appel=(n,...a)=>{if(n==="objets")on=true;return a0(n,...a);};'
-        + 'ctx.fill=function(...a){const b=bl.get(a[0]);if(on&&b&&b.bb[0]<d.x+4&&b.bb[1]>d.x-4&&b.bb[2]<d.z+4&&b.bb[3]>d.z-4)seq.push("t");return f.apply(this,a);};'
+      const vu = () => ed(pd, `ED.E('(()=>{const d=GM.decors[0],im=decorImg(d.src),seq=[],f=drawBld,di=ctx.drawImage;let on=false,a0=appel,r={};appel=(n,...a)=>{if(n==="objets")on=true;return a0(n,...a);};'
+        + 'drawBld=function(b,...a){if(on&&b.bb[0]<d.x+4&&b.bb[1]>d.x-4&&b.bb[2]<d.z+4&&b.bb[3]>d.z-4)seq.push("t");return f(b,...a);};'
         + 'ctx.drawImage=function(i,...a){if(i===im&&!r.w){const T=this.getTransform();r={cx:(T.e/DPR-VW/2)/cam.s+cam.x,cz:(T.f/DPR-VH/2)/cam.s+cam.z,ang:Math.atan2(T.b,T.a)*180/Math.PI,w:a[2]};seq.push("d");}return di.call(this,i,...a);};'
-        + 'try{render(1/30);}finally{appel=a0;ctx.fill=f;ctx.drawImage=di;}r.seq=seq.join("");r.vivant=window.__vivant;return r;})()')`);
+        + 'try{render(1/30);}finally{appel=a0;drawBld=f;ctx.drawImage=di;}r.seq=seq.join("");r.vivant=window.__vivant;return r;})()')`);
       const apres = v => v.seq.includes('t') && v.seq.indexOf('d') > v.seq.lastIndexOf('t'),
         avant = v => v.seq.includes('t') && v.seq.indexOf('d') >= 0 && v.seq.indexOf('d') < v.seq.indexOf('t');
       { await pd.click(await vuBloc(pd, '#decList [data-dec="d1"]')); await sleep(200); await pd.selectOption('#mSel #decHaut', '0'); await sleep(150);
