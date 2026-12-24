@@ -16,4 +16,13 @@ require('./lib.js').essai('abri', async ({ ouvrir, ok }) => {
   ok('de près, contour de l\'emprise ; absent avec « Toits retirés »', a.contour > 40, a.contour);
   p = await ouvrir({ abri: { material: 'wood' } }); a = await p.evaluate(lis); await p.close();
   ok('sans roof:* : matière material de l\'abri, rang 0', a.B.some(b => b.col === '#7a6248' && b.r === 0), a.B);
+  p = await ouvrir({ abriBati: true, abri: { amenity: 'shelter', layer: '1' } }); a = await p.evaluate(lis); await p.close();
+  ok('building=yes + amenity=shelter (OzIris w1580412870) : abri', a.B.length === 1 && a.B[0].canopy && a.B[0].r === 1 && a.B[0].h === 3, a.B);
+  p = await ouvrir({ abriBati: true, abri: { layer: '1' } }); a = await p.evaluate(lis); const file = await p.evaluate(() => LY.bld.map(b => [b.file, b.pts.some(q => SEGS.some(g => dPl(q[0], q[1], g.P) < 9)) && SEGS.some(g => g.P.some((c, i) => i && [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1].some(t => pipXZ(b.pts, g.P[i - 1][0] + (c[0] - g.P[i - 1][0]) * t, g.P[i - 1][1] + (c[1] - g.P[i - 1][1]) * t))))])); await p.close();
+  ok('bâtiment ordinaire au-dessus de la file : même contour de près ; toits hors de la file non concernés', a.B.length === 0 && a.contour > 40 && file.some(q => q[0]) && file.every(q => !!q[0] === q[1]), [a.contour, file]);
+  p = await ouvrir({ abri: { level: '1' }, abriVoisin: true });
+  const m = await p.evaluate(() => { const b = LY.bld.find(b => b.abri && b.m[0] < -10), v = LY.bld.find(o => o.pts.some(q => q[0] === -4 && q[1] === 12));
+    const sur = (o, x, z, q) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.lineWidth = .3; const r = ctx.isPointInStroke(pourtour(o, q), x, z); ctx.restore(); return r; };
+    return ['sol', 'toit'].map(q => [sur(b, -22, 8.1, q), sur(b, -20, 4, q), sur(v, -4, 8.1, q), sur(b, -10, 8.1, q), sur(v, -16, 8.1, q)]); }); await p.close();
+  ok('deux toits qui se recouvrent : pourtour de l\'ensemble, aucun mur intérieur', m.every(q => q.join() === 'true,true,true,false,false'), m);
 });

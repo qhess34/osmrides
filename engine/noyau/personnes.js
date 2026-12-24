@@ -179,7 +179,7 @@ function qeCalc(){QS.link=QE_AUTO.link.slice();QS.lead=QE_AUTO.lead.slice();SITE
   const AUTO_APP=SITE.approach.map(A=>A.pts); // accès du calcul (déjà praticables, raccord compris)
   QS.link=QE_SAVE.link.slice();QS.lead=QE_SAVE.lead.slice();SITE.approach.forEach((A,i)=>A.pts=QE_SAVE.app[i]);delete QS.mouthAt;delete QS.mouthCut; // calcul annulé
   const pin=(P,q)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++)if((P[i][1]>q[1])!==(P[j][1]>q[1])&&q[0]<(P[j][0]-P[i][0])*(q[1]-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c;return c;};
-  const PED=OSM.feats.filter(f=>f.k==='highway=pedestrian'&&f.c&&f.p.length>3),LN=[],BLD=OSM.feats.filter(f=>/^building=/.test(f.k)&&f.k!=='building=roof'&&f.c&&f.p.length>3).map(f=>f.p);
+  const PED=OSM.feats.filter(f=>f.k==='highway=pedestrian'&&f.c&&f.p.length>3),LN=[],BLD=OSM.feats.filter(f=>/^building=/.test(f.k)&&f.k!=='building=roof'&&!estAbri(f)&&f.c&&f.p.length>3).map(f=>f.p);
   for(const f of OSM.feats)if(/^highway=(footway|steps|pedestrian|path)$/.test(f.k)&&!(f.c&&f.p.length>3))LN.push([f.p,f.w?f.w/2:1.2]);
   {const CO=cheminsOSM();for(const k in CO)if(CO[k]&&CO[k].length>1)LN.push([CO[k],1.2]);}for(const P of QE_SAVE.app.concat(AUTO_APP))if(P.length>1)LN.push([P,1.2]); // accès écrits (SITE.approach) et calculés : praticables
   const walk=q=>!BLD.some(P=>pin(P,q))&&(dPl(q[0],q[1],C.length>1?C:[ENTRY0,ENTRY0])<1.5||PED.some(f=>pin(f.p,q)&&!(f.h||[]).some(H=>pin(H,q)))||LN.some(([P,hw])=>dPl(q[0],q[1],P)<hw));
@@ -414,6 +414,14 @@ function qWalk(v,dt){if(v.i>=v.pts.length){v.mv=false;v.bk=null;return true;}if(
 const QRET=3;
 function qNear(v,e,x,z){const cx=Math.floor(x/QC),cz=Math.floor(z/QC);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=QGRID.get((cx+i+4096)*8192+cz+j+4096);
   if(c)for(const o of c)if(o!==v&&o.mode==='q'&&o.e!==e&&(o.lv|0)===(v.lv|0)&&Math.hypot(o.x-x,o.z-z)<QD)return true;}return false;}
+// place libre la plus proche de v dans le début de l'allée o (1,2 m), des deux côtés, à l'écart de la file (qBehind) avec celui de devant et celui de derrière,
+// trajet dégagé (personne de o à moins de QPW de la ligne droite) : v y passe ; faux s'il n'y en a pas
+function qBiais(v,l,o){const L=o.list,x0=v.x,z0=v.z,s0=v.side,m=firstShut(o);let b=null;
+  for(let d=.1;d<=1.2&&d<m;d+=.1){const r=o.len-d;let k=L.length;while(k>0&&L[k-1].r>r)k--; // k : rang pris dans l'allée
+    if(k&&qBehind(o,L[k-1].r)>r||k<L.length&&qBehind(o,r)>L[k].r)continue;
+    for(const s of [s0,-s0]){v.side=s;qSpot(v,o,r);const g=Math.hypot(_qo.x-x0,_qo.z-z0);if((!b||g<b.g-1e-6)&&!qNear(v,v.e,_qo.x,_qo.z)&&L.every(w=>dPl(w.x,w.z,[[x0,z0],[_qo.x,_qo.z]])>=QPW))b={g,r,k,s};}}
+  v.side=s0;if(!b)return false;
+  l.splice(l.indexOf(v),1);v.side=b.s;v.e=o;v.r=b.r;v.rv=false;L.splice(b.k,0,v);v.gl=null;qPlace(v);v.gl=[x0-v.x,z0-v.z];v.x=x0;v.z=z0;return true;}
 function qRetreat(e,dt){const f=e.fk,l=e.list;
   const go=f&&l.length&&f.r!==e&&firstShut(e)<1e9&&firstShut(f.r)>=1e9;
   if(!go){for(const v of l)if(v.rv){v.rv=false;qPlace(v);}return;}
@@ -424,9 +432,9 @@ function qRetreat(e,dt){const f=e.fk,l=e.list;
     if(nx&&qBehind(e,nr)>nx.r+1e-9)nr=v.r; // celui de derrière n'a pas encore reculé
     if(nr>v.r){qSpot(v,e,nr);if(qNear(v,e,_qo.x,_qo.z))nr=v.r;} // près du début de la branche : ni sur celui de l'autre branche ni sur celui du tronçon précédent
     v.mv=nr>v.r+1e-6;v.rk+=nr-v.r;v.r=nr;
-    // tout près de la fourche, gêné par la tête de file qui attend derrière lui (vantail d'aiguillage, 24/12) : il rejoint l'autre allée en biais, à pied (v.gl : écart qui se résorbe à QRET m/s), à la première place libre
-    if(nr>=v.r&&!v.mv&&j===l.length-1&&e.len-v.r<.8){const x0=v.x,z0=v.z;let ok=false;for(let d=.1;d<=1.2&&d<firstShut(o)&&!ok;d+=.1){qSpot(v,o,o.len-d);const r=o.len-d,Q=o.list;let k=Q.length;while(k&&Q[k-1].r>r)k--; // k : sa place dans l'autre allée, au besoin devant celui qui vient d'y entrer (sinon les deux s'attendent)
-      if(!qNear(v,o,_qo.x,_qo.z)&&!Q.slice(k).some(w=>dPl(w.x,w.z,[[x0,z0],[_qo.x,_qo.z]])<.32)&&(!k||qBehind(o,Q[k-1].r)<=r)&&(k===Q.length||qBehind(o,r)<=Q[k].r)){ok=true;l.splice(j,1);v.e=o;v.r=r;v.rv=false;Q.splice(k,0,v);v.gl=null;qPlace(v);v.gl=[x0-v.x,z0-v.z];v.x=x0;v.z=z0;}}if(ok)continue;}
+    // tout près de la fourche, gêné par la tête de file qui attend derrière lui (vantail d'aiguillage, 24/12) : il rejoint l'autre allée en biais, à pied (v.gl : écart qui se résorbe à QRET m/s),
+    // à la première place libre ; DEVANT celui qui vient d'y entrer si celui-ci l'attend (il était arrivé avant lui ; sinon chacun attend l'autre et la file se bloque)
+    if(nr>=v.r&&!v.mv&&j===l.length-1&&e.len-v.r<.8&&qBiais(v,l,o))continue;
     if(v.r>=e.len-1e-6&&room(o)){l.splice(j,1);v.e=o;v.r=o.len;v.rv=false;o.list.push(v);}
     qPlace(v);}}
 function updateVisitors(dt){
@@ -456,7 +464,6 @@ function updateVisitors(dt){
     const l=e.list,sh=arrets(e),n0=l.length?nextSeg(e):null,t0=n0&&n0.list[n0.list.length-1],f0=n0&&n0.fk,a0=f0&&(n0===f0.loop?f0.short:f0.loop).list.at(-1),h0=Math.max(0,t0?SP-(n0.len-t0.r):0,a0?SP-(a0.e.len-a0.r):0); // premier du tronçon : écart SP avec le dernier du tronçon suivant et avec celui resté à l'entrée de l'autre allée de la fourche (a0)
     for(let j=0;j<l.length;j++){const v=l[j];if(v.rv)continue; // recule (qRetreat)
       if(v.gl){const g=Math.hypot(v.gl[0],v.gl[1]),k=Math.max(0,1-QRET*dt/(g||1));v.gl=k>0?[v.gl[0]*k,v.gl[1]*k]:null;v.mv=true;qPlace(v);continue;} // change d'allée à la fourche (qRetreat)
-      if(j&&l[j-1].gl){v.mv=false;continue;} // celui de devant n'a pas fini de changer d'allée : il passe d'abord
       let nr=Math.max(j?qBehind(e,l[j-1].r):h0,v.r-4.5*dt*stepK(v.x,v.z));
       if(sh)for(const x of sh)if(v.r>e.len-x.d-1e-6)nr=Math.max(nr,Math.min(v.r,e.len-Math.max(0,x.d-.3))); // barrière fermée devant : arrêt à 0,3 m
       v.mv=v.r-nr>1e-4;
