@@ -31,7 +31,7 @@ function updateWeather(dt){
 const EVW={on:false,bars:new Map()},EVAC_REM=60;
 function barWhere(b){let c=0;const fk=(e,l)=>(e===l.loop?'boucle':'raccourci')+(l.name?' « '+l.name+' »':'')+', ';
   for(const st of STAGES){const B=st.seg?[st.seg]:[st.fork.r||st.fork.short,st.fork.short,st.fork.loop];
-    for(const e of B){const x=e.bx.find(x=>x.b===b);if(x)return (st.fork?fk(e,st.fork):'')+'à '+Math.round(c+x.d)+' m de l\'entrée de la file';}
+    for(const e of B){const x=e.bx.find(x=>x.b===b&&!x.o);if(x)return (st.fork?fk(e,st.fork):'')+'à '+Math.round(c+x.d)+' m de l\'entrée de la file';}
     c+=B[0].len;}
   return 'à '+Math.round(Math.hypot(b.x-ENTRY0[0],b.z-ENTRY0[1]))+' m de l\'entrée de la file';}
 const barName=b=>'barrière n° '+String(b.key).replace(/^b/,'')+' ('+barWhere(b)+')';

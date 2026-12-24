@@ -25,6 +25,7 @@
      barriereFile barrière OSM barrier=fence (w160, material wood ou la valeur donnée) à 1 m de l'axe de la file, de (-19 ; 9) à (-13 ; 9) : elle remplace le garde-corps du moteur là où elle passe (osmFile)
      fileCroise   file en équerres qui franchit la voie de la gare (axe x = 0, sans niveau) à z = 14 : (16 ; 21) -> (16 ; 14) -> (-9 ; 14) -> (-9 ; 9) -> (-6 ; 6) ; son tronçon z = 14 est le way w162, layer = valeur de l'option (0 ou 1) ; une allée w163 sans niveau (x = 8, z 8 à 20) le croise sans nœud commun
      fileEtage    chemin highway=footway w162 layer 1 (surface asphalt, width 1) sur l'axe de la file ((-20 ; 8) -> (-12 ; 8)), compose la file (OSM.src.paths.queue) et OSM.attrs rôle queue ; 'sansAttr' : même chemin absent de OSM.attrs ; 'horsFile' : loin de la file ((-20 ; 40) -> (-12 ; 40)), hors de sa topologie
+     fileBoucle   deuxième chemin de file (-20 ; 8) -> (-20 ; 0) -> (-12 ; 0) -> (-12 ; 8) : une fourche, boucle de 24 m et raccourci de 8 m
      accesPoint   accès réduit à l'entrée de la file (attraction créée par l'éditeur), sur une zone piétonne highway=pedestrian (z > 21)
      allecFile    allée highway=footway w161 de (-16 ; 20) jusqu'à l'axe de la file en (-16 ; 8) (nœud commun, comme dans OSM) : raccord sans coupure (sable sur la bordure de la file)
      sansVue      SITE.view absent : cadrage et limites calculés par le moteur (emprise de l'attraction)
@@ -239,7 +240,7 @@ function construire(opt) {
     stationPoly: 'POLY', stationAt: [0, -7, 8], stationRoofCol: '#a89a7c', fade: [[0, -7, 8]],
     plat: { load: 5, exit: 3, back: .5, front: 1.5 },
     booth: [4.5, -2, 0], boothLabel: [7, -4], beacon: [4.8, -4],
-    queue: { entry0: queue[0], link: o.accesPoint ? undefined : o.fileCroise != null ? [[16, 24]] : [[-28, 24]], ways: [queue], parts: [{ pts: queue }] },
+    queue: { entry0: queue[0], link: o.accesPoint ? undefined : o.fileCroise != null ? [[16, 24]] : [[-28, 24]], ways: o.fileBoucle ? [queue, [[-20, 8], [-20, 0], [-12, 0], [-12, 8]]] : [queue], parts: [{ pts: queue }] },
     paths: o.sortieCourte ? [[[6.5, -8], [7.9, -8], [8.3, -1], [12, 0]]] : o.garageChemin ? [OSM.paths.gar1, [[16, -14], [5, 8]]] : [], approach: [{ w: 1, pts: o.accesPoint ? [queue[0]] : prom }],
     board: { via: [queue[queue.length - 1]], walk: 3.5 },
     exit: { door: sortie[0], path: sortie },

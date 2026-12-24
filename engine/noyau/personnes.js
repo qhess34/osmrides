@@ -17,6 +17,7 @@ const QPW=.34,QD=.4;var QHW_OK=0;
 //  - chaque barrière s'ouvre et se ferme SEULE au clic sur la carte (toggleBar) : plus de barrières liées, plus de bascule de fourche ;
 //  - une barrière fermée BLOQUE tous ceux qui essaient de la franchir : visiteur de la file arrêté 0,3 m avant le point où son allée croise le vantail (e.bx, reBars),
 //    arrivant (qWalk) et visiteur évacué (marcheur 'evac', propriétaire 20/11 : le joueur doit l'ouvrir lui-même) arrêtés devant le vantail ; les abandons passent ;
+//  - une barrière OUVERTE dont le vantail rabattu traverse une autre allée barre cette allée (aiguillage de fourche, propriétaire 24/12) ; évacués et abandons passent ;
 //  - à chaque embranchement, le visiteur prend le plus court trajet jusqu'à la gare qui ne franchit que des barrières ouvertes ; aucun : le plus court trajet, arrêt
 //    devant la première barrière fermée (qRoute) ; barrière fermée en travers du début de la file = plus personne n'entre ;
 //  - évacuation en cours (marcheurs 'evac', evacOn) : plus personne n'entre ni n'avance vers la gare, les arrivants repartent ;
@@ -217,7 +218,9 @@ function reBars(){const old=new Map(BARS.map(b=>[b.key,b]));BARS.length=0;for(co
   for(const s of barSpecs(GM.barriers)){const t=s.ang*Math.PI/180,u=s.oa!=null?s.oa*Math.PI/180:t+s.sw*Math.PI/2,c=Math.cos(t),n=Math.sin(t),o=old.get(s.key);
     const b=Object.assign(s,{open0:s.open,h:[s.x,s.z],a:[s.x+c*s.len,s.z+n*s.len],b:[s.x+Math.cos(u)*s.len,s.z+Math.sin(u)*s.len],w:s.len,H:[s.x-c*.1,s.z-n*.1],A:[s.x+c*(s.len+.1),s.z+n*(s.len+.1)],H2:[s.x+c*Math.min(.3,s.len*.2),s.z+n*Math.min(.3,s.len*.2)]});
     if(o&&o.open0===s.open){b.open=o.open;b.t=o.t;}else b.t=b.open?0:1; // état de jeu gardé tant que l'état initial ne change pas (éditeur)
-    BARS.push(b);for(const e of SEGS)for(let i=1;i<e.P.length;i++){const k=segX(e.P[i-1],e.P[i],b.H,b.A);if(k!=null)e.bx.push({b,d:e.C[i-1]+k*(e.C[i]-e.C[i-1])});}}
+    BARS.push(b);for(const e of SEGS)for(let i=1;i<e.P.length;i++){const k=segX(e.P[i-1],e.P[i],b.H,b.A);if(k!=null)e.bx.push({b,o:false,d:e.C[i-1]+k*(e.C[i]-e.C[i-1])});}
+    // vantail OUVERT rabattu en travers d'une autre allée (aiguillage à une fourche) : il la barre (propriétaire 24/12, Vol d'Icare) ; ses 0,3 premiers mètres, au poteau, ne comptent pas
+    {const cu=Math.cos(u),nu=Math.sin(u),i0=Math.min(.3,s.len*.2),P=[s.x+cu*i0,s.z+nu*i0];for(const e of SEGS)for(let i=1;i<e.P.length;i++){const k=segX(e.P[i-1],e.P[i],P,b.b);if(k!=null)e.bx.push({b,o:true,d:e.C[i-1]+k*(e.C[i]-e.C[i-1])});}}}
   qRoute();}
 function reGates(){QHW_OK=0;reBars();} // nom gardé (engine/render.js, éditeur)
 function allGates(){return BARS;}
@@ -226,7 +229,10 @@ function gateList(){return BARS.map((b,i)=>({key:b.key,i,g:b,open:b.open,from:b.
 // de queue.ways, nœuds communs et sens, mis en tronçons par deduceParts) est parcouru de la gare vers l'entrée ; à chaque embranchement, le visiteur prend le plus
 // court trajet jusqu'à la gare qui ne franchit que des barrières ouvertes ; s'il n'y en a aucun, le plus court trajet tout court, et il s'arrête devant la première
 // barrière fermée (arrêt dans le tronçon, ci-dessous). l.r = allée choisie à l'embranchement l (l.on : la plus longue, pour le décompte de la file).
-const firstShut=e=>{let m=1e9;for(const x of e.bx||[])if(!x.b.open&&x.d<m)m=x.d;return m;};
+// allée barrée au point x de e.bx : par un vantail fermé (x.o false) ou par un vantail ouvert rabattu en travers d'elle (x.o true)
+const barree=x=>x.b.open===x.o,firstShut=e=>{let m=1e9;for(const x of e.bx||[])if(barree(x)&&x.d<m)m=x.d;return m;};
+// vantaux où l'on s'arrête : les fermés ; un vantail ouvert seulement s'il est le premier obstacle de l'allée (des visiteurs pris entre deux vantaux sortent)
+const arrets=e=>{if(!e.bx.length)return null;const m=firstShut(e);return e.bx.filter(x=>barree(x)&&(!x.o||x.d<=m+1e-6));};
 function qRoute(){BARV++;let dO=0,dA=0; // distance jusqu'à la gare : par des barrières ouvertes seulement (dO, Infinity sans trajet ouvert) / sans tenir compte des barrières (dA)
   for(let k=STAGES.length-1;k>=0;k--){const st=STAGES[k],B=st.seg?[st.seg]:[st.fork.short,st.fork.loop],o=B.map(e=>firstShut(e)<1e9?Infinity:e.len+dO),a=B.map(e=>e.len+dA);
     let j=0;if(Math.min(...o)<Infinity)j=o[1]<o[0]?1:0;else j=a[1]<a[0]?1:0;
@@ -333,7 +339,7 @@ function qBehind(e,rp){segSpots(e);const dl=e.len-rp,R=e.reach;let k=Math.floor(
 const _qo={x:0,y:0,z:0,a:0};
 function qSpot(v,e,r){const S=segSpots(e),d=clamp(e.len-r,0,e.len),k=Math.min(S.length-2,Math.floor(d/QSTEP)),f=S.length<2?0:clamp(d/QSTEP-k,0,1),A=S[Math.max(0,k)],B=S[Math.min(S.length-1,k+1)],sd=v.side||0;
   _qo.x=A[0]+(B[0]-A[0])*f+(A[2]+(B[2]-A[2])*f)*sd;_qo.z=A[1]+(B[1]-A[1])*f+(A[3]+(B[3]-A[3])*f)*sd;_qo.a=f<.5?A[4]:B[4];_qo.lv=f<.5?A[5]:B[5];return _qo;}
-function qPlace(v){qSpot(v,v.e,v.r);v.x=_qo.x;v.z=_qo.z;v.lv=_qo.lv;v.hd=_qo.a+Math.PI/2+(v.jt||0)+(v.rv?Math.PI:0);} // v.hd : épaules en travers de la marche (engine/render.js)
+function qPlace(v){qSpot(v,v.e,v.r);v.x=_qo.x;v.z=_qo.z;v.lv=_qo.lv;v.hd=_qo.a+Math.PI/2+(v.jt||0)+(v.rv?Math.PI:0);if(v.gl){v.x+=v.gl[0];v.z+=v.gl[1];v.hd=Math.atan2(-v.gl[1],-v.gl[0])+Math.PI/2;}} // v.hd : épaules en travers de la marche (engine/render.js)
 // reste à parcourir sur son trajet (arrivant : jusqu'à la barrière d'entrée) : rang des arrivants, cohérent là où les accès se rejoignent ou tournent (issue #40)
 function ptsLeft(k){const P=k.pts;if(k.i>=P.length)return 0;if(!P.cum){P.cum=[0];for(let i=1;i<P.length;i++)P.cum.push(P.cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][2]-P[i-1][2]));}
   return Math.hypot(P[k.i][0]-k.x,P[k.i][2]-k.z)+P.cum[P.length-1]-P.cum[k.i];}
@@ -418,6 +424,8 @@ function qRetreat(e,dt){const f=e.fk,l=e.list;
     if(nx&&qBehind(e,nr)>nx.r+1e-9)nr=v.r; // celui de derrière n'a pas encore reculé
     if(nr>v.r){qSpot(v,e,nr);if(qNear(v,e,_qo.x,_qo.z))nr=v.r;} // près du début de la branche : ni sur celui de l'autre branche ni sur celui du tronçon précédent
     v.mv=nr>v.r+1e-6;v.rk+=nr-v.r;v.r=nr;
+    // tout près de la fourche, gêné par la tête de file qui attend derrière lui (vantail d'aiguillage, 24/12) : il rejoint l'autre allée en biais, à pied (v.gl : écart qui se résorbe à QRET m/s), à la première place libre
+    if(nr>=v.r&&!v.mv&&j===l.length-1&&e.len-v.r<.8&&room(o)){const x0=v.x,z0=v.z;let ok=false;for(let d=.1;d<=1.2&&d<firstShut(o)&&!ok;d+=.1){qSpot(v,o,o.len-d);if(!qNear(v,o,_qo.x,_qo.z)&&(!o.list.length||qBehind(o,o.list[o.list.length-1].r)<=o.len-d)){ok=true;l.splice(j,1);v.e=o;v.r=o.len-d;v.rv=false;o.list.push(v);v.gl=null;qPlace(v);v.gl=[x0-v.x,z0-v.z];v.x=x0;v.z=z0;}}if(ok)continue;}
     if(v.r>=e.len-1e-6&&room(o)){l.splice(j,1);v.e=o;v.r=o.len;v.rv=false;o.list.push(v);}
     qPlace(v);}}
 function updateVisitors(dt){
@@ -444,8 +452,9 @@ function updateVisitors(dt){
   // avance dans la file : chacun reste derrière celui qui le précède et ne franchit une fourche que par la barrière ouverte
   if(!ev)for(const e of SEGS){
     qRetreat(e,dt);
-    const l=e.list,sh=e.bx.length?e.bx.filter(x=>!x.b.open):null,n0=l.length?nextSeg(e):null,t0=n0&&n0.list[n0.list.length-1],h0=t0?Math.max(0,SP-(n0.len-t0.r)):0; // premier du tronçon : écart SP avec le dernier du tronçon suivant
+    const l=e.list,sh=arrets(e),n0=l.length?nextSeg(e):null,t0=n0&&n0.list[n0.list.length-1],h0=t0?Math.max(0,SP-(n0.len-t0.r)):0; // premier du tronçon : écart SP avec le dernier du tronçon suivant
     for(let j=0;j<l.length;j++){const v=l[j];if(v.rv)continue; // recule (qRetreat)
+      if(v.gl){const g=Math.hypot(v.gl[0],v.gl[1]),k=Math.max(0,1-QRET*dt/(g||1));v.gl=k>0?[v.gl[0]*k,v.gl[1]*k]:null;v.mv=true;qPlace(v);continue;} // change d'allée à la fourche (qRetreat)
       let nr=Math.max(j?qBehind(e,l[j-1].r):h0,v.r-4.5*dt*stepK(v.x,v.z));
       if(sh)for(const x of sh)if(v.r>e.len-x.d-1e-6)nr=Math.max(nr,Math.min(v.r,e.len-Math.max(0,x.d-.3))); // barrière fermée devant : arrêt à 0,3 m
       v.mv=v.r-nr>1e-4;
