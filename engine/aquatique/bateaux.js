@@ -98,6 +98,15 @@ function pasBateau(o,dt){
     else if(o.served&&!dans(o.s,STATION.s0,STATION.s1))o.served=false;}
   if(EAU.shape==='bouee'&&!(q&&q.t))o.ang+=dt*.25*(o.i%2?1:-1)*(o.v/EAU.current); // les bouées tournent sur elles-mêmes
 }
+/* Partie reprise (quai.js, restaure) : deux bateaux ne se chevauchent jamais. Une partie peut arriver empilée (enregistrée ainsi, bateaux rallongés ou local déplacé depuis). Le bateau de devant reste, ceux qui le
+   chevauchent reculent derrière lui, jamais dans une descente ni sa gerbe : alors au point d'attente. Rien ne bouge dans une partie saine. */
+function espacer(){
+  const P=bateaux.filter(o=>!absent(o)),devant=o=>Math.min(L,...P.filter(q=>q!==o).map(q=>aval(o.s,q.s)||(q.i>o.i?L:0))); // eau libre devant o ; au même point : le premier numéro est derrière
+  for(const o of P)if(!(o.s>=0&&o.s<L))o.s=aval(0,o.s||0);
+  if(P.length<2)return;const tete=P.reduce((a,o)=>devant(o)>devant(a)?o:a),recul=o=>o===tete?-1:aval(o.s,tete.s);let u=0; // u : recul depuis le bateau de tête
+  for(const o of P.sort((a,b)=>recul(a)-recul(b)).slice(1)){const x=aval(o.s,tete.s);if(x>=u+EAU.len-.05){u=x;continue;}
+    u+=EAU.len+EAU.gap;for(const d of DROPS){const y=aval(d.hp,(tete.s-u+2*L)%L);if(y>.01&&y<=aval(d.hp,d.fin))u+=y;}
+    o.s=(tete.s-u+2*L)%L;o.v=0;o.wet=o.splashed=false;o.at=null;}} // bateau encore sous le treuil : décroché
 // place i dans le repère du bateau (x vers l'avant), puis dans le monde
 // bûche : places également réparties, ou serrées par rangs (SITE.water.boat.rows, de l'avant vers l'arrière, ex. [3,2]) avec une séparation entre deux rangs ; écarts ESTIMÉS
 const RANGS=(()=>{const r=((SITE.water||{}).boat||{}).rows;if(EAU.shape!=='buche'||!Array.isArray(r)||r.reduce((a,b)=>a+b,0)!==EAU.seats)return null;
