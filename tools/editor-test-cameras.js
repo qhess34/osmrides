@@ -95,7 +95,7 @@ module.exports = async function cameras(T) {
         const h0 = await ed(p, `ED.toScr(${(b[0] + b[1]) / 2},${b[2]})`); await drag(p, h0, [h0[0] + 25, h0[1] - 18]); await settle(p);
         const gb = (await J(p, `ED.draft().site.view`)).bounds, dx = gb[0] - b[0], dz = gb[2] - b[2];
         ok(dx > 1 && dz < -1 && near(gb[1] - gb[0], b[1] - b[0], .02) && near(gb[3] - gb[2], b[3] - b[2], .02) && gb[0] <= e[0] && gb[1] >= e[1] && gb[2] <= e[2] && gb[3] >= e[3], `limites : la poignée du haut déplace le rectangle (${Math.round(dx)} ; ${Math.round(dz)} m), même taille, circuit toujours dedans`); }
-      await p.click(await vuBloc(p, '#bVueRev')); await settle(p); ok(!(await J(p, `(ED.draft().site||{}).view||null`)) && JSON.stringify((await J(p, 'ED.E("VIEW")')).bounds) === JSON.stringify(V0.bounds), 'limites : « Origine » retire GAME.site.view, limites de SITE.view rendues');
+      await p.click(await vuBloc(p, '#bVueRev')); await settle(p); ok(!(await J(p, `(ED.draft().site||{}).view||null`)) && JSON.stringify((await J(p, 'ED.E("VIEW")')).bounds) === JSON.stringify((await J(p, 'ED.E("SITE_BASE.view||vueEmprise()")')).bounds), 'limites : « Origine » retire GAME.site.view, limites d\'origine rendues (SITE.view, sinon emprise du moteur)');
       ok(await vivant(), 'limites : page de l\'éditeur jamais rechargée');
       ok(!errors.length, 'zeus : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
       await p.close();

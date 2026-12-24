@@ -101,6 +101,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
       p=CL?mkCercle(CL):mkPath(f.p,c); // petit polygone quasi circulaire (colonne, pilier) : vrai cercle lisse (parties.js)
     if(c&&f.h)for(const h of f.h)p.addPath(mkPath(h,true));
     p.rk=rangOf(lvOf(f));p.pts=f.p;p.cl=c; // rang (layer / level > 0, ordre vertical commun : rangOf, carte.js), tracé et fermeture : surfaces de rang > 0 (UPS, plus bas) // anneaux intérieurs (lac dans une place…) : orientation opposée, trou
+    if(k==='roof:ridge=yes')return; // faîtage : lu par roofGeom (faitages.js)
     if(k==='natural=water'||k==='landuse=reservoir'){if(c){LY.water.push(p);WATERPTS.push(f.p);}}
     else if(k.startsWith('waterway'))(c?LY.water:LY.canal).push(p);
     else if(k==='landuse=grass'||k==='landuse=meadow'){if(c)LY.lawn.push(p);}
@@ -138,6 +139,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     else if(k.startsWith('building')||c&&estAbri(f))addBld(f.p,
       {r:lvOf(f), // rf, rc : forme et couleur du toit lues dans OSM (f.t, issue #68) ; mh : min_height (sans effet en vue aérienne)
       col:estAbri(f)?colOf(tagOf(f,'colour'))||matOf(tagOf(f,'material'))||ABRI_COL:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof'||estAbri(f),abri:estAbri(f),perg:estAbri(f)&&tagOf(f,'shelter_type')==='pergola',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rcs:colsOf(tagOf(f,'roof:colour')),
+        rm:String(tagOf(f,'roof:material')||'').split(';')[0].trim().toLowerCase(), // matière du toit (textures.js)
         toile:/^(fabric|canvas|textile)$/.test(String(tagOf(f,'roof:material')||'').split(';')[0].trim().toLowerCase()),
         rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),fc:matOf(tagOf(f,'floor:material'))||matOf(tagOf(f,'surface')),mh:numOf(f,'min_height'),
         ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
@@ -152,8 +154,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
   partParents(LY.part,LY.bld); // parent de chaque partie de bâtiment, tri par rang (parties.js)
   // arbres : dans les bois cartographiés + arbres isolés relevés
   ctx.setTransform(1,0,0,1,0,0);
-  const col=()=>({c:`rgb(${rnd(34,56)|0},${rnd(80,110)|0},${rnd(36,56)|0})`,c2:`rgba(${rnd(88,124)|0},${rnd(142,170)|0},${rnd(64,92)|0},.8)`,
-    l:[0,1,2,3,4].map(i=>i?[rnd(-.5,.5),rnd(-.5,.5),rnd(.48,.72)]:[0,0,.8])});
+  const ra=aleaFixe(71),rnd=(a,b)=>a+(b-a)*ra(); // graine fixe : mêmes arbres d'une partie à l'autre
   const nearTrack=(x,z,r)=>vrai('presDeLaVoie',x,z,r); // voie et garage (couche du type)
   // pas d'arbre de bois sur les chemins, la file, les escaliers ni dans un rocher (grille de 1 m le long des chemins)
   const PC=new Set,mark=P=>{for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.5);
@@ -169,8 +170,8 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     for(let i=0;i<n;i++){const x=rnd(x0,x1),z=rnd(z0,z1),r=rnd(2.4,4.8);
       if(!ctx.isPointInPath(f.p,x,z)||nearTrack(x,z,r+4.5)||LY.bld.some(b=>ctx.isPointInPath(b.p,x,z))||onPath(x,z,r*.7+.8)||ROCKP.some(P=>pipXZ(P,x,z))||
         WATERPTS.some(P=>pipXZ(P,x,z)))continue;
-      trees.push(Object.assign({x,z,r},col()));}
+      trees.push({x,z,r});}
   }
-  for(const q of OSM.trees)if(!nearTrack(q[0],q[1],6))trees.push(Object.assign({x:q[0],z:q[1],r:rnd(3,4.5)},col()));
+  for(const q of OSM.trees)if(!nearTrack(q[0],q[1],6))trees.push({x:q[0],z:q[1],r:rnd(3,4.5)});
   trees.sort((a,b)=>a.r-b.r);
 })();

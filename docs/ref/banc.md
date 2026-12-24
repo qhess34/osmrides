@@ -45,6 +45,12 @@ Options du constructeur (toutes fausses par défaut) : `railMobile` (rail mobile
 | `sol-tous-batiments` | sol de tout bâtiment (`b.fl`, `drawFloors`) : gare, volume à `min_height` (level 2), bâtiment effaçable, abri `building=roof` sur chemin, bâtiment sur chemin couvert = sol béton, pas de vert toits retirés / gare masquée, rien de dessiné toit en place ; auvent seul = aucun sol ; option `solTous` | 04/12 |
 | `bati-bois` | bâtiment en bois plat `level=1` (Goudurix w1585388393) : toit `matOf(wood)`, rang = level, `roof:colour=white;red` = bandes blanc / rouge, bâtiment effaçable : sol béton ESTIMÉ, pas d'herbe toit effacé ; non effaçable : pas de sol ; option `batBois` | 04/12 |
 | `salle` | salle de contrôle (`OSM.ctl`) : son bâtiment se dessine après un grand bâtiment qui la recouvre ; sans `OSM.ctl`, ordre de la liste ; option `salle` | 3/12 |
+| `toit-chaume` | chaume (`textures.js`) : brins dans le sens de la pente, cône à brins rayonnants (`conical` = `cone`), pans éclairés, faîtage sombre, `roof:colour` respectée, rien d'inventé sans `roof:shape`, motifs fabriqués une fois, même image d'une partie à l'autre ; option `matieres` ; `CAPTURE=` | 24/12 |
+| `toit-matieres` | toits ordinaires (`textures.js`) : motif selon `roof:material` (sinon ESTIMÉ), nervures du métal dans la pente, rangs de tuiles en travers, pas de rayures sur un toit plat, `roof:colour` respectée, image fixe ; option `matieres` ; `CAPTURE=` | 24/12 |
+| `eau-arbres` | eau sourde sans couture, arbres éclairés du nord-ouest, motifs fabriqués une fois, mêmes sols et mêmes arbres d'une partie à l'autre ; option `eauArbres` | 24/12 |
+| `chemin-zone` | bords d'une allée et d'une voie : dessinés hors des zones piétonnes, jamais dedans, y compris là où deux zones se chevauchent ; option `cheminZone` | 24/12 |
+| `toit-faitage` | versants d'après `roof:ridge=yes` (`faitages.js`) : en travers, L, T, Y, croupe ; chaque point du toit dans un seul versant, qui descend depuis son faîtage ; plat inchangé ; faîtage jamais dessiné en trait gris ; option `faitages` | 24/12 |
+| `eau-couleur` | même couleur d'eau dans le canal d'une attraction aquatique et sur un plan d'eau (`TEX.water`) | 24/12 |
 | `toits` | toits OSM (`roofGeom`) : un bâtiment par `roof:shape` (nombre de pans, faîtage, hauteur `roof:height` / `roof:angle` / `roof:levels`, orientation, `roof:direction` du skillion, matériau et couleur), formes inconnues = plat, rendu sans erreur de page ; `CAPTURE=<fichier.jpg>` : une vue des toits | |
 | `etiquettes` | étiquettes de la carte retirées : ni noms OSM, ni `SITE.labels`, ni `GAME.labels` dessinés ; ancien `GAME.labels` lu sans erreur, ignoré à chaud ; options `noms`, `siteLabels` | propriétaire 3/12, 15/12 |
 | `tunnel-poly` | polygone `man_made=tunnel` sans tunnel de voie : `ground` par défaut, `roof` si layer > 0, matière (`material`, `tunnel:material`) -> teinte ; option `tunnelPoly` | #68, #63 |
@@ -113,8 +119,9 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `eau-osm` | parcours d'eau lu dans OSM : fiche, repères, hauteurs, configuration, réglages |
 | `eau-lifts` | bûches rangées sur les lifts au départ, chaque lift commandé seul, rangement à la main, partie reprise |
 | `eau-atelier` | local de maintenance des bateaux : deux tapis de gare, clic, treuil, révision, remise, verrou, avarie, partie reprise |
+| `eau-reprise` | partie reprise avec des bateaux empilés (enregistrée ainsi, bateaux rallongés, local déplacé pendant une remise) : espacés, argent, heure et statistiques gardés ; partie saine inchangée |
 | `revision` | entretien des trains : états, vérification plus longue, révision au garage, équipe technique libre |
-| `eau-file` | file et voie d'eau : ordre des niveaux, garde-corps par niveau quand la file se croise, visiteur du dessous, limite droite entre deux matières |
+| `eau-file` | file et voie d'eau : ordre des niveaux, garde-corps par niveau quand la file se croise, visiteur du dessous, visiteurs visibles sur un escalier relevé (option `escalier` de `eau.js`), limite droite entre deux matières |
 | `toits-rang` | deux toits qui se recouvrent : ordre de leurs `layer` |
 | `scripts` | scripts et capteurs : données refusées, capteur, rail, frein retenu, attente avec raison, arrêt d'urgence, Manuel, partie reprise, un seul bateau |
 | `voisines` | attractions voisines (dépôt de jeu jetable, origines différentes) : calage par les objets OSM communs, rien de vivant, tracé simplifié non doublé, ordre vertical, voisine absente, lointaine, illisible ou incomplète = image identique au pixel ; pages ouvertes par le test (`navigateur()`, `erreurs`) |
@@ -122,4 +129,6 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `rochers` | « Masquer la gare » : un rocher ne s'efface que s'il cache la file, un chemin couvert ou une voie en tunnel ; option `rochers` | propriétaire 24/12 (La Revanche des Pirates) |
 | `rocher-zoom` | rocher au-dessus de la file effacé au zoom et par « Toits », sol en béton dessous, rocher isolé inchangé ; option `rocherFile` | propriétaire 24/12 (La Revanche des Pirates) |
 | `file-entree` | file déduite depuis `entry0` quel que soit l'ordre des chemins ; aucun promeneur dans la file | propriétaire 24/12 (« des gens se baladent dans la file alors que l'attraction est fermée ») |
+| `chargement` | progression du chargement (`t2z-moteur-progres`) : un évènement par fichier du moteur, de 0 à 1 sans recul, avant `t2z-moteur-charge` ; page qui n'écoute rien : même jeu ; fichier absent : message, jamais 1 | propriétaire 24/12 (écran de chargement) |
 | `eau-operateur` | freins à roues de friction, portails d'un tunnel, gare à portillons ou envoi par l'opérateur, schéma | propriétaire 24/12 |
+| `boutons-tournants` | boutons tournants du pupitre (`button.sel`) : la manette passe de -42° à 42° au clic puis revient, Auto · Manuel (montagnes russes ; bateaux : gare en marche, à portillons, à opérateur) et Validation Normale · By-pass ; règle commune dans `engine/noyau/interface.js` `ui` | propriétaire 24/12 : manette bloquée sur les bateaux (classe `man` au lieu de `manu`) |

@@ -15,7 +15,10 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
       const pres = (P, x, z) => P.some((q, i) => i && dPl(x, z, [P[i - 1], q]) < .2), v = (x, z, hd) => ({ e: SEGS[0], x, z, hd }), u = QUP.find(u => u.ids.has('w170'));
       const lum = () => { let n = 0; for (let i = -9; i <= 9; i++) { const c = ctx.getImageData(Math.round(((-4.3 - cam.x) * cam.s + VW / 2) * DPR), Math.round(((-18 + i * .06 - cam.z) * cam.s + VH / 2) * DPR), 1, 1).data; n += (c[0] + c[1] + c[2]) / 3; } return Math.round(n / 19); };
       const voir = z => { cam.z = z; for (let i = 0; i < 2; i++) render(1 / 30); }; voir(-18); G.convoyeur = true; const gare = lum(), g0 = tapisGare; step(1); const avance = tapisGare - g0; G.estop = true; step(1); const arret = tapisGare - g0 - avance; G.estop = false; voir(10);
-      return { gare, avance, arret, fermes: [8.85, 11.15].map(z => QPCS.some(p => pres(p.R, 0, z) || pres(p.R, 0, z > 10 ? z - .1 : z + .1))), melange: QPCS.some(p => p.R.some((m, i) => i && m[2] && p.R[i - 1][2] && autreNiveau(m[2].wid, p.R[i - 1][2].wid, m[0], m[1]))),
+      const zone = (x, z) => [...ctx.getImageData(Math.round(((x - cam.x) * cam.s + VW / 2) * DPR) - 6, Math.round(((z - cam.z) * cam.s + VH / 2) * DPR) - 6, 13, 13).data], file = G.queue;
+      const ecart = (x, z, hd) => { G.queue = []; render(0); const a = zone(x, z); G.queue = [Object.assign(v(x, z, hd), { ci: 0, ph: 0, mv: 0 })]; render(0); const b = zone(x, z); return a.filter((c, i) => Math.abs(c - b[i]) > 12).length; };
+      const vus = [2.5, 1.5, .5, -.5, -1.5, -2.5, -3.5, -6].map(x => ecart(x, 10, -Math.PI / 2)), cache = ecart(0, 10.4, 0); G.queue = file;
+      return { vus, cache, marches: (STAIRS.find(o => o.id === 'w173') || {}).rkU, gare, avance, arret, fermes: [8.85, 11.15].map(z => QPCS.some(p => pres(p.R, 0, z) || pres(p.R, 0, z > 10 ? z - .1 : z + .1))), melange: QPCS.some(p => p.R.some((m, i) => i && m[2] && p.R[i - 1][2] && autreNiveau(m[2].wid, p.R[i - 1][2].wid, m[0], m[1]))),
         dessous: u ? dessousQup(u, v(0, 10.4, 0)) : null, dessus: u ? dessousQup(u, v(.2, 10, Math.PI / 2)) : null, croise: bois(-4, 10), bois: bois(-7, 10), asphalte: bois(8, 10), avant: [-.5, 0, .5].map(d => bois(4.7, 10 + d)), apres: [-.5, 0, .5].map(d => bois(5.3, 10 + d)), id: (cheminA(-4, 10, .2) || {}).id, sur: !!(cheminA(-4, 10, .2) || {}).sur }; });
     await page.close(); return r; };
   const droite = r => { const m = (r.bois + r.asphalte) / 2; return r.bois - r.asphalte > 15 && r.avant.every(v => v > m) && r.apres.every(v => v < m); };
@@ -33,6 +36,10 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
     ok('allée sous la passerelle : garde-corps continu des deux côtés, aucun raccord entre les niveaux', s.fermes.every(Boolean) && !s.melange, s);
     ok('même niveau : le garde-corps reste ouvert au croisement', !t.fermes[0] && !t.fermes[1], t);
     ok('visiteur sous la passerelle : pas dessiné dessus ; visiteur de la passerelle : dessiné', s.dessous === true && s.dessus === false, s);
+    // w170 commence par un escalier OSM de même niveau : un visiteur se voit partout, sur l'escalier comme sur le chemin ; celui du dessous reste caché (propriétaire 24/12, Menhir Express)
+    const m = await lis({ passerelle: 1, dessous: 1, escalier: 1 });
+    ok('escalier de la file relevé au-dessus d\'une allée : dessiné à son rang', m.marches === 1, m);
+    ok('visiteurs visibles tout le long de l\'escalier et du chemin qui le prolonge, celui du dessous caché', m.vus.every(n => n > 20) && m.cache === 0, m);
     ok('limite droite entre bois et asphalte (file relevée)', droite(a), a);
     ok('limite droite entre bois et asphalte (file au sol)', droite(b), b);
   } catch (e) { fails++; out.push('FAIL exception ' + String(e.message).split('\n')[0]); }

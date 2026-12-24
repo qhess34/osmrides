@@ -55,7 +55,7 @@ Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : **type d
 
 ## Sauvegarde et aide
 
-La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, les voyageurs qui montent et l'état de chaque lift. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. L'aide, le voyant « Lifts » et le bilan parlent de bateaux.
+La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, les voyageurs qui montent et l'état de chaque lift. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. À la reprise, les bateaux qui se chevauchent (partie enregistrée ainsi, longueur des bateaux changée, local déplacé) sont espacés vers l'amont, jamais dans une descente (`espacer`, `repriseAtelier`) ; un bateau en cours de remise dont la place est prise retourne au local. Micro-test `eau-reprise`. L'aide, le voyant « Lifts » et le bilan parlent de bateaux.
 
 ## Local de maintenance (`atelier.js`, propriétaire 24/12)
 
