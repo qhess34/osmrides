@@ -414,14 +414,6 @@ function qWalk(v,dt){if(v.i>=v.pts.length){v.mv=false;v.bk=null;return true;}if(
 const QRET=3;
 function qNear(v,e,x,z){const cx=Math.floor(x/QC),cz=Math.floor(z/QC);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=QGRID.get((cx+i+4096)*8192+cz+j+4096);
   if(c)for(const o of c)if(o!==v&&o.mode==='q'&&o.e!==e&&(o.lv|0)===(v.lv|0)&&Math.hypot(o.x-x,o.z-z)<QD)return true;}return false;}
-// place libre la plus proche de v dans le début de l'allée o (1,2 m), des deux côtés, à l'écart de la file (qBehind) avec celui de devant et celui de derrière,
-// trajet dégagé (personne de o à moins de QPW de la ligne droite) : v y passe ; faux s'il n'y en a pas
-function qBiais(v,l,o){const L=o.list,x0=v.x,z0=v.z,s0=v.side,m=firstShut(o);let b=null;
-  for(let d=.1;d<=1.2&&d<m;d+=.1){const r=o.len-d;let k=L.length;while(k>0&&L[k-1].r>r)k--; // k : rang pris dans l'allée
-    if(k&&qBehind(o,L[k-1].r)>r||k<L.length&&qBehind(o,r)>L[k].r)continue;
-    for(const s of [s0,-s0]){v.side=s;qSpot(v,o,r);const g=Math.hypot(_qo.x-x0,_qo.z-z0);if((!b||g<b.g-1e-6)&&!qNear(v,v.e,_qo.x,_qo.z)&&L.every(w=>dPl(w.x,w.z,[[x0,z0],[_qo.x,_qo.z]])>=QPW))b={g,r,k,s};}}
-  v.side=s0;if(!b)return false;
-  l.splice(l.indexOf(v),1);v.side=b.s;v.e=o;v.r=b.r;v.rv=false;L.splice(b.k,0,v);v.gl=null;qPlace(v);v.gl=[x0-v.x,z0-v.z];v.x=x0;v.z=z0;return true;}
 function qRetreat(e,dt){const f=e.fk,l=e.list;
   const go=f&&l.length&&f.r!==e&&firstShut(e)<1e9&&firstShut(f.r)>=1e9;
   if(!go){for(const v of l)if(v.rv){v.rv=false;qPlace(v);}return;}
@@ -432,9 +424,8 @@ function qRetreat(e,dt){const f=e.fk,l=e.list;
     if(nx&&qBehind(e,nr)>nx.r+1e-9)nr=v.r; // celui de derrière n'a pas encore reculé
     if(nr>v.r){qSpot(v,e,nr);if(qNear(v,e,_qo.x,_qo.z))nr=v.r;} // près du début de la branche : ni sur celui de l'autre branche ni sur celui du tronçon précédent
     v.mv=nr>v.r+1e-6;v.rk+=nr-v.r;v.r=nr;
-    // tout près de la fourche, gêné par la tête de file qui attend derrière lui (vantail d'aiguillage, 24/12) : il rejoint l'autre allée en biais, à pied (v.gl : écart qui se résorbe à QRET m/s),
-    // à la première place libre ; DEVANT celui qui vient d'y entrer si celui-ci l'attend (il était arrivé avant lui ; sinon chacun attend l'autre et la file se bloque)
-    if(nr>=v.r&&!v.mv&&j===l.length-1&&e.len-v.r<.8&&qBiais(v,l,o))continue;
+    // tout près de la fourche, gêné par la tête de file qui attend derrière lui (vantail d'aiguillage, 24/12) : il rejoint l'autre allée en biais, à pied (v.gl : écart qui se résorbe à QRET m/s), à la première place libre
+    if(nr>=v.r&&!v.mv&&j===l.length-1&&e.len-v.r<.8&&room(o)){const x0=v.x,z0=v.z;let ok=false;for(let d=.1;d<=1.2&&d<firstShut(o)&&!ok;d+=.1){qSpot(v,o,o.len-d);if(!qNear(v,o,_qo.x,_qo.z)&&(!o.list.length||qBehind(o,o.list[o.list.length-1].r)<=o.len-d)){ok=true;l.splice(j,1);v.e=o;v.r=o.len-d;v.rv=false;o.list.push(v);v.gl=null;qPlace(v);v.gl=[x0-v.x,z0-v.z];v.x=x0;v.z=z0;}}if(ok)continue;}
     if(v.r>=e.len-1e-6&&room(o)){l.splice(j,1);v.e=o;v.r=o.len;v.rv=false;o.list.push(v);}
     qPlace(v);}}
 function updateVisitors(dt){
