@@ -37,7 +37,11 @@ En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les ba
 
 `water.station: 'arret'` (éditeur : « Gare ») : le bateau s'arrête (`ARRET`), ses passagers sortent, les portillons s'ouvrent (une travée par rangée, les voyageurs y attendent l'un derrière l'autre), puis départ si les portillons sont fermés, si plus personne ne monte et si la ligne de frein suivante a une place. **Auto** : les opérateurs enchaînent (bateau plein, ou plus personne pendant 8 s) ; un bateau vide ne part que pour laisser rentrer les autres. **Manuel** : boutons Portillons et Départ. Ni barres, ni tapis de gare, ni local à treuil. Durées **estimées**. Micro-test `eau-freins`.
 
+**Envoi par l'opérateur** (propriétaire, 24/12) : `water.station: 'operateur'` (éditeur : « Gare », « bateau à l'arrêt, envoi par l'opérateur »). Mêmes étapes, sans portillon ni séparation : un opérateur au bord du quai fait signe de monter ; boutons Envoyer / Arrêter et Départ. Code : `EAU.envoi`, `portillons.js`. Micro-test `eau-operateur`.
+
 ## Freins et cantons (propriétaire, 24/12)
+
+**Type de frein** `water.brake` (éditeur : « Type de frein ») : `'garnitures'` (défaut) ou `'roues'` : une rangée de roues de friction au milieu du canal, axe en travers du parcours, qui tournent quand le frein laisse passer (`dessinRoues`, `dessin.js`). Diamètre 0,75 m, largeur 0,42 m, une roue tous les 1,2 m : **estimés**.
 
 « Les freins servent à réguler les cantons, plusieurs bateaux peuvent aller sur une même ligne de frein. » Tronçons `frein` (`water_ride:track=brake_run`, aussi lus `break` et `brake` ; repères `f<k>a` / `f<k>b`), table `FREINS` : `cap` = bateaux qui tiennent sur la ligne ; `adm` = bateaux admis dans le canton (de ce frein au frein suivant ou à la gare), `water.cantons.<n° de frein>`, sinon un par 80 m (**estimé**). Le premier bateau est lâché quand le canton a de la place. Pupitre, par ligne : Auto / Serré, et Lâcher (un seul bateau) ; arrêt d'urgence : tout serré. La règle « avant une descente » s'ajoute toujours. Au départ, les bateaux sont en gare et sur les lignes de frein (pas sur les lifts).
 
@@ -67,7 +71,7 @@ La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, 
 ## Hauteurs et tunnels
 
 - **Aucun `layer` sur le parcours** : hauteurs déduites des descentes, en remontant depuis la gare au sol (`PENTE` = 0,375, **estimée** ; une voie `slide` sans `incline` à côté d'une voie `incline=down` est plate), la montée rattrape le tout. Avec des `layer` : 4 m par niveau.
-- **Tunnels** : voies `tunnel=*` → `OSM.tunnels` ; couverture enherbée et portails (`TUNNELS`, `dessin.js`), effacée au zoom et par « Toits » ; sous un rocher ou un bâtiment d'OSM, rien de plus n'est dessiné.
+- **Tunnels** : voies `tunnel=*` → `OSM.tunnels` ; couverture enherbée en talus, portails de pierre et ombre des entrées (`TUNNELS`, `dessin.js` ; formes **estimées**), couverture effacée au zoom et par « Toits », portails toujours visibles ; sous un rocher ou un bâtiment d'OSM, rien de plus n'est dessiné.
 
 ## Pas encore fait
 

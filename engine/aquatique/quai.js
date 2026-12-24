@@ -64,14 +64,14 @@ function pasQuai(dt){
     if(d<=pas+.05){o.seats[m.i]={ci:m.ci,on:true};G.mont.splice(k,1);}else{m.x+=dx/d*pas;m.z+=dz/d*pas;m.a=Math.atan2(dz,dx);}}
 }
 // opérateurs : un à la descente (côté sortie), un à la montée (côté file), au bord de l'eau ; bras tendu pendant le signe
-const OPERATEURS=QUAI&&!EAU.arret?[{u:QUAI.sD+EAU.len/2+.6,la:-(EAU.channel/2+.55),signe:()=>G.signeD},{u:QUAI.place(EAU.seats-1)+.9,la:EAU.channel/2+.55,signe:()=>G.signeM}]:[];
+const OPERATEURS=QUAI&&EAU.envoi?[{u:QUAI.place(0)+.95,la:EAU.channel/2+.55,signe:()=>G.portes?1:G.signeM}]:QUAI&&!EAU.arret?[{u:QUAI.sD+EAU.len/2+.6,la:-(EAU.channel/2+.55),signe:()=>G.signeD},{u:QUAI.place(EAU.seats-1)+.9,la:EAU.channel/2+.55,signe:()=>G.signeM}]:[];
 extension({nom:'aquatique',
   // débit possible (passagers par heure, ESTIMÉ) : un bateau plein après l'autre sur le tapis de la gare, ou au pied du lift le plus lent
   debitPossible:()=>EAU.arret?EAU.seats*3600/cyclePossible():EAU.seats*3600*Math.min(EAU.station,...VL0)/(EAU.len+EAU.gap),
   step:pasQuai,
   // rang de la gare si la ligne pts passe sur l'un des deux planchers, sinon null (ordre vertical commun)
   rangQuaiSous(pts){if(!QUAI)return null;for(let u=0;u<=QUAI.long;u+=1)for(let la=-QUAI.gl-.9;la<=QUAI.allee+.5;la+=.6){const p=QUAI.at(u,la);if(dPl(p[0],p[1],pts)<.5)return rangEau(STATION.s0+QUAI.long/2);}return null;},
-  actions:{auto(){G.auto=!G.auto;log(EAU.arret?(G.auto?'Opérateurs en automatique : portillons et départs.':'Opérateurs à vos ordres : Portillons et Départ au pupitre.'):G.auto?'Opérateurs en automatique : ils font descendre et monter seuls.':'Opérateurs à vos ordres : Descente et Montée au pupitre.');},
+  actions:{auto(){G.auto=!G.auto;log(EAU.arret?(G.auto?'Opérateurs en automatique : '+(EAU.envoi?'envoi des visiteurs':'portillons')+' et départs.':'Opérateurs à vos ordres : '+(EAU.envoi?'Envoi':'Portillons')+' et Départ au pupitre.'):G.auto?'Opérateurs en automatique : ils font descendre et monter seuls.':'Opérateurs à vos ordres : Descente et Montée au pupitre.');},
     gates(){EAU.arret?portillons():ordre('descente');},depart(){EAU.arret?departEau():ordre('montee');},
     tapisGare(){const m=!(G.convoyeur||ATL&&G.convoyeur2);if(m&&verrouTreuil())return log('Un bateau est au treuil : le tapis devant le local reste arrêté.','warn'); // commande centrale : les deux parties
       G.convoyeur=G.convoyeur2=m;log('Tapis de la gare '+(m?'en marche.':'arrêté.'));},
