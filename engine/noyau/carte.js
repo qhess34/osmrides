@@ -68,25 +68,26 @@ camBoutons(); // boutons de caméra, refaits à chaud quand GAME.site.cams chang
 // TEX.__gen = nombre de motifs générés par CE chargement du jeu (0 après une reconstruction : tout vient du cache ; test tools/editor-test-perf.js).
 const [TEXC,TEXDOC]=(()=>{try{const t=window.top;if(t!==window&&t.location.origin===location.origin)return [t.__t2zTexC||(t.__t2zTexC={}),t.document];}catch(e){}return [{},document];})();let TEX_GEN=0; // TEXDOC : les canevas gardés appartiennent à la page qui les garde (créés par le cadre du jeu, ils se vident avec lui : sol disparu après une reconstruction, 23/12)
 function motif(cle,fn){let c=TEXC[cle];if(!c){c=TEXDOC.createElement('canvas');fn(c);TEXC[cle]=c;TEX_GEN++;}return c;} // canevas du motif, généré au premier appel seulement
-function texture(n,base,spread,blobs){const c=motif('tex|'+n+'|'+base+'|'+spread+'|'+JSON.stringify(blobs),c=>{
+function aleaFixe(n){return ()=>{n=n+0x6D2B79F5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};} // mulberry32
+// Sols (24/12) : graine fixe (même image d'une partie à l'autre) et taches à bord fondu (plus de ronds visibles) ; dures = roche seulement
+function texture(n,base,spread,blobs,dures){const c=motif('tex|'+n+'|'+base+'|'+spread+'|'+JSON.stringify(blobs),c=>{const h=aleaFixe([...base].reduce((a,q)=>a*31+q.charCodeAt(0)|0,n)),rnd=(a,b)=>a+(b-a)*h();
   c.width=c.height=n;const x=c.getContext('2d');
   x.fillStyle=`rgb(${base})`;x.fillRect(0,0,n,n);
-  for(const [col,cnt,r0,r1] of blobs)for(let i=0;i<cnt;i++){const px=rnd(0,n),pz=rnd(0,n),r=rnd(r0,r1);x.fillStyle=col;
-    for(const ox of [-n,0,n])for(const oz of [-n,0,n]){x.beginPath();x.ellipse(px+ox,pz+oz,r,r*rnd(.5,1),rnd(0,3),0,7);x.fill();}}
+  for(const [col,cnt,r0,r1] of blobs)for(let i=0;i<cnt;i++){const px=rnd(0,n),pz=rnd(0,n),r=rnd(r0,r1)*(dures?1:1.5),e=rnd(.5,1),t=rnd(0,3);x.fillStyle=col;
+    if(!dures){const [,q,al]=/^rgba\((.*),([\d.]+)\)$/.exec(col),g=x.createRadialGradient(0,0,0,0,0,r);for(let k=0;k<=4;k++)g.addColorStop(k/4,`rgba(${q},${al*(1+Math.cos(Math.PI*k/4))/2})`);x.fillStyle=g;}
+    for(const ox of [-n,0,n])for(const oz of [-n,0,n]){x.save();x.translate(px+ox,pz+oz);x.rotate(t);x.scale(1,e);x.beginPath();x.arc(0,0,r,0,7);x.fill();x.restore();}}
   const d=x.getImageData(0,0,n,n),a=d.data;for(let i=0;i<a.length;i+=4){const k=rnd(-spread,spread);a[i]+=k;a[i+1]+=k;a[i+2]+=k*.6;}
   x.putImageData(d,0,0);});const p=ctx.createPattern(c,'repeat');p.setTransform(new DOMMatrix().scale(.25));return p;
 }
 const TEX={
   grass:texture(512,'88,112,68',12,[['rgba(62,90,50,.24)',90,10,46],['rgba(118,134,84,.2)',70,8,34],['rgba(140,128,88,.14)',30,6,22]]),
   lawn:texture(256,'104,128,78',9,[['rgba(124,146,90,.25)',40,6,22]]),
-  canopy:texture(256,'44,70,42',16,[['rgba(22,44,26,.45)',90,3,12],['rgba(78,104,58,.4)',70,3,10]]),
   wood:texture(256,'48,68,44',14,[['rgba(28,48,30,.35)',70,5,20],['rgba(66,88,54,.3)',50,4,16]]),
   sand:texture(256,'204,190,160',8,[['rgba(170,154,124,.2)',50,4,18],['rgba(228,218,194,.25)',50,4,16]]),
   dirt:texture(256,'150,126,92',12,[['rgba(110,92,66,.25)',60,4,20],['rgba(176,154,118,.25)',40,4,16]]),
   asph:texture(256,'128,130,134',7,[['rgba(100,102,108,.25)',50,4,16]]),
   stone:texture(256,'196,192,182',7,[['rgba(160,156,146,.25)',50,3,12]]),
-  rock:texture(256,'132,124,110',16,[['rgba(92,86,76,.35)',70,3,14],['rgba(176,168,150,.3)',60,2,10],['rgba(70,64,56,.25)',30,1,4]]),
-  water:texture(256,'62,104,126',6,[['rgba(84,130,150,.3)',50,6,24],['rgba(44,82,104,.3)',40,6,22]])};
+  rock:texture(256,'132,124,110',16,[['rgba(92,86,76,.35)',70,3,14],['rgba(176,168,150,.3)',60,2,10],['rgba(70,64,56,.25)',30,1,4]],1)}; // water : textures.js
 TEX.rows=(()=>{const c=motif('rows',c=>{c.width=c.height=2;const x=c.getContext('2d');x.fillStyle='rgba(0,0,0,.4)';x.fillRect(0,0,2,1);});const p=ctx.createPattern(c,'repeat');p.setTransform(new DOMMatrix().scale(.25));return p;})();
 Object.defineProperty(TEX,'__gen',{get:()=>TEX_GEN}); // compteur (non énuméré)
 const SHX=.55,SHZ=.42;

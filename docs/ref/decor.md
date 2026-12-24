@@ -125,6 +125,7 @@ Non pris en charge : `roof:ridge`, `roof:edge`, `quadruple_saltbox`, `roof:slope
 - **Toit fini en image** (`toitImage`) : dessiné une fois à la finesse utile, puis recopié ; mémoire bornée (`TOIT_PX`, `TOIT_TOTAL`), rien hors de la vue.
 - **Chaume** (`roof:material=thatch|reed`) : brins, touffes, usure, faîtage cousu, bord effiloché et ombre douce ; opaque même en auvent ; cône (`conical` lu comme `cone`) à brins rayonnants ; sans `roof:shape`, ni pente ni faîtage. Capture : `docs/img/chaume-avant-apres.jpg`.
 - **Toits ordinaires** (`drawToit`) : motif selon `roof:material` (`MAT_TOIT` : tuiles, métal, planches ; autre : étanchéité) ; sans matière, ESTIMÉ (`motifToit` : rouge non plat = tuiles, gris à pans = métal, sinon étanchéité). Sans `roof:shape` : rangs parallèles au grand axe, ESTIMÉ. Toile : aucun motif. Capture : `docs/img/toits-avant-apres.jpg`.
+- **Eau** (`TEX.water`), **arbres** (`drawArbre` : houppiers types ESTIMÉS, OSM ne donne que l'emplacement ; ombres sans cumul), **sols** (`texture`, `carte.js` : taches fondues). Capture : `docs/img/eau-arbres-sols-avant-apres.jpg`.
 
 ## Ordre vertical commun (propriétaire 27/11 et 1/12 : « layer sert juste à savoir les positions verticales »)
 

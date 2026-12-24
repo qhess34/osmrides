@@ -5,7 +5,6 @@
    roof:material). Il existe en plusieurs finesses (moitié par moitié, FIN px/m) : la plus proche de l'échelle de la vue est prise, donc ni scintillement au dézoom ni calcul par image.
    Forme et matière viennent d'OSM ; dimensions, usure et teintes des brins : ESTIMÉES (OSM ne les donne pas). */
 const MATI={},FIN=[48,24,12,6,3];
-function aleaFixe(n){return ()=>{n=n+0x6D2B79F5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};} // mulberry32
 // Déclare une matière : m (côté du carreau, m), fin (indice de FIN de la finesse la plus haute), dessin(x, m, r) en mètres dans le carreau ; r(a, b) : aléa à graine fixe
 function matiere(nom,m,g,dessin,fin=0){MATI[nom]={m,fin,p:null,faire(){const q=[];
   for(let i=fin;i<FIN.length;i++)q[i]=ctx.createPattern(motif('mat|'+nom+'|'+i,c=>{const n=c.width=c.height=Math.round(m*FIN[i]),x=c.getContext('2d');
@@ -134,3 +133,28 @@ function dessineToit(b,col,a,jeu){ctx.save();ctx.globalAlpha=a;ctx.lineJoin='rou
   else for(const [w,k] of [[1.5,.3],[.7,.55],[.32,1]]){ctx.lineWidth=w*2;ctx.strokeStyle=`rgba(255,255,255,${.17*k})`;ctx.stroke(b.lit);ctx.strokeStyle=`rgba(0,0,0,${.2*k})`;ctx.stroke(b.dark);} // rive éclairée, rive à l'ombre
   ctx.restore();ctx.globalAlpha=a;ctx.strokeStyle='rgba(38,28,24,.55)';lw(.14,.7);ctx.stroke(b.p);ctx.restore();}
 
+/* ── Eau : fond sombre à nuances douces et rides fines, sans rond visible (TEX.water, carreau de 64 m) ── */
+TEX.water=(()=>{const F=8,m=64,p=ctx.createPattern(motif('mat|eau',c=>{c.width=c.height=m*F;const x=c.getContext('2d'),h=aleaFixe(53),r=(a,b)=>a+(b-a)*h();x.scale(F,F);x.fillStyle='rgb(58,92,104)';x.fillRect(0,0,m,m);
+  for(const [c,a,n,r0,r1] of [['30,58,66',.34,26,5,15],['88,122,126',.24,24,4,13],['70,92,74',.2,14,4,11]])for(let i=0;i<n;i++){const u=r(0,m),v=r(0,m),R=r(r0,r1),e=r(.45,.9),t=r(0,3.1); // profondeur, reflet du ciel, vase
+    neuf(m,u,v,R,(p,q)=>{x.save();x.translate(p,q);x.rotate(t);x.scale(1,e);const g=x.createRadialGradient(0,0,0,0,0,R);for(let k=0;k<=4;k++)g.addColorStop(k/4,`rgba(${c},${a*(1+Math.cos(Math.PI*k/4))/2})`);
+      x.fillStyle=g;x.fillRect(-R,-R,2*R,2*R);x.restore();});}
+  x.lineCap='round';for(let i=0;i<9000;i++){const u=r(0,m),v=r(0,m),l=r(.25,1.1),d=r(-.22,.22)*l,k=r(0,1);x.strokeStyle=k<.5?`rgba(170,196,200,${r(.03,.12)})`:`rgba(18,40,48,${r(.04,.15)})`;x.lineWidth=r(.06,.16); // rides
+    neuf(m,u,v,l,(p,q)=>{x.beginPath();x.moveTo(p,q);x.quadraticCurveTo(p+l/2,q+d-.08,p+l,q+d);x.stroke();});}}),'repeat');p.setTransform(new DOMMatrix().scale(1/F));return p;})();
+
+/* ── Arbres : HOUP_N houppiers types dessinés une fois (bouquets de feuillage éclairés du nord-ouest, creux sombres, contour irrégulier), recopiés à la taille de chaque arbre.
+   OSM ne donne que l'emplacement (bois ou arbre isolé) : forme, taille et teinte ESTIMÉES. ── */
+const HOUP_N=6,HOUP_B=1.3,HOUP_T=[512,256,128,64,32,16];let HOUP=null; // HOUP_B : demi-côté de l'image, en rayons d'arbre ; 1,22 : le feuillage déborde du rayon, comme avant (couvert des bois inchangé)
+const HOUP_C=[[62,84,46],[56,78,44],[70,88,48],[52,74,46],[76,90,54],[60,80,40]]; // verts sourds
+function houppiers(){return HOUP=HOUP_C.map((C,n)=>{const q=[];HOUP_T.forEach((T,i)=>q.push(motif('mat|houppier'+n+'|'+T,c=>{c.width=c.height=T;const x=c.getContext('2d');
+  if(i){x.drawImage(q[i-1],0,0,T,T);return;}
+  const h=aleaFixe(61+n*17),r=(a,b)=>a+(b-a)*h(),K=T/2/HOUP_B;x.translate(T/2,T/2);x.scale(K,K);
+  const ph=[r(0,6),r(0,6),r(0,6)],bord=a=>.9+.07*Math.sin(3*a+ph[0])+.05*Math.sin(5*a+ph[1])+.04*Math.sin(8*a+ph[2]),teinte=(k,a)=>`rgba(${C.map(v=>Math.max(0,Math.min(255,v*k))|0)},${a})`;
+  const B=[];for(let j=0;j<150;j++){const a=r(0,2*Math.PI),d=Math.sqrt(h())*bord(a)*.86;B.push([d*Math.cos(a),d*Math.sin(a),r(.1,.21)*(1.15-.4*d)]);}
+  B.sort((a,b)=>b[0]*b[0]+b[1]*b[1]-a[0]*a[0]-a[1]*a[1]); // du bord vers la cime
+  for(const [u,v,R] of B){const j=-(u*.8+v*.6),k=.98+.36*j+r(-.1,.1); // j : exposition au nord-ouest
+    x.fillStyle=teinte(k*.56,.75);x.beginPath();x.arc(u+R*.2,v+R*.16,R*1.04,0,7);x.fill(); // creux entre les bouquets
+    for(let l=0;l<26;l++){const a=r(0,2*Math.PI),d=Math.sqrt(h())*R,p=d*Math.cos(a),w=d*Math.sin(a),e=-(p*.8+w*.6)/R;x.fillStyle=teinte(k+.3*e+r(-.1,.12),.62);
+      x.beginPath();x.ellipse(u+p,v+w,r(.018,.045),r(.012,.026),r(0,3),0,7);x.fill();}}}))); // feuillage
+  return q;});}
+function drawArbre(t){const H=HOUP||houppiers(),e=DPR*cam.s,L=2*HOUP_B*1.22*t.r;if(t.hn===undefined)t.hn=germe([t.x,t.z])%HOUP_N;
+  let i=HOUP_T.length-1;while(i>0&&HOUP_T[i]<L*e*.8)i--;ctx.drawImage(H[t.hn][i],t.x-L/2,t.z-L/2,L,L);}

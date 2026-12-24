@@ -151,8 +151,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
   partParents(LY.part,LY.bld); // parent de chaque partie de bâtiment, tri par rang (parties.js)
   // arbres : dans les bois cartographiés + arbres isolés relevés
   ctx.setTransform(1,0,0,1,0,0);
-  const col=()=>({c:`rgb(${rnd(34,56)|0},${rnd(80,110)|0},${rnd(36,56)|0})`,c2:`rgba(${rnd(88,124)|0},${rnd(142,170)|0},${rnd(64,92)|0},.8)`,
-    l:[0,1,2,3,4].map(i=>i?[rnd(-.5,.5),rnd(-.5,.5),rnd(.48,.72)]:[0,0,.8])});
+  const ra=aleaFixe(71),rnd=(a,b)=>a+(b-a)*ra(); // graine fixe : mêmes arbres d'une partie à l'autre
   const nearTrack=(x,z,r)=>vrai('presDeLaVoie',x,z,r); // voie et garage (couche du type)
   // pas d'arbre de bois sur les chemins, la file, les escaliers ni dans un rocher (grille de 1 m le long des chemins)
   const PC=new Set,mark=P=>{for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.5);
@@ -168,8 +167,8 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     for(let i=0;i<n;i++){const x=rnd(x0,x1),z=rnd(z0,z1),r=rnd(2.4,4.8);
       if(!ctx.isPointInPath(f.p,x,z)||nearTrack(x,z,r+4.5)||LY.bld.some(b=>ctx.isPointInPath(b.p,x,z))||onPath(x,z,r*.7+.8)||ROCKP.some(P=>pipXZ(P,x,z))||
         WATERPTS.some(P=>pipXZ(P,x,z)))continue;
-      trees.push(Object.assign({x,z,r},col()));}
+      trees.push({x,z,r});}
   }
-  for(const q of OSM.trees)if(!nearTrack(q[0],q[1],6))trees.push(Object.assign({x:q[0],z:q[1],r:rnd(3,4.5)},col()));
+  for(const q of OSM.trees)if(!nearTrack(q[0],q[1],6))trees.push({x:q[0],z:q[1],r:rnd(3,4.5)});
   trees.sort((a,b)=>a.r-b.r);
 })();
