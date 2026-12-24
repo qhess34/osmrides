@@ -116,6 +116,7 @@ Toit d'un bâtiment OSM : `roofGeom` (`engine/noyau/carte.js`, calculé une fois
 Non pris en charge : `roof:ridge`, `roof:edge`, `quadruple_saltbox`, `roof:slope:direction`, `building:colour` (inchangé : non lu pour le toit). Test : `tools/banc/toits.test.js` (`banc.md`).
 
 - gare : couleur `GAME.look.roof` > `roof:colour` OSM (`OSM.attrs` ou `f.t`) > `SITE.stationRoofCol` ; forme OSM > `SITE.draw.stationRoof` (ancien dessin d'un jeu, gardé seulement si OSM ne donne aucune `roof:shape`). Le toit est le polygone OSM tel quel (`quai.md`).
+- **abri `amenity=shelter` fermé** (propriétaire 24/12, La Revanche des Pirates) : toit ouvert comme `building=roof` (`estAbri`, `aBati`, `carte.js`) : rang `layer` / `level`, forme `roof:*`, teinte `roof:colour` > `roof:material` > `colour` > `material` > gris `ABRI_COL` ESTIMÉ, hauteur 3 m ESTIMÉE sans `height`. Toujours effacé au zoom, même au-dessus d'un chemin couvert ; son emprise reste alors marquée par un contour fin (`abriContour`, sans poteau ni voile), sauf « Toits retirés » et « Masquer la gare ». Un abri ouvert (ligne) ou un nœud n'a pas de toit.
 - jamais de toit hors d'un bâtiment ou abri OSM (`AGENTS.md`).
 
 ## Ordre vertical commun (propriétaire 27/11 et 1/12 : « layer sert juste à savoir les positions verticales »)

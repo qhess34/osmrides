@@ -49,6 +49,7 @@
      rangs        ordre vertical commun (layer / level) : lift B de niveau 1 (haut), retour D de niveau 2 (bas) ; allée w70 layer 2 en travers du lift ; canal w71 layer 1 croisé par
                   une allée w72 layer 2 et une allée w73 sans niveau (loin de la voie) ; voies voisines OSM.others : une layer 1 en travers du lift, une sans niveau en travers du retour (OSM.othersLv [1, null])
      toitsRang    [a, b] petit toit bleu w181 (layer a, premier de la liste) dans l'emprise d'un grand toit rouge w182 (layer b)
+     abri         {tags} abri amenity=shelter w190 au-dessus de la file (x -22..-10, z 4..12) avec ces tags, w191 collé à la gare (sans tag, x -6..6, z 3..7), w192 ligne ouverte amenity=shelter (z 60)
      rangsSansTags  même géométrie que rangs, sans aucun niveau (ni OSM.levels, ni layer, ni OSM.othersLv) : rendu d'avant
      solTous      sol de TOUT bâtiment (04/12) : herbe landuse=grass x -70..-20, z 200..260 et sous la gare (x -9..9, z -21..7) ; w150 building=yes (x -60..-48, z 205..213, effaçable SITE.fade) ; w151 building=yes min_height 5, height 8, level 2, gabled (x -44..-32, même z, effaçable) ; w152 building=roof (x -60..-48, z 220..228) au-dessus du chemin w154 ; w153 building=roof seul (x -44..-32, même z) ; w155 building=yes (x -60..-48, z 232..248, non effaçable) qui couvre un chemin couvert w156 (cv, building_passage) ; w157 building=yes sur l'emprise de la gare, min_height 5, level 2 (effaçable : SITE.fade de la gare)
      batBois      bâtiment en bois plat (05/12, Goudurix w1585388393) : herbe landuse=grass x -70..-20, z 140..170 ; w120 (x -60..-48, z 145..153) {building=yes, level=1, roof:shape=flat, roof:material=wood, roof:colour=white;red}, effaçable (SITE.fade) ; w121 identique à côté (x -44..-32), non effaçable
@@ -220,6 +221,8 @@ function construire(opt) {
   if (o.rocherTunnel) OSM.feats.push({ k: 'natural=rock', n: null, c: 1, p: rect(-80, -80, 80, 80), id: 'r61', v: 1, t: { natural: 'rock' } }); // rocher (relation) qui couvre tout le mini-site
   if (o.niveauxVoie) OSM.levels = o.niveauxVoie; // [[s0, s1, niveau]…] tels quels
   if (o.niveauCircuit) OSM.levels = [[0, 1e5, o.niveauCircuit]]; // tout le circuit au niveau OSM donné (rang de tri)
+  if (o.abri) for (const [id, c, p, t] of [['w190', 1, rect(-22, 4, -10, 12), o.abri], ['w191', 1, rect(-6, 3, 6, 7), null], ['w192', 0, [[-20, 60], [-10, 60]], null]])
+    OSM.feats.push(Object.assign({ k: 'amenity=shelter', n: null, c, p, id, v: 1 }, t ? { t } : {})); // abris (La Revanche des Pirates, w1597258626)
   if (o.toitsRang) [['w181', o.toitsRang[0], 'blue', rect(66, 70, 72, 76)], ['w182', o.toitsRang[1], 'red', rect(60, 64, 80, 82)]].forEach(([id, layer, c, p]) => OSM.feats.push({ k: 'building=yes', n: null, c: 1, p, id, v: 1, t: { layer: layer ? String(layer) : undefined, 'roof:colour': c, 'roof:shape': 'flat' } }));
   if (o.toits) { // rangée de bâtiments 16 x 10 m au sud du circuit, un par roof:shape ; ids w10, w11… dans l'ordre de TOITS
     const TOITS = ['flat', 'skillion', 'gabled', 'half-hipped', 'hipped', 'pyramidal', 'gambrel', 'mansard', 'saltbox', 'dome', 'round', 'onion', 'cone', 'quadruple_saltbox', 'bogus']

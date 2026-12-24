@@ -120,7 +120,7 @@
       if (closed && holes) { const h = holes.filter(q => q.length > 3 && inside(q[0], pp)).map(q => area(q) * area(pp) < 0 ? q : q.slice().reverse());
         if (h.length) f.h = h; }
       if (kind.startsWith('building') || kind.startsWith('area:highway=') || /^man_made=(tunnel|excavation|structure)$/.test(kind) || 'layer' in t || 'level' in t ||
-        'access' in t || (!opt.sansNouveaux && (hw || kind.startsWith('attraction=')))) { const g = {}; for (const k of TKEYS) if (k in t) g[k] = t[k];
+        'access' in t || (!opt.sansNouveaux && (hw || kind === 'amenity=shelter' || kind.startsWith('attraction=')))) { const g = {}; for (const k of TKEYS) if (k in t) g[k] = t[k];
         if (Object.keys(g).length) f.t = g; }
       feats.push(f);
     }
