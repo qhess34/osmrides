@@ -24,14 +24,15 @@ Demande du propriétaire (24/12) : « si une autre attraction qui a été créé
 
 | | sans | avec |
 |---|---|---|
-| jeu prêt, ordinateur | 425 à 760 ms | 425 à 760 ms |
-| jeu prêt, téléphone émulé (processeur / 4) | 3,95 à 4,04 s | 3,95 à 4,04 s |
-| image, vue d'ensemble, ordinateur | 62 ms | 66 ms |
-| image, vue proche, ordinateur | 24,8 ms | 35,4 ms (avant la dernière optimisation) |
-| image, vue d'ensemble, téléphone émulé | 385 ms | 411 ms |
-| image, vue proche, téléphone émulé | 163 ms | 171 ms |
+| jeu prêt, ordinateur | 0,77 à 0,81 s | 0,81 s |
+| jeu prêt, téléphone émulé (processeur / 4) | 4,06 s | 4,29 s |
+| image, vue d'ensemble, ordinateur | 60 ms | 67 ms |
+| image, vue proche, ordinateur | 25 ms | 40 ms à l'arrêt, 28 ms en glissant |
+| image, vue d'ensemble, téléphone émulé | 414 ms | 436 ms |
+| image, vue proche, téléphone émulé | 168 ms | 172 ms |
 
-Les voisines apparaissent ensuite, partie déjà jouable : 5 à 10 s après l'ouverture sur ordinateur, environ 40 s sur le téléphone émulé. Aucune mesure sur un vrai téléphone.
+Plus longue tâche pendant l'arrivée des voisines : 0,1 s sur ordinateur, 0,75 s sur le téléphone émulé (0,5 s au démarrage du jeu lui-même).
+Les voisines apparaissent ensuite, partie déjà jouable : 5 à 10 s après l'ouverture sur ordinateur, environ 45 s sur le téléphone émulé. Aucune mesure sur un vrai téléphone.
 
 ## Limites
 
