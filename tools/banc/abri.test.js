@@ -16,6 +16,8 @@ require('./lib.js').essai('abri', async ({ ouvrir, ok }) => {
   ok('de près, contour de l\'emprise ; absent avec « Toits retirés »', a.contour > 40, a.contour);
   p = await ouvrir({ abri: { material: 'wood' } }); a = await p.evaluate(lis); await p.close();
   ok('sans roof:* : matière material de l\'abri, rang 0', a.B.some(b => b.col === '#7a6248' && b.r === 0), a.B);
+  p = await ouvrir({ abri: { shelter_type: 'pergola', material: 'wood' } }); a = await p.evaluate(lis); await p.close();
+  ok('shelter_type=pergola : végétation, vert même en bois ; effacée de près', a.loin[1] > a.loin[0] + 8 && a.loin[1] > a.loin[2] + 12 && Math.abs(a.loin[1] - a.pres[1]) + Math.abs(a.loin[2] - a.pres[2]) > 20 && a.contour > 40, a);
   p = await ouvrir({ abriBati: true, abri: { amenity: 'shelter', layer: '1' } }); a = await p.evaluate(lis); await p.close();
   ok('building=yes + amenity=shelter (OzIris w1580412870) : abri', a.B.length === 1 && a.B[0].canopy && a.B[0].r === 1 && a.B[0].h === 3, a.B);
   p = await ouvrir({ abriBati: true, abri: { layer: '1' } }); a = await p.evaluate(lis); const file = await p.evaluate(() => LY.bld.map(b => [b.file, b.pts.some(q => SEGS.some(g => dPl(q[0], q[1], g.P) < 9)) && SEGS.some(g => g.P.some((c, i) => i && [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1].some(t => pipXZ(b.pts, g.P[i - 1][0] + (c[0] - g.P[i - 1][0]) * t, g.P[i - 1][1] + (c[1] - g.P[i - 1][1]) * t))))])); await p.close();

@@ -137,7 +137,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
       tunnelC=cen(f.p);}} // polygone man_made=tunnel : seulement l'étiquette (le premier) ; couverture le long de la voie (TPOLY, drawTunnel, issue #42)
     else if(k.startsWith('building')||c&&estAbri(f))addBld(f.p,
       {r:lvOf(f), // rf, rc : forme et couleur du toit lues dans OSM (f.t, issue #68) ; mh : min_height (sans effet en vue aérienne)
-      col:estAbri(f)?colOf(tagOf(f,'colour'))||matOf(tagOf(f,'material'))||ABRI_COL:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof'||estAbri(f),abri:estAbri(f),un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rcs:colsOf(tagOf(f,'roof:colour')),
+      col:estAbri(f)?colOf(tagOf(f,'colour'))||matOf(tagOf(f,'material'))||ABRI_COL:ROOFS[i%ROOFS.length],h:BLD_H(k,f),canopy:k==='building=roof'||estAbri(f),abri:estAbri(f),perg:estAbri(f)&&tagOf(f,'shelter_type')==='pergola',un:vrai('sousVoie',f.p),rf:roofGeom(f.p,f),rcs:colsOf(tagOf(f,'roof:colour')),
         toile:/^(fabric|canvas|textile)$/.test(String(tagOf(f,'roof:material')||'').split(';')[0].trim().toLowerCase()),
         rc:colOf(tagOf(f,'roof:colour'))||matOf(tagOf(f,'roof:material')),fc:matOf(tagOf(f,'floor:material'))||matOf(tagOf(f,'surface')),mh:numOf(f,'min_height'),
         ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
