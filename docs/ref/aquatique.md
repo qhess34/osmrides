@@ -49,6 +49,7 @@ La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, 
 `site.water.atelier = {x, z, angle, w, d, places}` (milieu, orientation du grand côté, taille, étagères), posé dans l'éditeur : OSM ne décrit ni treuil ni étagères. Bûches avec gare à tapis seulement ; sans local, ni usure ni révision. Aucun toit dessiné : seul un bâtiment d'OSM le couvre (effacé au zoom).
 
 - **Deux tapis** : la gare est coupée juste en amont du bateau en face du treuil (`ATL.coupe`, calculée depuis la position du local). `G.convoyeur` = amont, `G.convoyeur2` = devant le local ; « Tapis gare » commande les deux.
+- **Un seul treuil sur un IPN** perpendiculaire au parcours, au droit du local : le bateau est soulevé, reste parallèle au tapis et va droit aux étagères (tolérance de 0,8 m sous la poutre, estimée).
 - **Sortir** : clic sur le bateau (carte ou pupitre ; plus personne n'y monte), tapis devant le local arrêté, bateau vide en face, bouton Sortir. **Remettre** : même tapis arrêté, place libre en face, bouton Retour. Le tapis reste verrouillé tant que le bateau est au-dessus.
 - Usure par tour, avarie (le bateau tourne à vide), révision au local un bateau à la fois : table `ENTRETIEN`, tout **ESTIMÉ**.
 - Bateau hors du canal : `o.at`, `absent(o)`. Micro-test `eau-atelier`.
