@@ -8,6 +8,7 @@
   // types de bateau : [clé, libellé, SITE.water.boat] ; choisir un type remplit places et dimensions (ESTIMÉES), réglables ensuite
   const TYPES_B = [['barque', 'bûche : barque en bois', { shape: 'buche', look: 'barque', len: 3.2, width: 1.3, seats: 4, rows: [1] }], ['tronc', 'bûche : tronc d\'arbre creusé', { shape: 'buche', look: 'tronc', len: 3.6, width: 1.3, seats: 4, rows: [1] }], ['menhir', 'bûche : menhir couché sur des rondins', { shape: 'buche', look: 'menhir', len: 4, width: 1.3, seats: 5, rows: [3, 2] }],
     ['large', 'grande barque, rangées de front', { shape: 'buche', look: 'large', len: 5.7, width: 2.5, seats: 20, cols: 4, col: '#b5532e', rows: [1] }], ['bouee', 'bouée ronde', { shape: 'bouee', look: 'barque', len: 2.4, width: 2.4, seats: 9, rows: [1] }]]; // rows [1] : total différent des places = réparties
+  const ENTR = [['roues', 'roues de friction'], ['tapis', 'tapis noir'], ['planches', 'tapis à planches']]; // entraînement d'un lift, d'un frein ou de la gare (propriétaire 24/12)
   /* Local de maintenance (propriétaire, 24/12 : OSM ne sait pas décrire le local, son treuil et ses étagères) : site.water.atelier = {x, z, angle, w, d, places}. Sur la carte : glisser le local, un coin
      (taille) ou le rond (orientation). Le moteur coupe le tapis de la gare en deux en amont du point de treuil, qui suit le local. */
   const AT0 = { w: 10, d: 4, places: 6 }; let atG = null; // atG : glissement en cours {m, p0, o, v}
@@ -35,22 +36,23 @@
     // places des bûches : réparties sur la longueur, ou serrées en deux groupes avec une séparation (de l'avant vers l'arrière)
     const n = eau.seats, rg = X.E('RANGS?SITE.water.boat.rows.join("+"):""'), LG = [['', 'réparties']].concat(Array.from({ length: n - 1 }, (x, i) => [(n - 1 - i) + '+' + (i + 1), (n - 1 - i) + ' devant, ' + (i + 1) + ' derrière']));
     if (!LG.some(q => q[0] === rg)) LG.push([rg, rg.split('+').join(' + ')]);
-    const propre = X.E('!EAU.look&&!!(SITE.draw&&SITE.draw.bateau)'), buche = eau.shape === 'buche';
+    const propre = X.E('!EAU.look&&!!(SITE.draw&&SITE.draw.bateau)'), buche = eau.shape === 'buche', tg = X.E('typeGare()');
     B.innerHTML = '<div class="fld"><span>Type de bateau</span>' + choix('eauType', propre ? 'propre' : buche ? eau.look || 'barque' : 'bouee', (propre ? [['propre', 'propre au jeu']] : []).concat(TYPES_B)) + '</div>' +
       (eau.look === 'large' ? '<div class="fld"><span>Couleur de la coque</span><input type="color" id="eauCol" value="' + (eau.col || '#b5532e') + '"></div>' : '') + (eau.cols > 1 ? '<div class="fld"><span>Places de front</span><input type="number" step="1" data-eau="boat.cols" value="' + eau.cols + '"></div>' : '') +
       (buche && X.E('!!STATION') ? '<div class="fld"><span>Gare</span>' + choix('eauGare', eau.arret ? eau.envoi ? 'operateur' : 'arret' : 'marche', [['marche', 'tapis en marche, envoi par l\'opérateur'], ['arret', 'bateau à l\'arrêt, portillons'], ['operateur', 'bateau à l\'arrêt, envoi par l\'opérateur']]) + '</div>' : '') +
-      (X.E('FREINS.length') ? '<div class="fld"><span>Type de frein</span>' + choix('eauFrein', eau.roues ? 'roues' : 'garnitures', [['garnitures', 'garnitures le long du canal'], ['roues', 'roues de friction']]) + '</div>' : '') +
-      X.E('FREINS.map(f=>f.adm)').map((v, k) => '<div class="fld"><span>Bateaux admis après le frein ' + (k + 1) + '</span><input type="number" step="1" min="1" max="9" id="eauF' + k + '" value="' + v + '"></div>').join('') +
+      (X.E('!!STATION') ? '<div class="fld"><span>Entraînement en gare</span>' + choix('eauTG', tg, (tg === 'canal' || eau.arret || !buche ? [['canal', 'eau du canal']] : []).concat(ENTR)) + '</div>' : '') +
+      X.E('FREINS.map((f,k)=>[f.adm,typeFrein(k)])').map(([v, t], k) => '<div class="fld"><span>Frein ' + (k + 1) + '</span>' + choix('eauT' + k, t, ENTR.concat([['garnitures', 'garnitures le long du canal']])) + '</div><div class="fld"><span>Bateaux admis après le frein ' + (k + 1) + '</span><input type="number" step="1" min="1" max="9" id="eauF' + k + '" value="' + v + '"></div>').join('') +
       (buche && !(eau.cols > 1) ? '<div class="fld"><span>Places</span>' + choix('eauRangs', rg, LG) + '</div>' : '') +
       NB.map(([k, l, st]) => '<div class="fld"><span>' + l + '</span><input type="number" step="' + st + '" data-eau="' + k + '" value="' + eau[EN[k]] + '"></div>').join('') +
-      montees.map((s, i) => '<div class="fld"><span>Lift ' + (i + 1) + '</span>' + choix('eauM' + i, s, [['tapis', 'tapis noir'], ['planches', 'tapis à planches']]) + '</div><div class="fld"><span>Vitesse du lift ' + (i + 1) + ' (m/s)</span><input type="number" step=".1" id="eauV' + i + '" value="' + vit[i] + '"></div>').join('') +
+      montees.map((s, i) => '<div class="fld"><span>Lift ' + (i + 1) + '</span>' + choix('eauM' + i, s, ENTR) + '</div><div class="fld"><span>Vitesse du lift ' + (i + 1) + ' (m/s)</span><input type="number" step=".1" id="eauV' + i + '" value="' + vit[i] + '"></div>').join('') +
       (buche && !eau.arret && X.E('!!STATION') ? atHTML() : '') +
       '<p class="note">Valeurs estimées tant qu\'elles ne sont pas réglées. Gare, montées et descentes se corrigent dans OSM.</p>';
     $('eauType').onchange = e => { const T = TYPES_B.find(t => t[0] === e.target.value); if (T) X.siteChange(s => { (s.water = s.water || {}).boat = JSON.parse(JSON.stringify(T[2])); }); };
     atBind(B);
     if ($('eauCol')) $('eauCol').onchange = e => X.setSite(['water', 'boat', 'col'], e.target.value);
     if ($('eauGare')) $('eauGare').onchange = e => X.setSite(['water', 'station'], e.target.value);
-    if ($('eauFrein')) $('eauFrein').onchange = e => X.setSite(['water', 'brake'], e.target.value);
+    if ($('eauTG')) $('eauTG').onchange = e => { if (e.target.value === 'canal') X.siteChange(s => X.delSite(s, ['water', 'stationBelt'])); else X.setSite(['water', 'stationBelt'], e.target.value); };
+    for (let k = 0; $('eauT' + k); k++) $('eauT' + k).onchange = e => X.setSite(['water', 'brakes', String(k)], e.target.value);
     for (let k = 0; $('eauF' + k); k++) $('eauF' + k).onchange = e => { const v = Math.round(+e.target.value); if (v > 0) X.setSite(['water', 'cantons', String(k)], v); };
     if ($('eauRangs')) $('eauRangs').onchange = e => X.setSite(['water', 'boat', 'rows'], e.target.value ? e.target.value.split('+').map(Number) : [1]);
     for (const i of B.querySelectorAll('[data-eau]')) i.onchange = () => { const v = +i.value; if (v > 0) X.setSite(['water', ...i.dataset.eau.split('.')], v); panel(X); };

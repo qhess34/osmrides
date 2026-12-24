@@ -14,7 +14,7 @@ const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
         P.push({s,x:f.p.x,z:f.p.z,h:f.p.y,rx:f.R.x/l,rz:f.R.z/l});h=Math.max(h,f.p.y);hm+=f.p.y/(m+1);
         x0=Math.min(x0,f.p.x-W);x1=Math.max(x1,f.p.x+W);z0=Math.min(z0,f.p.z-W);z1=Math.max(z1,f.p.z+W);}
       const mid=(s0+s1)/2,q=secAt(mid),gerb=!q&&DROPS.some(d=>dans(mid,d.s1,(d.s1+EAU.splash)%L));
-      out.push({s0,s1,P,h,hm,roues:ROUES.some(q=>mid>q[0]&&mid<q[1]),r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',k:q?LIFTS.indexOf(q):-1,belt:q&&q.belt==='planches'?'planches':'tapis'});}}
+      out.push({s0,s1,P,h,hm,roues:ROUES.some(q=>mid>q[0]&&mid<q[1]),r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',k:q?LIFTS.indexOf(q):-1,belt:q&&q.belt||'tapis'});}}
   return out;})();
 /* Supports d'un canal en hauteur (propriétaire 23/12) : une traverse et deux poteaux tous les SUP_PAS m, dès SUP_H m au-dessus du sol ; aucun dans la gare, sur un canal plus bas ni sur un chemin.
    Vu du ciel : les bouts de la traverse dépassent du canal ; l'ombre de chaque poteau relie son pied à l'ombre du canal. Pas, hauteur et tailles ESTIMÉS (OSM ne les donne pas). */
@@ -29,32 +29,33 @@ const trait=(P,w,c,d)=>{axe(P,d);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();
 // traverses du tapis ou planches : positions fixes dans le repère de la bande qui avance (phase)
 function travers(o,pas,phase,fn){const f=mkF();for(let s=Math.ceil((o.s0-phase)/pas)*pas+phase;s<o.s1;s+=pas){frameAt(s,f);const l=Math.hypot(f.R.x,f.R.z)||1;fn(f.p.x,f.p.z,f.R.x/l,f.R.z/l);}}
 function barre(x,z,rx,rz,demi,ep,c){ctx.strokeStyle=c;ctx.lineWidth=ep;ctx.beginPath();ctx.moveTo(x-rx*demi,z-rz*demi);ctx.lineTo(x+rx*demi,z+rz*demi);ctx.stroke();}
-/* Frein à roues de friction (SITE.water.brake='roues' ; propriétaire 24/12, La Revanche des Pirates : « roue de friction avec axe perpendiculaire au parcours ») : une rangée au milieu du canal, chaque roue dans le
+/* Roues de friction d'un frein, d'un lift ou de la gare (q : tronçon entier, phase : mètres parcourus ; propriétaire 24/12, La Revanche des Pirates : « roue de friction avec axe perpendiculaire au parcours ») : une rangée au milieu du canal, chaque roue dans le
    sens de la marche sur un axe en travers, tenu par un palier de chaque côté. Diamètre, largeur, écartement et teintes ESTIMÉS (OSM ne les donne pas). */
 const ROUE={d:.75,l:.42,pas:1.2};
-function dessinRoues(o,k){const W=EAU.channel,f=mkF(),q=FREINS[k],n=Math.max(1,Math.floor((aval(q.s0,q.s1)-ROUE.d)/ROUE.pas)+1),u0=(aval(q.s0,q.s1)-(n-1)*ROUE.pas)/2;
+function dessinRoues(o,q,phase){const W=EAU.channel,f=mkF(),n=Math.max(1,Math.floor((aval(q.s0,q.s1)-ROUE.d)/ROUE.pas)+1),u0=(aval(q.s0,q.s1)-(n-1)*ROUE.pas)/2;
   for(let i=0;i<n;i++){const s=(q.s0+u0+i*ROUE.pas)%L;if(s<o.s0||s>=o.s1)continue;frameAt(s,f);const m=ROUE.d/2,l=ROUE.l/2;
     ctx.save();ctx.translate(f.p.x,f.p.z);ctx.rotate(Math.atan2(f.T.z,f.T.x)); // x : sens de la marche ; y : en travers
     ctx.fillStyle='#2f3233';ctx.fillRect(-.09,-W/2,.18,W);ctx.fillStyle='#9da19f';ctx.fillRect(-.05,-W/2,.08,W); // axe
     for(const c of [-1,1]){ctx.fillStyle='#5d6163';ctx.fillRect(-.2,c*(W/2-.13)-.13,.4,.26);} // paliers
     ctx.fillStyle='rgba(12,24,28,.35)';ctx.fillRect(-m+.08,-l+.08,ROUE.d,ROUE.l);
     ctx.beginPath();ctx.roundRect(-m,-l,ROUE.d,ROUE.l,.09);ctx.fillStyle='#232526';ctx.fill();ctx.fillStyle='rgba(150,154,152,.28)';ctx.fillRect(-m*.45,-l,m*.9,ROUE.l); // bandage, dessus éclairé
-    ctx.strokeStyle='rgba(176,180,176,.5)';ctx.lineWidth=.035;ctx.beginPath();for(let a=(rouesFr[k]/m)%(Math.PI/4)-Math.PI/2;a<Math.PI/2;a+=Math.PI/4){const x=Math.sin(a)*m*.96;ctx.moveTo(x,-l);ctx.lineTo(x,l);}ctx.stroke(); // sculptures : avancent avec la rotation
+    ctx.strokeStyle='rgba(176,180,176,.5)';ctx.lineWidth=.035;ctx.beginPath();for(let a=(phase/m)%(Math.PI/4)-Math.PI/2;a<Math.PI/2;a+=Math.PI/4){const x=Math.sin(a)*m*.96;ctx.moveTo(x,-l);ctx.lineTo(x,l);}ctx.stroke(); // sculptures : avancent avec la rotation
     ctx.restore();}}
+// entraînement d'un lift, de la gare ou d'un frein : roues de friction, tapis en caoutchouc noir et ses jointures, ou planches de bois ; phase : mètres parcourus ; q : tronçon entier
+function bande(o,type,phase,q){const W=EAU.channel;
+  if(type==='roues'){if(o.t==='lift')trait(o.P,W,'#4b4a46');dessinRoues(o,q,phase);return;} // montée : fond sec ; ailleurs, au-dessus de l'eau
+  if(type==='planches'){trait(o.P,W,'#2b2a27');travers(o,.55,phase,(x,z,rx,rz)=>{barre(x,z,rx,rz,W*.4,.34,'#7d6248');barre(x,z,rx,rz,W*.4,.07,'#9a7d5e');});for(const c of [-1,1])trait(o.P,.1,'#55565a',c*W*.43);return;}
+  trait(o.P,W,'#46484a');trait(o.P,W*.72,'#1d1e1f');travers(o,1.1,phase,(x,z,rx,rz)=>barre(x,z,rx,rz,W*.36,.09,'#3b3d3e'));for(const c of [-1,1])trait(o.P,.06,'rgba(200,198,188,.35)',c*W*.38);}
 function dessinCanal(o){
-  const W=EAU.channel,gare=o.t==='station'&&EAU.shape==='buche'&&!EAU.arret,lift=o.t==='lift'||gare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées : canal
+  const W=EAU.channel,gare=o.t==='station'&&/^(tapis|planches)$/.test(typeGare()),lift=o.t==='lift'||gare,kf=o.t==='frein'?FREINS.findIndex(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)):-1,phG=ATL&&surAval({s:(o.s0+o.s1)/2})?tapisGare2:tapisGare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées : canal
   ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
   for(const q of o.sup){barre(q.x,q.z,q.rx,q.rz,q.e+.2,.42,'#4d4a44');barre(q.x,q.z,q.rx,q.rz,q.e+.14,.26,'#8a857a');} // traverses des supports
   trait(o.P,W+.5,lift?'#6c675c':'#8c8779'); // murets de la goulotte
   if(lift){
-    if(gare||o.belt==='tapis'){trait(o.P,W,'#46484a');trait(o.P,W*.72,'#1d1e1f'); // tapis en caoutchouc noir
-      travers(o,1.1,gare?ATL&&surAval({s:(o.s0+o.s1)/2})?tapisGare2:tapisGare:tapis[o.k],(x,z,rx,rz)=>barre(x,z,rx,rz,W*.36,.09,'#3b3d3e')); // jointures
-      for(const c of [-1,1])trait(o.P,.06,'rgba(200,198,188,.35)',c*W*.38);
-      if(gare&&ATL&&Math.abs(o.s0-ATL.coupe)<.01){const p=o.P[0];barre(p.x,p.z,p.rx,p.rz,W*.47,.22,'#8f938f');}} // plaque de jonction
-    else{trait(o.P,W,'#2b2a27'); // planches de bois sur la bande
-      travers(o,.55,tapis[o.k],(x,z,rx,rz)=>{barre(x,z,rx,rz,W*.4,.34,'#7d6248');barre(x,z,rx,rz,W*.4,.07,'#9a7d5e');});
-      for(const c of [-1,1])trait(o.P,.1,'#55565a',c*W*.43);}
-  }else if(o.t==='drop'&&o.roues){trait(o.P,W,'#4b4a46'); // descente sur roues (OSM wheeled) : fond sec, traverses et deux rails ; écartement et pas ESTIMÉS
+    if(gare)bande(o,typeGare(),phG);else bande(o,o.belt,tapis[o.k],LIFTS[o.k]);
+    if(gare&&ATL&&Math.abs(o.s0-ATL.coupe)<.01){const p=o.P[0];barre(p.x,p.z,p.rx,p.rz,W*.47,.22,'#8f938f');} // plaque de jonction
+  }else if(kf>=0&&/^(tapis|planches)$/.test(typeFrein(kf)))bande(o,typeFrein(kf),rouesFr[kf]);
+  else if(o.t==='drop'&&o.roues){trait(o.P,W,'#4b4a46'); // descente sur roues (OSM wheeled) : fond sec, traverses et deux rails ; écartement et pas ESTIMÉS
     travers(o,1.2,0,(x,z,rx,rz)=>barre(x,z,rx,rz,W*.38,.2,'#6e6a62'));
     for(const c of [-1,1]){trait(o.P,.17,'#2c2c2b',c*W*.28);trait(o.P,.08,'#a9adae',c*W*.28);}
   }else if(o.t==='drop'){trait(o.P,W,'#7c97a0');trait(o.P,W*.62,'#93adb4'); // glissière mouillée, lame d'eau
@@ -63,7 +64,7 @@ function dessinCanal(o){
   }else{trait(o.P,W,o.t==='station'?'#4f6a70':'#55757c');
     ctx.setLineDash([.7,2.3]);ctx.lineDashOffset=-((courant+o.s0)%3);
     for(const c of [-.22,.27])trait(o.P,.07,'rgba(196,214,214,.42)',c*W);ctx.setLineDash([]);
-    if(o.t==='frein'&&EAU.roues)dessinRoues(o,FREINS.findIndex(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)));
+    if(kf>=0&&typeFrein(kf)==='roues')dessinRoues(o,FREINS[kf],rouesFr[kf]);else if(o.t==='station'&&typeGare()==='roues')dessinRoues(o,STATION,phG);
     else if(o.t==='frein'){for(const c of [-1,1]){trait(o.P,.2,'#3b3d3e',c*W*.43);trait(o.P,.07,'#8d8f8c',c*W*.43);} // ligne de frein : garnitures le long des murets, butée au bout (formes ESTIMÉES)
       const f=FREINS.find(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)),k=FREINS.indexOf(f);if(f&&f.hp>=o.s0&&f.hp<o.s1){const g=frameAt((f.hp+.2)%L,mkF()),l=Math.hypot(g.R.x,g.R.z)||1;barre(g.p.x,g.p.z,g.R.x/l,g.R.z/l,W*.42,.2,freinLache(k)?'#59786a':'#8e4a3a');}}
     if(o.t==='splash'){ // écume du bassin de réception, plus dense au pied de la descente
