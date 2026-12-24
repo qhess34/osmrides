@@ -44,7 +44,7 @@
   const NAT = { 'man_made=structure': 'Structure', 'man_made=tunnel': 'Tunnel', 'man_made=pier': 'Ponton', 'man_made=excavation': 'Tranchée', 'railway=platform': 'Quai',
     'highway=footway': 'Chemin', 'highway=path': 'Chemin', 'highway=steps': 'Escalier',
     'highway=pedestrian': 'Zone piétonne', 'highway=service': 'Voie de service', 'natural=water': 'Eau', 'waterway=canal': 'Canal', 'waterway=stream': 'Cours d\'eau',
-      'waterway=river': 'Cours d\'eau', 'building=roof': 'Toit', 'landuse=grass': 'Pelouse', 'landuse=forest': 'Forêt',
+      'waterway=river': 'Cours d\'eau', 'building=roof': 'Toit', 'amenity=shelter': 'Abri', 'landuse=grass': 'Pelouse', 'landuse=forest': 'Forêt',
     'natural=wood': 'Bois', 'natural=scrub': 'Broussailles', 'natural=rock': 'Rocher', 'barrier=wall': 'Mur', 'barrier=hedge': 'Haie', 'barrier=fence': 'Clôture',
       'amenity=parking': 'Parking' };
   function nature(f) { const k = f.k || '', m = f.t && MAT[f.t.material],

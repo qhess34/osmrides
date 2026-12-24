@@ -26,7 +26,7 @@ Aucune dépendance, aucun serveur pour le jeu : `file://`, sans `fetch` ni modul
 | `index.html` | présentation du moteur (GitHub Pages) ; à mettre à jour à chaque version |
 | `jeu.html`, `sw.js` | redirection de l'ancienne adresse du jeu, retrait de l'ancien mode hors ligne |
 | `engine/moteur.js` | point d'entrée : charge le noyau puis les couches de `SITE.extensions` (manifeste `extension.js`), étape par étape (`docs/ARCHITECTURE.md` D14) |
-| `engine/noyau/` | commun à tous les jeux : inscription des couches (`base.js`), carte, visiteurs, file, zone d'attente, météo, partie, sauvegarde |
+| `engine/noyau/` | commun à tous les jeux : inscription des couches (`base.js`), scripts et capteurs (`scripts.js`), carte, visiteurs, file, zone d'attente, météo, partie, sauvegarde |
 | `engine/voies/` | mécanique partagée sans dessin : tracé, abscisse `s`, cantonnement facultatif, zones d'attente et arrêt, garage, aiguillage et pont transbordeur, commande par zones (le type déclare ses zones : `reseau.js`) |
 | `engine/montagnes-russes/` | propre au type : physique, lift, freins, zones de freinage déclarées à `voies/`, quai à portillons, pupitre, tout le dessin ; `schema.js`, `editeur.js` (sections de l'éditeur) |
 | `editor/` | éditeur local (`editor/README.md`) : sert `editor/` et `engine/` d'ici, `jeu.html` et `lieux/` du dépôt de jeu (`T2Z_ROOT`) ; page : `editor/ed/*.js` ; import OSM : `editor/import/*.js` |
@@ -57,6 +57,10 @@ Publier : `docs/versions.md` (tests, note de version, mise à jour de `index.htm
 ## Git
 
 - Dépôt `qhess34/osmrides`, branche `main`, commits directs, messages en anglais à l'impératif ; pas de pull request sauf demande.
+
+## Plusieurs demandes à la fois
+
+**Une session par thème** (propriétaire, 24/12) : quand il demande plusieurs choses en même temps, le chef crée une session par thème (`create_session`, branche propre `claude/<sujet>`, poussée sur cette branche seulement), sans redemander. Il donne à chacune la demande mot pour mot, les fichiers à lire, ceux que les autres sessions modifient ; puis il intègre les branches une par une, tests passés, et rend compte.
 
 ## Sous-agents
 

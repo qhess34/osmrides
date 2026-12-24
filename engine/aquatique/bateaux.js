@@ -4,9 +4,9 @@
    Hors de ces tronçons : canal, le bateau suit le courant. Les abscisses viendront d'OSM (water_ride:track) ; ici elles sont données par le site.
    TOUTES les valeurs par défaut ci-dessous sont ESTIMÉES : OSM ne les donne pas. */
 const EAU=(()=>{const w=SITE.water||{},b=w.boat||{},shape=b.shape==='bouee'?'bouee':'buche',num=(v,d)=>v>0?+v:d;
-  return {shape,look:b.look,col:b.col,cols:shape==='buche'&&b.cols>1?+b.cols:1,arret:w.station==='arret'&&w.quai!==false, // cols : places de front par rangée ; arret : gare où le bateau s'arrête, quai à portillons (portillons.js)
+  return {shape,look:b.look,col:b.col,cols:shape==='buche'&&b.cols>1?+b.cols:1,arret:(w.station==='arret'||w.station==='operateur')&&w.quai!==false,envoi:w.station==='operateur',roues:w.brake==='roues', // cols : places de front par rangée ; arret : gare où le bateau s'arrête, quai à portillons (portillons.js) ; envoi : pas de portillon, l'opérateur envoie les visiteurs au bateau arrêté ; roues : freins à roues de friction (dessin.js)
     len:num(b.len,shape==='bouee'?2.4:3.2),width:num(b.width,shape==='bouee'?2.4:1.3),seats:num(b.seats,shape==='bouee'?9:4),
-    boats:num(w.boats,6),current:num(w.current,1.6),belt:num(w.belt,1.4),station:num(w.stationSpeed,w.station==='arret'?1:w.quai===false?.7:.4),dwell:num(w.dwell,12), // m/s et s
+    boats:num(w.boats,6),current:num(w.current,1.6),belt:num(w.belt,1.4),station:num(w.stationSpeed,w.station==='arret'||w.station==='operateur'?1:w.quai===false?.7:.4),dwell:num(w.dwell,12), // m/s et s
     friction:w.friction>=0?+w.friction:.06,splash:num(w.splash,12),drag:num(w.drag,.11), // frottement sur la glissière ; longueur de la gerbe (m) ; freinage par l'eau (1/m)
     brake:2,gap:.35,channel:num(w.channel,shape==='bouee'?4:2.1),
     quai:w.quai!==false};})(); // butée avant descente (m/s²), jeu entre deux bateaux (m), largeur d'eau (m)
@@ -47,7 +47,7 @@ const surAval=o=>!!ATL&&dans(o.s,(ATL.coupe+.03)%L,(STATION.s1+EAU.len)%L);
 const tapisAmont=()=>!G.estop&&G.convoyeur!==false,tapisAval=()=>ATL?!G.estop&&G.convoyeur2!==false:tapisAmont(),tapisDe=o=>surAval(o)?tapisAval():tapisAmont();
 const gareMarche=()=>tapisAmont()||tapisAval(),dansStation=()=>STATION?bateaux.filter(o=>!absent(o)&&dans((o.s-EAU.len/2+L)%L,STATION.s0,STATION.s1)).length:0;
 const dansCanton=(k,self)=>bateaux.filter(o=>o!==self&&!absent(o)&&(x=>x>.02&&x<=FREINS[k].long)(aval(FREINS[k].hp,o.s))).length,surFrein=k=>bateaux.filter(o=>!absent(o)&&dans(o.s,FREINS[k].s0,FREINS[k].hp)).length;
-const freinLache=(k,o)=>!G.estop&&(G.freins[k]||G.lacher[k])&&dansCanton(k,o)<FREINS[k].adm;
+const freinLache=(k,o)=>!G.estop&&(G.lacher[k]||G.freins[k]&&(c=>c!==undefined?c>0:!(G.zs&&G.zs['F'+(k+1)]))((G.zc||{})['F'+(k+1)]))&&dansCanton(k,o)<FREINS[k].adm;
 const liftMarche=q=>!G.estop&&G.lifts[LIFTS.indexOf(q)]!==false;
 // départ, attraction en marche : un à l'arrêt en gare, les autres répartis dans le canal (jamais sur une descente ni dans sa gerbe)
 {const libre=s=>!SECT.some(q=>q.t!=='station'&&dans(s,q.s0-EAU.len-1,q.s1+EAU.splash+EAU.len));
@@ -104,9 +104,15 @@ const siegeLocal=i=>{if(EAU.cols>1){const n=Math.ceil(EAU.seats/EAU.cols),r=Math
   const l=EAU.len/2,pas=l*1.45/EAU.seats;return [-l*.74+i*pas+pas*.17,0];};
 function siege(o,i){const f=frameAt((o.s-EAU.len/2+L)%L,mkF()),a=Math.atan2(f.T.z,f.T.x)+o.ang,[x,y]=siegeLocal(i);
   return [f.p.x+x*Math.cos(a)-y*Math.sin(a),f.p.z+x*Math.sin(a)+y*Math.cos(a)];}
-const tapis=LIFTS.map(()=>0);let tapisGare=0,tapisGare2=0,courant=0; // phases du dessin (m parcourus par les tapis des montées, celui de la gare et l'eau)
-extension({nom:'aquatique',
+const tapis=LIFTS.map(()=>0);const rouesFr=FREINS.map(()=>0);let tapisGare=0,tapisGare2=0,courant=0; // phases du dessin (m parcourus par les tapis des montées, celui de la gare et l'eau)
+extension({nom:'aquatique',scripts:{ // scripts (engine/noyau/scripts.js) : lignes de frein F1…n ; la gare se lit seulement
+    vehicules:()=>bateaux.filter(o=>!absent(o)).map(o=>({i:o.i,s:o.s,l:EAU.len})),
+    zones:()=>(STATION?[{id:'St',name:'Gare',frein:false,dedans:()=>bateaux.filter(o=>!absent(o)&&dans(o.s,STATION.s0,STATION.s1)).map(o=>({i:o.i,arret:o.v<.01}))}]:[]).concat(FREINS.map((f,k)=>({id:'F'+(k+1),name:'Frein '+(k+1),frein:true,moteur:{av:()=>G.freins[k]?'':'Frein '+(k+1)+' serré au pupitre.',stop:()=>''}, // un bateau ne recule pas
+     
+      dedans:()=>bateaux.filter(o=>!absent(o)&&dans(o.s,f.s0,(f.hp+.02)%L)).sort((a,b)=>aval(a.s,f.s1)-aval(b.s,f.s1)).map(o=>({i:o.i,arret:o.v<.01})),
+      libre:()=>!G.freins[k]?'Frein '+(k+1)+' serré au pupitre.':dansCanton(k)<f.adm||'canton après le frein '+(k+1)+' complet.'})))},
   step(dt){LIFTS.forEach((q,k)=>{if(liftMarche(q))tapis[k]=(tapis[k]+G.vLifts[k]*dt)%1e4;});if(tapisAmont())tapisGare=(tapisGare+G.vGare*dt)%1e4;if(tapisAval())tapisGare2=(tapisGare2+G.vGare*dt)%1e4; // arrêt d'urgence : tapis arrêtés
+    FREINS.forEach((f,k)=>{if(EAU.roues&&freinLache(k))rouesFr[k]=(rouesFr[k]+EAU.current*dt)%1e4;}); // roues de friction : elles tournent quand le frein laisse passer
     courant=(courant+EAU.current*dt)%1e4;
     // dans le sens aval d'abord : un bateau avance avant celui qui le suit
     for(const o of bateaux)pasBateau(o,dt);

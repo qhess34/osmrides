@@ -161,7 +161,9 @@ const Y_CEND=YZ==='St'||VOIES.pont?null:ATT[YZ].bloc?ANCH:L;
 const yardBlocks=(self,b)=>Y_CEND!=null&&(b==null||(Y_CEND>=L?b>=L:Math.abs(b-Y_CEND)<.01))&&(!TRAV||(!devMoving()&&G.dev.pos===PC))&&VEHICULES.some(o=>o!==self&&yardBusy(o));
 const onRail=o=>o.st==='run'&&o.s>R0-2.5&&o.s-VL<R1&&!(o.v===0&&o.s<R0); // pont droit : train du circuit sur le chariot ou qui y roule
 /* ══════════ MANŒUVRES DE GARAGE (docs/manoeuvres.md) : entrée, sortie, « Envoyer le train » d'une voie ══════════ */
-const refuse=msg=>{log(msg,'warn');return false;};
+let REFUS=null; // demande d'un script (engine/noyau/scripts.js) : le refus est rendu au script, pas écrit au journal
+const refuse=msg=>{if(REFUS)REFUS.msg=msg;else log(msg,'warn');return false;};
+const demande=f=>{const R=REFUS={msg:'commande refusée.'};let r=false;try{r=f();}finally{REFUS=null;}return r?true:R.msg;}; // vrai, ou la raison du refus
 // véhicule à l'arrêt au point de raccordement (zone YZ, issue #36) : à l'arrêt (gare), selon le type (aQuai) ; sinon arrêté au point d'arrêt ANCH de la zone
 const atAnchor=t=>YZ!=='St'?(t.st==='run'&&t.v===0&&Math.abs(t.s-ANCH)<.4):fournit('aQuai',false,t);
 const raccordLibre=t=>fournit('raccordLibre',true,t); // le raccordement peut recevoir t qui sort du garage (règle du type : cantons, arrêt)

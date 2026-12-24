@@ -85,7 +85,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
     for(const b of LY.bld){ctx.save();ctx.translate(b.h*SHX,b.h*SHZ);ctx.globalAlpha=bldA(b);ctx.fill(b.p);ctx.restore();}
     partOmbres(); // ombres des parties de bâtiment sans parent, balayées de min_height à height
     for(const a of LY.attO)ombreAtt(ctx,a,dry); // ombre d'un mât (tour de chute, height OSM)
-    for(const r of ROCKS){ctx.save();ctx.translate(r.h*SHX*.6,r.h*SHZ*.6);ctx.globalAlpha=r.cov?.2+.8*hideA:1;ctx.fill(r.pa);
+    for(const r of ROCKS){ctx.save();ctx.translate(r.h*SHX*.6,r.h*SHZ*.6);ctx.globalAlpha=.2+.8*rocheA(r);ctx.fill(r.pa);
       ctx.restore();} // ombre du rocher (relief arrondi : ombre plus courte)
     for(const b of BRIDGES){ctx.save();ctx.translate(b.h*SHX,b.h*SHZ);ctx.strokeStyle=`rgba(12,28,14,${.3*dry})`;ctx.lineWidth=b.w;ctx.stroke(b.deck);ctx.restore();}
     ctx.strokeStyle=`rgba(12,28,14,${.26*dry})`;

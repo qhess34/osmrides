@@ -30,14 +30,16 @@ const COVB=COVD.map((c,i)=>{const P=COV[i];let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
   for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}const r=c.w/2+.45;
   return {P,r,x0:x0-r,x1:x1+r,z0:z0-r,z1:z1+r};});
 // Chemin couvert sous un simple toit effaçable (propriétaire, issue #21, escalier de Zeus) : hors souterrain, hors emprise de la gare (bouts à 1 m près), hors rocher,
+// Rocher (propriétaire 24/12, La Revanche des Pirates : « la roche de la file d'attente ne disparaît pas au zoom ») : un rocher qui couvre file, voie ou chemin s'efface comme un toit (rocheA) ;
+// un couloir sous un rocher se montre donc avec lui, même s'il finit dans la gare, tant qu'aucun bâtiment non effaçable ne le couvre.
 // couvert seulement par des bâtiments effaçables (SITE.fade ou abris b.ab, pas le bâtiment de la gare) : c.rf, il se montre (couloir, escalier, visiteurs) dès que
 // son toit s'efface (zoom rapproché, « Toits », « Masquer la gare »), comme le toit lui-même ; les autres couloirs couverts : seulement « Masquer la gare ».
 COVD.forEach((c,i)=>{const P=COV[i];if(COVLV[i]<0)return;const S=[];
   for(let j=1;j<P.length;j++){const a=P[j-1],b=P[j],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/.5));
   for(let k=0;k<=n;k++)S.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}
   let L=0;const C=S.map((q,j)=>L+=j?Math.hypot(q[0]-S[j-1][0],q[1]-S[j-1][1]):0),M=S.filter((q,j)=>C[j]>1&&C[j]<L-1);if(!M.length)M.push(...S);
-  if(M.some(q=>COVSG.length>2&&pipXZ(COVSG,q[0],q[1])||ROCKP.some(R=>pipXZ(R,q[0],q[1]))))return;
-  const B=LY.bld.filter(b=>M.some(q=>ctx.isPointInPath(b.p,q[0],q[1])));c.rf=B.length>0&&B.every(b=>b.fade&&!b.st);
+  const roc=M.some(q=>ROCKP.some(R=>pipXZ(R,q[0],q[1])));if(!roc&&M.some(q=>COVSG.length>2&&pipXZ(COVSG,q[0],q[1])))return;
+  const B=LY.bld.filter(b=>M.some(q=>ctx.isPointInPath(b.p,q[0],q[1])));c.rf=roc?B.every(b=>b.fade):B.length>0&&B.every(b=>b.fade&&!b.st);
   if(c.rf){const m=M[Math.floor(M.length/2)];
     c.stp=STAIRS.some(o=>dPl(m[0],m[1],o.p)<.3);}}); // c.stp : le couloir est un escalier, dessiné par drawSteps (pas de sol de couloir par-dessus)
 // Sol d'un chemin dans un bâtiment (propriétaire, 04/12, escalier de Zeus way 1353118268 : « on voit de l'herbe, on devrait voir du béton »). Cause : le sol du bâtiment n'existait que sous une voie
@@ -80,19 +82,25 @@ const COVL=[];for(const P of COV){let acc=1.2;
   acc-=l;}} // plafonniers des couloirs couverts
 // Hauteur ESTIMÉE du rocher : voie en tunnel dessous (OSM.tunnels / SITE.tunnels, prolongés jusqu'aux bords du rocher) la plus haute + 2,2 m ; si une voie SANS tunnel
 // le traverse, elle passe PAR-DESSUS : rocher = voie du dessus la plus basse − 0,9 m (au moins voie du dessous + 1,6 m) ; sans voie : 3 m ; SITE.rocks[k]={h} force.
+// Un rocher ne s'efface (au zoom, « Toits », « Masquer la gare ») que s'il cache quelque chose (propriétaire 24/12) : une voie en tunnel, un chemin couvert, la file ou un chemin au sol (même sans étiquette tunnel ; ni pont ni niveau > 0) sur ROCHER_MIN m au moins (ESTIMÉ) ; une voie à l'air libre
+// passe par-dessus et un chemin qui le longe ou s'arrête à son bord n'est pas dessous.
+const ROCHER_MIN=1,dessousM=(P,C)=>{let L=0;for(let i=1;i<C.length;i++){const a=C[i-1],b=C[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/.25));
+  for(let k=0;k<n;k++)if(pipXZ(P,a[0]+(b[0]-a[0])*(k+.5)/n,a[1]+(b[1]-a[1])*(k+.5)/n))L+=l/n;}return L;};
+const SOUSR=ROCKP.length?COVF.concat(SEGS.map(g=>g.P),OSM.feats.filter(f=>/^highway=/.test(f.k)&&!f.c&&!f.br&&!(lvOf(f)>0)).map(f=>f.p)):[];
 const ROCKS=ROCKP.map((P,k)=>{const m=cen(P);
   let {ty,tu,to,rk}=fournit('hauteurRocher',{ty:-1,tu:-1,to:1e9,rk:0},
   P); // voie dans le rocher : plus haute, plus haute en tunnel, plus basse hors tunnel (couche du type)
   const cf=(SITE.rocks||[])[k]||{},h=cf.h!=null?cf.h:to<1e9?Math.max(to-.9,tu>=0?tu+1.6:0,1):ty>=0?ty+2.2:3,pa=mkPath(P,true),
-    inset=mkPath(P.map(q=>[m[0]+(q[0]-m[0])*.55,m[1]+(q[1]-m[1])*.55]),true);
-  const cov=ty>=0||COVF.some(C=>C.some(q=>pipXZ(P,q[0],q[1])||dPoly(q[0],q[1],P)<1.2)),ports=[];
+    inset=mkPath(P.map(q=>[m[0]+(q[0]-m[0])*.55,m[1]+(q[1]-m[1])*.55]),true),
+    cov=tu>=0||SOUSR.some(C=>dessousM(P,C)>=ROCHER_MIN),ports=[]; // cov : le rocher cache quelque chose
   for(const C of COVF)for(const [e,f] of [[C[0],C[1]],
     [C[C.length-1],C[C.length-2]]])if(pipXZ(P,e[0],e[1])||dPoly(e[0],e[1],P.concat([P[0]]))<1.2){const dx=e[0]-f[0],dz=e[1]-f[1],l=Math.hypot(dx,dz)||1;
     ports.push({x:e[0],z:e[1],ox:dx/l,oz:dz/l});}
   const ridges=new Path2D;P.forEach((q,i)=>{if(i%2)return;ridges.moveTo(q[0],q[1]);ridges.lineTo(m[0]+(q[0]-m[0])*.55,m[1]+(q[1]-m[1])*.55);});
   return {P,m,h,pa,inset,ridges,cov,ports,rk:rk||0};});
+const rocheA=r=>r.cov?Math.min(hideA,roofA):1; // 1 = rocher plein, 0 = effacé (zoom, « Toits », « Masquer la gare ») ; un rocher qui ne couvre rien reste plein
 function drawRock(r){
-  const a=r.cov?.05+.95*hideA:1; // « Masquer la gare » : rocher presque invisible, seul son contour reste
+  const a=.05+.95*rocheA(r); // effacé : presque invisible
   ctx.save();ctx.globalAlpha=a;
   ctx.fillStyle=TEX.rock;ctx.fill(r.pa);ctx.save();ctx.clip(r.pa);
   {const R=Math.max(...r.P.map(q=>Math.hypot(q[0]-r.m[0],q[1]-r.m[1]))),
@@ -101,14 +109,14 @@ function drawRock(r){
   ctx.strokeStyle='rgba(255,246,226,.16)';ctx.lineWidth=1.6;ctx.translate(-.5,-.4);ctx.stroke(r.pa);ctx.translate(.5,.4); // arêtes éclairées (soleil au nord-ouest)
   ctx.strokeStyle='rgba(20,16,12,.3)';ctx.lineWidth=2.2;ctx.translate(.7,.55);ctx.stroke(r.pa);ctx.translate(-.7,-.55); // flancs à l'ombre
   ctx.fillStyle='rgba(235,226,206,.1)';ctx.fill(r.inset);ctx.strokeStyle='rgba(30,26,20,.22)';lw(.12,.5);ctx.stroke(r.ridges);ctx.restore();
-  ctx.strokeStyle='rgba(44,38,30,.75)';lw(.14,.8);ctx.stroke(r.pa);ctx.restore();
-  for(const p of r.ports){const x0=p.x,z0=p.z,nx=-p.oz,nz=p.ox,hw=.8,
+  ctx.strokeStyle='rgba(44,38,30,.75)';lw(.14,.8);if(a<.5&&!G.hideSt&&!G.roofOff)ctx.globalAlpha=.6;ctx.stroke(r.pa);ctx.restore(); // au zoom : contour de l'emprise, comme un abri
+  ctx.save();ctx.globalAlpha=a;for(const p of r.ports){const x0=p.x,z0=p.z,nx=-p.oz,nz=p.ox,hw=.8,
     g=ctx.createLinearGradient(x0-p.ox*1.2,z0-p.oz*1.2,x0+p.ox*.6,z0+p.oz*.6); // portail du chemin couvert
     g.addColorStop(0,'rgba(8,9,12,0)');g.addColorStop(.6,'rgba(8,9,12,.85)');g.addColorStop(1,'rgba(8,9,12,.2)');ctx.fillStyle=g;ctx.beginPath();
     ctx.moveTo(x0+nx*hw-p.ox*1.2,z0+nz*hw-p.oz*1.2);ctx.lineTo(x0+nx*hw+p.ox*.6,z0+nz*hw+p.oz*.6);ctx.lineTo(x0-nx*hw+p.ox*.6,z0-nz*hw+p.oz*.6);
       ctx.lineTo(x0-nx*hw-p.ox*1.2,z0-nz*hw-p.oz*1.2);ctx.closePath();ctx.fill();
     ctx.strokeStyle='rgba(40,35,28,.85)';lw(.22,.8);ctx.beginPath();ctx.moveTo(x0+nx*(hw+.2),z0+nz*(hw+.2));ctx.lineTo(x0-nx*(hw+.2),z0-nz*(hw+.2));
-      ctx.stroke();} // linteau sombre dans la roche
+      ctx.stroke();}ctx.restore(); // linteau sombre dans la roche
 }
 function drawBridge(b){
   ctx.strokeStyle='#57534b';ctx.lineWidth=b.w+.35;ctx.stroke(b.deck);ctx.strokeStyle=TEX.stone;ctx.lineWidth=b.w;ctx.stroke(b.deck); // tablier béton

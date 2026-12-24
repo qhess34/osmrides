@@ -92,8 +92,11 @@ TEX.rows=(()=>{const c=motif('rows',c=>{c.width=c.height=2;const x=c.getContext(
 Object.defineProperty(TEX,'__gen',{get:()=>TEX_GEN}); // compteur (non énuméré)
 const SHX=.55,SHZ=.42;
 // Rochers OSM (natural=rock|stone fermé) : massif dessiné en relief au-dessus de la voie et des chemins qui le traversent en tunnel (voir ROCKS plus bas)
+const FLOOR_COL='#8b8c88'; // sol d'un bâtiment ou d'un rocher : béton gris sourd, ESTIMÉ (OSM ne donne pas le sol) ; remplacé par floor:material ou surface du bâtiment s'ils existent (b.fc)
 const ROCKP=OSM.feats.filter(f=>f.c&&f.p.length>3&&/^natural=(rock|stone)$/.test(f.k)).map(f=>f.p);
-const BLDP=OSM.feats.filter(f=>f.c&&f.p.length>3&&/^building(=|$)/.test(f.k)).map(f=>f.p); // emprises des bâtiments OSM : un tunnel dessous est couvert par le bâtiment (pas de galerie dessinée en plus)
+// aBati : objet OSM qui porte un toit, bâtiment ou abri (estAbri, base.js)
+const aBati=f=>/^building(=|$)/.test(f.k)||estAbri(f);
+const BLDP=OSM.feats.filter(f=>f.c&&f.p.length>3&&aBati(f)).map(f=>f.p); // emprises des bâtiments OSM : un tunnel dessous est couvert par le bâtiment (pas de galerie dessinée en plus)
 const pipXZ=(poly,x,z)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++)if((poly[i][1]>z)!==(poly[j][1]>z)&&x<(poly[j][0]-poly[i][0])*(z-poly[i][1])/(poly[j][1]-poly[i][1])+poly[i][0])c=!c;return c;};
 // Tags OSM transportés par un objet importé (f.t = {clé: valeur brute}, format : docs/ref/decor.md « Tags OSM transportés ») ; absent : null
 const tagOf=(f,k)=>f&&f.t&&f.t[k]!=null&&f.t[k]!==''?String(f.t[k]):null;
@@ -105,7 +108,7 @@ const lvOf=f=>{for(const k of ['layer','level']){const v=tagOf(f,k);if(v!=null){
 // portent {r, h} : tri par rang, puis par h à rang égal (ordre d'avant) ; aucune hauteur n'est déduite du rang.
 const rangOf=v=>typeof v==='number'&&v>0?v:0,parRang=(a,b)=>(a.r||0)-(b.r||0)||a.h-b.h;
 // hauteur d'un bâtiment (m) : OSM (height, building:levels × 3 m ; f.t, sinon f.bh de editor/import-osm.js), sinon par type ESTIMÉE
-const BLD_H=(k,f)=>numOf(f,'height')||(numOf(f,'building:levels')||0)*3||f&&f.bh||(k==='building=roof'?4:k==='building=hotel'?12:7);
+const BLD_H=(k,f)=>numOf(f,'height')||(numOf(f,'building:levels')||0)*3||f&&f.bh||(k==='building=roof'?4:estAbri(f)?3:k==='building=hotel'?12:7);
 // couleur OSM (roof:colour, colour) : #rgb / #rrggbb tels quels, sinon nom courant ramené à une teinte sourde ; valeur multiple (« white;red ») : la première ; inconnue : null
 const OSM_COL={grey:'#8a8f96',gray:'#8a8f96',darkgrey:'#5f6368',darkgray:'#5f6368',lightgrey:'#b4b6b4',lightgray:'#b4b6b4',silver:'#a9adb0',white:'#d8d6d0',black:'#3c3c3a',
   red:'#9a4a3c',brown:'#7a5a44',maroon:'#6e3d33',orange:'#b0694a',beige:'#c8b996',tan:'#b9a27a',yellow:'#c2a85a',green:'#5f7458',blue:'#56687a'};

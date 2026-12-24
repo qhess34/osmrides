@@ -7,7 +7,8 @@
 const CARR=TRAV?'RB':YZ; // zone porteuse : zone d'où un train entre dans la voie en face de l'appareil (« Envoyer le train » de la voie) // gare : pas de bouton de frein, freins liés au départ (stHeld)
 const zName=z=>(ZONES.find(o=>o.id===z)||{}).name||z;
 const isAutoZ=z=>!!(ZONES.find(o=>o.id===z)||{}).auto,ZR=SG?'RB':'RA'; // ZR : zone du rail du circuit sur le pont droit (rail unique : RB, zone de freinage ET zone porteuse)
-const zK=z=>z[0]==='L'?false:isAutoZ(z)?!!(G.zm[z]&&G.zk[z]):!!G.zk[z]; // freins serrés au pupitre (zone de freinage : seulement en MANU ; voies de garage : freins automatiques, issue #61)
+const zK=z=>z[0]==='L'?false:isAutoZ(z)?!!(G.zm[z]?G.zk[z]:G.zs&&G.zs[z]):!!G.zk[z]; // freins serrés au pupitre (zone de freinage : seulement en MANU ; en AUTO, G.zs : retenue par un script, engine/noyau/scripts.js ; voies de garage : freins automatiques, issue #61)
+const zSerre=z=>isAutoZ(z)&&!G.zm[z]?'retenu par un script':'serré au pupitre'; // journal : qui tient les freins
 const zT=z=>VEHICULES.filter(t=>zoneDe(t)===z);
 function zoneCmd(z,c){
   const Z=ZONES.find(o=>o.id===z);if(!Z)return false;const N=Z.name;
@@ -26,7 +27,16 @@ function zoneCmd(z,c){
   if(G.estop)return refuse(N+' : commande refusée, arrêt d\'urgence enclenché.');
   return fournit('moteursZone',false,Z,c);
 }
-extension({nom:'voies',actions:{
+/* Ce que les scripts peuvent commander (engine/noyau/scripts.js) : zones de freinage en AUTO (la gare se lit seulement : son départ suit la séquence de sécurité), rails mobiles du circuit et
+   appareil du garage, avec leurs verrous. */
+const zPos=p=>POSN[p]||(p===PG||!p?posId(p):p>=PX0?posId(p):'Voie '+p);
+const zScript=Z=>({id:Z.id,name:Z.name,frein:!!Z.auto,dedans:()=>zT(Z.id).filter(t=>t.st!=='garage').map(t=>({i:t.i,arret:t.v===0||t.st==='station'})),moteur:fournit('moteurScript',{},Z),
+  libre:()=>{if(G.zm[Z.id])return Z.name+' en MANU.';const t=zT(Z.id).find(o=>o.st==='run'&&o.v===0),o=t&&fournit('sectionOccupee','',Z.id,t);return o?'section après '+Z.name+' occupée ('+o+').':true;}});
+extension({nom:'voies',scripts:{
+  vehicules:()=>VEHICULES.filter(t=>t.st!=='garage').map(t=>({i:t.i,s:t.s,l:VL})),
+  zones:()=>ZONES.filter(Z=>Z.auto||Z.id==='St').map(zScript),
+  rails:()=>MVR.map((r,i)=>({id:r.id,name:r.name,pos:r.pos.map(q=>q.name),cur:()=>mvMoving(r)?-1:mvSt(r).pos,va:p=>demande(()=>mvPos(i,p))}))
+    .concat(NOGAR?[]:[{id:'garage',name:DEVN,pos:POS_ORDER.map(zPos),cur:()=>devMoving()?-1:POS_ORDER.indexOf(G.dev.pos),va:p=>demande(()=>yardPos(POS_ORDER[p]))}])},actions:{
   pos(arg){yardPos(+arg);},
   ra(arg){raPos(+arg);},
   zone(arg){const q=String(arg).split(':');zoneCmd(q[0],q[1]);},

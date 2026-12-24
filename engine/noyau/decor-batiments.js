@@ -66,10 +66,27 @@ function drawStruct(o){if(o.pf)return drawPlancher(o);const st=/^(steel|metal|ir
   ctx.fillStyle=st?'#666b71':be?'#9d9a92':'#7d7b75';ctx.fill(o.p);ctx.save();ctx.clip(o.p);ctx.fillStyle=TEX.rows;ctx.globalAlpha=.22;ctx.fill(o.p);ctx.globalAlpha=1;
   ctx.strokeStyle='rgba(255,255,255,.12)';lw(.5,1);ctx.translate(-.2,-.15);ctx.stroke(o.p);ctx.restore();ctx.strokeStyle=st?'#3c4045':'#5e5b55';lw(.12,.6);
     ctx.stroke(o.p);}
-function drawFloors(r){for(const b of LY.bld)if(b.fl&&b.r===r&&bldA(b)<.98){ctx.fillStyle=b.fl;ctx.fill(b.p);ctx.save();ctx.clip(b.p);ctx.globalAlpha=.2;
-  ctx.fillStyle=TEX.rows;ctx.fill(b.p);ctx.restore();ctx.strokeStyle='rgba(45,46,44,.55)';lw(.3,.8);ctx.stroke(b.p);}} // dalle : aplat sourd, texture légère, pied de mur
+// Pourtour d'un toit effaçable (propriétaire 24/12 : « retire les murs intérieurs quand on zoome ») : ses arêtes sans celles qui le séparent d'un toit voisin ou superposé du même ensemble (toits qui s'effacent
+// ensemble, roofA) : le dehors, à MUR_VOISIN m de l'arête (ESTIMÉ), est dans l'emprise de l'autre. q : 'sol' (dalles, pied de mur) ou 'toit' (contour des toits au-dessus de la file ; voisin : tout toit effacé). Calculé une fois.
+const MUR_VOISIN=.35;
+function pourtour(b,q){const c='pt_'+q;if(b[c])return b[c];const eff=o=>(o.fade||o.yd)&&o.pts&&(q==='toit'||!!o.fl);if(!eff(b))return b[c]=b.p;
+  const V=LY.bld.filter(o=>o!==b&&eff(o)&&o.bb[0]<b.bb[1]+1&&o.bb[1]>b.bb[0]-1&&o.bb[2]<b.bb[3]+1&&o.bb[3]>b.bb[2]-1);if(!V.length)return b[c]=b.p;
+  const P=b.pts,p=new Path2D;let ar=0;for(let i=1;i<P.length;i++)ar+=P[i-1][0]*P[i][1]-P[i][0]*P[i-1][1];const sg=ar>0?1:-1;
+  for(let i=1;i<P.length;i++){const a=P[i-1],e=P[i],dx=e[0]-a[0],dz=e[1]-a[1],l=Math.hypot(dx,dz);if(l<.01)continue;const n=Math.max(1,Math.ceil(l/.2));let trace=false;
+    for(let k=0;k<n;k++){const t=(k+.5)/n,x=a[0]+dx*t+dz/l*sg*MUR_VOISIN,z=a[1]+dz*t-dx/l*sg*MUR_VOISIN;
+      if(V.some(o=>pipXZ(o.pts,x,z))){trace=false;continue;}
+      if(!trace)p.moveTo(a[0]+dx*k/n,a[1]+dz*k/n);p.lineTo(a[0]+dx*(k+1)/n,a[1]+dz*(k+1)/n);trace=true;}}
+  return b[c]=p;}
+function drawFloors(r){const dalle=(p,c,q)=>{ctx.fillStyle=c;ctx.fill(p);ctx.save();ctx.clip(p);ctx.globalAlpha=.2;ctx.fillStyle=TEX.rows;ctx.fill(p);ctx.restore();ctx.strokeStyle='rgba(45,46,44,.55)';lw(.3,.8);ctx.stroke(q||p);};
+  if(r===0)for(const k of ROCKS)if(k.cov&&rocheA(k)<.98)dalle(k.pa,FLOOR_COL); // un rocher est un bâtiment : effacé, il montre un sol en béton, pas l'herbe (propriétaire 24/12)
+  for(const b of LY.bld)if(b.fl&&b.r===r&&bldA(b)<.98)dalle(b.p,b.fl,pourtour(b,'sol'));} // dalle : aplat sourd, texture légère, pied de mur (pourtour de l'ensemble)
 const ROOF_BANDE=1; // largeur d'une bande de toit à couleurs multiples (m) : ESTIMÉE (OSM ne donne que la liste des couleurs)
 function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
-  if(/^(thatch|reed)$/.test(b.rm)&&!b.bd&&drawChaume(b,b.st&&LK.roof||b.rc,b.canopy?bldA(b)/.8:bldA(b)))
-    return; // chaume (textures.js) : opaque même en auvent (bldA : 80 %), sinon le toit du dessous le teinte
-  drawToit(b);} // tuiles, métal, bois, étanchéité (textures.js)
+  if(!(/^(thatch|reed)$/.test(b.rm)&&!b.bd&&drawChaume(b,b.st&&LK.roof||b.rc,b.canopy?bldA(b)/.8:bldA(b)))) // chaume (textures.js) : opaque même en auvent (bldA : 80 %), sinon le toit du dessous le teinte
+    drawToit(b); // tuiles, métal, bois, étanchéité (textures.js)
+  if((b.abri||b.file)&&!G.roofOff&&!G.hideSt)toitContour(b);
+}
+// Abri, ou tout toit au-dessus de la file (b.file, gare comprise), effacé au zoom (propriétaire 24/12) : son emprise OSM reste lisible par un contour fin, clair doublé de sombre, qui apparaît à mesure que le toit s'efface ; ni poteau ni voile (absents d'OSM).
+// Largeurs et teintes ESTIMÉES. Rien avec « Toits retirés » ou « Masquer la gare » : le joueur a demandé à ne plus voir les toits.
+function toitContour(b){const a=1-bldA(b)/(b.canopy?.8:1);if(a<.02)return;const p=pourtour(b,'toit');ctx.globalAlpha=a*.75;ctx.strokeStyle='#33322e';lw(.2,2.4);ctx.stroke(p);
+  ctx.strokeStyle='#cfcabb';lw(.09,1.1);ctx.stroke(p);ctx.globalAlpha=bldA(b);}
