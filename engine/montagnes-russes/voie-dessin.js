@@ -134,6 +134,8 @@ const BZ=[],LCH=[]; // zones de freinage dessinées : {id, r0, r1, drive} ; LCH[
 const grow=(o,e)=>{e=e!=null?e:CMAX+GAP+3;o.x0-=e;o.x1+=e;o.z0-=e;o.z1+=e;return o;}; // tronçons portés : visibles sur toute la course
 (function buildChunks(){
   const iA=Math.round(SW_A/DS),iB=Math.round(SW_B/DS),cuts=new Set([iA,iB,N]);for(let i=0;i<N;i+=8)cuts.add(i);
+  for(const l of LVS)for(const s of [l[0],l[1]]){const i=Math.round(s/DS);if(i>0&&i<N)cuts.add(i);} // coupe à chaque changement de niveau OSM
+ 
   // rails mobiles du circuit (engine/voies/rails-mobiles.js) : tronçon propre, coupé aux bouts EXACTS du way OSM (aucune extension), décalé comme le rail (mvShift)
   const MVI=MVR.map(r=>[Math.round(r.a/DS),Math.round(r.b/DS),r.i]);for(const [a,b] of MVI){cuts.add(((a%N)+N)%N);cuts.add(((b%N)+N)%N);}
   const cl=[...cuts].sort((a,b)=>a-b);

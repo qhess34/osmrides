@@ -35,6 +35,7 @@
      plateforme   deux man_made=platform metal : w50 level 0 sans voie dessous (x 30-36, z 20-26), w51 level 1 sous le lift de niveau 2 (x 12-20, z 30-34) ; OSM.levels comme structureNiveaux
      structureBois  une structure man_made=structure en bois, level 0 (id w40)
      niveauCircuit n  tout le circuit au niveau OSM n (OSM.levels)
+     niveauxVoie  [[s0, s1, n]…] OSM.levels tel quel
      rocherTunnel  un rocher natural=rock qui couvre tout le mini-site (test : un tunnel dessous ne dessine rien : ni galerie, ni portails)
      solBat       sol des chemins dans un bâtiment (04/12) : herbe landuse=grass x -70..-20, z 95..130 ; bâtiment w110 (x -60..-48, z 100..110, effaçable : SITE.fade) qui abrite un escalier building_passage w111 (cv, level 1, surface asphalt, width 1) et un chemin w112 (width 2, paving_stones) ; bâtiment w113 (x -60..-48, z 115..125, non effaçable ailleurs) sans chemin ; chemin w114 et escalier w115 hors bâtiment (x -40..-30)
      batTunnel    un bâtiment building=yes qui couvre tout le mini-site (test : une galerie dessous n'est pas dessinée)
@@ -217,6 +218,7 @@ function construire(opt) {
   if (o.decorsBat) for (let i = 0; i < 5; i++) OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(-64 + 14 * i, -73, -56 + 14 * i, -67), id: 'w' + (90 + i), v: 1, t: Object.assign({ building: 'yes', height: '2' }, i === 4 ? { layer: '2' } : {}) }); // bâtiments sous les décors e1 à e5 (decorsBat)
   if (o.batTunnel) OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(-80, -80, 80, 80), id: 'w60', v: 1, t: { building: 'yes' } }); // bâtiment qui couvre tout le mini-site
   if (o.rocherTunnel) OSM.feats.push({ k: 'natural=rock', n: null, c: 1, p: rect(-80, -80, 80, 80), id: 'r61', v: 1, t: { natural: 'rock' } }); // rocher (relation) qui couvre tout le mini-site
+  if (o.niveauxVoie) OSM.levels = o.niveauxVoie; // [[s0, s1, niveau]…] tels quels
   if (o.niveauCircuit) OSM.levels = [[0, 1e5, o.niveauCircuit]]; // tout le circuit au niveau OSM donné (rang de tri)
   if (o.toitsRang) [['w181', o.toitsRang[0], 'blue', rect(66, 70, 72, 76)], ['w182', o.toitsRang[1], 'red', rect(60, 64, 80, 82)]].forEach(([id, layer, c, p]) => OSM.feats.push({ k: 'building=yes', n: null, c: 1, p, id, v: 1, t: { layer: layer ? String(layer) : undefined, 'roof:colour': c, 'roof:shape': 'flat' } }));
   if (o.toits) { // rangée de bâtiments 16 x 10 m au sud du circuit, un par roof:shape ; ids w10, w11… dans l'ordre de TOITS

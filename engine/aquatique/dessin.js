@@ -82,9 +82,9 @@ tronc(ctx,b){const l=b.len/2,w=b.width/2,dos=(b.len*.72)/b.seats;
   ctx.beginPath();ctx.roundRect(-l*.82,-w*.62,l*1.58,w*1.24,.26);ctx.fillStyle='#a07d55';ctx.fill();ctx.beginPath();ctx.roundRect(-l*.82+.09,-w*.62+.09,l*1.58-.18,w*1.24-.18,.2);ctx.fillStyle='#352a20';ctx.fill(); // lèvre de bois clair, creux
   ctx.fillStyle='#6d5238';if(b.separations.length)for(const x of b.separations)ctx.fillRect(x-.07,-w*.5,.14,w);else for(let i=0;i<b.seats;i++)ctx.fillRect(b.siege(i)[0]-dos*.42,-w*.5,.1,w); // dossiers
 }};
-function coque(o){
+function coque(o,part){
   const c=(o.s-EAU.len/2+L)%L,f=frameAt(c,mkF()),l=EAU.len/2,w=EAU.width/2,at=o.at?poseAtelier(o):null;
-  ctx.save();if(at){ctx.translate(at.x,at.z);ctx.rotate(at.a);}else{ctx.translate(f.p.x,f.p.z);ctx.rotate(Math.atan2(f.T.z,f.T.x)+o.ang);};ctx.lineWidth=.08;
+  ctx.save();if(at){ctx.translate(at.x,at.z);ctx.rotate(at.a);}else{ctx.translate(f.p.x,f.p.z);ctx.rotate(Math.atan2(f.T.z,f.T.x)+(part?0:o.ang));};if(part){ctx.beginPath();ctx.rect(part[0],-9,part[1]-part[0],18);ctx.clip();if(!at)ctx.rotate(o.ang);}ctx.lineWidth=.08;
   if(EAU.shape==='bouee'){ // bouée ronde : boudin noir, plancher, sièges en couronne
     const disque=(r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();};
     disque(w,'#26282a');disque(w*.93,'#3a3c3e');disque(w*.72,'#77725f');disque(w*.3,'#55514a');
@@ -102,8 +102,13 @@ function coque(o){
     ctx.fillStyle=PAL[v.ci];ctx.beginPath();ctx.ellipse(x,y,.15,.26,0,0,7);ctx.fill();ctx.fillStyle='#3a2a1e';ctx.beginPath();ctx.arc(x,y,.11,0,7);ctx.fill();}
   ctx.restore();}
 function dessinGerbes(){for(const g of GERBES){const k=1-g.t/g.vie;ctx.fillStyle=`rgba(232,240,240,${.75*k})`;ctx.beginPath();ctx.arc(g.x,g.z,g.r*(1.4-k*.4),0,7);ctx.fill();}}
-// rang et hauteur de tri d'un bateau : au-dessus du plus haut des tronçons qu'il recouvre (marge 0,6 m à chaque bout)
-const dessus=o=>{if(o.at)return {h:ATL.h+.03+(o.at.e==='stock'?Math.max(0,Math.floor(o.at.k/ATL.cols))*.01:.1),r:rangEau(ATL.sc)};let h=-1e9,r=0;const a=(o.s-EAU.len-.6+L)%L,l=EAU.len+1.2;for(const t of TRONCONS)if(aval(a,t.s0)<l||aval(t.s0,a)<t.s1-t.s0){if(t.r>r){r=t.r;h=t.h;}else if(t.r===r)h=Math.max(h,t.h);}return {h:h+.1,r};};
+// place(s) d'un bateau dans l'ordre vertical : après les tronçons qu'il recouvre (marge 0,6 m à chaque bout) ; à cheval sur deux rangs (layer OSM) : entier au rang le plus bas,
+// puis la seule partie posée sur le canal de rang supérieur redessinée à ce rang (part [u0, u1], m depuis son centre), comme les wagons
+const places=o=>{if(o.at)return [{h:ATL.h+.03+(o.at.e==='stock'?Math.max(0,Math.floor(o.at.k/ATL.cols))*.01:.1),r:rangEau(ATL.sc)}];
+  const a=(o.s-EAU.len-.6+L)%L,l=EAU.len+1.2,M=new Map;
+  for(const t of TRONCONS){const d=aval(a,t.s0);if(!(d<l||aval(t.s0,a)<t.s1-t.s0))continue;const u0=d<l?d-l/2:-9,u1=aval(a,t.s1)<l?aval(a,t.s1)-l/2:9,m=M.get(t.r);
+    if(m){m.h=Math.max(m.h,t.h+.1);m.part=[Math.min(m.part[0],u0),Math.max(m.part[1],u1)];}else M.set(t.r,{h:t.h+.1,r:t.r,part:[u0,u1]});}
+  const P=[...M.values()].sort((x,y)=>x.r-y.r);if(P.length)delete P[0].part;return P.length?P:[{h:-1e9,r:0}];};
 // points de la voie d'eau (tous les 0,5 m) : ce qui la croise prend place au-dessus ou au-dessous selon les niveaux OSM (ordre vertical commun, docs/ref/decor.md)
 const surEau=(on,fn)=>{for(let i=0;i<N;i++){const q=TR[i].p;if(on(q.x,q.z))fn(i*DS);}};
 extension({nom:'aquatique',
@@ -119,6 +124,6 @@ extension({nom:'aquatique',
   objets(items,dt,vis){
     for(const o of TRONCONS)if(vis(o.x0,o.x1,o.z0,o.z1))items.push({h:o.h,r:o.r,eau:o});
     // un bateau se dessine après tous les tronçons qu'il recouvre
-    for(const o of bateaux)items.push(Object.assign(dessus(o),{bateau:o}));
+    for(const o of bateaux)for(const q of places(o))items.push(Object.assign(q,{bateau:o}));
     if(GERBES.length)items.push({h:GERBES.reduce((m,g)=>Math.max(m,g.h),-1e9)+1,r:GERBES.reduce((m,g)=>Math.max(m,g.rg||0),0),gerbes:true});},
-  dessinObjet(o){if(o.eau){dessinCanal(o.eau);return true;}if(o.bateau){coque(o.bateau);return true;}if(o.gerbes){dessinGerbes();return true;}}});
+  dessinObjet(o){if(o.eau){dessinCanal(o.eau);return true;}if(o.bateau){coque(o.bateau,o.part);return true;}if(o.gerbes){dessinGerbes();return true;}}});

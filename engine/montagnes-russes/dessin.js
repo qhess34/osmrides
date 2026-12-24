@@ -190,13 +190,13 @@ function catwalkShadows(){ctx.save();ctx.lineCap='butt';
   for(const w of CATW.walks)for(const g of w.segs){ctx.lineWidth=g.w;ctx.save();ctx.translate(g.y*SHX,g.y*SHZ);ctx.stroke(g.c);ctx.restore();}
   for(const g of CATW.yard){const m=ydShift(g.yd);ctx.lineWidth=g.w;ctx.save();ctx.translate(g.y*SHX+m[0],g.y*SHZ+m[1]);ctx.stroke(g.c);ctx.restore();}
   for(const t of CATW.towers){ctx.save();ctx.translate(t.y*SHX*.5,t.y*SHZ*.5);polyP(t.poly);ctx.fill();ctx.restore();}ctx.restore();}
-function drawCar(t,k,shadow){
+function drawCar(t,k,shadow,part){ // part [u0, u1] : seule cette longueur du wagon (m depuis son centre, vers l'avant)
   carFrame(t,k,_cf);const p=_cf.p,a=Math.atan2(_cf.T.z,_cf.T.x),hl=CAR/2-.07,hw=CW/2;
   // vue du dessus : wagon raccourci sur une pente forte (|T| horizontal), aminci quand la voie pivote (|R| horizontal + hauteur de caisse vue de côté) ; tête en bas : on voit le dessous
   const run=t.st==='run',sx=run?Math.max(.3,Math.hypot(_cf.T.x,_cf.T.z)):1,sy=run?clamp((CW*Math.hypot(_cf.R.x,_cf.R.z)+.9*Math.hypot(_cf.U.x,_cf.U.z))/CW,.3,1):1,up=run&&_cf.U.y<0;
   ctx.save();
   if(shadow){const hy=INV?Math.max(0,p.y-2.6):p.y+.6;ctx.translate(p.x+hy*SHX,p.z+hy*SHZ);ctx.rotate(a);ctx.scale(sx,sy);ctx.fillStyle='rgba(10,20,10,.3)';ctx.fillRect(-hl-.04,-hw-.04,2*hl+.08,CW+.08);ctx.restore();return;}
-  ctx.translate(p.x,p.z);ctx.rotate(a);ctx.scale(sx,sy);
+  ctx.translate(p.x,p.z);ctx.rotate(a);ctx.scale(sx,sy);if(part){ctx.beginPath();ctx.rect(part[0],-9,part[1]-part[0],18);ctx.clip();}
   if(up){ // wagon tête en bas (looping, vrille) : dessous de caisse, longeron, essieux et roues sur les rails ; passagers invisibles
     ctx.fillStyle=t.col;ctx.beginPath();ctx.roundRect(-hl,-hw,2*hl,CW,.16);ctx.fill(); // caisse vue de dessous : bords de la coque
     ctx.fillStyle='#34363c';ctx.beginPath();ctx.roundRect(-hl+.18,-hw+.3,2*hl-.36,CW-.6,.1);ctx.fill(); // plancher
@@ -543,13 +543,15 @@ extension({nom:'montagnes-russes',
   const hI=s=>chunkH[Math.floor((((s%L)+L)%L)/DS)%N],rI=s=>chunkR[Math.floor((((s%L)+L)%L)/DS)%N];
   for(const t of trains){const ex=t.st==='run'&&zoneOf(t.s)==='course'&&t.v>9;t.arms=lerp(t.arms,ex?1:0,Math.min(1,dt*4));
     const cs=t.st==='run'?t.s:t.st==='station'?S_ST:null;
-    for(let k=0;k<NCARS;k++){let h=INV?ST_Y-1.5:ST_Y+.05,r=RK_YD; // r : rang de tri du wagon = celui des tronçons qu'il recouvre (le plus haut ; suspendu : le plus bas), voies hors circuit : RK_YD // garage : au niveau des voies ; coaster inversé (issue #16, OzIris) : wagon suspendu SOUS la poutre des voies et du rail du pont, comme sur le circuit
-      if(cs!==null){const sc=cs-(k+.5)*CAR,hs=[hI(sc-CAR/2),hI(sc),hI(sc+CAR/2)],up=t.st==='run'&&frameAt(sc,_cf).U.y<0;
+    for(let k=0;k<NCARS;k++){let h=INV?ST_Y-1.5:ST_Y+.05,r=RK_YD; // r : rang de tri du wagon = celui des tronçons qu'il recouvre (plusieurs : rp), voies hors circuit : RK_YD // garage : au niveau des voies ; coaster inversé (issue #16, OzIris) : wagon suspendu SOUS la poutre des voies et du rail du pont, comme sur le circuit
+      let rp=null;if(cs!==null){const sc=cs-(k+.5)*CAR,U=[-.5,-.4,-.3,-.2,-.1,0,.1,.2,.3,.4,.5].map(u=>u*CAR),rs=U.map(u=>rI(sc+u)),r0=Math.min(...rs),hs=U.filter((u,i)=>rs[i]===r0).map(u=>hI(sc+u)),up=t.st==='run'&&frameAt(sc,_cf).U.y<0;
         // le wagon est dessiné APRÈS tous les tronçons qu'il recouvre (le plus haut des trois + 5 cm) : jamais recouvert par sa propre voie, ses freins, sa chaîne ;
         // suspendu (coaster inversé) : AVANT sa voie ; tête en bas (looping, vrille) : après, avec ses rails redessinés par-dessus (drawCar)
         h=inTun(((sc%L)+L)%L)?-99:INV&&!up?Math.min(...hs)-1.5:Math.max(...hs)+.05;
-        const rs=[rI(sc-CAR/2),rI(sc),rI(sc+CAR/2)];r=INV&&!up?Math.min(...rs):Math.max(...rs);}
-      items.push({h,r,t,k});}}
+        // à cheval sur deux rangs (layer OSM) : entier au rang le plus bas, puis la seule partie posée sur la voie de rang supérieur redessinée à ce rang (propriétaire 24/12, Vol d'Icare : wagon arrêté à demi sous la file)
+        r=r0;for(const q of new Set(rs))if(q>r0){const I=U.map((u,i)=>i).filter(i=>rs[i]===q),hq=I.map(i=>hI(sc+U[i])),bord=(i,j)=>{if(!(j in U))return j<0?-9:9;let a=U[i],b=U[j];for(let n=0;n<8;n++){const m=(a+b)/2;rI(sc+m)===q?a=m:b=m;}return a;};
+          (rp=rp||[]).push({h:h===-99?h:INV&&!up?Math.min(...hq)-1.5:Math.max(...hq)+.05,r:q,t,k,part:[bord(I[0],I[0]-1),bord(I[I.length-1],I[I.length-1]+1)]});}}
+      items.push({h,r,t,k});if(rp)items.push(...rp);}}
   for(const u of TUN)items.push({h:u.h,r:u.r,tun:u});
   for(const w of CATW.walks)for(const g of w.segs)items.push({h:g.h,r:g.r,cw:g});for(const g of CATW.yard)items.push({h:g.h,r:g.r,cw:g});for(const t of CATW.towers)items.push({h:t.y-.02,r:t.r,tw:t});if(LIP)items.push({h:ST_Y+.02,r:rkAt(S_ST),lip:1});
   },
@@ -558,7 +560,7 @@ extension({nom:'montagnes-russes',
     if(o.cw){drawCatwalkYd(o.cw);return true;}
     if(o.tw){drawTower(o.tw);return true;}
     if(o.lip){drawLip();return true;}
-    if(o.t){drawCar(o.t,o.k);return true;}
+    if(o.t){drawCar(o.t,o.k,false,o.part);return true;}
     const fa=voieAlpha(o,s);
     if(fa>=1)return dessinTroncon(o,s);
     // voie au-dessus d'un quai : la portion qui recouvre le quai (et seulement elle) est dessinée plus transparente (voieAlpha) ; le reste du tronçon à pleine opacité
