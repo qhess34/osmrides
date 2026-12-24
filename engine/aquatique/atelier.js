@@ -43,6 +43,15 @@ function pasAtelier(dt){if(!ATL)return;
   if(sens>0&&!av&&absent(o))log('Bateau '+(o.i+1)+' dégagé : le tapis devant le local peut repartir.');
   if(sens>0&&a.d>=fin){a.d=fin;a.e='stock';a.rev=ENTRETIEN.duree;log('Bateau '+(o.i+1)+(a.k<0?' en réparation ('+ENTRETIEN.duree+' s, '+ENTRETIEN.prix+' €).':' rangé sur étagère, en attente de réparation.'));}
   else if(sens<0&&a.d<=0){o.at=null;o.s=(a.s+EAU.len/2)%L;o.v=0;o.descendu=o.monte=false;log('Bateau '+(o.i+1)+' remis sur le tapis : vous pouvez le remettre en marche.','good');}}
+/* Partie reprise : le local a pu être déplacé dans l'éditeur. Bateaux posés remis à leur place ; bateau en cours de remise : il descend sous la poutre d'aujourd'hui, ou retourne au local si la place est prise ;
+   bateau encore sur le tapis qui n'est plus sous la poutre : décroché. Le tapis devant le local reste verrouillé sous le treuil. */
+function repriseAtelier(){if(!ATL)return espacer();
+  for(const o of bateaux)if(o.at&&o.at.e==='stock')o.at.d=finA(o.at.k);
+  const o=auTreuil(),a=o&&o.at;if(o&&a.e==='sort'){if(absent(o))a.s=ATL.sc;else if(Math.abs(aval(STATION.s0,a.s)-ATL.uc)>ATL.porte+.1)o.at=null;}
+  if(!o||a.e!=='remise')espacer();
+  else{const d=a.d;a.d=finA(a.k);espacer();a.s=ATL.sc;o.s=(a.s+EAU.len/2)%L; // sorti du canal le temps de voir si sa place est libre
+    if(bateaux.some(q=>!absent(q)&&(x=>x<EAU.len||x>L-EAU.len)(aval(o.s,q.s)))){a.e='stock';a.t=0;}else a.d=d;}
+  if(verrouTreuil())G.convoyeur2=false;}
 function selectionne(i){if(!ATL||!bateaux[i])return;const o=bateaux[i];if(o.at)return log('Bateau '+(i+1)+(o.at.e!=='stock'?' au treuil.':o.at.k<0&&o.at.rev>0?' en réparation.':o.at.rev>0?' stocké, à réviser.':' au local, révisé.'));
   G.atelier.sel=G.atelier.sel===i?-1:i;if(G.atelier.sel===i)log('Bateau '+(i+1)+' sélectionné (usure '+Math.round(o.wear)+' %'+(o.hs?', hors service':'')+') : les opérateurs n\'y font plus monter.');}
 // pourquoi l'ordre est refusé ('' : possible)

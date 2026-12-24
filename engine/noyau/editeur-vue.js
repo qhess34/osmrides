@@ -71,7 +71,7 @@
   }
   function ecrireVue(v) { keep = true; X.setSite(['view'], round(v)); }
   function bind() {
-    $('bVueSel').onclick = () => { warn = ''; if (on()) { X.setSel(null); adding = false; X.panel(); } else sel(); };
+    $('bVueSel').onclick = () => { warn = ''; if (on()) { X.setSel(null); adding = false; X.panel(); } else { sel(); X.closeSel(); } }; // fenêtre fermée : elle couvrait les rectangles à glisser ; la sélection garde les poignées
     $('bVueEmp').onclick = () => { warn = ''; let e = null; try { e = JSON.parse(E('JSON.stringify(vueEmprise())')); } catch (er) { } if (e) { const v = cur(); v.bounds = e.bounds; contient(v); ecrireVue(v); } };
     $('bVueCir').onclick = () => { warn = ''; const c = circuit(), v = cur(), m = 30; v.bounds = [Math.floor(c[0] - m), Math.ceil(c[1] + m), Math.floor(c[2] - m), Math.ceil(c[3] + m)]; contient(v); ecrireVue(v); };
     $('bVueRev').onclick = () => { warn = ''; keep = on(); X.siteChange(s => X.delSite(s, ['view'])); };

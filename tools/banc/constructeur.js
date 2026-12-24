@@ -51,6 +51,10 @@
   structureNiveaux  trois structures acier level=1 : s1 sous le lift dont le tronçon est de niveau 2 (ids w31), s2 sans voie dessous (w32), s3 sous le retour de niveau 1 (w33) ; OSM.levels les deux tronçons
      rangs        ordre vertical commun (layer / level) : lift B de niveau 1 (haut), retour D de niveau 2 (bas) ; allée w70 layer 2 en travers du lift ; canal w71 layer 1 croisé par
                   une allée w72 layer 2 et une allée w73 sans niveau (loin de la voie) ; voies voisines OSM.others : une layer 1 en travers du lift, une sans niveau en travers du retour (OSM.othersLv [1, null])
+     matieres     [tags…] un bâtiment w900… par objet de tags roof:* (matières vues du ciel, textures.js)
+     eauArbres    un plan d'eau et trois arbres isolés au sud du circuit
+     cheminZone   deux zones piétonnes qui se chevauchent, traversées par une allée et une voie de service
+     faitages     toits à faîtages d'OSM (roof:ridge=yes) : en travers, en L, en T, croupe, en Y sans roof:shape, plat
      toitsRang    [a, b] petit toit bleu w181 (layer a, premier de la liste) dans l'emprise d'un grand toit rouge w182 (layer b)
      abri         {tags} abri amenity=shelter w190 au-dessus de la file (x -22..-10, z 4..12) avec ces tags, w191 collé à la gare (sans tag, x -6..6, z 3..7), w192 ligne ouverte amenity=shelter (z 60)
      abriBati     avec abri : w190 et w191 sont des building=yes
@@ -237,6 +241,23 @@ function construire(opt) {
     OSM.feats.push(Object.assign({ k: c && o.abriBati ? 'building=yes' : 'amenity=shelter', n: null, c, p, id, v: 1 }, t ? { t } : {})); // abris (La Revanche des Pirates, w1597258626)
   if (o.abriVoisin) OSM.feats.push({ k: 'building=roof', n: null, c: 1, p: rect(-16, 4, -4, 12), id: 'w193', v: 1, t: { layer: '1' } }); // toit qui recouvre en partie w190
   if (o.toitsRang) [['w181', o.toitsRang[0], 'blue', rect(66, 70, 72, 76)], ['w182', o.toitsRang[1], 'red', rect(60, 64, 80, 82)]].forEach(([id, layer, c, p]) => OSM.feats.push({ k: 'building=yes', n: null, c: 1, p, id, v: 1, t: { layer: layer ? String(layer) : undefined, 'roof:colour': c, 'roof:shape': 'flat' } }));
+  if (o.cheminZone) { // deux zones piétonnes qui se chevauchent (x 40-80 et 70-110), traversées par une allée (z 80) et une voie de service (z 95) qui en sortent à l'ouest
+    for (const [id, a, b] of [['w960', 40, 80], ['w961', 70, 110]]) OSM.feats.push({ k: 'highway=pedestrian', n: null, c: 1, p: rect(a, 70, b, 105), id, v: 1, t: { area: 'yes' } });
+    OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[20, 80], [120, 80]], id: 'w962', v: 1, t: { surface: 'asphalt', width: '4' } }, { k: 'highway=service', n: null, c: 0, p: [[20, 95], [120, 95]], id: 'w963', v: 1, t: { width: '4', surface: 'asphalt' } }); }
+  if (o.faitages) { // toits à faîtages d'OSM (roof:ridge=yes, faitages.js), ids w970… : en travers de la longueur ; en L ; en T ; croupe ; sans roof:shape, en Y ; plat (roof:shape=flat l'emporte)
+    const T = [[rect(0, 60, 16, 70), 'gabled', [[[10, 60], [10, 70]]]], [[[22, 60], [38, 60], [38, 66], [28, 66], [28, 76], [22, 76], [22, 60]], 'gabled', [[[25, 76], [25, 63]], [[25, 63], [38, 63]]]],
+      [[[44, 60], [64, 60], [64, 68], [57, 68], [57, 76], [51, 76], [51, 68], [44, 68], [44, 60]], 'gabled', [[[44, 64], [64, 64]], [[54, 64], [54, 76]]]], [rect(70, 60, 86, 70), 'hipped', [[[75, 65], [81, 65]]]],
+      [rect(92, 60, 102, 70), null, [[[97, 65], [92, 60]], [[97, 65], [102, 60]], [[97, 65], [97, 70]]]], [rect(108, 60, 124, 70), 'flat', [[[108, 65], [124, 65]]]]];
+    T.forEach(([p, sh, L], i) => { OSM.feats.push({ k: 'building=yes', n: null, c: 1, p, id: 'w' + (970 + i), v: 1, t: Object.assign({ building: 'yes', height: '6' }, sh ? { 'roof:shape': sh } : {}) });
+      L.forEach((q, j) => OSM.feats.push({ k: 'roof:ridge=yes', n: null, c: 0, p: q, id: 'w' + (980 + i * 3 + j), v: 1 })); }); }
+  if (o.eauArbres) { // plan d'eau de 40 x 40 m et trois arbres isolés, dont deux voisins (eau et arbres vus du ciel, textures.js)
+    OSM.feats.push({ k: 'natural=water', n: null, c: 1, p: rect(40, 70, 80, 110), id: 'w950', v: 1, t: { natural: 'water' } });
+    OSM.trees = (OSM.trees || []).concat([[100, 90], [120, 90], [122, 91.5]]); }
+  if (o.matieres) { // toits par matière (textures.js) : 16 x 10 m, ids w900, w901… dans l'ordre de o.matieres (tags OSM) ; roof:shape conical : emprise ronde de 5 m de rayon
+    o.matieres.forEach((t, i) => { const x = (i % 6) * 22, z = 60 + Math.floor(i / 6) * 18, rond = t['roof:shape'] === 'conical';
+      OSM.feats.push({ k: 'building=yes', n: null, c: 1, id: 'w' + (900 + i), v: 1, t: Object.assign({ building: 'yes', height: '6' }, t),
+        p: rond ? Array.from({ length: 25 }, (_, k) => [x + 8 + 5 * Math.cos(k % 24 * Math.PI / 12), z + 5 + 5 * Math.sin(k % 24 * Math.PI / 12)]) : rect(x, z, x + 16, z + 10) }); });
+  }
   if (o.toits) { // rangée de bâtiments 16 x 10 m au sud du circuit, un par roof:shape ; ids w10, w11… dans l'ordre de TOITS
     const TOITS = ['flat', 'skillion', 'gabled', 'half-hipped', 'hipped', 'pyramidal', 'gambrel', 'mansard', 'saltbox', 'dome', 'round', 'onion', 'cone', 'quadruple_saltbox', 'bogus']
       .map(sh => ({ 'roof:shape': sh, 'roof:height': '3' }))

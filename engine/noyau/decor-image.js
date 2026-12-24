@@ -48,10 +48,9 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   drawFloors(0);drawSolB(0); // sol de tout bâtiment OSM (b.fl), rang 0 : sous les rails, dessiné dès que le toit n'est plus opaque
   appel('dessin','sol',D); // sol propre au type (aucun aujourd’hui)
   for(const o of LY.str)if(!strAbove(o))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail, au-dessus du sol propre au type (une structure remplace le sol)
-  {const R=LY.road.filter(p=>!p.up);for(const p of R)roadEdge(p);for(const p of R)roadFill(p);}
+  {const R=LY.road.filter(p=>!p.up);if(R.length)horsPieton(()=>{for(const p of R)roadEdge(p);});for(const p of R)roadFill(p);}
   // bordures des allées et de la file : seulement hors des zones piétonnes (propriétaire, lot 4 : pas de trait noir à la jonction allée / zone piétonne)
-  const pedClip=()=>{if(PEDOUT){ctx.save();ctx.clip(PEDOUT,'evenodd');return true;}return false;};
-  {const k=pedClip();ctx.strokeStyle='#a89a78';for(const[w,p]of footGroups()){ctx.lineWidth=w+.6;ctx.stroke(p);}if(k)ctx.restore();}
+  horsPieton(()=>{ctx.strokeStyle='#a89a78';for(const[w,p]of footGroups()){ctx.lineWidth=w+.6;ctx.stroke(p);}});
     for(const[w,p,e]of footGroups()){ctx.strokeStyle=footFill(e);ctx.lineWidth=w;ctx.stroke(p);}
   ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;for(const p of LY.hedge)if(!p.up)ctx.stroke(p);
   for(const r of [...new Set(UPR.concat(SOLR,FLR))].sort((a,b)=>a-b)){drawFloors(r);drawSolB(r);
@@ -59,10 +58,10 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   // file d'attente (allée réelle, barrières des deux côtés)
   // bordure de la file : bois et pierre = la bordure est la clôture (sa matière) ; métal (garde-corps dessiné dessus) : trait d'ombre discret = sol de l'allée assombri (QEDGE_OMBRE, ESTIMÉ),
   // jamais un liseré brun qui se lirait comme une barrière en bois sous le garde-corps (propriétaire 10/12)
-  ctx.lineCap='round';{const k=pedClip(),m=LK.rail===RAILM.metal;
+  ctx.lineCap='round';{const m=LK.rail===RAILM.metal;horsPieton(()=>{
     for(const [w,P,id] of QWP){ctx.lineWidth=w+LK.rail.ew;ctx.strokeStyle=m?LK.qw[id]||LK.q:LK.rail.edge;ctx.stroke(P);if(m){ctx.strokeStyle=QEDGE_OMBRE;ctx.stroke(P);}}
     if(m)drawQwj(LK.rail.ew,QEDGE_OMBRE);
-    if(k)ctx.restore();}
+    });}
   ctx.lineCap='butt';for(const [w,P,e] of QJ.stubs){ctx.strokeStyle=footFill(e);ctx.lineWidth=w;ctx.stroke(P);}
     ctx.lineCap='round'; // allées raccordées : sable par-dessus la bordure, sous le sol de la file (QJ)
   for(const [w,P,id] of QWP){ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;
@@ -80,9 +79,9 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   if(dry>.25){
     ctx.fillStyle=`rgba(12,28,14,${.3*dry})`;
     {figee('ombresArbres',Math.round(dry*256)+','+FIGE_GEN,
-      (X0,X1,Z0,Z1)=>{ctx.fillStyle=`rgba(12,28,14,${.3*dry})`; // ombres des arbres : couche figée (météo au 1/256 près)
-      for(const t of trees)if(t.x-t.r<X1&&t.x+t.r*3>X0&&t.z-t.r<Z1&&t.z+t.r*3>Z0){ctx.beginPath();ctx.ellipse(t.x+t.r*1.25,t.z+t.r*.95,t.r*1.05,t.r*.9,.6,0,7);
-        ctx.fill();}});}
+      (X0,X1,Z0,Z1)=>{ctx.fillStyle=`rgba(12,28,14,${.3*dry})`;ctx.beginPath(); // ombres des arbres : couche figée (météo au 1/256 près) ; un seul tracé : deux ombres ne s'additionnent pas
+      for(const t of trees)if(t.x-t.r<X1&&t.x+t.r*3>X0&&t.z-t.r<Z1&&t.z+t.r*3>Z0){
+        ctx.moveTo(t.x+t.r*2.117,t.z+t.r*1.543);ctx.ellipse(t.x+t.r*1.25,t.z+t.r*.95,t.r*1.05,t.r*.9,.6,0,2*Math.PI);}ctx.fill();});}
     for(const b of LY.bld){ctx.save();ctx.translate(b.h*SHX,b.h*SHZ);ctx.globalAlpha=bldA(b);ctx.fill(b.p);ctx.restore();}
     partOmbres(); // ombres des parties de bâtiment sans parent, balayées de min_height à height
     for(const a of LY.attO)ombreAtt(ctx,a,dry); // ombre d'un mât (tour de chute, height OSM)
@@ -157,12 +156,8 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   // voies des attractions voisines
   for(const g of OTHG)if(g.r>=mxR)drawOthers(g.ps); // place d'avant (au-dessus de tout objet trié de rang inférieur ou égal)
   // arbres
-  figee('arbres',(s>5)+','+FIGE_GEN,(X0,X1,Z0,Z1)=>{
-    const vt=trees.filter(t=>t.x-t.r*1.3<X1&&t.x+t.r*1.3>X0&&t.z-t.r*1.3<Z1&&t.z+t.r*1.3>Z0),
-    lobes=(k,off)=>{ctx.beginPath();for(const t of vt)for(const l of t.l){const r=l[2]*t.r*k,x=t.x+l[0]*t.r+off*l[2]*t.r,z=t.z+l[1]*t.r+off*l[2]*t.r;ctx.moveTo(x+r,z);
-    ctx.arc(x,z,r,0,7);}ctx.fill();};
-    ctx.fillStyle=TEX.canopy;lobes(1,0);ctx.fillStyle='rgba(8,22,10,.3)';lobes(.62,.3);ctx.fillStyle='rgba(120,140,84,.3)';lobes(.6,-.32);
-    if(s>5){ctx.fillStyle='rgba(160,176,110,.2)';lobes(.26,-.45);}}); // arbres : couche figée
+  figee('arbres',FIGE_GEN,(X0,X1,Z0,Z1)=>{
+    for(const t of trees)if(t.x-t.r*1.6<X1&&t.x+t.r*1.6>X0&&t.z-t.r*1.6<Z1&&t.z+t.r*1.6>Z0)drawArbre(t);}); // arbres : couche figée
   // barrières de la file (dessinées au-dessus des arbres : elles se cliquent sur la carte)
   for(const g of BARS)leaf(g,g.t);ctx.lineCap='butt'; // barrières indépendantes (issue #37) : t = 1 fermée (A), 0 ouverte (B)
   // toitures (la gare et le garage s'effacent en zoomant)

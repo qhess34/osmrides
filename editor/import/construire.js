@@ -107,7 +107,7 @@
       if ('demolished:building' in t) return; // bâtiment démoli (cadastre) : seul objet écarté exprès (propriétaire 3/12)
       let kind = isped(t) ? 'highway=pedestrian' :
         'area:highway' in t ? (closed ? 'area:highway=' + t['area:highway'] : null) :
-        (k => k ? k + '=' + t[k] : null)(KEYS.find(k => k in t)); // area:highway non piéton (service…) : aire au sol, non praticable (1/12 : importée, plus écartée)
+        (k => k ? k + '=' + t[k] : null)(!opt.sansNouveaux && t['roof:ridge'] === 'yes' && !t.building ? 'roof:ridge' : KEYS.find(k => k in t)); // faîtage roof:ridge=yes : versants des toits (engine/noyau/faitages.js) ; area:highway non piéton (service…) : aire au sol, non praticable (1/12 : importée, plus écartée)
       if (kind === 'natural=bare_rock') kind = 'natural=rock';
       if (!(kind && pp.some(inb))) return;
       const f = { k: kind, n: t.name ?? null, c: closed ? 1n : 0n, p: pp };

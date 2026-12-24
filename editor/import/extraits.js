@@ -47,7 +47,7 @@
     ['structures', 'Structures (tunnels, tranchées, ouvrages, quais railway=*)'],
     ['decor', 'Sol, végétation, rochers, arbres et points nommés'],
     ['tags', 'Attributs de traçabilité OSM (OSM.attrs : rôle, version) hors objets des autres catégories']];
-  const catOfFeat = k => /^building/.test(k) ? 'batiments' :
+  const catOfFeat = k => /^(building|roof:ridge=)/.test(k) ? 'batiments' :
     /^highway=/.test(k) ? 'chemins' : /^(natural=water|waterway=|water=)/.test(k) ? 'eau' : /^(man_made=|railway=)/.test(k) ? 'structures' : 'decor';
   const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', trackNodes: 'circuit',
     levels: 'circuit', yardLv: 'circuit', movs: 'circuit', others: 'circuit', othersLv: 'circuit', deco: 'circuit',
