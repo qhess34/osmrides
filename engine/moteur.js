@@ -10,7 +10,7 @@
   const base=document.currentScript.src.replace(/[^/]*$/,'');
   const ETAPES=['modele','reseau','personnes','interface','carte','decor','fin']; // modèle (voie, véhicules, zones d'attente déclarées par le type), réseau (garage, appareils, commande par zones, puis
   // l'exploitation du type), visiteurs, pupitre, carte, décor et image, démarrage
-  const NOYAU={base:['meteo','estime','base','attente'],personnes:['personnes'],interface:['partie','interface'],carte:['surfaces','carte','chemins'],decor:['types-osm','parties','decor-sol','decor-chemins','decor-file','decor-ouvrages','decor-garde-corps','decor-apparence','decor-batiments','decor-ordre','decor-image'],fin:['demarrage','sauvegarde','applique']};
+  const NOYAU={base:['meteo','estime','base','attente'],personnes:['personnes'],interface:['partie','interface'],carte:['surfaces','carte','textures','chemins'],decor:['types-osm','parties','decor-sol','decor-chemins','decor-file','decor-ouvrages','decor-garde-corps','decor-apparence','decor-batiments','decor-ordre','decor-image'],fin:['demarrage','sauvegarde','applique']};
   const COUCHES=(typeof SITE!=='undefined'&&Array.isArray(SITE.extensions)?SITE.extensions:['voies','montagnes-russes']).map(c=>/\/$/.test(c)?c:base+c+'/');
   const charge=(src,ok)=>{const s=document.createElement('script');s.src=src;s.onload=ok;
     s.onerror=()=>{document.body.innerHTML='<p style="padding:2em;color:#fff">Moteur incomplet : '+s.src+' introuvable.</p>';};document.body.appendChild(s);};

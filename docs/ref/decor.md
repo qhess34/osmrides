@@ -118,6 +118,13 @@ Non pris en charge : `roof:ridge`, `roof:edge`, `quadruple_saltbox`, `roof:slope
 - gare : couleur `GAME.look.roof` > `roof:colour` OSM (`OSM.attrs` ou `f.t`) > `SITE.stationRoofCol` ; forme OSM > `SITE.draw.stationRoof` (ancien dessin d'un jeu, gardé seulement si OSM ne donne aucune `roof:shape`). Le toit est le polygone OSM tel quel (`quai.md`).
 - jamais de toit hors d'un bâtiment ou abri OSM (`AGENTS.md`).
 
+## Matières vues du ciel (`engine/noyau/textures.js`, propriétaire 24/12)
+
+- **Règle** : forme, matière et couleur viennent d'OSM ; le motif (transparent) n'ajoute que des brins, joints et usures ESTIMÉS. `roof:colour` donnée : motif neutre, la couleur reste lisible.
+- **Motifs** : `matiere(nom, côté en m, graine, dessin)` ; carreau raccordé (`neuf`), aléa à graine fixe (`aleaFixe`), finesses 48 à 3 px/m (`FIN`), fabriqués une fois par page (`motif`). `matFill` : motif orienté dans la pente.
+- **Toit fini en image** (`toitImage`) : dessiné une fois à la finesse utile, puis recopié ; mémoire bornée (`TOIT_PX`, `TOIT_TOTAL`), rien hors de la vue.
+- **Chaume** (`roof:material=thatch|reed`) : brins, touffes, usure, faîtage cousu, bord effiloché et ombre douce ; opaque même en auvent ; cône (`conical` lu comme `cone`) à brins rayonnants ; sans `roof:shape`, ni pente ni faîtage. Capture : `docs/img/chaume-avant-apres.jpg`.
+
 ## Ordre vertical commun (propriétaire 27/11 et 1/12 : « layer sert juste à savoir les positions verticales »)
 
 **Décision 03/12 (audit du wiki OSM, propriétaire : « tranche »)** : deux écarts assumés avec le wiki, qui sont des conventions du projet et ne se changent pas sans accord du propriétaire. (1) Le wiki dit que `layer` n'ordonne que les croisements et que `level` sert aux étages ; le moteur garde l'ordre global (`layer`, sinon `level` > 0, sinon 0) car il rend les superpositions de parc lisibles et reste neutre sans niveau. (2) Le wiki demande `layer` négatif pour un tunnel ; le moteur lit ce cas (`layer<0`, `tunnel`, `covered`) et garde en plus la convention « galerie » : tunnel (`yes` ou `true`) avec `layer` positif, hors bâtiment et hors rocher, dessiné en galerie ouverte.

@@ -127,7 +127,7 @@ const dirOf=v=>{if(v==null)return null;const t=String(v).trim().toUpperCase(),a=
 // ruptures de pente), pans {P, n (normale horizontale), sl (pente, rad)}, calculés une fois. Sans roof:shape : null. Docs : docs/ref/decor.md « Toits lus dans OSM ».
 const ROOF_SH=['flat','skillion','gabled','half-hipped','hipped','pyramidal','gambrel','mansard','saltbox','dome','round','onion','cone'];
 const ROOF_PROF={dome:[[1,0],[.85,.527],[.6,.8],[.3,.954],[0,1]],onion:[[1,0],[.9,.2],[.65,.4],[.4,.6],[.2,.8],[.07,.93],[0,1]],cone:[[1,0],[0,1]]};
-function roofGeom(pts,f){let sh=tagOf(f,'roof:shape');if(!sh)return null;sh=sh.toLowerCase().replace(/_/g,'-');if(!ROOF_SH.includes(sh))sh='flat';
+function roofGeom(pts,f){let sh=tagOf(f,'roof:shape');if(!sh)return null;sh=sh.toLowerCase().replace(/_/g,'-');if(sh==='conical')sh='cone';if(!ROOF_SH.includes(sh))sh='flat';
   const P=pts.length>1&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1]?pts.slice(0,-1):pts;
   let best=null;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.01)continue;const u=[(b[0]-a[0])/l,(b[1]-a[1])/l],v=[-u[1],u[0]];
     let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(const q of P){const pu=q[0]*u[0]+q[1]*u[1],pv=q[0]*v[0]+q[1]*v[1];u0=Math.min(u0,pu);u1=Math.max(u1,pu);v0=Math.min(v0,pv);v1=Math.max(v1,pv);}

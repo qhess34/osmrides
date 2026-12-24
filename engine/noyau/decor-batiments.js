@@ -1,11 +1,12 @@
 'use strict';
 /* Toits, tranchées, structures et bâtiments. */
 const ROOF_L=[-.8,-.6];
-function drawPans(g,a){ctx.globalAlpha=a;
+function drawPans(g,a,nu){ // nu : ombrage des pans seul (chaume : son faîtage est dessiné à part)
+  ctx.globalAlpha=a;
   for(const p of g.pans){if(!p.fs){const k=(p.n[0]*ROOF_L[0]+p.n[1]*ROOF_L[1])*Math.sin(p.sl)*2.2;
   p.fs=k>0?`rgba(255,255,255,${Math.min(.24,k*.3)})`:`rgba(0,0,0,${Math.min(.3,-k*.36)})`;}
     ctx.fillStyle=p.fs;ctx.beginPath();p.P.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.fill();}
-  if(g.lines.length){ctx.strokeStyle='rgba(255,250,235,.3)';lw(.14,.6);ctx.beginPath();for(const l of g.lines){ctx.moveTo(l[0][0],l[0][1]);ctx.lineTo(l[1][0],l[1][1]);}
+  if(!nu&&g.lines.length){ctx.strokeStyle='rgba(255,250,235,.3)';lw(.14,.6);ctx.beginPath();for(const l of g.lines){ctx.moveTo(l[0][0],l[0][1]);ctx.lineTo(l[1][0],l[1][1]);}
     ctx.stroke();}} // faîtage, arêtiers et ruptures de pente (g.lines)
 // Tranchée OSM (man_made=excavation fermé, issue #68) : une ouverture dans les surfaces au sol (eau, pelouses, sable) qu'elle perce ; voie, chemins, passerelles
 // et couvertures, de niveau supérieur, restent dessus. Fond en béton (material=concrete|cement) sinon en terre, ombre portée des murs vers l'intérieur, chaperon clair.
@@ -69,6 +70,8 @@ function drawFloors(r){for(const b of LY.bld)if(b.fl&&b.r===r&&bldA(b)<.98){ctx.
   ctx.fillStyle=TEX.rows;ctx.fill(b.p);ctx.restore();ctx.strokeStyle='rgba(45,46,44,.55)';lw(.3,.8);ctx.stroke(b.p);}} // dalle : aplat sourd, texture légère, pied de mur
 const ROOF_BANDE=1; // largeur d'une bande de toit à couleurs multiples (m) : ESTIMÉE (OSM ne donne que la liste des couleurs)
 function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
+  if(/^(thatch|reed)$/.test(b.rm)&&!b.bd&&drawChaume(b,b.st&&LK.roof||b.rc,b.canopy?bldA(b)/.8:bldA(b)))
+    return; // chaume (textures.js) : opaque même en auvent (bldA : 80 %), sinon le toit du dessous le teinte
   ctx.globalAlpha=bldA(b);ctx.fillStyle=(b.st?LK.roof||b.rc||SITE.stationRoofCol:b.rc)||
     b.col; // toit : OSM roof:colour (b.rc) ; gare : GAME.look.roof > OSM roof:colour > SITE.stationRoofCol (issue #46)
   ctx.fill(b.p);
