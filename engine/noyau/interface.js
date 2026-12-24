@@ -11,6 +11,7 @@ function ui(){
   $('hRiders').textContent=G.stats.riders;
   for(const b of document.querySelectorAll('[data-act=speed]'))b.classList.toggle('on',G.speed===+b.dataset.arg);
   $('bOpen').classList.toggle('lit',G.open);$('bOpen').disabled=!G.open&&G.over;
+  if($('bAuto'))$('bAuto').classList.toggle('manu',G.auto===false); // bouton tournant Auto · Manuel, commun à tous les types (style : button.sel de la page du jeu)
   $('bEvac').disabled=!evacCan();
   {const ev=evacOn(),bk=[...EVW.bars.keys()];$('lEvac').className='lamp'+(!ev?' off':bk.length?' err':' occ');$('lEvacT').textContent=bk.length?'Évacuation bloquée — barrière n° '+bk.map(k=>k.replace(/^b/,'')).join(', '):'Évacuation en cours';} // issue #41 : voyant d'évacuation (ambre = en cours, rouge clignotant = bloquée par une barrière fermée)
   $('tech').textContent=G.job?G.job.label:'Équipe technique disponible';
