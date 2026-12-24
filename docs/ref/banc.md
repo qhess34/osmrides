@@ -123,6 +123,7 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `eau-file` | file et voie d'eau : ordre des niveaux, garde-corps par niveau quand la file se croise, visiteur du dessous, limite droite entre deux matières |
 | `toits-rang` | deux toits qui se recouvrent : ordre de leurs `layer` |
 | `scripts` | scripts et capteurs : données refusées, capteur, rail, frein retenu, attente avec raison, arrêt d'urgence, Manuel, partie reprise, un seul bateau |
+| `voisines` | attractions voisines (dépôt de jeu jetable, origines différentes) : calage par les objets OSM communs, rien de vivant, tracé simplifié non doublé, ordre vertical, voisine absente, lointaine, illisible ou incomplète = image identique au pixel ; pages ouvertes par le test (`navigateur()`, `erreurs`) |
 | `abri` | abri `amenity=shelter` : toit ouvert (rang `layer` / `level`, teinte OSM sinon gris ESTIMÉ), jamais pris pour la gare, effacé au zoom avec contour, comme tout toit au-dessus de la file ; `building=yes` + `amenity=shelter` = abri ; toits voisins : pas de mur intérieur ; options `abri`, `abriBati`, `abriVoisin` | propriétaire 24/12 (La Revanche des Pirates) |
 | `rochers` | « Masquer la gare » : un rocher ne s'efface que s'il cache la file, un chemin couvert ou une voie en tunnel ; option `rochers` | propriétaire 24/12 (La Revanche des Pirates) |
 | `rocher-zoom` | rocher au-dessus de la file effacé au zoom et par « Toits », sol en béton dessous, rocher isolé inchangé ; option `rocherFile` | propriétaire 24/12 (La Revanche des Pirates) |

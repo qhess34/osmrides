@@ -9,7 +9,7 @@
    il reste dessiné après la voie et les personnes du quai (place d'avant). Calculé une fois ; sans tag, rien ne change. */
 const UPC=['sol','footA','lawn','forest','dirt','asph','aire','water','canal','pier','road','foot','hedge'], // ordre des passes au sol (inchangé)
   UPD={canal:2.5,road:2.6,foot:FOOT_W/2,hedge:.65,pier:.5}; // demi-largeur d'une ligne pour le recouvrement (dessin : 5 m, 5,2 m, FOOT_W, 1,3 m)
-const OTH=(OSM.others||[]).map((P,i)=>({P:P.p||P,r:rangOf(Array.isArray(OSM.othersLv)?OSM.othersLv[i]:null)})).filter(o=>!onYard(o.P));
+const OTH=(OSM.others||[]).map((P,i)=>({P:P.p||P,r:rangOf(Array.isArray(OSM.othersLv)?OSM.othersLv[i]:null),id:((OSM.src&&OSM.src.others||[])[i]||[])[0]})).filter(o=>!onYard(o.P));
 const OTHG=[...new Set(OTH.map(o=>o.r))].sort((a,b)=>a-b).map(r=>({r,ps:OTH.filter(o=>o.r===r).map(o=>mkPath(o.P))}));
 const drawOthers=ps=>{ctx.strokeStyle='#3d4148';ctx.lineWidth=1.5;for(const p of ps)ctx.stroke(p);ctx.strokeStyle='#9299a3';ctx.lineWidth=.8;
   for(const p of ps)ctx.stroke(p);};
@@ -52,7 +52,8 @@ const pplOn=(P,hw,sauf)=>{for(const v of G.queue)if(dPoly(v.x,v.z,P)<hw&&!(sauf&
 const DECOR_IMG=new Map(),DECOR_SH=new WeakMap(),DSH_PX=8; // DSH_PX : px par m du canevas d'ombre (ESTIMÉ : ombre douce, coût faible)
 function decorImg(src){let i=DECOR_IMG.get(src);if(!i){i=new Image();i.onload=()=>{i.ok=true;};i.onerror=()=>{i.bad=true;};i.src=src;DECOR_IMG.set(src,i);}
   return i.ok?i:null;} // null tant que l'image n'est pas chargée
-const decorList=()=>Array.isArray(GM.decors)?GM.decors.filter(d=>d&&typeof d.src==='string'&&isFinite(d.x)&&isFinite(d.z)&&d.w>0):[];
+const decorBon=d=>d&&typeof d.src==='string'&&isFinite(d.x)&&isFinite(d.z)&&d.w>0;
+const decorList=()=>(Array.isArray(GM.decors)?GM.decors.filter(decorBon):[]).concat(...appel('decorsVoisins')); // les nôtres, puis ceux des attractions voisines (voisines.js)
 const decorH=(d,i)=>d.h>0?d.h:d.w*(i&&i.naturalWidth&&i.naturalHeight?i.naturalHeight/i.naturalWidth:
   1); // hauteur de l'image au sol (m) : h, sinon proportions de l'image
 function drawDecor(d,i,c){const h=decorH(d,i);c=c||ctx;c.save();c.translate(d.x,d.z);c.rotate((+d.angle||0)*Math.PI/180);try{c.drawImage(i,-d.w/2,-h/2,d.w,h);}catch(e){}
