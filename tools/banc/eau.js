@@ -38,7 +38,7 @@ function sourceEau(o = {}) {
   const t = (a, b, type, belt) => Object.assign({ t: type, s0: +(a * L).toFixed(1), s1: +(b * L).toFixed(1) }, belt ? { belt } : {});
   const water = Object.assign({ boats: o.boats || 8, boat: o.shape ? { shape: o.shape } : {},
     sections: [t(.02, .09, 'station'), t(.14, .26, 'lift', 'tapis'), t(.30, .35, 'drop'), t(.52, .68, 'lift', 'planches'), t(.74, .81, 'drop'), ...(o.freins ? [t(.095, .135, 'frein'), t(.40, .48, 'frein')] : [])] }, o.water || {});
-  return source({}) + '\nOSM.cps=' + JSON.stringify(cps) + ';\nSITE.extensions=["aquatique"];\nSITE.water=' + JSON.stringify(water) +
+  return source({ eauArbres: o.eauArbres }) + '\nOSM.cps=' + JSON.stringify(cps) + ';\nSITE.extensions=["aquatique"];\nSITE.water=' + JSON.stringify(water) +
     ';\n' + gare(o) + niveaux(o) + 'SITE.view=' + JSON.stringify({ x: 26, z: -2, w: 70, h: 84, bounds: [-20, 72, -56, 52] }) + ';\n';
 }
 function ecrireEau(dossier, o) { fs.mkdirSync(dossier, { recursive: true }); const f = path.join(dossier, 'site.js'); fs.writeFileSync(f, sourceEau(o)); return f; }

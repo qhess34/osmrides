@@ -45,10 +45,10 @@ function dessinCanal(o){
   }else if(o.t==='drop'&&o.roues){trait(o.P,W,'#4b4a46'); // descente sur roues (OSM wheeled) : fond sec, traverses et deux rails ; écartement et pas ESTIMÉS
     travers(o,1.2,0,(x,z,rx,rz)=>barre(x,z,rx,rz,W*.38,.2,'#6e6a62'));
     for(const c of [-1,1]){trait(o.P,.17,'#2c2c2b',c*W*.28);trait(o.P,.08,'#a9adae',c*W*.28);}
-  }else if(o.t==='drop'){trait(o.P,W,'#7c97a0');trait(o.P,W*.62,'#93adb4'); // glissière mouillée, lame d'eau
+  }else if(o.t==='drop'){trait(o.P,W,TEX.water);trait(o.P,W,'rgba(236,242,242,.2)');trait(o.P,W*.62,'rgba(236,242,242,.16)'); // même eau, blanchie par la vitesse (voile ESTIMÉ)
     ctx.setLineDash([1.4,1.1]);ctx.lineDashOffset=-(courant*4)%2.5-o.s0%2.5;
     for(const c of [-.26,0,.24])trait(o.P,.08,'rgba(230,238,238,.6)',c*W);ctx.setLineDash([]);
-  }else{trait(o.P,W,o.t==='station'?'#4f6a70':'#55757c');
+  }else{trait(o.P,W,TEX.water); // même eau que les plans d'eau (propriétaire 24/12)
     ctx.setLineDash([.7,2.3]);ctx.lineDashOffset=-((courant+o.s0)%3);
     for(const c of [-.22,.27])trait(o.P,.07,'rgba(196,214,214,.42)',c*W);ctx.setLineDash([]);
     if(o.t==='frein'){for(const c of [-1,1]){trait(o.P,.2,'#3b3d3e',c*W*.43);trait(o.P,.07,'#8d8f8c',c*W*.43);} // ligne de frein : garnitures le long des murets, butée au bout (formes ESTIMÉES)
