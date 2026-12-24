@@ -223,3 +223,9 @@ Propriétaire (15/12) : « étiquettes de la carte : supprime l'affichage des é
 - **Niveau de détail** : inchangé (traverses `s>2`, reflets des arbres `s>5`, ombres fines de la voie `s>2.4` existaient déjà) ; aucun détail retiré au zoom normal.
 - Mesure : `node tools/perf-carte.js --site=<attraction>` (une ligne : images/s, ms/image, 95e centile, glisser et molette ; `JEU=<copie des parcs>`) ; bloc `tools/editor-test.js --seulement=perf-carte`. Chromium sans carte graphique (dessin logiciel), glisser : Zeus 28,5 → 36 images/s, Goudurix 19,8 → 41 ; molette : Zeus 37,5 → 43, Goudurix 25,6 → 41. 0.16.0 : Zeus 32,6, Goudurix 21,7 (dégradation de 10 à 20 % depuis, le coût principal, les arbres, existait déjà).
 - Reste coûteux (non figé) : la voie (tronçons triés par hauteur avec les trains : 6 à 8 traits par tronçon de 4 m) ; la regrouper changerait le dessin aux raccords.
+
+## Rocher au-dessus de la file, de la voie ou d'un chemin (propriétaire 24/12)
+
+- Un rocher (`natural=rock|stone`) qui couvre la file, la voie ou un chemin au sol, avec ou sans étiquette tunnel (`r.cov`, `SOUSR`), s'efface au zoom, par « Toits » et « Masquer la gare » (`rocheA`, `decor-ouvrages.js`) ; au zoom, son contour reste. Les couloirs qu'il couvre et leurs visiteurs se montrent avec lui (`c.rf`), sauf souterrains (`layer<0`) ou sous un bâtiment non effaçable. Un rocher qui ne couvre rien reste plein.
+- « Dans un rocher c'est comme un bâtiment » : effacé, il montre un sol en béton gris (`FLOOR_COL`, `drawFloors`), jamais l'herbe.
+- Micro-test `rocher-zoom` (option `rocherFile`).

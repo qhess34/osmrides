@@ -84,7 +84,6 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     return OFFL.some((P,k)=>{const B=OFFB[k];if(B[1]<x0||B[0]>x1||B[3]<z0||B[2]>z1)return false;
       for(let i=0;i<P.length;i++){const a=P[i],b=P[Math.min(P.length-1,i+1)],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
         for(let t=0;t<n;t++)if(pipXZ(pts,a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n))return true;}return false;});};
-  const FLOOR_COL='#8b8c88'; // béton gris sourd : ESTIMÉ (OSM ne donne pas le sol) ; remplacé par floor:material ou surface du bâtiment s'ils existent (b.fc)
   // points de la file (tronçons, liaison) et des quais, tous les 1 m : un bâtiment qui en recouvre un est un abri
   const SHP=[];{const add=P=>{for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])));
     for(let k=0;k<=n;k++)SHP.push([a[0]+(c[0]-a[0])*k/n,a[1]+(c[1]-a[1])*k/n]);}};

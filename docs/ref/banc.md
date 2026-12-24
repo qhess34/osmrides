@@ -118,3 +118,6 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `toits-rang` | deux toits qui se recouvrent : ordre de leurs `layer` |
 | `scripts` | scripts et capteurs : données refusées, capteur, rail, frein retenu, attente avec raison, arrêt d'urgence, Manuel, partie reprise, un seul bateau |
 | `abri` | abri `amenity=shelter` : toit ouvert (rang `layer` / `level`, teinte OSM sinon gris ESTIMÉ), jamais pris pour la gare, effacé au zoom avec contour ; option `abri` | propriétaire 24/12 (La Revanche des Pirates) |
+| `rocher-zoom` | rocher au-dessus de la file effacé au zoom et par « Toits », sol en béton dessous, rocher isolé inchangé ; option `rocherFile` | propriétaire 24/12 (La Revanche des Pirates) |
+| `file-entree` | file déduite depuis `entry0` quel que soit l'ordre des chemins ; aucun promeneur dans la file | propriétaire 24/12 (« des gens se baladent dans la file alors que l'attraction est fermée ») |
+| `eau-operateur` | freins à roues de friction, portails d'un tunnel, gare à portillons ou envoi par l'opérateur, schéma | propriétaire 24/12 |

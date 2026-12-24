@@ -65,8 +65,9 @@ function drawStruct(o){if(o.pf)return drawPlancher(o);const st=/^(steel|metal|ir
   ctx.fillStyle=st?'#666b71':be?'#9d9a92':'#7d7b75';ctx.fill(o.p);ctx.save();ctx.clip(o.p);ctx.fillStyle=TEX.rows;ctx.globalAlpha=.22;ctx.fill(o.p);ctx.globalAlpha=1;
   ctx.strokeStyle='rgba(255,255,255,.12)';lw(.5,1);ctx.translate(-.2,-.15);ctx.stroke(o.p);ctx.restore();ctx.strokeStyle=st?'#3c4045':'#5e5b55';lw(.12,.6);
     ctx.stroke(o.p);}
-function drawFloors(r){for(const b of LY.bld)if(b.fl&&b.r===r&&bldA(b)<.98){ctx.fillStyle=b.fl;ctx.fill(b.p);ctx.save();ctx.clip(b.p);ctx.globalAlpha=.2;
-  ctx.fillStyle=TEX.rows;ctx.fill(b.p);ctx.restore();ctx.strokeStyle='rgba(45,46,44,.55)';lw(.3,.8);ctx.stroke(b.p);}} // dalle : aplat sourd, texture légère, pied de mur
+function drawFloors(r){const dalle=(p,c)=>{ctx.fillStyle=c;ctx.fill(p);ctx.save();ctx.clip(p);ctx.globalAlpha=.2;ctx.fillStyle=TEX.rows;ctx.fill(p);ctx.restore();ctx.strokeStyle='rgba(45,46,44,.55)';lw(.3,.8);ctx.stroke(p);};
+  if(r===0)for(const k of ROCKS)if(k.cov&&rocheA(k)<.98)dalle(k.pa,FLOOR_COL); // un rocher est un bâtiment : effacé, il montre un sol en béton, pas l'herbe (propriétaire 24/12)
+  for(const b of LY.bld)if(b.fl&&b.r===r&&bldA(b)<.98)dalle(b.p,b.fl);} // dalle : aplat sourd, texture légère, pied de mur
 const ROOF_BANDE=1; // largeur d'une bande de toit à couleurs multiples (m) : ESTIMÉE (OSM ne donne que la liste des couleurs)
 function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
   ctx.globalAlpha=bldA(b);ctx.fillStyle=(b.st?LK.roof||b.rc||SITE.stationRoofCol:b.rc)||

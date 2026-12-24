@@ -38,7 +38,8 @@
     const propre = X.E('!EAU.look&&!!(SITE.draw&&SITE.draw.bateau)'), buche = eau.shape === 'buche';
     B.innerHTML = '<div class="fld"><span>Type de bateau</span>' + choix('eauType', propre ? 'propre' : buche ? eau.look || 'barque' : 'bouee', (propre ? [['propre', 'propre au jeu']] : []).concat(TYPES_B)) + '</div>' +
       (eau.look === 'large' ? '<div class="fld"><span>Couleur de la coque</span><input type="color" id="eauCol" value="' + (eau.col || '#b5532e') + '"></div>' : '') + (eau.cols > 1 ? '<div class="fld"><span>Places de front</span><input type="number" step="1" data-eau="boat.cols" value="' + eau.cols + '"></div>' : '') +
-      (buche && X.E('!!STATION') ? '<div class="fld"><span>Gare</span>' + choix('eauGare', eau.arret ? 'arret' : 'marche', [['marche', 'tapis en marche, sans portillon'], ['arret', 'bateau à l\'arrêt, portillons']]) + '</div>' : '') +
+      (buche && X.E('!!STATION') ? '<div class="fld"><span>Gare</span>' + choix('eauGare', eau.arret ? eau.envoi ? 'operateur' : 'arret' : 'marche', [['marche', 'tapis en marche, envoi par l\'opérateur'], ['arret', 'bateau à l\'arrêt, portillons'], ['operateur', 'bateau à l\'arrêt, envoi par l\'opérateur']]) + '</div>' : '') +
+      (X.E('FREINS.length') ? '<div class="fld"><span>Type de frein</span>' + choix('eauFrein', eau.roues ? 'roues' : 'garnitures', [['garnitures', 'garnitures le long du canal'], ['roues', 'roues de friction']]) + '</div>' : '') +
       X.E('FREINS.map(f=>f.adm)').map((v, k) => '<div class="fld"><span>Bateaux admis après le frein ' + (k + 1) + '</span><input type="number" step="1" min="1" max="9" id="eauF' + k + '" value="' + v + '"></div>').join('') +
       (buche && !(eau.cols > 1) ? '<div class="fld"><span>Places</span>' + choix('eauRangs', rg, LG) + '</div>' : '') +
       NB.map(([k, l, st]) => '<div class="fld"><span>' + l + '</span><input type="number" step="' + st + '" data-eau="' + k + '" value="' + eau[EN[k]] + '"></div>').join('') +
@@ -49,6 +50,7 @@
     atBind(B);
     if ($('eauCol')) $('eauCol').onchange = e => X.setSite(['water', 'boat', 'col'], e.target.value);
     if ($('eauGare')) $('eauGare').onchange = e => X.setSite(['water', 'station'], e.target.value);
+    if ($('eauFrein')) $('eauFrein').onchange = e => X.setSite(['water', 'brake'], e.target.value);
     for (let k = 0; $('eauF' + k); k++) $('eauF' + k).onchange = e => { const v = Math.round(+e.target.value); if (v > 0) X.setSite(['water', 'cantons', String(k)], v); };
     if ($('eauRangs')) $('eauRangs').onchange = e => X.setSite(['water', 'boat', 'rows'], e.target.value ? e.target.value.split('+').map(Number) : [1]);
     for (const i of B.querySelectorAll('[data-eau]')) i.onchange = () => { const v = +i.value; if (v > 0) X.setSite(['water', ...i.dataset.eau.split('.')], v); panel(X); };
