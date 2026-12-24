@@ -54,4 +54,11 @@ extension({nom:'aquatique',
     $('bGate').disabled=$('bGo').disabled=G.auto||garA;$('bGate').classList.toggle('lit',d);$('bGo').classList.toggle('lit',m);
     voyant('lGare',G.mont.length?1:0);voyant('lLift',G.estop?2:bateaux.some(o=>(secAt(o.s)||{}).t==='lift')?1:0);voyant('lCourse',bateaux.some(o=>enDescente(o))?1:0);
     $('opNote').textContent=G.estop?'ARRÊT D\'URGENCE enclenché.':arr||garA?(arr?arr===LIFTS.length?'Lifts à l\'arrêt.':'Un lift à l\'arrêt.':'')+(garA?(arr?' ':'')+'Tapis de la gare à l\'arrêt.':'')+(G.open?' Remettez en marche pour faire tourner les bateaux.':' Entrée fermée.'):G.open?G.auto?'Gare en marche : les opérateurs font descendre et monter les passagers.':d?'Bateau à quai : ordonnez la descente.':m?'Ordonnez la montée.':'Opérateurs à vos ordres.':'Entrée fermée.';},
+  enCours(){const R=[],T=ATL&&auTreuil(),r=ATL&&enRevision(); // boutons dont l'action est en cours (engine/noyau/interface.js)
+    if(T)R.push(T.at.e==='sort'?'bAtS':T.at.e==='remise'&&'bAtR','atB'+T.i); // treuil ; déplacement dans le local (équipe seule) : la case du bateau
+    if(r)R.push('atB'+r.i); // réparation
+    FREINS.forEach((f,k)=>{if(G.lacher[k])R.push('bLa'+k);}); // lâcher demandé, jusqu'au départ du bateau
+    if(QUAI){const monte=G.mont.length>0;
+      if(!EAU.arret)R.push(G.signeD>0&&'bGate',monte&&'bGo');else if(EAU.envoi?monte:G.porteA!==(G.portes?1:0))R.push('bGate');}
+    return R;},
   hud:()=>' · Quai '+G.plat.filter(Boolean).length+'/'+EAU.seats});
