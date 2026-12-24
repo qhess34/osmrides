@@ -94,7 +94,7 @@ extension({nom:'aquatique',
       G.plat=e.plat.map(a=>a?{ci:a[0],ph:a[1],on:!!a[2]}:null);
       e.b.forEach((a,i)=>{const o=bateaux[i];[o.s,o.v,o.dwell]=a;[o.served,o.wet,o.splashed,o.descendu,o.monte]=a.slice(3,8).map(Boolean);o.tours=a[8];o.ang=a[9];
         o.seats=a[10].map(s=>s?{ci:s[0],on:!!s[1]}:null);
-        o.tq=a[12]||0;const w=a[11];if(w){o.wear=ATL?w[0]:0;o.hs=!!ATL&&!!w[1];const t=w[2];if(t){if(!ATL)throw new Error('local de maintenance retiré');o.at={e:t[0],d:t[1],t:t[2],k:t[3],rev:t[4],s:t[5]};}}});},
+        o.tq=a[12]||0;const w=a[11];if(w){o.wear=ATL?w[0]:0;o.hs=!!ATL&&!!w[1];const t=w[2];if(t){if(!ATL)throw new Error('local de maintenance retiré');o.at={e:t[0],d:t[1],t:t[2],k:t[3],rev:t[4],s:t[5]};}}});repriseAtelier();},
     finMarcheur(o){const v=o.place!=null&&G.plat[o.place];return v?()=>{v.on=true;}:null;}},
   aEvacuer:()=>G.plat.some(Boolean),
   evacuer(){let n=0;if(!QUAI)return {n};
