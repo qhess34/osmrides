@@ -48,7 +48,7 @@ la session de pilotage :
 
 _Mis à jour le 23/12 par le Chef moteur (session n° 8, passage à la n° 9)._
 
-**0.27.0 en préparation** : lot 1 des scripts fait (`docs/ref/scripts.md`), suite : lot 2 (blocs à glisser), 3 (rebroussement), 4 (Pégase), plan `docs/plans/scripts.md`. Axes et butoirs des barrières trop gros : session séparée, branche `claude/barrieres-axes-butoirs` à intégrer. De même `claude/abris-file` (abris de la file non visibles) et `claude/textures-realistes` (chaume d'abord), `claude/attractions-voisines` (autres attractions créées dessinées sur la carte, sans animation), `claude/pirates-rocher-tunnels-freins` (aussi dans les parcs : rocher effacé au zoom, tunnels du parcours, roues de friction). Barrières et abris : intégrés.
+**0.27.0 en préparation** : lot 1 des scripts fait (`docs/ref/scripts.md`), suite : lot 2 (blocs à glisser), 3 (rebroussement), 4 (Pégase), plan `docs/plans/scripts.md`. Intégrées : barrières, abris, rocher et tunnels des Pirates. **Sessions en cours, une branche chacune, à intégrer** : `claude/textures-realistes`, `claude/attractions-voisines`, `claude/pupitre-boutons-switch`, `claude/bateaux-reprise`, `claude/ecran-chargement` (aussi dans les parcs), `claude/file-escalier-niveau`, `claude/editeur-escaliers`. Dans les parcs, à l'adoption : `claude/pirates-rocher-tunnels-freins`, puis réimporter les Pirates (pergola) et les toits de Menhir.
 
 **0.26.0 (24/12, n° 9), étiquetée** : gare à portillons, lignes de frein et cantons des parcours d'eau ; adoptée par les parcs avec La Revanche des Pirates.
 

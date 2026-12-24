@@ -26,6 +26,7 @@ module.exports = async (C, { id, ok, errors }) => {
     await pn.keyboard.press('Escape'); await pn.click(await vuBloc(pn, '#bCamRev')); await rdn(); await pn.click(await vuBloc(pn, '#bVueSel')); await sleep(100);
     // cadrage (osmrides#53, GAME.site.view) : rectangles sur la carte, déplacés et dimensionnés à la souris, emprise de l'attraction, Origine ; première modification = valeurs de SITE reprises
     {
+      await vuBloc(pn, '#bVueRev'); // « Régler sur la carte » a fermé la fenêtre
       const V0 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('VIEW'))`)), B0 = JSON.parse(await ed(pn, `JSON.stringify(ED.E('SITE_BASE.view||null'))`));
       ok(await pn.isVisible('#cadrageBox') && await pn.isDisabled('#bVueRev') && !(await ed(pn, `(ED.draft().site||{}).view`)),
         `cadrage ${id} : section affichée, origine (SITE.view), rien d'écrit`);
