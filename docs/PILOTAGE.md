@@ -48,6 +48,8 @@ la session de pilotage :
 
 _Mis à jour le 23/12 par le Chef moteur (session n° 8, passage à la n° 9)._
 
+**0.26.0 (24/12, n° 9), à étiqueter par le propriétaire** : gare à portillons, lignes de frein et cantons des parcours d'eau. La Revanche des Pirates attend l'étiquette sur la branche `revanche-des-pirates` de `osmrides_parks` : fusionner dans `main` avec l'adoption.
+
 **0.25.1 (24/12, n° 9), étiquetée, adoptée par les parcs** : barrière de fourche = aiguillage (vantail ouvert qui barre l'autre allée).
 
 **0.25.0 (24/12, n° 9), étiquetée et adoptée par les parcs** (contient 0.24.0, jamais étiquetée) : horloge calée sur les trains, objectif par heure, entretien des trains et des bateaux, local à treuil de Menhir.

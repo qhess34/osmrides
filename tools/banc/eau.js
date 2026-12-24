@@ -1,7 +1,7 @@
 'use strict';
 /* Mini-site aquatique du banc (docs/ref/aquatique.md) : boucle fictive, gare, montée à tapis et sa descente, montée à planches et sa descente.
    Reprend le mini-site commun (constructeur.js) et remplace le circuit. Options : shape ('bouee'), boats, water (objet fusionné dans SITE.water),
-   passerelle n (file qui franchit la voie d'eau à z = 10 : way w171 en asphalte de x = 10 à 5, puis w170 en bois jusqu'à x = -12, layer = n) ; dessous : la file repasse ensuite sous w170, sans nœud commun (way w172, sans niveau, x = 0) ; niveauEau n (toute la voie d'eau au niveau OSM n). */
+   passerelle n (file qui franchit la voie d'eau à z = 10 : way w171 en asphalte de x = 10 à 5, puis w170 en bois jusqu'à x = -12, layer = n) ; dessous : la file repasse ensuite sous w170, sans nœud commun (way w172, sans niveau, x = 0) ; freins (deux lignes de frein et un tunnel) ; niveauEau n (toute la voie d'eau au niveau OSM n). */
 const fs = require('fs'), path = require('path');
 const { source } = require('./constructeur.js');
 const X0 = -4, X1 = 56, Z0 = -40, Z1 = 36, R = 9;
@@ -23,6 +23,7 @@ function gare(o) {
     ';\nSITE.stationPoly=' + JSON.stringify([[-6.4, -12], [-1.6, -12], [-1.6, -8.4], [-6.4, -8.4]]) + ';\nSITE.stationAt=[-4,-10,7];\nSITE.fade=[];\nSITE.paths=[];\n';
 }
 function niveaux(o) { let t = o.niveauEau ? 'OSM.levels=[[0,1e5,' + o.niveauEau + ']];\n' : '';
+  if (o.freins) t += 'OSM.tunnels=[[96,108]];\n';
   if (o.passerelle != null) { for (const [id, p, surface] of [['w171', [[10, 10], [5, 10]], 'asphalt'], ['w170', [[5, 10], [-12, 10]], 'wood'], ...(o.dessous ? [['w172', DESSOUS, 'concrete']] : [])])
     t += 'OSM.feats.push(' + JSON.stringify({ k: 'highway=footway', n: null, c: 0, p, id, v: 1, t: { highway: 'footway', layer: id === 'w172' ? undefined : String(o.passerelle), surface, width: '2' } }) + ');\nOSM.attrs=[].concat(Array.isArray(OSM.attrs)?OSM.attrs:[],' + JSON.stringify({ role: 'queue', id, v: 1, l: 20, t: { surface }, p }) + ');\n';
     t += 'OSM.paths.queue=SITE.queue.ways[0];OSM.src=Object.assign({},OSM.src,{paths:{queue:' + JSON.stringify((o.dessous ? ['w171', 'w170', 'w172'] : ['w171', 'w170']).map(i => [i, 1])) + '}});\n'; }
@@ -36,7 +37,7 @@ function sourceEau(o = {}) {
   const cps = P.map((p, i) => [+p[0].toFixed(2), +h(S[i]).toFixed(2), +p[1].toFixed(2), 0]);
   const t = (a, b, type, belt) => Object.assign({ t: type, s0: +(a * L).toFixed(1), s1: +(b * L).toFixed(1) }, belt ? { belt } : {});
   const water = Object.assign({ boats: o.boats || 8, boat: o.shape ? { shape: o.shape } : {},
-    sections: [t(.02, .09, 'station'), t(.14, .26, 'lift', 'tapis'), t(.30, .35, 'drop'), t(.52, .68, 'lift', 'planches'), t(.74, .81, 'drop')] }, o.water || {});
+    sections: [t(.02, .09, 'station'), t(.14, .26, 'lift', 'tapis'), t(.30, .35, 'drop'), t(.52, .68, 'lift', 'planches'), t(.74, .81, 'drop'), ...(o.freins ? [t(.095, .135, 'frein'), t(.40, .48, 'frein')] : [])] }, o.water || {});
   return source({}) + '\nOSM.cps=' + JSON.stringify(cps) + ';\nSITE.extensions=["aquatique"];\nSITE.water=' + JSON.stringify(water) +
     ';\n' + gare(o) + niveaux(o) + 'SITE.view=' + JSON.stringify({ x: 26, z: -2, w: 70, h: 84, bounds: [-20, 72, -56, 52] }) + ';\n';
 }

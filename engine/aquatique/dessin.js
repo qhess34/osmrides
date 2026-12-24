@@ -30,7 +30,7 @@ const trait=(P,w,c,d)=>{axe(P,d);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();
 function travers(o,pas,phase,fn){const f=mkF();for(let s=Math.ceil((o.s0-phase)/pas)*pas+phase;s<o.s1;s+=pas){frameAt(s,f);const l=Math.hypot(f.R.x,f.R.z)||1;fn(f.p.x,f.p.z,f.R.x/l,f.R.z/l);}}
 function barre(x,z,rx,rz,demi,ep,c){ctx.strokeStyle=c;ctx.lineWidth=ep;ctx.beginPath();ctx.moveTo(x-rx*demi,z-rz*demi);ctx.lineTo(x+rx*demi,z+rz*demi);ctx.stroke();}
 function dessinCanal(o){
-  const W=EAU.channel,gare=o.t==='station'&&EAU.shape==='buche',lift=o.t==='lift'||gare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées : canal
+  const W=EAU.channel,gare=o.t==='station'&&EAU.shape==='buche'&&!EAU.arret,lift=o.t==='lift'||gare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées : canal
   ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
   for(const q of o.sup){barre(q.x,q.z,q.rx,q.rz,q.e+.2,.42,'#4d4a44');barre(q.x,q.z,q.rx,q.rz,q.e+.14,.26,'#8a857a');} // traverses des supports
   trait(o.P,W+.5,lift?'#6c675c':'#8c8779'); // murets de la goulotte
@@ -51,6 +51,8 @@ function dessinCanal(o){
   }else{trait(o.P,W,o.t==='station'?'#4f6a70':'#55757c');
     ctx.setLineDash([.7,2.3]);ctx.lineDashOffset=-((courant+o.s0)%3);
     for(const c of [-.22,.27])trait(o.P,.07,'rgba(196,214,214,.42)',c*W);ctx.setLineDash([]);
+    if(o.t==='frein'){for(const c of [-1,1]){trait(o.P,.2,'#3b3d3e',c*W*.43);trait(o.P,.07,'#8d8f8c',c*W*.43);} // ligne de frein : garnitures le long des murets, butée au bout (formes ESTIMÉES)
+      const f=FREINS.find(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)),k=FREINS.indexOf(f);if(f&&f.hp>=o.s0&&f.hp<o.s1){const g=frameAt((f.hp+.2)%L,mkF()),l=Math.hypot(g.R.x,g.R.z)||1;barre(g.p.x,g.p.z,g.R.x/l,g.R.z/l,W*.42,.2,freinLache(k)?'#59786a':'#8e4a3a');}}
     if(o.t==='splash'){ // écume du bassin de réception, plus dense au pied de la descente
       const d=DROPS.find(d=>dans((o.s0+o.s1)/2,d.s1,(d.s1+EAU.splash)%L)),f=mkF();
       for(let s=o.s0;s<o.s1;s+=.45){const k=1-aval(d.s1,s)/EAU.splash;frameAt(s,f);
@@ -73,6 +75,13 @@ const COQUES={menhir:function(ctx,b){
   ctx.strokeStyle='#5d6873';ctx.lineWidth=.14;ctx.lineCap='round';ctx.beginPath();ctx.ellipse(-l*.1,0,l*.68,w*.66,0,-.75,.75);ctx.stroke(); // boudin avant
   ctx.beginPath();ctx.ellipse(-l*.1,0,l*.68,w*.66,0,Math.PI-.6,Math.PI+.6);ctx.stroke(); // dossier arrière
 },
+// large : grande barque à rangées de front (shoot-the-chutes), d'après une photo du propriétaire (24/12, La Revanche des Pirates) : coque évasée à l'avant, plat-bord clair, une banquette par rangée ; couleur : boat.col
+large(ctx,b){const l=b.len/2,w=b.width/2,n=Math.ceil(b.seats/b.cols),bord=(a,c,e)=>{ctx.beginPath();ctx.moveTo(-l+e,-c*.94);ctx.lineTo(l*.45,-c);ctx.bezierCurveTo(l*.8-e*.5,-c,l-e,-c*.72,l-e,0);ctx.bezierCurveTo(l-e,c*.72,l*.8-e*.5,c,l*.45,c);ctx.lineTo(-l+e,c*.94);ctx.closePath();ctx.fillStyle=a;ctx.fill();};
+  bord(b.col||'#b5532e',w,0);ctx.strokeStyle='rgba(40,20,12,.6)';ctx.lineWidth=.06;ctx.stroke();bord('rgba(255,226,196,.28)',w*.93,.09);bord(b.col||'#b5532e',w*.86,.18); // plat-bord éclairé
+  ctx.strokeStyle='rgba(50,24,14,.35)';ctx.lineWidth=.05;ctx.beginPath();for(const y of [-.45,0,.45]){ctx.moveTo(l*.62,y*w);ctx.lineTo(l*(.94-Math.abs(y)*.16),y*w*.8);}ctx.stroke(); // bordés de l'étrave
+  const x1=b.siege(0)[0]+.42,x0=b.siege((n-1)*b.cols)[0]-.42;ctx.beginPath();ctx.roundRect(x0,-w*.8,x1-x0,w*1.6,.1);ctx.fillStyle='#3a3029';ctx.fill(); // fond
+  for(let r=0;r<n;r++){const x=b.siege(r*b.cols)[0];ctx.fillStyle='#8a4a2c';ctx.fillRect(x-.3,-w*.78,.42,w*1.56);ctx.fillStyle='#5d3320';ctx.fillRect(x-.38,-w*.78,.1,w*1.56);ctx.fillStyle='rgba(208,205,196,.7)';ctx.fillRect(x+.3,-w*.74,.05,w*1.48);} // banquettes, dossiers, mains courantes
+},
 // tronc : gros tronc d'arbre couché et creusé (bûche classique) : écorce, bouts sciés à cernes, creux avec un dossier par place ; formes et teintes ESTIMÉES (aucune photo)
 tronc(ctx,b){const l=b.len/2,w=b.width/2,dos=(b.len*.72)/b.seats;
   ctx.fillStyle='#5a4330';ctx.beginPath();ctx.moveTo(-l+.12,-w*.94);for(let i=1;i<=12;i++){const x=-l+.12+(2*l-.3)*i/12;ctx.lineTo(x,-w*(.94+.05*Math.sin(i*2.3)));} // écorce : bord irrégulier
@@ -89,7 +98,7 @@ function coque(o,part){
     const disque=(r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();};
     disque(w,'#26282a');disque(w*.93,'#3a3c3e');disque(w*.72,'#77725f');disque(w*.3,'#55514a');
     for(let i=0;i<EAU.seats;i++){const a=i*6.283/EAU.seats;ctx.fillStyle='#4a5a66';ctx.fillRect(Math.cos(a)*w*.54-.17,Math.sin(a)*w*.54-.17,.34,.34);}}
-  else if(EAU.look!=='barque'&&(COQUES[EAU.look]||SITE.draw&&SITE.draw.bateau))(COQUES[EAU.look]||SITE.draw.bateau)(ctx,{len:EAU.len,width:EAU.width,seats:EAU.seats,siege:siegeLocal,separations:RANGS?RANGS.sep:[]}); // coque propre au jeu, dans le repère du bateau (x vers l'avant)
+  else if(EAU.look!=='barque'&&(COQUES[EAU.look]||SITE.draw&&SITE.draw.bateau))(COQUES[EAU.look]||SITE.draw.bateau)(ctx,{len:EAU.len,width:EAU.width,seats:EAU.seats,cols:EAU.cols,col:EAU.col,siege:siegeLocal,separations:RANGS?RANGS.sep:[]}); // coque propre au jeu, dans le repère du bateau (x vers l'avant)
   else{ // barque allongée : étrave arrondie, intérieur creux, un banc par place
     const forme=(a,b)=>{ctx.beginPath();ctx.moveTo(-a,-b);ctx.lineTo(a*.55,-b);ctx.quadraticCurveTo(a,-b*.75,a,0);ctx.quadraticCurveTo(a,b*.75,a*.55,b);ctx.lineTo(-a,b);ctx.closePath();};
     forme(l,w);ctx.fillStyle='#6b4d36';ctx.fill();ctx.strokeStyle='#3d2b1d';ctx.stroke();forme(l*.82,w*.66);ctx.fillStyle='#3b3128';ctx.fill();
@@ -101,6 +110,15 @@ function coque(o,part){
     for(let i=0;i<o.seats.length;i++){const v=o.seats[i];if(!v||!v.on)continue;const [x,y]=siegeLocal(i); // voyageurs assis : épaules et tête
     ctx.fillStyle=PAL[v.ci];ctx.beginPath();ctx.ellipse(x,y,.15,.26,0,0,7);ctx.fill();ctx.fillStyle='#3a2a1e';ctx.beginPath();ctx.arc(x,y,.11,0,7);ctx.fill();}
   ctx.restore();}
+/* Tunnels de la voie d'eau (OSM tunnel=*, OSM.tunnels) : couverture de terre enherbée et portails de pierre, au-dessus du canal et des bateaux, effacée au zoom comme les toits. Sous un rocher ou un bâtiment
+   d'OSM, la couverture est ce rocher ou ce bâtiment : rien n'est dessiné en plus. */
+const dansTunnel=s=>(OSM.tunnels||[]).some(t=>dans(s,t[0],t[1]));
+const TUNNELS=(()=>{const f=mkF(),couvre=(OSM.feats||[]).filter(q=>q.c&&/^(natural=(rock|stone)|building(:part)?=)/.test(q.k)).map(q=>q.p),out=[];
+  for(const [a,b] of (OSM.tunnels||[])){const l=aval(a,b),n=Math.max(1,Math.ceil(l/.5));let run=null;for(let i=0;i<=n;i++){const s=(a+l*i/n)%L;frameAt(s,f);const m=Math.hypot(f.R.x,f.R.z)||1,p={x:f.p.x,z:f.p.z,rx:f.R.x/m,rz:f.R.z/m,h:f.p.y,s};
+    if(couvre.some(P=>pipXZ(P,p.x,p.z))){run=null;continue;}if(!run)out.push(run=[]);run.push(p);}}
+  return out.filter(P=>P.length>3).map(P=>({P,h:Math.max(...P.map(p=>p.h))+2.6,r:rangEau(P[P.length>>1].s)}));})();
+function dessinTunnel(t){const W=EAU.channel,P=t.P;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';ctx.globalAlpha=.12+.88*roofA;trait(P,W+2.6,TEX.dirt);trait(P,W+1.7,TEX.lawn);trait(P,W*.5,'rgba(230,236,205,.1)');
+  for(const p of [P[0],P[P.length-1]]){barre(p.x,p.z,p.rx,p.rz,W/2+.9,.5,'#6f6a5e');barre(p.x,p.z,p.rx,p.rz,W/2+.85,.3,'#a39c8b');}ctx.restore();}
 function dessinGerbes(){for(const g of GERBES){const k=1-g.t/g.vie;ctx.fillStyle=`rgba(232,240,240,${.75*k})`;ctx.beginPath();ctx.arc(g.x,g.z,g.r*(1.4-k*.4),0,7);ctx.fill();}}
 // place(s) d'un bateau dans l'ordre vertical : après les tronçons qu'il recouvre (marge 0,6 m à chaque bout) ; à cheval sur deux rangs (layer OSM) : entier au rang le plus bas,
 // puis la seule partie posée sur le canal de rang supérieur redessinée à ce rang (part [u0, u1], m depuis son centre), comme les wagons
@@ -115,6 +133,7 @@ extension({nom:'aquatique',
   couvreVoie(pts){let c=false;surEau((x,z)=>pipXZ(pts,x,z),s=>{if(nivEau(s)<=0)c=true;});return c;}, // bâtiment au-dessus du parcours (canal au sol ou en tunnel) : toit effacé au zoom (propriétaire 23/12, première descente de Menhir Express)
   rangMinSous(pts,ferme,d){let m=null;surEau((x,z)=>ferme?pipXZ(pts,x,z):dPl(x,z,pts)<d+EAU.channel/2,s=>{const r=rangEau(s);if(m==null||r<m)m=r;});return m;},
   rangMaxA(x,z,d){let m=null;surEau((a,b)=>Math.hypot(a-x,b-z)<d+EAU.channel/2,s=>{const r=rangEau(s);if(m==null||r>m)m=r;});return m;},
+  hauteurRocher(P){let ty=-1,tu=-1,to=1e9,rk=0;for(let i=0;i<N;i++){const q=TR[i].p;if(!pipXZ(P,q.x,q.z))continue;ty=Math.max(ty,q.y);if(dansTunnel(i*DS)){tu=Math.max(tu,q.y);rk=Math.max(rk,rangEau(i*DS));}else to=Math.min(to,q.y);}return {ty,tu,to:tu>=0?1e9:to,rk};}, // rocher traversé en tunnel : il recouvre le canal et ses entrées
   niveauVoieSous(pts){const c=new Map;surEau((x,z)=>pipXZ(pts,x,z),s=>{const v=nivEau(s);c.set(v,(c.get(v)||0)+1);});return c.size?[...c].sort((a,b)=>b[1]-a[1])[0][0]:null;}, // niveau dominant
   dessin(e,D){if(e!=='ombres')return;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';ctx.lineWidth=EAU.channel+.5;
     ctx.beginPath();let suite=false; // un seul tracé : aucun recouvrement d'ombres entre tronçons
@@ -125,5 +144,6 @@ extension({nom:'aquatique',
     for(const o of TRONCONS)if(vis(o.x0,o.x1,o.z0,o.z1))items.push({h:o.h,r:o.r,eau:o});
     // un bateau se dessine après tous les tronçons qu'il recouvre
     for(const o of bateaux)for(const q of places(o))items.push(Object.assign(q,{bateau:o}));
+    for(const t of TUNNELS)items.push({h:t.h,r:t.r,tunEau:t});
     if(GERBES.length)items.push({h:GERBES.reduce((m,g)=>Math.max(m,g.h),-1e9)+1,r:GERBES.reduce((m,g)=>Math.max(m,g.rg||0),0),gerbes:true});},
-  dessinObjet(o){if(o.eau){dessinCanal(o.eau);return true;}if(o.bateau){coque(o.bateau,o.part);return true;}if(o.gerbes){dessinGerbes();return true;}}});
+  dessinObjet(o){if(o.eau){dessinCanal(o.eau);return true;}if(o.bateau){coque(o.bateau,o.part);return true;}if(o.tunEau){dessinTunnel(o.tunEau);return true;}if(o.gerbes){dessinGerbes();return true;}}});

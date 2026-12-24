@@ -35,6 +35,12 @@ try {
   const montees = h => h.filter((x, i) => i && x > h[i - 1] + .01).length, b = profil(E2), sans = profil(E2.map(e => e.id === 16 ? Object.assign({}, e, { tags: w13.tags }) : e));
   ok('bosse : une seule descente, qui remonte puis finit au sol', b.nb === 1 && montees(b.h) > 1 && b.h[b.h.length - 1] === 0 && Math.min(...b.h) >= 0 && Math.max(...b.h) === b.h[0], b);
   ok('sans incline=up : pente continue', sans.nb === 1 && montees(sans.h) === 0, sans);
+  // sans aucun layer (La Revanche des Pirates) : hauteurs déduites des descentes ; ligne de frein (break ou brake_run) et tunnel lus
+  { const E = els.map(e => { if (e.type !== 'way') return e; const t = Object.assign({}, e.tags); delete t.layer; if (e.id === 13) t.incline = 'down'; if (e.id === 14) t['water_ride:track'] = 'break'; if (e.id === 15) t.tunnel = 'yes'; return Object.assign({}, e, { tags: t }); });
+    const M2 = I.mergeElements([E]), R = I.build(M2, JSON.parse(JSON.stringify(I.deduceSpec(M2, { rel: 99 }).spec))).res, c = R.cps, H = c.map(p => +p[1]), tg = c.flatMap(p => p.slice(4)), crete = Math.max(...H);
+    ok('sans layer : la montée rattrape la descente, gare et fin au sol', crete > 5 && crete < 20 && H[0] === 0 && H[H.length - 1] === 0, [crete, H[0], H[H.length - 1]]);
+    ok('ligne de frein et tunnel repérés', tg.includes('f0a') && tg.includes('f0b') && (R.tunnels || []).length === 1 && !(B.res.tunnels || []).length, [tg, R.tunnels]);
+    const g = b => er(S.validate({ version: 1, site: { water: b } })).length; ok('gare, cantons et places de front : acceptés, valeurs inconnues refusées', !g({ station: 'arret', cantons: { 0: 3 }, boat: { cols: 4, col: '#b5532e', look: 'large' } }) && g({ station: 'x' }) === 1 && g({ cantons: { 0: 0 } }) === 1 && g({ boat: { col: 'rouge' } }) === 1); }
   // bâtiment de la gare : contient le milieu du tronçon (deux nœuds, un bout dehors) ; le petit toit au-dessus ne passe pas avant lui, mais sert s'il est seul
   const carre = (id, x0, x1, z, building) => { const c = [[x0, -z], [x1, -z], [x1, z], [x0, z]].map(([x, y], i) => ({ type: 'node', id: id * 10 + i, lat: 45 - y / 111320, lon: 5 + x / (111320 * Math.cos(45 * Math.PI / 180)), version: 1 }));
     return c.concat({ type: 'way', id, nodes: [0, 1, 2, 3, 0].map(i => id * 10 + i), version: 1, tags: { building } }); };

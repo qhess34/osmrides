@@ -1,7 +1,7 @@
 #!/bin/sh
 # Adopte une version du moteur dans un dépôt de jeu (docs/versions.md) : change MOTEUR, teste avec le moteur de cette étiquette, commite, pousse.
 #   sh tools/adopter.sh <version> [--parcs=../osmrides_parks] [--tous] [--pousser]
-# Sans --tous : check de la première attraction (rien de changé dans les données). Avec --tous : check, save et mobile des cinq montagnes russes, eau.js de Menhir Express (cœur du moteur changé).
+# Sans --tous : check de la première attraction (rien de changé dans les données). Avec --tous : check, save et mobile des cinq montagnes russes, eau.js des parcours d'eau (cœur du moteur changé).
 # Sans --pousser : commité, pas poussé. S'arrête au premier échec ; le changement reste alors dans le dépôt de jeu, non commité.
 set -eu
 LIB=$(cd "$(dirname "$0")/.." && pwd)
@@ -25,7 +25,8 @@ for t in $TESTS; do for e in $ELS; do
   if node "tools/$t.js" "$e" > "$T/log" 2>&1; then echo "PASS $t $e"; else echo "FAIL $t $e"; tail -15 "$T/log"; exit 1; fi
 done; done
 if [ $TOUS = 1 ] && [ -f tools/eau.js ]; then # parcours d'eau : check, save et mobile sont écrits pour des trains
-  if OSMRIDES="$LIB" node tools/eau.js menhir-express > "$T/log" 2>&1; then echo "PASS eau menhir-express"; else echo "FAIL eau menhir-express"; grep FAIL "$T/log"; exit 1; fi
+  for E in menhir-express revanche-des-pirates; do [ -f "lieux/parc/asterix/$E.js" ] || continue
+    if OSMRIDES="$LIB" node tools/eau.js $E > "$T/log" 2>&1; then echo "PASS eau $E"; else echo "FAIL eau $E"; grep FAIL "$T/log"; exit 1; fi; done
 fi
 git checkout -q -- lieux 2>/dev/null || true
 git add jeu.html && git commit -qm "Adopt engine $V"

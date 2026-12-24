@@ -2,11 +2,12 @@
 /* ══════════ IMPORT ET CRÉATION d'un parcours d'eau (docs/ref/aquatique.md) ══════════
    Type déclaré à l'import générique (editor/import/) : ses étiquettes OSM, la lecture de son circuit, sa configuration. Chargé par editor/import-osm.js
    (Node) et par l'éditeur (navigateur). Aucun nom ni coordonnée de lieu.
-   Voies : water_ride=track ; water_ride:track = station | lift_hill | wheeled | slide, le reste est du canal. OSM ne donne aucune hauteur : elles sont
+   Voies : water_ride=track ; water_ride:track = station | lift_hill | wheeled | slide | brake_run (ou break, brake : ligne de frein), le reste est du canal. OSM ne donne aucune hauteur : elles sont
    ESTIMÉES d'après layer, incline et les montées et descentes étiquetées (PAR_COUCHE m par couche). */
 (function (I) {
   const PAR_COUCHE = 4, BOSSE = .25; // BOSSE : montée d'une bosse, en part de la hauteur de sa descente (ESTIMÉE)
-  const ROLE = { station: 'station', lift_hill: 'm', wheeled: 'd', slide: 'd' };
+  const PENTE = .375; // sans aucun layer sur le parcours : pente moyenne d'une descente (ESTIMÉE ; donne 11 m pour une attraction dont la hauteur publiée est 11 m)
+  const ROLE = { station: 'station', lift_hill: 'm', wheeled: 'd', slide: 'd', brake_run: 'f', break: 'f', brake: 'f' };
 
   // Descente en plusieurs voies dont certaines remontent (incline=up) : hauteur à la fin de chaque voie. L : longueurs, monte : voies qui remontent.
   // Chaque bosse monte de BOSSE x la hauteur totale ; moins si un creux passait sous l'arrivée, ou si une crête était trop haute pour l'élan du bateau (0,1 m perdu par mètre).
@@ -42,19 +43,25 @@
       if (role(i) === 'm') { if (role(i + 1) === 'm') return null; return Math.max(haut(i), haut(i + 1)) + (T[(i + 1) % n].incline === 'down' ? 2 : 0); }
       return haut(i);
     });
+    // aucun layer sur le parcours : les hauteurs se déduisent des descentes, en remontant depuis la gare au sol : une descente rend la pente PENTE sur sa longueur (une voie slide sans incline
+    // à côté d'une voie incline=down reste plate), le canal est plat, la montée rattrape tout
+    if (!T.some(t => +t.layer) && T.some((t, i) => role(i) === 'd') && !T.some((t, i) => role(i) === 'd' && t.incline === 'up')) { let h = 0;
+      const plate = i => T[i].incline !== 'down' && [i - 1, i + 1].some(j => role(j) === 'd' && T[(j + n) % n].incline === 'down');
+      for (let i = n - 1; i >= 0; i--) { H[i] = h; if (role(i) === 'd' && !plate(i)) h += PENTE * long(chaine[i]); else if (role(i) === 'm') { let j = i, l = 0; while (j > 0 && role(j - 1) === 'm') j--; for (let k = j; k <= i; k++) l += long(chaine[k]);
+        let u = 0; for (let k = j; k <= i; k++) { u += long(chaine[k]); H[k] = h * u / l; } h = 0; i = j; } } }
     for (let i = 0; i < n; i++) if (H[i] === null) { let j = i; while (H[j % n] === null && j < i + n) j++;
       const h0 = H[(i + n - 1) % n] || 0, L = []; for (let k = i; k <= j; k++) L.push(long(chaine[k % n]));
       const B = role(i) === 'd' && bosses(h0, H[j % n], L, L.map((l, k) => T[(i + k) % n].incline === 'up'));
       if (B) { for (let k = i; k < j; k++) H[k % n] = B[k - i]; continue; }
       const tot = L.reduce((a, b) => a + b, 0) || 1; let s = 0; for (let k = i; k < j; k++) { s += L[k - i]; H[k % n] = h0 + (H[j % n] - h0) * s / tot; } }
-    // repères des tronçons : st0 / st1 (gare), m<k>a / m<k>b (montées), d<k>a / d<k>b (descentes) ; le moteur en déduit les tronçons (bateaux.js)
-    const cps = [], raw = []; let nm = 0, nd = 0;
+    // repères des tronçons : st0 / st1 (gare), m<k>a / m<k>b (montées), d<k>a / d<k>b (descentes), f<k>a / f<k>b (lignes de frein) ; le moteur en déduit les tronçons (bateaux.js)
+    const cps = [], raw = []; const nb = { m: 0, d: 0, f: 0 };
     const marques = []; // [indice de voie, repère de début, repère de fin]
     for (let i = 0; i < n; i++) { const r = role(i); if (r === 'canal') continue;
       if (marques.length && marques[marques.length - 1].r === r && marques[marques.length - 1].j === i - 1) { marques[marques.length - 1].j = i; continue; }
       marques.push({ r, i, j: i }); }
     const debutVoie = {}, finVoie = {};
-    for (const q of marques) { const k = q.r === 'm' ? nm++ : q.r === 'd' ? nd++ : 0, a = q.r === 'station' ? 'st0' : q.r + k + 'a', b = q.r === 'station' ? 'st1' : q.r + k + 'b';
+    for (const q of marques) { const k = q.r === 'station' ? 0 : nb[q.r]++, a = q.r === 'station' ? 'st0' : q.r + k + 'a', b = q.r === 'station' ? 'st1' : q.r + k + 'b';
       (debutVoie[q.i] = debutVoie[q.i] || []).push(a); (finVoie[(q.j + 1) % n] = finVoie[(q.j + 1) % n] || []).push(b); }
     // descente sur roues (wheeled) : repères r<k>a / r<k>b en plus de ceux de la descente ; le bateau y roule sur des rails (slide : glissière mouillée)
     const roues = i => T[(i + n) % n]['water_ride:track'] === 'wheeled'; let nr = 0;
@@ -74,7 +81,8 @@
     T.forEach((t, i) => { const v = parseFloat(t.layer !== undefined ? t.layer : t.level); if (!v) return;
       const a = I.pyRound(S[debut[i]], 1), b = I.pyRound(S[i + 1 < n ? debut[i + 1] : cps.length], 1), d = levels[levels.length - 1], nv = Number.isInteger(v) ? BigInt(v) : v;
       if (d && d[2] === nv && d[1] === a) d[1] = b; else levels.push([a, b, nv]); });
-    return { chain_ways: ids, raw, cps, cpsOut: cps, tunnels: [], inversions: [], elements: [], stations: [], ele_out: [], levels, track_nodes: [], tun_ways: [], mv_ways: [] };
+    const tunnels = []; T.forEach((t, i) => { if (!t.tunnel || t.tunnel === 'no') return; const a = I.pyRound(S[debut[i]], 1), b = I.pyRound(S[i + 1 < n ? debut[i + 1] : cps.length], 1), d = tunnels[tunnels.length - 1]; if (d && d[1] === a) d[1] = b; else tunnels.push([a, b]); });
+    return { chain_ways: ids, raw, cps, cpsOut: cps, tunnels, inversions: [], elements: [], stations: [], ele_out: [], levels, track_nodes: [], tun_ways: [], mv_ways: [] };
   }
 
   const svg = d => '<g fill="none" stroke="#8b929c" stroke-width="4">' + d + '</g>';
@@ -90,7 +98,7 @@
     reconnu(D, R, T) { const C = (R && R.cps) || [], nb = p => C.reduce((n, c) => n + c.slice(4).filter(t => p.test(t)).length, 0), P = D.spec.paths || {};
       let L = 0; for (let i = 1; i < C.length; i++) L += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]);
       const ok = ['Parcours trouvé : ' + D.spec.track_ways.length + ' tronçon(s)' + (L ? ', ' + Math.round(L) + ' m' : '') + '.', 'Gare trouvée.',
-        nb(/^m\d+a$/) + ' montée(s) et ' + nb(/^d\d+a$/) + ' descente(s) trouvées.'], av = ['Hauteurs absentes d\'OSM : estimées d\'après les couches (layer) et les montées.'];
+        nb(/^m\d+a$/) + ' montée(s) et ' + nb(/^d\d+a$/) + ' descente(s) trouvées' + (nb(/^f\d+a$/) ? ', ' + nb(/^f\d+a$/) + ' ligne(s) de frein' : '') + '.'], av = ['Hauteurs absentes d\'OSM : estimées d\'après les couches (layer) et les montées.'];
       (D.spec.queue_paths ? ok : av).push(D.spec.queue_paths ? 'File d\'attente trouvée.' : 'Pas de file d\'attente : une file droite provisoire sera posée.');
       (Object.keys(P).some(k => /^exit/.test(k)) ? ok : av).push(Object.keys(P).some(k => /^exit/.test(k)) ? 'Sortie trouvée.' : 'Pas de sortie : une sortie droite provisoire sera posée.');
       if (T) (T.kind ? ok : av).push(T.kind ? 'Bateaux lus dans OSM (' + T.lu + ').' : 'Type de bateaux absent d\'OSM : à choisir ci-dessous.');

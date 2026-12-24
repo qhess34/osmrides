@@ -2,12 +2,13 @@
 
 Quand la lire : bateaux, bouées, montées à tapis ou à planches, descentes, gerbes. Étude et plan : `docs/plans/aquatique.md`.
 
-Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé (`trace.js`). Ni cantons, ni garage, ni zones au pupitre (propriétaire, 23/12).
+Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé (`trace.js`). Cantons seulement si OSM a des lignes de frein (voir « Freins »). Ni garage, ni zones au pupitre (propriétaire, 23/12).
 
 | Fichier | Rôle |
 |---|---|
 | `bateaux.js` | réglages `EAU`, tronçons, mouvement des bateaux, attente avant descente, gouttes (`GERBES`) |
 | `dessin.js` | canal, tapis et planches, glissière, écume, bateaux, voyageurs assis, gerbes, ombres |
+| `portillons.js` | gare à l'arrêt : arrêt du bateau, portillons, départ, séparations des rangées |
 | `quai.js` | quai, portillons, places d'attente, embarquement, débarquement, départs, évacuation |
 | `pupitre.js` | pupitre commun : boutons utiles gardés, ceux des trains masqués |
 
@@ -32,13 +33,21 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 
 En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les bateaux traversent la gare au ralenti (`water.stationSpeed`, 0,4 m/s **estimé**), les opérateurs font signe de descendre (à 30 % de la gare, côté opposé à la file) puis de monter (à 65 %, côté file, `SITE.board.via`). Une place d'attente par siège au bord du quai. Pupitre : **Auto** (les opérateurs font signe seuls) ou **Manuel** (boutons Descente et Montée ; sans ordre, les passagers font un tour de plus, le bateau repart vide). **Montée ordonnée** (propriétaire, 23/12) : elle vise le bateau vide le plus proche du point de montée dans toute la gare, si les visiteurs peuvent le rejoindre avant la sortie ; ils longent le quai (1,6 m/s **estimé**) puis montent. Arrêt d'urgence : convoyeur de gare et tapis coupés. Planchers, points de descente et de montée **estimés**. `water.quai: false` : pas de gare (essais de la physique, bateau arrêté `dwell` s).
 
+### Gare à l'arrêt, à portillons (propriétaire, 24/12, La Revanche des Pirates)
+
+`water.station: 'arret'` (éditeur : « Gare ») : le bateau s'arrête (`ARRET`), ses passagers sortent, les portillons s'ouvrent (une travée par rangée, les voyageurs y attendent l'un derrière l'autre), puis départ si les portillons sont fermés, si plus personne ne monte et si la ligne de frein suivante a une place. **Auto** : les opérateurs enchaînent (bateau plein, ou plus personne pendant 8 s) ; un bateau vide ne part que pour laisser rentrer les autres. **Manuel** : boutons Portillons et Départ. Ni barres, ni tapis de gare, ni local à treuil. Durées **estimées**. Micro-test `eau-freins`.
+
+## Freins et cantons (propriétaire, 24/12)
+
+« Les freins servent à réguler les cantons, plusieurs bateaux peuvent aller sur une même ligne de frein. » Tronçons `frein` (`water_ride:track=brake_run`, aussi lus `break` et `brake` ; repères `f<k>a` / `f<k>b`), table `FREINS` : `cap` = bateaux qui tiennent sur la ligne ; `adm` = bateaux admis dans le canton (de ce frein au frein suivant ou à la gare), `water.cantons.<n° de frein>`, sinon un par 80 m (**estimé**). Le premier bateau est lâché quand le canton a de la place. Pupitre, par ligne : Auto / Serré, et Lâcher (un seul bateau) ; arrêt d'urgence : tout serré. La règle « avant une descente » s'ajoute toujours. Au départ, les bateaux sont en gare et sur les lignes de frein (pas sur les lifts).
+
 ## Création depuis OSM et éditeur
 
-La couche se déclare à l'import générique (`import.js` : étiquettes, lecture du circuit, configuration). Éditeur, « Ajouter une attraction » : relation `type=site` dont les membres sont les voies `water_ride=track` (boucle), `water_ride:track` = `station`, `lift_hill`, `wheeled` ou `slide` ; `attraction=log_flume`/`flume_ride` (bûches) ou `river_rafting` (bouées). File, sortie, bâtiments et décor : comme pour les autres attractions. Le moteur lit les tronçons sur les repères de `OSM.cps` (`st0`/`st1`, `m<k>a`/`b`, `d<k>a`/`b`). **Hauteurs estimées** : 4 m par `layer`, 2 m de plus en haut d'une montée suivie de `incline=down`. **Bosse** : dans une descente en plusieurs voies, une voie `incline=up` remonte d'un quart de la hauteur de la descente (**estimé** ; moins si l'élan du bateau ne suffit pas) ; c'est toujours une seule descente pour le moteur.
+La couche se déclare à l'import générique (`import.js` : étiquettes, lecture du circuit, configuration). Éditeur, « Ajouter une attraction » : relation `type=site` dont les membres sont les voies `water_ride=track` (boucle), `water_ride:track` = `station`, `lift_hill`, `wheeled`, `slide` ou `brake_run` ; `attraction=log_flume`/`flume_ride` (bûches) ou `river_rafting` (bouées). File, sortie, bâtiments et décor : comme pour les autres attractions. Le moteur lit les tronçons sur les repères de `OSM.cps` (`st0`/`st1`, `m<k>a`/`b`, `d<k>a`/`b`). **Hauteurs estimées** : 4 m par `layer`, 2 m de plus en haut d'une montée suivie de `incline=down`. **Bosse** : dans une descente en plusieurs voies, une voie `incline=up` remonte d'un quart de la hauteur de la descente (**estimé** ; moins si l'élan du bateau ne suffit pas) ; c'est toujours une seule descente pour le moteur.
 
 Ordre vertical : l'import écrit les niveaux OSM des voies d'eau (`OSM.levels`, `layer` sinon `level`) ; canaux et bateaux prennent leur rang dans l'ordre commun (`docs/ref/decor.md`), si bien qu'une file `layer=1` passe au-dessus d'un canal sans niveau et sous un canal `layer=2`. Une attraction importée avant doit être réimportée pour avoir ses niveaux (sinon 0).
 
-Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : **type de bateau** (barque en bois, tronc d'arbre creusé, menhir, bouée ronde : `boat.shape`, `boat.look` ; remplit places et dimensions **estimées** ; coques : `COQUES`, `dessin.js`), nombre, places (réparties ou en deux groupes : `boat.rows`), longueur, largeur, vitesses, largeur d'eau, surface de chaque lift (tapis noir ou à planches).
+Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : **type de bateau** (barque en bois, tronc d'arbre creusé, menhir, grande barque à rangées de front `large` avec `boat.cols` places par rangée et couleur `boat.col`, bouée ronde : `boat.shape`, `boat.look` ; remplit places et dimensions **estimées** ; coques : `COQUES`, `dessin.js`), nombre, places (réparties ou en deux groupes : `boat.rows`), longueur, largeur, vitesses, largeur d'eau, surface de chaque lift (tapis noir ou à planches).
 
 ## Sauvegarde et aide
 
@@ -54,6 +63,11 @@ La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, 
 - **Sortir** : clic sur le bateau (carte ou pupitre ; plus personne n'y monte), tapis devant le local arrêté, bateau vide en face, bouton Sortir. **Remettre** : même tapis arrêté, place libre en face, bouton Retour. Le tapis reste verrouillé tant que le bateau est au-dessus.
 - Usure par tour, avarie (le bateau tourne à vide), révision au local un bateau à la fois : table `ENTRETIEN`, tout **ESTIMÉ**.
 - Bateau hors du canal : `o.at`, `absent(o)`. Micro-test `eau-atelier`.
+
+## Hauteurs et tunnels
+
+- **Aucun `layer` sur le parcours** : hauteurs déduites des descentes, en remontant depuis la gare au sol (`PENTE` = 0,375, **estimée** ; une voie `slide` sans `incline` à côté d'une voie `incline=down` est plate), la montée rattrape le tout. Avec des `layer` : 4 m par niveau.
+- **Tunnels** : voies `tunnel=*` → `OSM.tunnels` ; couverture enherbée et portails (`TUNNELS`, `dessin.js`), effacée au zoom et par « Toits » ; sous un rocher ou un bâtiment d'OSM, rien de plus n'est dessiné.
 
 ## Pas encore fait
 

@@ -7,7 +7,7 @@
    Tout se fait à la main (propriétaire, 24/12) : le tapis de la gare est en deux parties, en amont du local et devant lui. Sortir : arrêter le tapis devant le local, cliquer sur le bateau, bouton Sortir.
    Remettre : tapis arrêté et place libre devant le local, bouton Retour. Un seul bateau au treuil et un seul en réparation à la fois. Durées, vitesses, usure et prix ESTIMÉS. */
 const ENTRETIEN={parTour:6,revoir:50,seuil:55,plage:45,p:.35,duree:90,prix:80,treuil:.2,accroche:8,places:6}; // usure par tour, usure où la révision est conseillée, avarie (au tour : p × (usure − seuil) / plage), s, €, m/s, s, étagères
-const ATL=(()=>{const a=(SITE.water||{}).atelier;if(!a||!isFinite(a.x)||!isFinite(a.z)||EAU.shape!=='buche'||!STATION)return null;
+const ATL=(()=>{const a=(SITE.water||{}).atelier;if(!a||!isFinite(a.x)||!isFinite(a.z)||EAU.shape!=='buche'||EAU.arret||!STATION)return null;
   const f=mkF(),long=aval(STATION.s0,STATION.s1),pas=EAU.len+EAU.gap;let uc=null,D=1e9; // milieu du bateau en face du local : point de la gare le plus proche, avec un bateau et une place de part et d'autre
   for(let u=pas*1.5+1;u<=long-EAU.len/2;u+=.25){frameAt((STATION.s0+u)%L,f);const d=Math.hypot(f.p.x-a.x,f.p.z-a.z);if(d<D){D=d;uc=u;}}
   if(uc==null||D<EAU.channel/2)return null;const sc=(STATION.s0+uc)%L;frameAt(sc,f);

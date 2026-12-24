@@ -89,8 +89,11 @@
     else { S.stationPoly = []; est.push('pas de bâtiment de gare : gare sans toit'); }
     S.stationAt = [r1(cx), r1(cz), 8]; S.fade = [[r1(cx), r1(cz), 8]];
     const qk = (spec.queue_paths || ['queue']).filter(k => Array.isArray(P[k]) && P[k].length > 1), Q = qk.length ? P[qk[0]] : null;
-    if (Q) { S.queue = { entry0: X + 'OSM.paths.' + qk[0] + '[0]', ways: X + '[' + qk.map(k => 'OSM.paths.' + k).join(',') + ']', parts: [{ pts: X + 'OSM.paths.' + qk[0] }] };
-      S.board = { via: [X + 'OSM.paths.' + qk[0] + '[OSM.paths.' + qk[0] + '.length-1]'], walk: 3.5 }; S.approach = [{ w: 1, pts: [X + 'OSM.paths.' + qk[0] + '[0]'] }]; lu.push('file d\'attente'); }
+    // entrée : début du morceau de file le plus en amont (la file peut arriver par plusieurs morceaux, avec un raccourci : La Revanche des Pirates, 24/12) ; à égalité, le plus long
+    const ent = (() => { let k = qk[0]; if (!k) return k; const vus = [k], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), l = p => p.slice(1).reduce((n, b, i) => n + d(p[i], b), 0);
+      for (;;) { const am = qk.filter(j => !vus.includes(j) && d(P[j][P[j].length - 1], P[k][0]) < .1).sort((a, b) => l(P[b]) - l(P[a]))[0]; if (!am) return k; vus.push(k = am); } })();
+    if (Q) { S.queue = { entry0: X + 'OSM.paths.' + ent + '[0]', ways: X + '[' + qk.map(k => 'OSM.paths.' + k).join(',') + ']', parts: [{ pts: X + 'OSM.paths.' + qk[0] }] };
+      S.board = { via: [X + 'OSM.paths.' + qk[0] + '[OSM.paths.' + qk[0] + '.length-1]'], walk: 3.5 }; S.approach = [{ w: 1, pts: [X + 'OSM.paths.' + ent + '[0]'] }]; lu.push('file d\'attente'); }
     else { const q = [pt(mid, 22), pt(mid, 12), pt(mid, 5)]; S.queue = { entry0: q[0], parts: [{ pts: q }] }; S.board = { via: [q[2]], walk: 3.5 }; S.approach = [{ w: 1, pts: [q[0]] }]; est.push('file d\'attente : droite de 17 m devant la gare (ESTIMÉ, à tracer dans OSM)'); }
     const xk = Object.keys(P).find(k => /^exit\d*$/.test(k) && Array.isArray(P[k]) && P[k].length > 1);
     if (xk) { S.exit = { door: X + 'OSM.paths.' + xk + '[0]', path: X + 'OSM.paths.' + xk }; lu.push('sortie'); }
