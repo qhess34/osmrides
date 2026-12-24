@@ -18,7 +18,8 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
       const s0 = bateaux.map(o => o.s); r.chevauche = va(20); r.fixe = bateaux.every((o, i) => Math.abs(o.s - s0[i]) < .01); ui(); r.txt = $('bLift0').textContent + '/' + $('nLift0').textContent;
       act('liftEau', 0); r.chevauche += va(8); const s1 = bateaux.map(o => o.s); r.seul = [bateaux.filter((o, i) => i < r.dep[0] && Math.abs(o.s - s0[i]) > 1).length, bateaux.filter((o, i) => i >= r.dep[0] && Math.abs(s1[i] - s0[i]) > .01).length];
       act('liftEau', 1); act('tapisGare'); r.chevauche += va(600); r.tours = Math.min(...bateaux.map(o => o.tours));
-      act('liftEau', 1); r.chevauche += va(120); r.pied = Math.max(...bateaux.filter(o => aval(o.s, LIFTS[1].s0) < 5).map(o => o.v)); r.contact = Math.min(...bateaux.map(o => aval(o.s, LIFTS[1].s0)));
+      act('liftEau', 1); r.chevauche += va(120); r.pied = Math.max(...bateaux.filter(o => aval(o.s, LIFTS[1].s0) < 5).map(o => o.v)); // au pied du tapis, ou contre l'arrière du bateau engagé dessus quand le lift s'est arrêté (dépend de l'instant de l'arrêt)
+        r.contact = Math.min(...bateaux.map(o => aval(o.s, LIFTS[1].s0)), ...bateaux.map(o => { if (aval(o.s, LIFTS[1].s0) > EAU.len + EAU.gap) return 9; return Math.min(...bateaux.filter(p => p !== o && dans(p.s, LIFTS[1].s0, LIFTS[1].s0 + EAU.len + EAU.gap)).map(p => aval(o.s, p.s) - EAU.len - EAU.gap)); }));
       return r; });
     ok('départ : tous les bateaux rangés sur les lifts', r.dep[0] + r.dep[1] === r.n && r.dep.every((n, k) => n <= r.cap[k]), r);
     ok('lifts à l\'arrêt : aucun bateau ne bouge', r.fixe && /^ARRÊT/.test(r.txt), r);
