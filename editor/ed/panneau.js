@@ -109,7 +109,7 @@ function panel() {
   { const n = qways().length, L = GM().look || {},
     r0 = rooms()[0]; // accès rapide (propriétaire 14/12) : file, quai, salle ; puis les blocs des couches (vue, rails, freins, hauteurs)
     $('lookBox').innerHTML = `<p class="note">Tout se règle en cliquant l'objet sur la carte ; ces boutons y mènent aussi.</p><div class="row"><button id="bLookFile">File d'attente${n ?
-      ' (' + n + ' chemins)' : ''}${L.queue || L.ways || L.rail ? ' *' : ''}</button><button id="bLookQuai">Quai${L.plat || L.gate || areaEd() ? ' *' :
+      ' (' + n + ' chemins et escaliers)' : ''}${L.queue || L.ways || L.rail ? ' *' : ''}</button><button id="bLookQuai">Quai${L.plat || L.gate || areaEd() ? ' *' :
       ''}</button>${r0 ? '<button id="bSelRoom">Salle de contrôle</button>' : ''}</div>`;
     $('bLookFile').onclick = () => { const W = fileWays(), a = W[0]; sel = { t: 'file', w: a && a.id, all: true };
       if (a) viser(a.p[Math.floor(a.p.length / 2)][0], a.p[Math.floor(a.p.length / 2)][1]); panel(); openSel(); };

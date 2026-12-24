@@ -62,7 +62,7 @@ function osmList() {
     ? `<label><input type="checkbox" data-oi="${i}" checked> <b>modifier</b> nœud <code>${esc(it.id)} v${it.v}</code> — ele : <code>${esc(it.from ? frv(it.from) :
       '(absent)')}</code> → <code>${esc(frv(it.to))}</code>${it.ref ? ' <span class="note">(référence de la gare)</span>' : ''}</label>`
     : `<label><input type="checkbox" data-oi="${i}" ${it.type === 'create' ? '' : 'checked'}> <b>${it.type === 'create' ? 'créer' :
-      'modifier'}</b> ${esc(it.role)} ${it.type === 'create' ? '' :
+      'modifier'}</b> ${esc(it.role === 'stair' ? 'escalier' : it.role)} ${it.type === 'create' ? '' :
       '<code>' + esc(it.id) + ' v' + it.v + '</code>'} — ${esc(it.key)} : <code>${esc(it.from || '(absent)')}</code> → <code>${esc(it.to)}</code>${it.type === 'create' ?
       ' <span class="note">(décoché par défaut)</span>' : ''}</label>`).join('')
     : '<p class="note">Aucun écart avec OSM : tous les réglages concernés sont ceux d\'OSM (ou sans équivalent).</p>';
@@ -79,7 +79,7 @@ async function showOsm() {
   if (!ready) return;
   $('oSite').textContent = site; $('modalOsm').classList.add('on'); $('oSend').disabled = true; $('oLogin').hidden = true;
   const st = await api('/api/osm/status'), attrs = E('OSM.attrs') || []; osmSt = st;
-  osmBase = S.osmDiff(draft(), attrs, { plats: E(PLATS), tunnels: E(TUNS) });
+  osmBase = S.osmDiff(draft(), attrs, { plats: E(PLATS), tunnels: E(TUNS), stairs: escs() });
   let smp = null; try { if (E('Array.isArray(GM.profile)') && window.ED.prof && window.ED.prof.sample) smp = window.ED.prof.sample(); } catch (e) { smp = null; }
   try { eleN = E(ELEN(smp)); } catch (e) { eleN = null; } window.ED.eleNodes = eleN; if (eleMode === 'osm' && !S.eleRef(eleN || [])) eleMode = '';
     if (!eleMode && eleN && S.eleRef(eleN)) eleMode = 'osm';

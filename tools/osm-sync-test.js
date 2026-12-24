@@ -92,6 +92,11 @@ const nCs = () => LOG.filter(l => l.p === '/api/0.6/changeset/create').length;
     ok(d.length === 1 && d[0].role === 'tunnel' && d[0].id === 'w601' && d[0].v === 5 && d[0].key === 'material' && d[0].from === '' && d[0].to === 'brick', 'tunnel : material=brick proposé sur le way, égal à tunnel:material ou à la valeur OSM (casse) : aucun écart, objet inconnu ignoré');
     ok(S.osmDiff({ tunnels: { r600: { material: 'glass' } } }, [], { tunnels: tun }).some(x => x.id === 'r600' && x.from === '' && x.to === 'glass'), 'tunnel : relation (multipolygone) modifiable');
     ok(S.validate({ tunnels: { w601: { material: 'brick' } } }, {}).errors.length === 0 && S.validate({ tunnels: { w601: { material: 'gold' } } }, {}).errors.length === 1 && S.validate({ tunnels: { n5: { material: 'wood' } } }, {}).errors.length === 1, 'GAME.tunnels validé (matière de la liste, id w / r)');
+    // 1b bis. escaliers (propriétaire 24/12) : surface et colour renvoyés sur leur way ; réglage de toute la file : ses escaliers seulement
+    { const st = [{ id: 'w701', v: 3, t: { surface: 'wood' }, q: true }, { id: 'w702', v: 1, t: {}, q: false }];
+      const a = S.osmDiff({ look: { ways: { w702: { tex: 'concrete', col: '#808080' } } } }, attrs, { stairs: st }), c = S.osmDiff({ look: { queue: { tex: 'deck' } } }, [], { stairs: st }), e = S.osmDiff({ look: { queue: { tex: 'pavers' } } }, [], { stairs: st });
+      ok(a.length === 2 && a.every(x => x.role === 'stair' && x.id === 'w702' && x.v === 1) && a[0].to === 'concrete' && a[1].to === '#808080', 'escalier : surface et colour proposés sur son way');
+      ok(!c.length && e.length === 1 && e[0].id === 'w701' && e[0].from === 'wood' && e[0].to === 'paving_stones', 'escalier de la file : suit le réglage de la file, déjà égal à OSM : aucun écart'); }
     // 1c. altitudes de la voie (#74) : référence, écarts, aller-retour avec l'import (profileFromEle)
     { const I = require('../editor/import-osm.js'), NN = 40, R0 = 50, XY = new Map(), NT = new Map(), chain = [];
       for (let k = 0; k < NN; k++) { const a = 2 * Math.PI * k / NN, id = 7000 + k; XY.set(id, [R0 * Math.cos(a), R0 * Math.sin(a)]); chain.push(id); } chain.push(chain[0]);
@@ -173,7 +178,7 @@ async function ui() {
   const p = new Promise(r => srv.once('exit', r)); srv.kill('SIGTERM'); await p;
   const cf2 = await startEditor({ clientId: 'CID123', api: FAKE, auth: FAKE });
   await page.goto(BASE + '/editor/?site=zeus'); await page.waitForFunction(() => window.ED && window.ED.isReady(), null, { timeout: 60000 });
-  const real = await page.evaluate(() => window.ED.E('OSM.attrs')); for (const a of real) versions[a.id.slice(1)] = a.v; // le faux OSM connaît les objets importés, à leur version d'import
+  const real = await page.evaluate(() => window.ED.E('OSM.attrs')); for (const a of real.concat(await page.evaluate(() => window.ED.E('escOsm()')))) versions[a.id.slice(1)] = a.v; // le faux OSM connaît les objets importés, à leur version d'import
   const A = real.length; ok(A > 0, 'éditeur : OSM.attrs lu dans le jeu (' + A + ')');
   // réglage : couleur de file (la texture reste celle d'OSM : étiquette « OSM »), toit bleu, quai en platelage
   await page.evaluate(() => { window.ED.E("(GM.look={queue:{col:'#8a8a8a'},plat:{tex:'deck'},roof:'#336699'})"); window.ED.refresh(); });

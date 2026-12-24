@@ -27,6 +27,7 @@
      fileEtage    chemin highway=footway w162 layer 1 (surface asphalt, width 1) sur l'axe de la file ((-20 ; 8) -> (-12 ; 8)), compose la file (OSM.src.paths.queue) et OSM.attrs rôle queue ; 'sansAttr' : même chemin absent de OSM.attrs ; 'horsFile' : loin de la file ((-20 ; 40) -> (-12 ; 40)), hors de sa topologie
      fileBoucle   deuxième chemin de file (-20 ; 8) -> (-20 ; 0) -> (-12 ; 0) -> (-12 ; 8) : une fourche, boucle de 24 m et raccourci de 8 m
      accesPoint   accès réduit à l'entrée de la file (attraction créée par l'éditeur), sur une zone piétonne highway=pedestrian (z > 21)
+     escaliers    escaliers OSM.stairs : w170 sur la file ((-18 ; 8) -> (-14 ; 8), surface wood, layer 1), w171 sans tag (x -40 à -30, z 50) croisé au sol par l'allée w172 layer 1, w173 (x 3 à 7, z 14) sous l'allée w174 layer 2 qui franchit la voie, w175 souterrain (couvert, layer -1, surface wood)
      allecFile    allée highway=footway w161 de (-16 ; 20) jusqu'à l'axe de la file en (-16 ; 8) (nœud commun, comme dans OSM) : raccord sans coupure (sable sur la bordure de la file)
      sansVue      SITE.view absent : cadrage et limites calculés par le moteur (emprise de l'attraction)
      tranchee     tranchée man_made=excavation (level -2, béton) et voie en niveau -1 (OSM.levels)
@@ -146,6 +147,10 @@ function construire(opt) {
     if (o.fileEtage !== 'horsFile') OSM.src = { paths: { queue: [['w162', 1]] } }; // topologie de l'import : w162 compose le tracé de la file (OSM.paths.queue)
     if (o.fileEtage === true) OSM.attrs = [{ role: 'queue', id: 'w162', v: 1, p: P, t }]; } // true : aussi dans OSM.attrs (traçabilité) ; 'sansAttr' : absent de OSM.attrs (réimport sélectif) ; 'horsFile' : loin de la file, hors de sa topologie
   if (o.accesPoint) OSM.feats.push({ k: 'highway=pedestrian', n: null, c: 1, p: rect(-50, 21, -10, 60), id: 'w97z', v: 1, t: { highway: 'pedestrian', area: 'yes' } });
+  if (o.escaliers) { const A = (id, p, t) => OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p, id, v: 1, t: Object.assign({ highway: 'footway' }, t) });
+    OSM.stairs = [{ p: [[-18, 8], [-14, 8]], up: 1, w: 1, id: 'w170', v: 3, t: { surface: 'wood', layer: '1' } }, { p: [[-40, 50], [-30, 50]], up: 0, w: 1, id: 'w171', v: 1 }, { p: [[3, 14], [7, 14]], up: 0, w: 1, id: 'w173', v: 1 }, { p: [[-40, 60], [-30, 60]], up: 1, cv: 1, lv: -1, w: 1, id: 'w175', v: 1, t: { surface: 'wood', layer: '-1' } }];
+    OSM.feats.push({ k: 'highway=steps', n: null, c: 0, cv: 1, p: [[-40, 60], [-30, 60]], id: 'w175', v: 1, t: { highway: 'steps', layer: '-1', surface: 'wood' } });
+    A('w172', [[-35, 44], [-35, 56]], { width: '2', layer: '1' }); A('w174', [[-9, 14], [9, 14]], { width: '2', layer: '2' }); }
   if (o.allecFile) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[-16, 20], [-16, 14], [-16, 8]], id: 'w161', v: 1, t: { highway: 'footway' } }); // allée qui rejoint la file
   if (o.garageChemin) OSM.feats.push({ k: 'highway=service', n: null, c: 0, p: [[5, 8], [5, 16], [5, 24]], id: 'w130', v: 1, t: { highway: 'service' } }); // route OSM posée sur la voie de garage : jamais dessinée (ni route, ni allée)
   if (o.voies) { const V = (id, hw, P, t) => OSM.feats.push({ k: 'highway=' + hw, n: null, c: 0, p: P, id, v: 1, t: Object.assign({ highway: hw }, t) }), ln = z => [[-40, z], [-10, z]];

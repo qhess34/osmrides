@@ -364,7 +364,7 @@
   const SF = typeof SURF_OSM !== 'undefined' ? { SURF_OSM, SURF_ENVOI } : typeof require === 'function' ? require('../engine/noyau/surfaces.js') : { SURF_OSM: {}, SURF_ENVOI: {} };
   const SURF_OUT = SF.SURF_ENVOI, SURF_IN = Object.fromEntries(Object.entries(SF.SURF_OSM).filter(([, e]) => e.tex).map(([k, e]) => [k, e.tex]));
   const MAT_IN = { metal: 'metal', steel: 'metal', iron: 'metal', wood: 'wood', stone: 'stone', brick: 'stone', concrete: 'stone' };
-  const OSM_TAGS = { queue: ['surface', 'colour'], plat: ['surface', 'colour'], rail: ['material'], roof: ['roof:colour'], tunnel: ['material'], node: ['ele'] }; // clés que l'envoi peut écrire, par rôle
+  const OSM_TAGS = { queue: ['surface', 'colour'], plat: ['surface', 'colour'], rail: ['material'], roof: ['roof:colour'], stair: ['surface', 'colour'], tunnel: ['material'], node: ['ele'] }; // clés que l'envoi peut écrire, par rôle
   // Matière des tunnels (#74, D12) : valeurs OSM de material connues de la table commune du moteur (ROOF_MAT, engine/noyau/carte.js), libellés français ; GAME.tunnels[<id OSM>] = {material}
   const TUN_MAT = [['concrete', 'béton'], ['stone', 'pierre'], ['brick', 'brique'], ['wood', 'bois'], ['steel', 'acier'], ['metal', 'métal'], ['iron', 'fer'], ['glass', 'verre'], ['plaster', 'enduit']];
   const TUN_ID = /^[wr][1-9]\d{0,14}$/, ELE_TXT = /^-?\d{1,4}(\.\d)?$/;
@@ -384,6 +384,10 @@
     tex('plat', L.plat);
     if (L.rail) for (const a of A) if (a.role === 'rail' && MAT_IN[(a.t || {}).material] !== L.rail) push(a, 'material', (a.t || {}).material, L.rail);
     if (L.roof) for (const a of A) if (a.role === 'roof' && hexOf(a, 'roof:colour') !== L.roof.toLowerCase()) push(a, 'roof:colour', (a.t || {})['roof:colour'], L.roof.toLowerCase());
+    // escaliers (ctx.stairs = OSM.stairs dessinés [{id, v, t, q (de la file)}]) : même réglage que les chemins, renvoyé sur CE way
+    for (const o of (ctx && ctx.stairs) || []) { const w = W[o.id] || {}, g = (o.q && L.queue) || {}, a = { role: 'stair', id: o.id, v: o.v, t: o.t || {} }, tx = w.tex || g.tex, cl = w.col || g.col;
+      if (tx && SURF_IN[a.t.surface] !== tx) push(a, 'surface', a.t.surface, SURF_OUT[tx]);
+      if (cl && hexOf(a, 'colour') !== cl.toLowerCase()) push(a, 'colour', a.t.colour, cl.toLowerCase()); }
     // matière des tunnels (#74) : GAME.tunnels[<id>].material sur CE way / cette relation (ctx.tunnels = objets OSM des tunnels dessinés [{id, v, t}]) ; material ou tunnel:material déjà égal : aucun écart
     const GT = (game && game.tunnels) || {};
     for (const o of (ctx && ctx.tunnels) || []) { const g = GT[o.id], t = o.t || {}; if (!g || !g.material) continue;

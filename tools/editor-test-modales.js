@@ -21,6 +21,7 @@ module.exports = async function modales(T) {
   const g = [[-5, -8], [30, -8], [30, 8], [-5, 8]].map(q => nd(q)); g.push(g[0]); W.push(way(120, g, { building: 'yes', height: '6' }));
   const q1 = nd([-40, -20]), q2 = nd([-10, -20], { entrance: 'main' }); W.push(way(121, [q1, q2], { highway: 'footway', oneway: 'yes' }));
   const x1 = nd([40, -20], { entrance: 'exit' }), x2 = nd([60, -20]); W.push(way(122, [x1, x2], { highway: 'footway', oneway: 'yes' }));
+  way(123, [nd([80, -20]), nd([86, -20])], { highway: 'steps', surface: 'wood', width: '1.5' }); // escalier isolé (propriétaire 24/12)
   E.push({ type: 'relation', id: 9100, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })), tags: { type: 'site', name: 'Vol d\'Essai' } });
   const els = IMP.mergeElements([E]), spec = IMP.deduceSpec(els, { rel: 9100 }).spec, data = IMP.text(IMP.merge(null, IMP.build(els, JSON.stringify(spec)), null));
   const el = 'vol-d-essai', cfg = CR.configTexte({ el, nom: 'Vol d\'Essai', kind: 'steel', data: IMP.parseData(data), spec, date: '2026-12-08' }).text;
@@ -86,6 +87,17 @@ module.exports = async function modales(T) {
       await p.selectOption('#selBox select[data-l="rail"]', 'wood'); await sleep(250);
       ok(await ed(p, `ED.E('GM.look.queue.tex==="deck"&&GM.look.queue.col==="${col}"&&QWAYS.filter(a=>a.q).every(a=>GM.look.ways[a.id].tex==="deck")&&!QWAYS.some(a=>!a.q&&GM.look.ways&&GM.look.ways[a.id])&&GM.look.rail==="wood"&&LK.rail===RAILM.wood')`), 'file : « Tous les chemins » (platelage, teinte de la liste) et garde-corps en bois, à chaud');
       await esc(); }
+    // 4 bis) escalier (propriétaire 24/12 : « je ne peux pas sélectionner un escalier et lui mettre une texture ») : clic, matière à chaud, origine OSM, écart renvoyable, écrit dans game.js
+    const Es = (await ed(p, `ED.E('escOsm()')`))[0]; ok(Es && Es.id === 'w123' && Es.t.surface === 'wood', 'escalier : lu dans OSM (surface=wood)');
+    if (Es) { const q = at(Es.p, .5); await clic(q[0], q[1]); const s = await sel(), k = '#selBox select[data-l="ways.w123.tex"]';
+      ok(s && s.t === 'file' && s.w === 'w123' && await modal() && /^Escalier w123$/.test(await titre()) && /platelage bois \(OSM\)/.test(await p.textContent('#selBox')), 'escalier : clic = fenêtre « Escalier w123 », matière d\'OSM affichée');
+      await p.selectOption(k, 'pavers'); await sleep(250);
+      ok(await ed(p, `ED.E('GM.look.ways.w123.tex==="pavers"&&solEsc(STAIRS.find(o=>o.id==="w123"))===floorTex("pavers",FLOOR_DEF.pavers,0,false)')`) && await modal() && await vivant(), 'escalier : pavés appliqués à chaud, fenêtre gardée');
+      const D = await ed(p, 'ED.draft()'), SC = require(path.join(LIB, 'editor/schema.js')), dif = SC.osmDiff(D, [], { stairs: await ed(p, `ED.E('escOsm()')`) }).filter(x => x.role === 'stair');
+      ok(!SC.validate(D, {}).errors.length && SC.parse(SC.text(D)).look.ways.w123.tex === 'pavers' && dif.length === 1 && dif[0].from === 'wood' && dif[0].to === 'paving_stones', 'escalier : réglage validé par le schéma, écrit dans GAME, écart surface=paving_stones proposé');
+      await esc(); await p.click('#bOsm'); await p.waitForSelector('#modalOsm.on'); await p.waitForFunction(() => document.getElementById('oList').children.length); ok(/escalier\s+w123/.test(await p.textContent('#oList')), 'escalier : présent dans « Envoyer vers OSM »'); await p.click('#oClose');
+      await clic(q[0], q[1]); await p.click('#selBox [data-lrev="ways.w123.tex"]'); await sleep(250);
+      ok(await ed(p, `ED.E('!(GM.look&&GM.look.ways&&GM.look.ways.w123)&&LK.qw.w123===floorTex("deck",FLOOR_DEF.deck,0,false)')`), 'escalier : « Origine » revient à la matière d\'OSM'); await esc(); }
     // 5) quai : fenêtre (sol, portillons, zone d'attente)
     const QP = await ed(p, 'ED.quais()'); let qpt = null;
     for (const P of QP) { const xs = P.map(q => q[0]), zs = P.map(q => q[1]); for (let i = 1; i < 12 && !qpt; i++) for (let j = 1; j < 12 && !qpt; j++) { const x = Math.min(...xs) + (Math.max(...xs) - Math.min(...xs)) * i / 12, z = Math.min(...zs) + (Math.max(...zs) - Math.min(...zs)) * j / 12, h = await ed(p, `ED.hit(${x},${z})`); if (h && h.t === 'quai') qpt = [x, z]; } }
@@ -103,6 +115,6 @@ module.exports = async function modales(T) {
   } catch (e) { ok(false, 'modales : ' + String(e && e.message || e).split('\n')[0]); }
   finally { await (async () => { if (si.exitCode === null && !si.signalCode) { const w = new Promise(r => si.once('exit', r)); si.kill('SIGTERM'); await w; } })(); fs.rmSync(TMP, { recursive: true, force: true }); }
   ok(!errors.length, 'modales : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
-  console.log(el + ' (fenêtres modales : lift, rail mobile, barrière, file, quai) :\n  ' + out.join('\n  '));
+  console.log(el + ' (fenêtres modales : lift, rail mobile, barrière, file, escalier, quai) :\n  ' + out.join('\n  '));
   return fail;
 };

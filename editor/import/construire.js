@@ -198,7 +198,7 @@
       const ws = [n_[0], n_[n_.length - 1]].flatMap(i => (NODE_WAYS.get(i) || []).filter(o => o !== w && wnum(tags(o))).map(o => wnum(tags(o))));
       const wd = wnum(t) || (ws.length ? Math.min(...ws) : 0) || null;
       const s = { p: pp, up }; if (iscov(t)) s.cv = 1n; if (lvl(t) < 0) s.lv = lvl(t); if (wd) s.w = wd; const tt = {};
-        for (const k of ['surface', 'layer', 'level']) if (t[k]) tt[k] = t[k]; if (Object.keys(tt).length) s.t = tt; s.id = 'w' + wid; s.v = BigInt(w.v); steps.push(s);
+        for (const k of ['surface', 'colour', 'layer', 'level']) if (t[k]) tt[k] = t[k]; if (Object.keys(tt).length) s.t = tt; s.id = 'w' + wid; s.v = BigInt(w.v); steps.push(s);
     }
     p(`escaliers : ${steps.length} ; passerelles : ${feats.filter(f => f.br).length}`);
     const widths = [];

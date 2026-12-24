@@ -105,6 +105,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
     for(const c of COVD){if(c.stp)continue;ctx.globalAlpha=1-covH(c);ctx.strokeStyle=c.q?LK.q:TEX.sand;ctx.lineWidth=c.w;
       ctx.stroke(c.p); // sol : même teinte que le chemin extérieur
       ctx.strokeStyle='rgba(20,18,14,.07)';for(const t of c.tr)ctx.stroke(t);} // ombre du couvert, progressive depuis chaque bout
+    for(const e of STEPD){const h=e.cv?stH(e.o):1,c=COVD[e.o.cvi];if(h<=.5&&c&&!c.stp){ctx.globalAlpha=1-h;drawStep(e);}} // couloir qui est un escalier : ses marches et sa matière par-dessus le sol du couloir
     ctx.globalAlpha=1-hideA;
     if(QUGP.length)railDraw(QUG,QUGP,1,0); // garde-corps des allées souterraines (lot 22) : gare masquée seulement
     ctx.lineCap='round';

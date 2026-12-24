@@ -178,17 +178,22 @@ function drawSteps(st){ // même teinte et même bordure que le chemin prolongé
   ctx.lineCap='butt';
   if(!st)for(const L of LANDG){if(L.o.cv&&!L.o.mouth&&stH(L.o)>.5)continue;const P=L.p;ctx.beginPath();P.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));
     ctx.closePath(); // paliers (hors gare)
-    ctx.fillStyle=L.q?LK.q:TEX.sand;ctx.fill();ctx.strokeStyle='rgba(60,50,35,.45)';lw(.07,.5);ctx.stroke();}
+    ctx.fillStyle=solEsc(L.o,L.q);ctx.fill();ctx.strokeStyle='rgba(60,50,35,.45)';lw(.07,.5);ctx.stroke();}
   for(const o of STEPD){if(o.o.rkU||!!o.inSt!==!!st||o.cv&&stH(o.o)>.5)continue;
     drawStep(o);} // escalier couvert : seulement gare masquée (sous un simple toit effaçable : dès que le toit s'efface, issue #21) ; o.o.rkU : dessiné à son rang (drawQup)
 }
-function drawStep(o){ctx.lineCap='butt';
+// sol d'un escalier : réglage de l'éditeur ou texture de SA surface OSM (LK.qw), sinon teinte de sa surface, sinon sol du chemin prolongé (file, allée)
+const solEsc=(o,q)=>{const s=tagOf(o,'surface');return o.id&&LK.qw[o.id]||(s?solOf(s)||TEX.asph:q?LK.q:TEX.sand);};
+function drawStep(o){ctx.lineCap='butt';const sol=solEsc(o.o,o.q);
     ctx.strokeStyle=o.q?LK.rail.edge:'#a89a78';ctx.lineWidth=o.w+.3;ctx.stroke(o.base);
     ctx.strokeStyle='#3f434a';ctx.lineWidth=o.w+.04;
       ctx.stroke(o.base); // garde-corps des deux côtés (bande tracée avec le chemin : pas de croisement dans les virages serrés)
-    ctx.strokeStyle=o.q?LK.q:TEX.sand;ctx.lineWidth=o.w-.14;ctx.stroke(o.base);
+    ctx.strokeStyle=sol;ctx.lineWidth=o.w-.14;ctx.stroke(o.base);
     ctx.strokeStyle='rgba(0,0,0,.06)';ctx.stroke(o.base);
-    if(cam.s>3){lw(.07,.4);for(const t of o.tr){const c=Math.round(110+70*t[4]);ctx.strokeStyle=`rgb(${c},${c-4},${c-12})`;ctx.beginPath();ctx.moveTo(t[0],t[1]);
+    // sol propre (matière) : chaque marche a un trait d'ombre et un nez clair côte à côte, lisibles sur une matière sombre comme sur une claire (teintes ESTIMÉES)
+    if(cam.s>3&&sol!==TEX.stone&&sol!==TEX.sand){for(const [col,k] of [['rgba(18,16,12,.55)',.04],['rgba(244,238,224,.42)',-.04]]){ctx.strokeStyle=col;lw(.08,.5);ctx.beginPath();
+      for(const t of o.tr){const l=Math.hypot(t[2]-t[0],t[3]-t[1])||1,x=(t[3]-t[1])/l*k,z=(t[0]-t[2])/l*k;ctx.moveTo(t[0]+x,t[1]+z);ctx.lineTo(t[2]+x,t[3]+z);}ctx.stroke();}}
+    else if(cam.s>3){lw(.07,.4);for(const t of o.tr){const c=Math.round(110+70*t[4]);ctx.strokeStyle=`rgb(${c},${c-4},${c-12})`;ctx.beginPath();ctx.moveTo(t[0],t[1]);
       ctx.lineTo(t[2],t[3]);ctx.stroke();}} // nez de marche, plus clairs vers le haut
 }
 function person(x,z,ci,ph,mv,helmet,hd){ // hd : orientation des épaules (visiteurs de la file face à leur marche, engine/queue.js qPlace), sinon ph

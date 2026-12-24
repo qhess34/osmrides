@@ -48,8 +48,19 @@ const FORKP=LOOPS.flatMap(l=>[l.loop.P[0],l.loop.P[l.loop.P.length-1],l.short.P[
 const qWayAt=(x,z)=>{let b='',bd=1.5;for(const a of QWAYS)if(a.q){const d=dPl(x,z,a.p);if(d<bd){bd=d;b=a.id;}}return b;};
 // chemin sous le point (x, z) pour le clic de l'éditeur : le plus proche à moins de sa demi-largeur dessinée + t ; {id, rk} ou null
 // entre plusieurs, celui du rang le plus élevé sous le point (celui du dessus), sinon le plus proche ; sur : au-dessus du sol et de toute voie sous le point (il prend le clic avant elle)
+// Escaliers OSM (propriétaire 24/12 : un escalier se clique et se règle comme un chemin) : à part de QWAYS, dont les chemins de la file portent le sol et les niveaux ; même forme, plus esc et w (largeur
+// dessinée, m). Un escalier ajouté par le moteur (o.gen, ESTIMÉ) n'est pas un objet OSM : ni cliquable ni réglable.
+const escOsm=()=>STEPD.filter(e=>e.o.id&&!e.o.gen).map(e=>({id:e.o.id,p:e.P,l:+e.P.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-e.P[i][0],q[1]-e.P[i][1]),0).toFixed(1),
+  t:Object.assign({},e.o.t),v:e.o.v,k:'steps',rk:rangOf(lvOf(e.o)),q:e.q,hw:e.w/2+.15,w:e.w,esc:1}));
+// escalier visible sous le point : [écart au bord, id, rang, rang où il est dessiné] ; couvert et caché, il ne se clique que par sa trémie (MOUTHS)
+const escA=(x,z,t)=>{let b=null;for(const e of STEPD){const o=e.o;if(!o.id||o.gen||e.P.length<2||e.cv&&stH(o)>.5&&!(o.mouth&&inMouth(x,z)))continue;
+  const n=e.P.length-1,hors=(a,b)=>((x-a[0])*(a[0]-b[0])+(z-a[1])*(a[1]-b[1]))/(Math.hypot(a[0]-b[0],a[1]-b[1])||1); // bouts droits, comme le dessin : au-delà, on est hors de l'escalier
+  const d=Math.max(dPl(x,z,e.P)-e.w/2-.15,hors(e.P[0],e.P[1]),hors(e.P[n],e.P[n-1]));if(d<t&&(!b||d<b[0]))b=[d,o.id,rangOf(lvOf(o)),o.rkU||0];}return b;};
+// rang où un chemin est dessiné : le sien s'il est dans la liste triée (QUP, UPS, passerelle), sinon 0 (passe au sol, avant les escaliers)
+const rangDessin=a=>QUP.some(u=>u.ids.has(a.id))||UPS.some(u=>u.it&&u.e.id===a.id)?a.rk:BRIDGES.some(b=>b.id===a.id)?Math.max(a.rk,.5):0;
 const cheminA=(x,z,t)=>{let b=null,bd=1e9;
-  for(const a of QWAYS){const d=dPl(x,z,a.p)-a.hw;if(d<t&&(!b||(d<0&&bd<0&&a.rk!==b.rk?a.rk>b.rk:d<bd))){bd=d;b={id:a.id,rk:a.rk};}}
+  for(const a of QWAYS){const d=dPl(x,z,a.p)-a.hw;if(d<t&&(!b||(d<0&&bd<0&&a.rk!==b.rk?a.rk>b.rk:d<bd))){bd=d;b={id:a.id,rk:a.rk,a};}}
+  {const e=escA(x,z,t);if(e&&(!b||(e[0]<0&&bd<0?e[3]>=rangDessin(b.a):e[0]<bd)))b={id:e[1],rk:e[2],esc:1};if(b)delete b.a;} // l'escalier est dessiné après les chemins de même rang
   if(b){const v=fournit('rangMaxA',null,x,z,t);b.sur=b.rk>0&&!(v!=null&&v>=b.rk);}return b;};
 /* Sol de la file à son rang (propriétaire 22/12, Vol d'Icare, way 1590758100 layer=1 sur une voie sans layer ; docs/ref/decor.md « Ordre vertical commun ») : tout chemin de la file de rang > 0
    qui recouvre une voie ou un sol de quai de rang inférieur (rangMinSous, rangQuaiSous du type) entre dans la liste triée à ce rang, comme une allée (UPS) : bordure, sol, garde-corps, visiteurs.

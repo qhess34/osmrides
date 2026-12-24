@@ -57,7 +57,9 @@ const OSML=(()=>{const A=typeof OSM!=='undefined'&&Array.isArray(OSM.attrs)?OSM.
   v=dom('roof',a=>a.h&&a.h['roof:colour']);if(v)o.roof=v;
   for(const a of QWAYS)if(a.q||!LY.road.some(p=>p.id===a.id)){const w={},t=texOf(a.t.surface),c=colOf(a.t.colour);if(t)w.tex=t;if(c)w.col=c;
     if(w.tex||w.col)(o.ways=o.ways||{})[a.id]=w;} // surface / colour de CHAQUE allée et chemin de file, lus dans SES tags (issue #45) ; routes (LY.road) : teinte par type et surface (voieStyle), corrigées seulement par GAME
+  for(const a of STAIRS)if(a.id&&!a.gen){const w={},t=texOf(tagOf(a,'surface')),c=colOf(tagOf(a,'colour'));if(t)w.tex=t;if(c)w.col=c;if(w.tex||w.col)(o.ways=o.ways||{})[a.id]=w;} // escaliers : mêmes tags
   return o;})();
+const escFile=id=>STAIRS.some(o=>o.id===id&&o.qs&&o.qs.length); // escalier de la file
 function mkLook(L){const q=L.queue&&typeof L.queue==='object'?L.queue:{},p=L.plat&&typeof L.plat==='object'?L.plat:{};
   const qt=FLOOR_DEF[q.tex]?q.tex:null,qc=hexC(q.col),pt=FLOOR_DEF[p.tex]?p.tex:null,pc=hexC(p.col);
   const qw={};for(const id in L.ways||{}){const w=L.ways[id]||{},t=FLOOR_DEF[w.tex]?w.tex:null,c=hexC(w.col);
@@ -72,7 +74,7 @@ function look(){const G_=GM.look&&typeof GM.look==='object'&&!Array.isArray(GM.l
   // Sol par chemin de file (GAME.look.ways[id] = {tex, col}) : priorité GAME du chemin > GAME des allées > OSM du chemin (surface / colour) > OSM dominant > origine du moteur
   const gw=G_.ways&&typeof G_.ways==='object'&&!Array.isArray(G_.ways)?G_.ways:{},ow=OSML.ways||{};L.ways={};
   for(const id of new Set(Object.keys(ow).concat(Object.keys(gw)))){
-    const o=ow[id]||{},g=gw[id]||{},gq=QIDS.has(id)&&G_.queue||{}; // réglage global de la file : seulement ses chemins
+    const o=ow[id]||{},g=gw[id]||{},gq=(QIDS.has(id)||escFile(id))&&G_.queue||{}; // réglage global de la file : seulement ses chemins
     const tex=g.tex||gq.tex||o.tex,col=g.col||gq.col||o.col,fromGame=!!(g.tex||gq.tex);
     if(!tex&&!col)continue;L.ways[id]=tex==='concrete'&&!col&&!fromGame?{}:{tex,col};} // béton lu dans OSM : origine du moteur
   const k=JSON.stringify(L);if(k!==LKs){LKs=k;LK=mkLook(L);FIGE_GEN++;}return LK;}
