@@ -14,6 +14,8 @@ require('./lib.js').essai('freins-reglages', async ({ ouvrir, ok }) => {
   const s = await run({ stop: false });
   ok('stop:false : le train traverse ' + z + ' sans s\'arrêter (gare libre)', s.arr === 0 && s.st === 'station' && !s.ZFR.stop, s);
   const h = await run({ stop: true, hold: 6 });
+  const c = await run({ stop: true, hold: 0.5 });
+  ok('hold:0,5 : arrêt de moins de 1 s possible', c.arr >= .4 && c.arr < 1 && c.st === 'station', c);
   ok('hold:6 : arrêt de 6 s au moins', h.arr >= 6 && h.arr < 8 && h.st === 'station', h);
   const v = await run({ trim: { v: 3 } });
   ok('trim.v:3 : approche à 3 m/s au plus', v.vmax <= 3.01 && v.vmax > 0 && v.arr >= 1, v);

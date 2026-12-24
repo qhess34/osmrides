@@ -58,6 +58,10 @@ Publier : `docs/versions.md` (tests, note de version, mise à jour de `index.htm
 
 - Dépôt `qhess34/osmrides`, branche `main`, commits directs, messages en anglais à l'impératif ; pas de pull request sauf demande.
 
+## Plusieurs demandes à la fois
+
+**Une session par thème** (propriétaire, 24/12) : quand il demande plusieurs choses en même temps, le chef crée une session par thème (`create_session`, branche propre `claude/<sujet>`, poussée sur cette branche seulement), sans redemander. Il donne à chacune la demande mot pour mot, les fichiers à lire, ceux que les autres sessions modifient ; puis il intègre les branches une par une, tests passés, et rend compte.
+
 ## Sous-agents
 
 `.claude/agents/` : `explorateur` (Haiku, lecture seule), `moteur` (Sonnet par défaut, Opus sur demande), `testeur` (Haiku). Petite correction : directement.

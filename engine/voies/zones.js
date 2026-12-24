@@ -30,7 +30,7 @@ function zoneCmd(z,c){
 /* Ce que les scripts peuvent commander (engine/noyau/scripts.js) : zones de freinage en AUTO (la gare se lit seulement : son départ suit la séquence de sécurité), rails mobiles du circuit et
    appareil du garage, avec leurs verrous. */
 const zPos=p=>POSN[p]||(p===PG||!p?posId(p):p>=PX0?posId(p):'Voie '+p);
-const zScript=Z=>({id:Z.id,name:Z.name,frein:!!Z.auto,dedans:()=>zT(Z.id).filter(t=>t.st!=='garage').map(t=>({i:t.i,arret:t.v===0||t.st==='station'})),
+const zScript=Z=>({id:Z.id,name:Z.name,frein:!!Z.auto,dedans:()=>zT(Z.id).filter(t=>t.st!=='garage').map(t=>({i:t.i,arret:t.v===0||t.st==='station'})),moteur:fournit('moteurScript',{},Z),
   libre:()=>{if(G.zm[Z.id])return Z.name+' en MANU.';const t=zT(Z.id).find(o=>o.st==='run'&&o.v===0),o=t&&fournit('sectionOccupee','',Z.id,t);return o?'section après '+Z.name+' occupée ('+o+').':true;}});
 extension({nom:'voies',scripts:{
   vehicules:()=>VEHICULES.filter(t=>t.st!=='garage').map(t=>({i:t.i,s:t.s,l:VL})),

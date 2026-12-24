@@ -3,7 +3,7 @@
    Liste blanche stricte : ce sont des données, jamais du code. Bornes ESTIMÉES. Zones et rails : ceux du jeu, vérifiés à l'exécution (le bloc attend et l'éditeur dit pourquoi). */
 (function (inscrit) {
   inscrit(function (S) {
-  const NL = { capteurs: 40, liste: 40, blocs: 60, prof: 4, xz: 5000, y: 300, s: [0.5, 600] };
+  const NL = { capteurs: 40, liste: 40, blocs: 60, prof: 4, xz: 5000, y: 300, s: [0.1, 600] };
   S.SCRIPTS = NL;
   const obj = v => v && typeof v === 'object' && !Array.isArray(v), txt = v => typeof v === 'string' && !!v.trim() && v.length <= 40 && !/[\u0000-\u001f<>"\\]/.test(v);
   const ref = v => typeof v === 'string' && /^[A-Za-z][A-Za-z0-9]{0,19}$/.test(v), cles = (o, L, p, E) => { for (const k of Object.keys(o)) if (!L.includes(k)) E.push(p + '.' + k + ' : clé refusée'); };
@@ -31,6 +31,7 @@
           if (!obj(b)) { E.push(q + ' : bloc attendu'); return; }
           if (b.b === 'rail') { cles(b, ['b', 'r', 'p'], q, E); rail(b, q); }
           else if (b.b === 'frein') { cles(b, ['b', 'z', 'e'], q, E); zone(b.z, q + '.z'); if (!['serre', 'lache', 'un'].includes(b.e)) E.push(q + '.e : serre, lache ou un'); }
+          else if (b.b === 'moteur') { cles(b, ['b', 'z', 'e', 's'], q, E); zone(b.z, q + '.z'); if (!['av', 'ar', 'stop'].includes(b.e)) E.push(q + '.e : av, ar ou stop'); if (!S.num(b.s, NL.s[0], NL.s[1])) E.push(q + '.s : de ' + NL.s[0] + ' à ' + NL.s[1] + ' s'); }
           else if (b.b === 'attends') { cles(b, ['b', 's'], q, E); if (!S.num(b.s, NL.s[0], NL.s[1])) E.push(q + '.s : de ' + NL.s[0] + ' à ' + NL.s[1] + ' s'); }
           else if (b.b === 'jusqua') { cles(b, ['b', 'si'], q, E); cond(b.si, q + '.si'); }
           else if (b.b === 'si') { cles(b, ['b', 'si', 'alors', 'sinon'], q, E); cond(b.si, q + '.si'); blocs(b.alors, q + '.alors', d + 1, n); blocs(b.sinon, q + '.sinon', d + 1, n); }
