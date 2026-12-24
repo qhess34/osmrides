@@ -89,16 +89,27 @@ extension({nom:'montagnes-russes',
     else if(Z.drive)$('z'+z+'_x').disabled=!man;
     if(Z.drive){const f=$('z'+z+'_f');f.classList.toggle('lit',ts.some(t=>t.st==='garage'?t.mv>0:t.entering||t.toPre||t.fdrive||t.bgo)||(z===CARR&&trains.some(t=>t.st==='garage'&&t.mv>0)));f.disabled=!man;}}
   $('zAuto').disabled=!ZONES.some(Z=>Z.auto&&G.zm[Z.id]);
-  POS_ORDER.forEach(p=>{const b=$('y'+posId(p));b.classList.toggle('lit',!devMoving()&&G.dev.pos===p);b.classList.toggle('mv',devMoving()&&G.dev.to===p);});
-  if(RM){[0,1].forEach(p=>{const b=$('yA'+p);b.classList.toggle('lit',!raMoving()&&G.ra.pos===p);b.classList.toggle('mv',raMoving()&&G.ra.to===p);});
+  POS_ORDER.forEach(p=>{const b=$('y'+posId(p));b.classList.toggle('lit',!devMoving()&&G.dev.pos===p);});
+  if(RM){[0,1].forEach(p=>{const b=$('yA'+p);b.classList.toggle('lit',!raMoving()&&G.ra.pos===p);});
     $('yAState').textContent=raMoving()?'En mouvement':(G.ra.pos?'Retiré':'Sur le circuit')+(raLock()?' — verrouillé':'');}
-  for(const r of MVR){const st=mvSt(r);r.pos.forEach((_,p)=>{const b=$('mv'+r.i+'_'+p);if(!b)return;b.classList.toggle('lit',st.pos===st.to&&st.pos===p);b.classList.toggle('mv',st.pos!==st.to&&st.to===p);});
+  for(const r of MVR){const st=mvSt(r);r.pos.forEach((_,p)=>{const b=$('mv'+r.i+'_'+p);if(!b)return;b.classList.toggle('lit',st.pos===st.to&&st.pos===p);});
     const e=$('mvS'+r.i);if(e)e.textContent=st.pos!==st.to?'En mouvement vers « '+r.pos[st.to].name+' »':'« '+r.pos[st.pos].name+' »'+(mvLock(r)?' — verrouillé':'');}
   {const o=devLock();$('yState').textContent=devMoving()?'En mouvement vers '+posId(G.dev.to):'En place sur '+posId(G.dev.pos)+(o?' — verrouillé':'');}
   bar('wChain',G.wear.chain);bar('wTrack',G.wear.track);bar('wBrake',G.wear.brake);
   for(const [id,k] of [['bLiftFix','liftFix'],['bChainRev','chainRev'],['bTrackRev','trackRev'],['bBrakeFix','brakeFix'],['bBrakeRev','brakeRev']])
     $(id).disabled=!!G.job||!JOBS[k].ok();
   },
+  enCours(){const s=trains.find(o=>o.st==='station'),R=[]; // boutons dont l'action est en cours (engine/noyau/interface.js)
+    if(G.gatesOpen?G.gate<1:G.gate>0)R.push('bGate'); // portillons en mouvement (ou retenus par un visiteur qui les franchit)
+    if(s&&(s.phase==='check'||s.rc.some(v=>G.resOpen?v<.98:v>.02)))R.push('bRes'); // sécurités en mouvement, vérification par les opérateurs
+    if(s&&s.depReq&&s.phase==='ready')R.push('bGo'); // départ ordonné, train retenu (canton, arrêt d'urgence…)
+    if(devMoving())R.push('y'+posId(G.dev.to));if(raMoving())R.push('yA'+G.ra.to);
+    for(const r of MVR)if(mvMoving(r))R.push('mv'+r.i+'_'+mvSt(r).to);
+    LANES.forEach((_,j)=>{if(trains.some(t=>t.st==='garage'&&t.mv&&t.lane===j))R.push('zL'+(j+1)+'_d');}); // train envoyé, du premier au dernier mètre
+    for(const Z of ZONES)if(Z.drive&&(!Z.auto||G.zm[Z.id])&&zT(Z.id).some(t=>t.st==='run'&&(t.fdrive||t.bgo||t.entering||t.toPre)))R.push('z'+Z.id+'_f'); // AVANCER, zone en MANU
+    for(const t of trains)if(t.rev>0)R.push('tR'+t.i);
+    if(G.job&&G.job.type==='rearm'&&G.job.t)R.push('tA'+G.job.t.i);
+    return R;},
   hud:()=>' · Quai '+G.plat.filter(r=>r).length+'/'+SEATS, // barre du plein écran
   boutonsCamera:()=>trains.map(t=>`<button data-act="cam" data-arg="suivi${t.i}">Suivre T${t.i+1}</button>`).join('')
     +'<button data-act="syn" id="bSyn" title="Afficher ou masquer le synoptique du circuit">Synoptique</button>',

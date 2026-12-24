@@ -1,6 +1,22 @@
 'use strict';
 /* ══════════ INTERFACE : en-tête, journal, boutons communs (le pupitre propre au type : appel('ui')) ══════════ */
 {const r=$('hWx'),b=r&&r.closest('.stat');if(b&&!$('hDebit'))b.insertAdjacentHTML('beforebegin','<div class="stat" title="Passagers transportés par heure réelle, sur les 10 dernières minutes">Débit <b id="hDebit">0/h</b></div>');}
+/* Actions temporaires (propriétaire, 24/12 : boutons qui clignotent tant que leur action est en cours). Chaque couche déclare enCours() : ids des boutons dont l'action est en cours (entrées
+   vides ignorées), lus dans l'état du jeu à chaque affichage : fin d'action, arrêt d'urgence et partie reprise compris. Le noyau pose seul la classe `mv` et l'état annoncé (aria).
+   Une commande qui reste dans un état (AUTO / MANU, marche / arrêt) n'en fait pas partie. Une seule animation, sur la racine : tous les voyants sont en phase. Style ici : il marche avec toute page de jeu,
+   et remplace l'ancien `button.pb.mv` de la page (0,6 s, déphasé). */
+document.head.insertAdjacentHTML('beforeend','<style>:root{--voyant:1}@keyframes voyant{0%,49.9%{--voyant:1}50%,100%{--voyant:0}}:root.voyants{animation:voyant 1s linear infinite}'+
+  '@media (prefers-reduced-motion:reduce){:root.voyants{animation:none}}'+
+  'button.mv,button.mv:disabled,#lRes.blink{animation:none!important;opacity:1!important;filter:brightness(calc(.7 + .85*var(--voyant)))!important}button.mv.lit{filter:brightness(calc(.55 + .5*var(--voyant)))!important}'+
+  'button.mv,button.pb.mv:disabled{box-shadow:0 3px 0 #0e0f12,0 0 14px rgba(255,226,160,calc(.75*var(--voyant)))!important}</style>');
+const enCours=()=>{const S=new Set([].concat(...appel('enCours')).filter(Boolean).map($).filter(Boolean));
+  if(evacOn())S.add($('bEvac'));
+  if(G.job&&!G.job.t)for(const b of document.querySelectorAll('[data-act=job]'))if(b.dataset.arg===G.job.type)S.add(b); // travaux d'un train : bouton du type
+  return S;};
+function uiEnCours(){const S=enCours();
+  for(const b of document.querySelectorAll('button.mv'))if(!S.has(b)){b.classList.remove('mv');b.removeAttribute('aria-busy');b.removeAttribute('aria-description');}
+  for(const b of S)if(!b.classList.contains('mv')){b.classList.add('mv');b.setAttribute('aria-busy','true');b.setAttribute('aria-description','Action en cours');}
+  document.documentElement.classList.toggle('voyants',S.size>0);}
 function ui(){
   {const e=$('hDebit');if(e)e.textContent=debit()+'/h';}
   $('hTime').textContent=fmtTime(G.time);
@@ -25,6 +41,7 @@ function ui(){
   $('bRoof').classList.toggle('on',!!G.roofOff);$('bRoof').textContent=G.roofOff?'Toits retirés':'Toits en place';
   $('bHideSt').classList.toggle('on',!!G.hideSt);$('bHideSt').textContent=G.hideSt?'Gare masquée':'Masquer la gare';
   appel('ui'); // pupitre et voyants du type
+  uiEnCours();
 }
 
 /* ══════════ MOBILE ET PLEIN ÉCRAN : onglets Carte / Pupitre / Journal, mode « dm » (téléphone, tablette étroite) ══════════ */
