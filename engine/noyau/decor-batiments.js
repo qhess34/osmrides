@@ -82,6 +82,7 @@ function drawFloors(r){const dalle=(p,c,q)=>{ctx.fillStyle=c;ctx.fill(p);ctx.sav
   for(const b of LY.bld)if(b.fl&&b.r===r&&bldA(b)<.98)dalle(b.p,b.fl,pourtour(b,'sol'));} // dalle : aplat sourd, texture légère, pied de mur (pourtour de l'ensemble)
 const ROOF_BANDE=1; // largeur d'une bande de toit à couleurs multiples (m) : ESTIMÉE (OSM ne donne que la liste des couleurs)
 function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
+  if(b.perg)return drawPergola(b,s);
   if(!(/^(thatch|reed)$/.test(b.rm)&&!b.bd&&drawChaume(b,b.st&&LK.roof||b.rc,b.canopy?bldA(b)/.8:bldA(b)))) // chaume (textures.js) : opaque même en auvent (bldA : 80 %), sinon le toit du dessous le teinte
     drawToit(b); // tuiles, métal, bois, étanchéité (textures.js)
   if((b.abri||b.file)&&!G.roofOff&&!G.hideSt)toitContour(b);
@@ -90,3 +91,12 @@ function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
 // Largeurs et teintes ESTIMÉES. Rien avec « Toits retirés » ou « Masquer la gare » : le joueur a demandé à ne plus voir les toits.
 function toitContour(b){const a=1-bldA(b)/(b.canopy?.8:1);if(a<.02)return;const p=pourtour(b,'toit');ctx.globalAlpha=a*.75;ctx.strokeStyle='#33322e';lw(.2,2.4);ctx.stroke(p);
   ctx.strokeStyle='#cfcabb';lw(.09,1.1);ctx.stroke(p);ctx.globalAlpha=bldA(b);}
+// Pergola (abri OSM shelter_type=pergola ; propriétaire 24/12 : « avec végétation donc vert ») : un plafond de feuillage, quelles que soient colour et material (la structure) ; une couleur de toit
+// OSM (roof:colour, roof:material) prime pour le fond. Teintes, taille des touffes et motif de 8 m ESTIMÉS ; tirage fixe : même dessin à chaque partie. S'efface comme un abri.
+const PERGOLA='#56693f';let texPerg=null;
+function feuillage(){if(texPerg)return texPerg;const n=256,c=motif('pergola',c=>{c.width=c.height=n;const x=c.getContext('2d');let g=71;const al=(a,b)=>a+(b-a)*((g=g*16807%2147483647)/2147483647);
+    for(const [col,nb,r0,r1] of [['rgba(38,52,28,.32)',150,5,11],['rgba(104,126,72,.55)',210,3.5,8],['rgba(142,158,100,.45)',130,2,4.5]])for(let i=0;i<nb;i++){const u=al(0,n),v=al(0,n),r=al(r0,r1),e=al(.5,.9),t=al(0,3);x.fillStyle=col;
+      for(const ox of [-n,0,n])for(const oz of [-n,0,n]){x.beginPath();x.ellipse(u+ox,v+oz,r,r*e,t,0,7);x.fill();}}});
+  texPerg=ctx.createPattern(c,'repeat');texPerg.setTransform(new DOMMatrix().scale(8/n));return texPerg;}
+function drawPergola(b,s){ctx.globalAlpha=bldA(b);ctx.fillStyle=b.rc||PERGOLA;ctx.fill(b.p);if(s>2){ctx.fillStyle=feuillage();ctx.fill(b.p);}
+  ctx.strokeStyle='rgba(30,40,24,.6)';lw(.2,.8);ctx.stroke(b.p);if(!G.roofOff&&!G.hideSt)toitContour(b);}

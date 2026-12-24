@@ -122,6 +122,7 @@
       if (kind.startsWith('building') || kind.startsWith('area:highway=') || /^man_made=(tunnel|excavation|structure)$/.test(kind) || 'layer' in t || 'level' in t ||
         'access' in t || (!opt.sansNouveaux && (hw || kind === 'amenity=shelter' || kind.startsWith('attraction=')))) { const g = {}; for (const k of TKEYS) if (k in t) g[k] = t[k];
         if (!opt.sansNouveaux && kind.startsWith('building=') && t.amenity === 'shelter') g.amenity = 'shelter'; // abri ouvert aussi étiqueté building=* : le moteur le dessine en abri
+        if (!opt.sansNouveaux && t.amenity === 'shelter' && 'shelter_type' in t) g.shelter_type = t.shelter_type; // pergola : toit de végétation (decor-batiments.js)
         if (Object.keys(g).length) f.t = g; }
       feats.push(f);
     }
