@@ -118,3 +118,4 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `toits-rang` | deux toits qui se recouvrent : ordre de leurs `layer` |
 | `scripts` | scripts et capteurs : données refusées, capteur, rail, frein retenu, attente avec raison, arrêt d'urgence, Manuel, partie reprise, un seul bateau |
 | `abri` | abri `amenity=shelter` : toit ouvert (rang `layer` / `level`, teinte OSM sinon gris ESTIMÉ), jamais pris pour la gare, effacé au zoom avec contour, comme tout toit au-dessus de la file ; `building=yes` + `amenity=shelter` = abri ; toits voisins : pas de mur intérieur ; options `abri`, `abriBati`, `abriVoisin` | propriétaire 24/12 (La Revanche des Pirates) |
+| `rochers` | « Masquer la gare » : un rocher ne s'efface que s'il cache la file, un chemin couvert ou une voie en tunnel ; option `rochers` | propriétaire 24/12 (La Revanche des Pirates) |

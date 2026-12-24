@@ -80,12 +80,16 @@ const COVL=[];for(const P of COV){let acc=1.2;
   acc-=l;}} // plafonniers des couloirs couverts
 // Hauteur ESTIMÉE du rocher : voie en tunnel dessous (OSM.tunnels / SITE.tunnels, prolongés jusqu'aux bords du rocher) la plus haute + 2,2 m ; si une voie SANS tunnel
 // le traverse, elle passe PAR-DESSUS : rocher = voie du dessus la plus basse − 0,9 m (au moins voie du dessous + 1,6 m) ; sans voie : 3 m ; SITE.rocks[k]={h} force.
+// « Masquer la gare » n'efface un rocher que s'il cache quelque chose (propriétaire 24/12) : une voie en tunnel, un chemin couvert ou la file sur ROCHER_MIN m au moins (ESTIMÉ) ; une voie à l'air libre
+// passe par-dessus et un chemin qui le longe ou s'arrête à son bord n'est pas dessous.
+const ROCHER_MIN=1,dessousM=(P,C)=>{let L=0;for(let i=1;i<C.length;i++){const a=C[i-1],b=C[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/.25));
+  for(let k=0;k<n;k++)if(pipXZ(P,a[0]+(b[0]-a[0])*(k+.5)/n,a[1]+(b[1]-a[1])*(k+.5)/n))L+=l/n;}return L;};
 const ROCKS=ROCKP.map((P,k)=>{const m=cen(P);
   let {ty,tu,to,rk}=fournit('hauteurRocher',{ty:-1,tu:-1,to:1e9,rk:0},
   P); // voie dans le rocher : plus haute, plus haute en tunnel, plus basse hors tunnel (couche du type)
   const cf=(SITE.rocks||[])[k]||{},h=cf.h!=null?cf.h:to<1e9?Math.max(to-.9,tu>=0?tu+1.6:0,1):ty>=0?ty+2.2:3,pa=mkPath(P,true),
-    inset=mkPath(P.map(q=>[m[0]+(q[0]-m[0])*.55,m[1]+(q[1]-m[1])*.55]),true);
-  const cov=ty>=0||COVF.some(C=>C.some(q=>pipXZ(P,q[0],q[1])||dPoly(q[0],q[1],P)<1.2)),ports=[];
+    inset=mkPath(P.map(q=>[m[0]+(q[0]-m[0])*.55,m[1]+(q[1]-m[1])*.55]),true),
+    cov=tu>=0||COVF.concat(SEGS.map(g=>g.P)).some(C=>dessousM(P,C)>=ROCHER_MIN),ports=[]; // cov : le rocher cache quelque chose
   for(const C of COVF)for(const [e,f] of [[C[0],C[1]],
     [C[C.length-1],C[C.length-2]]])if(pipXZ(P,e[0],e[1])||dPoly(e[0],e[1],P.concat([P[0]]))<1.2){const dx=e[0]-f[0],dz=e[1]-f[1],l=Math.hypot(dx,dz)||1;
     ports.push({x:e[0],z:e[1],ox:dx/l,oz:dz/l});}
