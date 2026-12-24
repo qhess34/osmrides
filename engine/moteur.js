@@ -8,13 +8,16 @@
    du noyau suivis de ceux de chaque couche. Un fichier ajouté au moteur n'oblige pas à changer les jeux. */
 (function(){
   const base=document.currentScript.src.replace(/[^/]*$/,'');
+  if(!window.T2Z_VOISINE)window.T2Z_PAGE=document.body.innerHTML; // page d'origine, reprise par les cadres des attractions voisines (noyau/voisines.js)
   const ETAPES=['modele','reseau','personnes','interface','carte','decor','fin']; // modèle (voie, véhicules, zones d'attente déclarées par le type), réseau (garage, appareils, commande par zones, puis
   // l'exploitation du type), visiteurs, pupitre, carte, décor et image, démarrage
-  const NOYAU={base:['meteo','estime','base','attente'],personnes:['personnes'],interface:['partie','interface','scripts'],carte:['surfaces','carte','chemins'],decor:['types-osm','parties','decor-sol','decor-chemins','decor-file','decor-ouvrages','decor-garde-corps','decor-apparence','decor-batiments','decor-ordre','decor-image'],fin:['demarrage','sauvegarde','applique']};
+  const NOYAU={base:['meteo','estime','base','attente'],personnes:['personnes'],interface:['partie','interface','scripts'],carte:['surfaces','carte','chemins'],decor:['types-osm','parties','decor-sol','decor-chemins','decor-file','decor-ouvrages','decor-garde-corps','decor-apparence','decor-batiments','decor-ordre','decor-image'],fin:['voisines','demarrage','sauvegarde','applique'],voisine:['voisine-cadre']};
+  if(window.T2Z_VOISINE)ETAPES.splice(-1,1,'voisine'); // cadre caché d'une attraction voisine (noyau/voisines.js) : tout sauf le démarrage, la partie et la sauvegarde
   const COUCHES=(typeof SITE!=='undefined'&&Array.isArray(SITE.extensions)?SITE.extensions:['voies','montagnes-russes']).map(c=>/\/$/.test(c)?c:base+c+'/');
-  const charge=(src,ok)=>{const s=document.createElement('script');s.src=src;s.onload=ok;
+  const charge=(src,ok)=>{const s=document.createElement('script');s.src=src;if(window.T2Z_VOISINE)s.async=false;s.onload=ok;
     s.onerror=()=>{document.body.innerHTML='<p style="padding:2em;color:#fff">Moteur incomplet : '+s.src+' introuvable.</p>';};document.body.appendChild(s);};
-  const suite=(L,i,fin)=>i>=L.length?fin():charge(L[i],()=>suite(L,i+1,fin));
+  const suite=(L,i,fin)=>window.T2Z_VOISINE&&L.length?L.forEach((u,k)=>charge(u,k<L.length-1?null:fin)): // cadre d'une voisine : demandés ensemble, exécutés dans l'ordre (async=false)
+    i>=L.length?fin():charge(L[i],()=>suite(L,i+1,fin));
   const F=[]; // fichiers de chaque couche, par étape (manifeste)
   const manifeste=i=>{if(i>=COUCHES.length)return etapes();const n=EXTENSIONS.length;
     charge(COUCHES[i]+'extension.js',()=>{const d=EXTENSIONS.slice(n).find(e=>e.fichiers);F.push(d?d.fichiers:{});manifeste(i+1);});};

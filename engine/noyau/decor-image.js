@@ -142,6 +142,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   const mxR=items.reduce((m,o)=>Math.max(m,o.r||0),0);for(const g of OTHG)if(g.r<mxR)items.push({h:1e9,r:g.r,oth:g}); // voies voisines sous un objet de rang supérieur
   items.sort(parRang); // ordre vertical commun : rang, puis hauteur à rang égal (tri stable : sans rang, ordre d'avant)
   for(const o of items){
+    if(o.vois){o.vois.trace(o.o,s);continue;} // attraction voisine (voisines.js)
     if(o.up){ctx.save();SURF[o.up.c](o.up.e);ctx.restore();if(o.up.c==='foot')pplOn(o.up.e.pts,(o.up.e.fw||FOOT_W)/2+.2);continue;}
     if(o.qup){drawQup(o.qup);continue;}
     if(o.oth){drawOthers(o.oth.ps);continue;}

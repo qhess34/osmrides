@@ -45,7 +45,7 @@ extension({nom:'aquatique',
     const garA=!tapisAmont()&&!tapisAval(),arr=LIFTS.filter(q=>!liftMarche(q)).length,n=G.plat.filter(Boolean).length;
     $('hPlat').textContent=n+'/'+EAU.seats;
     const espace=L/Math.max(1,bateaux.filter(o=>!o.at&&!o.hs).length)/EAU.current;$('hWait').textContent=Math.round(G.queue.length/EAU.seats*espace*.5)+' min'; // un bateau tous les `espace` secondes (estimé)
-    $('bStop').classList.toggle('lit',G.estop);$('bAuto').classList.toggle('man',!G.auto);
+    $('bStop').classList.toggle('lit',G.estop);
     if(EAU.arret){const o=aQuai(),p=!G.auto&&!refusPortillons()&&!G.portes&&G.plat.some((r,i)=>r&&r.on&&!o.seats[i]),d=!G.auto&&!refusDepart()&&o.seats.some(Boolean);
       $('bGate').textContent=G.portes?EAU.envoi?'ARRÊTER':'FERMER':EAU.envoi?'ENVOYER':'OUVRIR';$('bGate').disabled=$('bGo').disabled=G.auto;$('bGate').classList.toggle('lit',G.portes||p);$('bGo').classList.toggle('lit',d);
       voyant('lGare',o?1:0);voyant('lLift',G.estop?2:LIFTS.some((q,k)=>surLift(k))?1:0);voyant('lCourse',bateaux.some(o=>enDescente(o))?1:0);
