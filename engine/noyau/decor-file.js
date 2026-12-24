@@ -4,12 +4,15 @@ const stationP=mkPath(SITE.stationPoly,true);let queueAllP=new Path2D; // let : 
 // extérieur des zones piétonnes (grand rectangle + zones, règle evenodd : les trous des zones comptent comme extérieur) : masque des bordures d'allées
 // Bords d'un chemin (allée, voie, file) : jamais dans une zone piétonne (propriétaire 24/12). PEDOUT : tracés « tout sauf ces zones » (pair-impair) ; deux zones qui se chevauchent sont dans
 // deux tracés différents (dans un seul, leur partie commune redeviendrait « dehors » et les bords y réapparaîtraient). horsPieton(dessin) : dessine en dehors de toutes les zones.
+const seCoupent=(P,Q)=>{const c=(a,b,q)=>(b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]);if(P.some(q=>pipXZ(Q,q[0],q[1]))||Q.some(q=>pipXZ(P,q[0],q[1])))return true;
+  for(let i=1;i<P.length;i++)for(let j=1;j<Q.length;j++)if(c(P[i-1],P[i],Q[j-1])*c(P[i-1],P[i],Q[j])<0&&c(Q[j-1],Q[j],P[i-1])*c(Q[j-1],Q[j],P[i])<0)return true;return false;};
 const PEDOUT=(()=>{const G=[];for(const a of LY.footA){const b=(a.pts||[]).reduce((q,p)=>[Math.min(q[0],p[0]),Math.max(q[1],p[0]),Math.min(q[2],p[1]),Math.max(q[3],p[1])],[1e9,-1e9,1e9,-1e9]);
-    let g=G.find(g=>g.b.every(c=>b[1]<c[0]||b[0]>c[1]||b[3]<c[2]||b[2]>c[3]));
-    if(!g){G.push(g={b:[],p:new Path2D});g.p.rect(VIEW.bounds[0]-500,VIEW.bounds[2]-500,VIEW.bounds[1]-VIEW.bounds[0]+1000,VIEW.bounds[3]-VIEW.bounds[2]+1000);}
-    g.b.push(b);g.p.addPath(a);}
-  return G.map(g=>g.p);})();
-const horsPieton=dessin=>{if(!PEDOUT.length)return dessin();ctx.save();for(const p of PEDOUT)ctx.clip(p,'evenodd');dessin();ctx.restore();};
+    let g=G.find(g=>g.b.every((c,i)=>b[1]<c[0]||b[0]>c[1]||b[3]<c[2]||b[2]>c[3]||!seCoupent(a.pts,g.z[i])));
+    if(!g){G.push(g={b:[],z:[],p:new Path2D});g.p.rect(VIEW.bounds[0]-500,VIEW.bounds[2]-500,VIEW.bounds[1]-VIEW.bounds[0]+1000,VIEW.bounds[3]-VIEW.bounds[2]+1000);}
+    g.b.push(b);g.z.push(a.pts||[]);g.p.addPath(a);}
+  return G;})();
+const horsPieton=dessin=>{const w=VW/2/cam.s+5,h=VH/2/cam.s+5,L=PEDOUT.filter(g=>g.b.some(b=>b[1]>cam.x-w&&b[0]<cam.x+w&&b[3]>cam.z-h&&b[2]<cam.z+h)); // groupes visibles seulement
+  if(!L.length)return dessin();ctx.save();for(const g of L)ctx.clip(g.p,'evenodd');dessin();ctx.restore();};
 for(const sg of SEGS)sg.P.forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
 (QS.link||[]).concat([ENTRY0]).forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1])); // raccord entre l'allée du parc et l'entrée de la file
 // Largeur dessinée de la file, adaptée à la densité : là où des allées sont proches et parallèles (lacets serrés), la demi-largeur est ramenée à la moitié de
