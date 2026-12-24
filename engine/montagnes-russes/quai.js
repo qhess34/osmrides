@@ -157,7 +157,7 @@ function stepOps(dt){
     if(d>sp){o.x+=dx/d*sp;o.z+=dz/d*sp;o.mv=true;continue;}
     o.x=tg[0];o.z=tg[1];
     if(o.st==='go'){const T=trains.find(x=>x.st==='station'&&x.phase==='check');if(T){T.rcT&=~(1<<ck);if(T.rc[ck]>.05)continue;} // l'opérateur ferme les sécurités du wagon devant lui, puis le contrôle
-      o.w+=dt;if(o.w>=.3){o.w=0;o.k+=o.i?-1:1;if(o.i?o.k<NGATES/2:o.k>=NGATES/2)o.st='ret';}}
+      o.w+=dt;if(o.w>=.3*(1+2*(T?fatigue(T):0))){o.w=0;o.k+=o.i?-1:1;if(o.i?o.k<NGATES/2:o.k>=NGATES/2)o.st='ret';}}
     else if(o.st==='ret'){o.st='press';o.w=.45;}
     else o.st='idle';
   }

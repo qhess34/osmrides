@@ -52,7 +52,7 @@ camBoutons(); // boutons de caméra, refaits à chaud quand GAME.site.cams chang
   const scr=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];}; // point de l'écran (px) ; surEcran / clicEcran : panneau dessiné par le type par-dessus la carte
   cv.addEventListener('click',e=>{appel('clicEcran',...scr(e));});
   cv.addEventListener('pointerdown',e=>{if(vrai('surEcran',...scr(e)))return;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;pinch=0;if(ptrs.size>1)multi=true;});
-  const up=e=>{const tap=ptrs.has(e.pointerId)&&e.type==='pointerup'&&!multi&&moved<(e.pointerType==='touch'?12:6)&&ptrs.size===1;if(ptrs.size<=1)multi=false;if(tap){const i=gateAt(e);if(i>=0)toggleBar(i);}ptrs.delete(e.pointerId);pinch=0;};
+  const up=e=>{const tap=ptrs.has(e.pointerId)&&e.type==='pointerup'&&!multi&&moved<(e.pointerType==='touch'?12:6)&&ptrs.size===1;if(ptrs.size<=1)multi=false;if(tap){const i=gateAt(e);if(i>=0)toggleBar(i);else{const [x,y]=scr(e);if(!vrai('surEcran',x,y))appel('clicCarte',cam.x+(x-cv.clientWidth/2)/cam.s,cam.z+(y-cv.clientHeight/2)/cam.s);}}ptrs.delete(e.pointerId);pinch=0;};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p){cv.style.cursor=gateAt(e)!==-1?'pointer':'grab';return;}
     const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);if(moved<(e.pointerType==='touch'?12:6))return;free();

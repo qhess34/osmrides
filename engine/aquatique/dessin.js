@@ -3,6 +3,7 @@
    Aucun support, toit ni décor : la voie d'eau seule, et son ombre quand elle est en hauteur. Teintes sourdes, largeurs ESTIMÉES. */
 const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
   const bords=[0,L];for(const q of SECT){bords.push(q.s0,q.s1);}for(const q of ROUES)bords.push(q[0],q[1]);for(const d of DROPS)bords.push((d.s1+EAU.splash)%L);for(const l of NIV)bords.push(clamp(l[0],0,L),clamp(l[1],0,L));
+  if(ATL)bords.push(ATL.coupe); // jonction des deux tapis de la gare
   bords.sort((a,b)=>a-b);
   for(let i=0;i<bords.length-1;i++){const a=bords[i],b=bords[i+1];if(b-a<.01)continue;
     const n=Math.max(1,Math.ceil((b-a)/5));
@@ -35,8 +36,9 @@ function dessinCanal(o){
   trait(o.P,W+.5,lift?'#6c675c':'#8c8779'); // murets de la goulotte
   if(lift){
     if(gare||o.belt==='tapis'){trait(o.P,W,'#46484a');trait(o.P,W*.72,'#1d1e1f'); // tapis en caoutchouc noir
-      travers(o,1.1,gare?tapisGare:tapis[o.k],(x,z,rx,rz)=>barre(x,z,rx,rz,W*.36,.09,'#3b3d3e')); // jointures
-      for(const c of [-1,1])trait(o.P,.06,'rgba(200,198,188,.35)',c*W*.38);}
+      travers(o,1.1,gare?ATL&&surAval({s:(o.s0+o.s1)/2})?tapisGare2:tapisGare:tapis[o.k],(x,z,rx,rz)=>barre(x,z,rx,rz,W*.36,.09,'#3b3d3e')); // jointures
+      for(const c of [-1,1])trait(o.P,.06,'rgba(200,198,188,.35)',c*W*.38);
+      if(gare&&ATL&&Math.abs(o.s0-ATL.coupe)<.01){const p=o.P[0];barre(p.x,p.z,p.rx,p.rz,W*.47,.22,'#8f938f');}} // plaque de jonction
     else{trait(o.P,W,'#2b2a27'); // planches de bois sur la bande
       travers(o,.55,tapis[o.k],(x,z,rx,rz)=>{barre(x,z,rx,rz,W*.4,.34,'#7d6248');barre(x,z,rx,rz,W*.4,.07,'#9a7d5e');});
       for(const c of [-1,1])trait(o.P,.1,'#55565a',c*W*.43);}
@@ -81,8 +83,8 @@ tronc(ctx,b){const l=b.len/2,w=b.width/2,dos=(b.len*.72)/b.seats;
   ctx.fillStyle='#6d5238';if(b.separations.length)for(const x of b.separations)ctx.fillRect(x-.07,-w*.5,.14,w);else for(let i=0;i<b.seats;i++)ctx.fillRect(b.siege(i)[0]-dos*.42,-w*.5,.1,w); // dossiers
 }};
 function coque(o){
-  const c=(o.s-EAU.len/2+L)%L,f=frameAt(c,mkF()),l=EAU.len/2,w=EAU.width/2;
-  ctx.save();ctx.translate(f.p.x,f.p.z);ctx.rotate(Math.atan2(f.T.z,f.T.x)+o.ang);ctx.lineWidth=.08;
+  const c=(o.s-EAU.len/2+L)%L,f=frameAt(c,mkF()),l=EAU.len/2,w=EAU.width/2,at=o.at?poseAtelier(o):null;
+  ctx.save();if(at){ctx.translate(at.x,at.z);ctx.rotate(at.a);}else{ctx.translate(f.p.x,f.p.z);ctx.rotate(Math.atan2(f.T.z,f.T.x)+o.ang);};ctx.lineWidth=.08;
   if(EAU.shape==='bouee'){ // bouée ronde : boudin noir, plancher, sièges en couronne
     const disque=(r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();};
     disque(w,'#26282a');disque(w*.93,'#3a3c3e');disque(w*.72,'#77725f');disque(w*.3,'#55514a');
@@ -93,6 +95,7 @@ function coque(o){
     forme(l,w);ctx.fillStyle='#6b4d36';ctx.fill();ctx.strokeStyle='#3d2b1d';ctx.stroke();forme(l*.82,w*.66);ctx.fillStyle='#3b3128';ctx.fill();
     const n=EAU.seats,pas=l*1.45/n;if(RANGS){ctx.fillStyle='#80858a';for(const x of RANGS.sep)ctx.fillRect(x-.06,-w*.62,.12,w*1.24);} // séparation grise entre deux rangs
     else for(let i=0;i<n;i++){ctx.fillStyle='#8c6e50';ctx.fillRect(-l*.74+i*pas,-w*.62,pas*.34,w*1.24);}}
+  if(ATL&&cible(o)){ctx.strokeStyle='#e9dfb8';ctx.lineWidth=.12;ctx.beginPath();ctx.ellipse(0,0,l+.15,w+.2,0,0,7);ctx.stroke();} // bateau sélectionné
   if(EAU.shape!=='bouee'&&o.v>.5&&(secAt(c)||{}).t!=='lift'){ctx.strokeStyle=`rgba(214,230,230,${Math.min(.55,o.v*.09)})`;ctx.lineWidth=.14;
     for(const k of [-1,1]){ctx.beginPath();ctx.moveTo(l*.7,k*w);ctx.lineTo(-l-o.v*.25,k*(w+.35));ctx.stroke();}} // sillage
     for(let i=0;i<o.seats.length;i++){const v=o.seats[i];if(!v||!v.on)continue;const [x,y]=siegeLocal(i); // voyageurs assis : épaules et tête
@@ -100,7 +103,7 @@ function coque(o){
   ctx.restore();}
 function dessinGerbes(){for(const g of GERBES){const k=1-g.t/g.vie;ctx.fillStyle=`rgba(232,240,240,${.75*k})`;ctx.beginPath();ctx.arc(g.x,g.z,g.r*(1.4-k*.4),0,7);ctx.fill();}}
 // rang et hauteur de tri d'un bateau : au-dessus du plus haut des tronçons qu'il recouvre (marge 0,6 m à chaque bout)
-const dessus=o=>{let h=-1e9,r=0;const a=(o.s-EAU.len-.6+L)%L,l=EAU.len+1.2;for(const t of TRONCONS)if(aval(a,t.s0)<l||aval(t.s0,a)<t.s1-t.s0){if(t.r>r){r=t.r;h=t.h;}else if(t.r===r)h=Math.max(h,t.h);}return {h:h+.1,r};};
+const dessus=o=>{if(o.at)return {h:ATL.h+.03+(o.at.e==='stock'?Math.floor(o.at.k/ATL.cols)*.01:.1),r:rangEau(ATL.sc)};let h=-1e9,r=0;const a=(o.s-EAU.len-.6+L)%L,l=EAU.len+1.2;for(const t of TRONCONS)if(aval(a,t.s0)<l||aval(t.s0,a)<t.s1-t.s0){if(t.r>r){r=t.r;h=t.h;}else if(t.r===r)h=Math.max(h,t.h);}return {h:h+.1,r};};
 // points de la voie d'eau (tous les 0,5 m) : ce qui la croise prend place au-dessus ou au-dessous selon les niveaux OSM (ordre vertical commun, docs/ref/decor.md)
 const surEau=(on,fn)=>{for(let i=0;i<N;i++){const q=TR[i].p;if(on(q.x,q.z))fn(i*DS);}};
 extension({nom:'aquatique',

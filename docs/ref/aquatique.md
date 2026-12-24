@@ -44,9 +44,18 @@ Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : **type d
 
 La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, les voyageurs qui montent et l'état de chaque lift. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. L'aide, le voyant « Lifts » et le bilan parlent de bateaux.
 
+## Local de maintenance (`atelier.js`, propriétaire 24/12)
+
+`site.water.atelier = {x, z, angle, w, d, places}` (milieu, orientation du grand côté, taille, étagères), posé dans l'éditeur : OSM ne décrit ni treuil ni étagères. Bûches avec gare à tapis seulement ; sans local, ni usure ni révision. Aucun toit dessiné : seul un bâtiment d'OSM le couvre (effacé au zoom).
+
+- **Deux tapis** : la gare est coupée juste en amont du bateau en face du treuil (`ATL.coupe`, calculée depuis la position du local). `G.convoyeur` = amont, `G.convoyeur2` = devant le local ; « Tapis gare » commande les deux.
+- **Sortir** : clic sur le bateau (carte ou pupitre ; plus personne n'y monte), tapis devant le local arrêté, bateau vide en face, bouton Sortir. **Remettre** : même tapis arrêté, place libre en face, bouton Retour. Le tapis reste verrouillé tant que le bateau est au-dessus.
+- Usure par tour, avarie (le bateau tourne à vide), révision au local un bateau à la fois : table `ENTRETIEN`, tout **ESTIMÉ**.
+- Bateau hors du canal : `o.at`, `absent(o)`. Micro-test `eau-atelier`.
+
 ## Pas encore fait
 
-Hauteurs réglables, pannes et maintenance, zone d'attente éditable, synoptique et caméras de suivi.
+Hauteurs réglables, zone d'attente éditable, synoptique et caméras de suivi.
 
 ## Essai
 

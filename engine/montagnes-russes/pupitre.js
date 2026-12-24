@@ -4,7 +4,7 @@ function bar(id,v){$(id).style.width=v+'%';$(id).style.background=v<50?'var(--ok
 function trainStatus(t){
   const n=count(t);
   if(t.st==='garage'){const ln=LANES[t.lane],w=t.lane<0||onCar(t)?'Sur le chariot de '+DEVL:t.g-TLEN>=ln.dev-.01?(LANES.length>1?'Voie '+(t.lane+1)+' — '+ln.name:ln.name):t.g>(LBK?YD.a-TLEN:YD.a)?'Sur '+DEVL:'Tronçon de liaison';
-    return w+(t.mv>0?' — avance':t.mv<0?' — recule':G.job&&G.job.t===t?' — en révision':'')+(t.hs?' — hors service':'');}
+    return w+(t.mv>0?' — avance':t.mv<0?' — recule':t.rev>0?' — en révision, '+Math.ceil(t.rev)+' s':'')+(t.hs?' — hors service':'');}
   if(t.st==='station'){
     if(t.phase==='unload')return count(t)&&t.rc.some(v=>v<.95)?'En gare — sécurités verrouillées (à ouvrir)':'Débarquement';
     if(t.phase==='board'&&!t.hs&&!G.resOpen&&!t.rcT&&t.rc.every(v=>v<.05)&&!count(t))return 'À quai — sécurités verrouillées';
@@ -75,8 +75,8 @@ extension({nom:'montagnes-russes',
     :active===0?'Aucun train en service : sortez un train du garage.':G.estop?'ARRÊT D\'URGENCE enclenché.':trains.some(o=>o.st==='station'&&o.phase==='check')?'Vérification des lapbars par les opérateurs : '+OPS.filter(o=>o.ok).length+'/2 validé.':G.resOpen&&trains.some(o=>o.st==='station')?'Sécurités ouvertes : fermez les portillons puis verrouillez-les pour le départ.':G.bypass?'BY-PASS lapbars actif : départ sans vérification.':ZONES.some(Z=>Z.auto&&zK(Z.id))?(q=>q.join(', ')+' serré'+(q.length>1?'s':'')+' (MANU) : trains retenus.')(ZONES.filter(Z=>Z.auto&&zK(Z.id)).map(Z=>Z.name)):G.liftOff?'Lift à l\'arrêt (commande du pupitre).':G.auto&&G.gatesOpen&&trains.some(o=>o.st==='station'&&o.depReq)?'Train prêt : fermez les portillons.':devOff()&&!(TRAV&&inLine())?(devMoving()?DEVN+' en mouvement vers '+posName(G.dev.to)+'.':DEVN+' sur '+posName(G.dev.pos)+' : '+(TRAV?'rail du circuit hors ligne, trains retenus avant le pont.':YZ==='St'?(versGarage()?'Départ vers le garage (train vide).':'départs bloqués.'):'trains retenus '+zSur(HOLD_Z)+'.')):!G.open?(G.queue.length||G.plat.some(r=>r)?'Entrée fermée — '+(G.queue.filter(v=>v.mode==='q').length+G.plat.filter(r=>r).length)+' visiteurs restent à embarquer.':'Entrée fermée — file vide.'):(G.auto?'Mode auto':'Mode manuel')+' — exploitation normale.';
   for(const t of trains){
     $('tSt'+t.i).textContent=trainStatus(t)+(tZone(t)?' · zone '+zName(tZone(t)):'');
-    bar('tW'+t.i,t.wear);
-    $('tR'+t.i).disabled=!!G.job||t.st!=='garage';
+    bar('tW'+t.i,t.wear);$('tW'+t.i+'T').textContent+=' — '+etatTrain(t);
+    $('tR'+t.i).disabled=!!enRev()||t.st!=='garage'||!!t.mv;
     $('tA'+t.i).disabled=!!G.job||t.fault!=='lapbars';
   }
   for(const Z of ZONES){const z=Z.id,ts=zT(z),mv=ts.some(t=>t.st==='garage'?t.mv:t.v>0),err=(z==='Lift'&&(G.liftBroken||G.estop))||((z===ZF||z===ZP)&&G.brakeFault);

@@ -48,6 +48,8 @@ la session de pilotage :
 
 _Mis à jour le 23/12 par le Chef moteur (session n° 8, passage à la n° 9)._
 
+**0.25.0 (24/12, n° 9), à étiqueter (contient 0.24.0)** : entretien des trains et des bateaux, local à treuil. **À l'adoption** : `menhir-express.game.js` reçoit `site.water.atelier`.
+
 **0.24.0 (23/12, n° 9), à étiqueter** : horloge calée sur les trains, objectif par heure calculé, bateau `tronc`, trains `coccinelle` et `bois`. **À l'adoption dans les parcs** : `MOTEUR`, retirer `goal` des six `lieux/parc/asterix/<el>.js`, textes de `jeu.html` (aide : horloge, 1 170 € de fonctionnement par heure ; note du bilan) et de `tutos.html` ; les tests des parcs acceptent déjà les deux horloges. Suite de la gamification : services de 10 à 20 min, bilan noté, habilitations (demander avant). **Demande du propriétaire (24/12)** : insister sur l'état des trains et des bateaux, à envoyer régulièrement en maintenance ; le défi est de tenir le débit avec les trains restants et malgré le temps des manœuvres. Existant : usure et révision des trains au garage (`RISQUES.train`, `trainRev`) ; rien pour les bateaux (ni usure, ni lieu de révision). Proposition faite, accord attendu. La page du lieu (`tools/jeu/lieu.js`, non publiée) garde des objectifs « par jour » : à revoir avec les services.
 
 **0.23.1 (23/12, n° 9)** : étiquetée (d033858), adoptée par les parcs et en ligne (retours du propriétaire sur la 0.23.0, voir `docs/versions.md`). Gamification (étape 4 du plan) commencée le 23/12 par le débit en direct (`debit()`, `partie.js`, secondes des trains et non horloge du jeu) ; restent : horloge calée sur les trains, services de 10 à 20 min, objectifs d'après le débit possible, bilan noté, habilitations. `SITE.goal` reste jugé sur l'horloge du jeu.

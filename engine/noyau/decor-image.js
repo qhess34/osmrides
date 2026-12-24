@@ -117,7 +117,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const k of G.walkers)if(!vrai('surQuai',k)&&!inCov(k.x,k.z))person(k.x,k.z,k.ci,k.ph,true);}
   for(const p of strollers){p.d+=p.v*dt*G.speed;if(p.d>p.f.len||p.d<0){p.v=-p.v;p.d=clamp(p.d,0,p.f.len);}pathPos(p.f.P,p.f.C,p.d,p,p.side);
     if(p.x>x0-1&&p.x<x1+1&&p.z>z0-1&&p.z<z1+1)person(p.x,p.z,p.ci,p.ph,G.speed>0);}
-  if(G.job&&SITE.jobsites&&SITE.jobsites[G.job.type]){const p=SITE.jobsites[G.job.type];person(p[0],p[1],C_TECH,.5,true,'#fff3b0');
+  for(const j of [G.job&&G.job.type,vrai('revisionEnCours')&&'trainRev'])if(j&&SITE.jobsites&&SITE.jobsites[j]){const p=SITE.jobsites[j];person(p[0],p[1],C_TECH,.5,true,'#fff3b0');
     person(p[0]+1.1,p[1]+.5,C_TECH,2,true,'#fff3b0');}
   // bâtiments survolés par la voie (ROOFB, issue #14) : sous la voie, ses poteaux posés sur le toit, les passerelles et les trains ; ombres de la voie, des trains et des passerelles sur le toit
   for(const b of LY.bld)if(b.un){for(const o of LY.part)if(o.par===b)drawPart(o);drawBld(b,s);ctx.globalAlpha=1;

@@ -207,7 +207,7 @@ function yardBack(t){
   if(G.estop)return refuse(t.name+' : manœuvre refusée, arrêt d\'urgence enclenché.');
   if(t.st!=='garage')return refuse(t.name+' est sur le circuit : la marche arrière ne sert qu\'à sortir du garage.');
   if(t.mv<0)return false;
-  if(G.job&&G.job.t===t)return refuse(t.name+' est en révision.');
+  if(G.job&&G.job.t===t||t.rev>0)return refuse(t.name+' est en révision.');
   const MR=SITE.maxRun||VEHICULES.length,run=VEHICULES.filter(o=>o.st!=='garage').length; // au plus SITE.maxRun VEHICULES sur le circuit
   if(run>=MR&&!sameLane(t).some(o=>o.g<t.g))return refuse('Déjà '+run+' trains sur le circuit (au plus '+MR+') : '+t.name+' reste au garage.');
   if(TRAV&&t.lane<0)return refuse(t.name+' est sur le chariot : positionnez '+DEVL+' sur '+posId(PC)+' pour le remettre sur le circuit.');

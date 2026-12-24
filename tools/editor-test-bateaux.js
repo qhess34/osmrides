@@ -25,6 +25,15 @@ module.exports = async function bateaux(T) {
     ok(JSON.stringify(e) === '{"n":30,"seats":5,"len":4,"look":"menhir","sep":1,"v":1.2}', 'appliqués dans le jeu : ' + JSON.stringify(e));
     const v = S.validate(await ed(p, 'ED.draft()')); ok(!v.errors.length, 'schéma valide ' + v.errors.join(' | '));
     ok(await p.evaluate(() => document.getElementById('eauType').value + document.getElementById('eauRangs').value) === 'menhir3+2', 'panneau : choix affichés');
+    // local de maintenance (propriétaire 24/12) : ajouté, calé sur le bâtiment OSM voisin, glissé sur la carte, coupure du tapis qui suit, supprimé
+    const clic = async id => { await p.evaluate(i => document.getElementById(i).click(), id); await sleep(300); await pret(); await sleep(300); }, atl = () => ed(p, "((ED.draft().site||{}).water||{}).atelier");
+    await clic('atAdd'); const a0 = await atl(), k0 = await ed(p, "ED.E('ATL&&aval(STATION.s0,ATL.coupe)')"); ok(a0 && k0 > 0, 'local ajouté le long de la gare, tapis coupé en deux : ' + JSON.stringify([a0, k0]));
+    await regle('[data-at="places"]', 8); ok(await ed(p, "ED.E('ATL.places===8')"), 'places sur les étagères');
+    { const q = await ed(p, "ED.E('(()=>{const r=cv.getBoundingClientRect();cam.g=null;cam.follow=-1;cam.key=\"\";cam.x=ATL.x;cam.z=ATL.z;cam.s=16;return [r.left+VW/2,r.top+VH/2];})()')"), b = await p.locator('iframe').first().boundingBox(); await sleep(200);
+      const x = b.x + q[0], y = b.y + q[1]; await p.mouse.move(x + 6, y + 10); await p.mouse.down(); await p.mouse.move(x + 26, y + 11, { steps: 4 }); await p.mouse.move(x + 38, y + 10, { steps: 4 }); await p.mouse.up(); await sleep(400); await pret(); await sleep(300);
+      const a1 = await atl(), k1 = await ed(p, "ED.E('ATL&&aval(STATION.s0,ATL.coupe)')"); ok(a1 && Math.abs(a1.x - a0.x - 2) < .5 && Math.abs(k1 - k0) > .8, 'local glissé de 2 m : la coupure suit ' + JSON.stringify([a1, k1])); }
+    { const v = S.validate(await ed(p, 'ED.draft()')); ok(!v.errors.length, 'schéma valide avec le local ' + v.errors.join(' | ')); }
+    await clic('atSup'); ok(!(await atl()) && await ed(p, "ED.E('!ATL')"), 'local supprimé');
     await regle('#eauRangs', ''); ok(await ed(p, "ED.E('!RANGS')"), 'places de nouveau réparties');
     await regle('#eauType', 'tronc'); ok(await ed(p, "ED.E('EAU.shape===\"buche\"&&EAU.look===\"tronc\"&&EAU.seats===4&&EAU.len===3.6')"), 'type tronc d\'arbre : 4 places, dimensions du tronc');
     await regle('#eauType', 'bouee'); ok(await ed(p, "ED.E('EAU.shape===\"bouee\"&&EAU.seats===9&&EAU.width===2.4')"), 'type bouée : 9 places, dimensions de la bouée');

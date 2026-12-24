@@ -33,8 +33,12 @@ const LIFTS=SECT.filter(q=>q.t==='lift'),RANGE=EAU.shape==='buche'&&LIFTS.length
 const VT={lift:[.3,4,.1],gare:[.1,1.5,.05]},VL0=LIFTS.map((q,k)=>{const v=((SITE.water||{}).beltSpeeds||{})[k];return v>0?+v:EAU.belt;});
 G.vLifts=VL0.slice();G.vGare=EAU.station;
 G.lifts=LIFTS.map(()=>!RANGE);G.convoyeur=!RANGE; // convoyeur : tapis de la gare en marche
-const surLift=k=>bateaux.filter(o=>secAt((o.s-EAU.len/2+L)%L)===LIFTS[k]).length,capLift=k=>Math.max(1,Math.floor((LIFTS[k].s1-LIFTS[k].s0-.5)/(EAU.len+EAU.gap)));
-const gareMarche=()=>!G.estop&&G.convoyeur!==false,dansStation=()=>STATION?bateaux.filter(o=>dans((o.s-EAU.len/2+L)%L,STATION.s0,STATION.s1)).length:0;
+const absent=o=>!!o.at&&o.at.d>=ATL.degage; // bateau sorti de l'eau (atelier.js) : il ne gêne plus le canal
+const surLift=k=>bateaux.filter(o=>!absent(o)&&secAt((o.s-EAU.len/2+L)%L)===LIFTS[k]).length,capLift=k=>Math.max(1,Math.floor((LIFTS[k].s1-LIFTS[k].s0-.5)/(EAU.len+EAU.gap)));
+// tapis de la gare en deux parties quand il y a un local de maintenance (atelier.js) : amont (G.convoyeur) et devant le local (G.convoyeur2) ; un bateau est sur la seconde dès que son avant a passé la jonction
+const surAval=o=>!!ATL&&dans(o.s,(ATL.coupe+.03)%L,(STATION.s1+EAU.len)%L);
+const tapisAmont=()=>!G.estop&&G.convoyeur!==false,tapisAval=()=>ATL?!G.estop&&G.convoyeur2!==false:tapisAmont(),tapisDe=o=>surAval(o)?tapisAval():tapisAmont();
+const gareMarche=()=>tapisAmont()||tapisAval(),dansStation=()=>STATION?bateaux.filter(o=>!absent(o)&&dans((o.s-EAU.len/2+L)%L,STATION.s0,STATION.s1)).length:0;
 const liftMarche=q=>!G.estop&&G.lifts[LIFTS.indexOf(q)]!==false;
 // départ, attraction en marche : un à l'arrêt en gare, les autres répartis dans le canal (jamais sur une descente ni dans sa gerbe)
 {const libre=s=>!SECT.some(q=>q.t!=='station'&&dans(s,q.s0-EAU.len-1,q.s1+EAU.splash+EAU.len));
@@ -51,13 +55,14 @@ function gerbe(o,force){const f=frameAt(o.s,mkF()),n=Math.round(14+force*5);
     GERBES.push({x:f.p.x+f.R.x*cote*EAU.width*.4,z:f.p.z+f.R.z*cote*EAU.width*.4,h:f.p.y,
       vx:(f.T.x*av+f.R.x*lat)*force*.55,vz:(f.T.z*av+f.R.z*lat)*force*.55,t:0,rg,vie:.6+alea()*.9,r:.12+alea()*.28});}
   if(GERBES.length>700)GERBES.splice(0,GERBES.length-700);}
-const occupee=(d,self)=>bateaux.some(o=>o!==self&&(x=>x>.01&&x<=aval(d.hp,d.fin))(aval(d.hp,o.s))); // un bateau au-delà du point d'attente, pas encore sorti
+const occupee=(d,self)=>bateaux.some(o=>o!==self&&!absent(o)&&(x=>x>.01&&x<=aval(d.hp,d.fin))(aval(d.hp,o.s))); // un bateau au-delà du point d'attente, pas encore sorti
 const enDescente=o=>DROPS.some(d=>(x=>x>.01&&x<=aval(d.hp,d.fin))(aval(d.hp,o.s)));
 function pasBateau(o,dt){
+  if(o.at){o.v=0;return;} // au treuil ou au local (atelier.js)
   const c=(o.s-EAU.len/2+L)%L,q=secAt(c),f0=frameAt(c,mkF()),pente=-f0.T.y; // pente > 0 : la voie descend
   if(q&&q.t==='drop'){o.v=Math.max(.8,o.v+9.81*(pente-EAU.friction*Math.sqrt(Math.max(0,1-pente*pente)))*dt);o.wet=true;}
   else{let but=q&&q.t==='lift'?G.vLifts[LIFTS.indexOf(q)]:q&&q.t==='station'?G.vGare:EAU.current;
-    if(q&&(q.t==='lift'?!liftMarche(q):q.t==='station'&&!gareMarche()))but=0; // arrêt d'urgence : tapis et convoyeur de gare coupés
+    if(q&&(q.t==='lift'?!liftMarche(q):q.t==='station'&&!tapisDe(o)))but=0; // arrêt d'urgence : tapis et convoyeur de gare coupés
     if(o.wet&&o.v>EAU.current+.3){ // bas de la descente : l'eau freine, gerbe en V
       if(!o.splashed){gerbe(o,o.v);o.splashed=true;}o.v=Math.max(but,o.v-EAU.drag*o.v*o.v*dt);if(alea()<dt*14)gerbe(o,o.v*.4);}
     else{o.wet=false;o.splashed=false;o.v+=clamp(but-o.v,-EAU.brake*dt,1.2*dt);}}
@@ -65,13 +70,14 @@ function pasBateau(o,dt){
   o.held=-1;
   DROPS.forEach((d,k)=>{const x=aval(o.s,d.hp);if(x<8&&occupee(d,o)){lim=Math.min(lim,x);o.held=k;}});
   LIFTS.forEach(l=>{if(l!==q&&!liftMarche(l)){const x=aval(o.s,l.s0);if(x<8)lim=Math.min(lim,x);}}); // montée arrêtée : l'avant du bateau bute au pied du tapis
-  if(STATION&&q!==STATION&&!gareMarche()){const x=aval(o.s,STATION.s0);if(x<8)lim=Math.min(lim,x);} // de même à l'entrée de la gare arrêtée
+  if(ATL&&!surAval(o)&&!tapisAval()){const x=aval(o.s,ATL.coupe);if(x<8)lim=Math.min(lim,x);} // tapis arrêté devant le local : les suivants attendent à la jonction
+  if(STATION&&q!==STATION&&!tapisAmont()){const x=aval(o.s,STATION.s0);if(x<8)lim=Math.min(lim,x);} // de même à l'entrée de la gare arrêtée
   if(ARRET!=null&&!EAU.quai&&!o.served){const x=aval(o.s,ARRET);if(x<6)lim=Math.min(lim,x);}
-  for(const p of bateaux){if(p===o)continue;const x=aval(o.s,(p.s-EAU.len-EAU.gap+L)%L);if(x<L/2)lim=Math.min(lim,x);else if(aval(o.s,p.s)<EAU.len+EAU.gap)lim=0;}
+  for(const p of bateaux){if(p===o||absent(p))continue;const x=aval(o.s,(p.s-EAU.len-EAU.gap+L)%L);if(x<L/2)lim=Math.min(lim,x);else if(aval(o.s,p.s)<EAU.len+EAU.gap)lim=0;}
   if(o.dwell>0){o.dwell-=dt;o.v=0;if(o.dwell<=0){o.dwell=0;o.served=true;}return;}
   if(!(q&&q.t==='drop')&&lim<8)o.v=Math.min(o.v,Math.sqrt(2*EAU.brake*Math.max(0,lim)));
   const d=Math.min(o.v*dt,lim);if(d<o.v*dt&&lim<.02)o.v=0;
-  const av=o.s;o.s=(o.s+d)%L;if(o.s<av)o.tours++;
+  const av=o.s;o.s=(o.s+d)%L;if(o.s<av){o.tours++;useBateau(o);}
   if(ARRET!=null&&!EAU.quai){if(!o.served&&aval(o.s,ARRET)<.05){o.v=0;o.dwell=EAU.dwell;}
     else if(o.served&&!dans(o.s,STATION.s0,STATION.s1))o.served=false;}
   if(EAU.shape==='bouee'&&!(q&&q.t))o.ang+=dt*.25*(o.i%2?1:-1)*(o.v/EAU.current); // les bouées tournent sur elles-mêmes
@@ -85,9 +91,9 @@ const siegeLocal=i=>{if(RANGS)return [RANGS.x[i],0];if(EAU.shape==='bouee'){cons
   const l=EAU.len/2,pas=l*1.45/EAU.seats;return [-l*.74+i*pas+pas*.17,0];};
 function siege(o,i){const f=frameAt((o.s-EAU.len/2+L)%L,mkF()),a=Math.atan2(f.T.z,f.T.x)+o.ang,[x,y]=siegeLocal(i);
   return [f.p.x+x*Math.cos(a)-y*Math.sin(a),f.p.z+x*Math.sin(a)+y*Math.cos(a)];}
-const tapis=LIFTS.map(()=>0);let tapisGare=0,courant=0; // phases du dessin (m parcourus par les tapis des montées, celui de la gare et l'eau)
+const tapis=LIFTS.map(()=>0);let tapisGare=0,tapisGare2=0,courant=0; // phases du dessin (m parcourus par les tapis des montées, celui de la gare et l'eau)
 extension({nom:'aquatique',
-  step(dt){LIFTS.forEach((q,k)=>{if(liftMarche(q))tapis[k]=(tapis[k]+G.vLifts[k]*dt)%1e4;});if(gareMarche()){tapisGare=(tapisGare+G.vGare*dt)%1e4;} // arrêt d'urgence : tapis arrêtés
+  step(dt){LIFTS.forEach((q,k)=>{if(liftMarche(q))tapis[k]=(tapis[k]+G.vLifts[k]*dt)%1e4;});if(tapisAmont())tapisGare=(tapisGare+G.vGare*dt)%1e4;if(tapisAval())tapisGare2=(tapisGare2+G.vGare*dt)%1e4; // arrêt d'urgence : tapis arrêtés
     courant=(courant+EAU.current*dt)%1e4;
     // dans le sens aval d'abord : un bateau avance avant celui qui le suit
     for(const o of bateaux)pasBateau(o,dt);

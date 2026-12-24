@@ -13,6 +13,8 @@
           else if (k === 'belt_type') { if (!SURF.includes(v)) E.push('site.water.belt_type : ' + SURF.join(' | ')); }
           else if (k === 'belts') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !SURF.includes(x))) E.push('site.water.belts : {numéro de montée: ' + SURF.join(' | ') + '}'); }
           else if (k === 'beltSpeeds') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !S.num(x, NB.belt[0], NB.belt[1]))) E.push('site.water.beltSpeeds : {numéro de montée: vitesse de ' + NB.belt[0] + ' à ' + NB.belt[1] + '}'); }
+          else if (k === 'atelier') { const A = { x: [-5000, 5000], z: [-5000, 5000], angle: [-360, 360], w: [4, 40], d: [2, 20], places: [1, 40] }; // local de maintenance (atelier.js)
+            if (!objet(v) || !('x' in v) || !('z' in v) || Object.entries(v).some(([q, x]) => !A[q] || !S.num(x, A[q][0], A[q][1]) || q === 'places' && !Number.isInteger(x))) E.push('site.water.atelier : {x, z, angle, w (4 à 40), d (2 à 20), places (1 à 40)}'); }
           else if (k === 'boat' && objet(v)) { for (const [q, x] of Object.entries(v)) if (q === 'shape' ? !FORMES.includes(x) : q === 'look' ? !COQUES.includes(x) : q === 'rows' ? !rangs(x) : !B[q] || !S.num(x, B[q][0], B[q][1])) E.push('site.water.boat.' + q + ' : valeur refusée'); }
           else E.push('site.water.' + k + ' : clé refusée');
         }
