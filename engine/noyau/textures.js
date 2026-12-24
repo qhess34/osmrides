@@ -87,3 +87,50 @@ function dessineChaume(b,col,a){const k=b.kc,s=cam.s,neutre=b.rcs&&b.rcs.length|
     if(s>5){ctx.strokeStyle='rgba(222,200,148,.2)';lw(.03,.5);ctx.stroke(k.brins);ctx.strokeStyle='rgba(24,17,9,.55)';lw(.035,.5);ctx.stroke(k.cout);}}
   if(k.rond){ctx.fillStyle='rgba(42,31,17,.3)';ctx.fill(k.rond);ctx.strokeStyle='rgba(42,31,17,.22)';for(const w of [.5,.22]){ctx.lineWidth=w;ctx.stroke(k.rond);}} // coiffe du cône
   ctx.restore();}
+
+/* ── Toits ordinaires : tuiles, métal, bois, toit plat. Joints et reliefs neutres (noir et blanc transparents) : la couleur du toit reste celle d'OSM ── */
+// Tuiles : rangs de 33 cm en travers de la pente, tuiles de 25 cm bombées, inégales
+matiere('tuiles',8,31,(x,m,r)=>{const L=32,R=24,w=m/L,h=m/R;
+  for(let j=0;j<R;j++)for(let i=0;i<L;i++){const u=i*w,v=j*h,k=r(-1,1);x.fillStyle=k<0?`rgba(20,14,12,${-k*.15})`:`rgba(255,240,225,${k*.11})`;x.fillRect(u,v,w,h);
+    x.fillStyle='rgba(255,245,235,.1)';x.fillRect(u+w*.2,v,w*.25,h);x.fillStyle='rgba(16,10,8,.2)';x.fillRect(u+w*.82,v,w*.18,h);}
+  for(let j=0;j<R;j++){x.fillStyle='rgba(16,10,8,.24)';x.fillRect(0,(j+1)*h-.05,m,.05);x.fillStyle='rgba(255,245,235,.08)';x.fillRect(0,j*h,m,.04);}});
+// Bac acier : nervures tous les 50 cm dans le sens de la pente, tôles de 4 m légèrement inégales
+matiere('metal',8,37,(x,m,r)=>{for(let i=0;i<8;i++)for(let j=0;j<2;j++){const k=r(-1,1);x.fillStyle=k<0?`rgba(10,14,18,${-k*.07})`:`rgba(255,255,255,${k*.06})`;x.fillRect(i,j*4,1,4);}
+  for(let i=0;i<16;i++){const u=i*.5+.2;x.fillStyle='rgba(255,255,255,.2)';x.fillRect(u,0,.05,m);x.fillStyle='rgba(8,12,16,.26)';x.fillRect(u+.05,0,.06,m);}
+  x.fillStyle='rgba(8,12,16,.16)';for(const v of [0,4])x.fillRect(0,v,m,.04);
+  for(let i=0;i<90;i++){const u=r(0,m),v=r(0,m),l=r(.5,2);x.fillStyle=`rgba(40,34,28,${r(.02,.07)})`;neuf(m,u,v,l,(p,q)=>x.fillRect(p,q,.05,l));}}); // coulures
+// Planches de 20 cm dans le sens de la pente, coupées à des longueurs inégales
+matiere('planches',8,41,(x,m,r)=>{for(let i=0;i<40;i++){let v=r(0,2);const v0=v;while(v<v0+m-.01){const l=Math.min(r(1.6,3.4),v0+m-v),k=r(-1,1);
+    x.fillStyle=k<0?`rgba(18,12,8,${-k*.24})`:`rgba(255,238,212,${k*.14})`;for(const d of [-m,0]){x.fillRect(i*.2,v+d,.2,l);}
+    x.fillStyle='rgba(14,9,6,.35)';for(const d of [-m,0])x.fillRect(i*.2,v+d,.2,.03);x.fillStyle=k<0?`rgba(18,12,8,${-k*.24})`:`rgba(255,238,212,${k*.14})`;v+=l;}
+    x.fillStyle='rgba(14,9,6,.38)';x.fillRect(i*.2,0,.025,m);}
+  for(let i=0;i<500;i++){const u=r(0,m),v=r(0,m),l=r(.3,1.2);x.fillStyle=`rgba(20,13,8,${r(.05,.16)})`;neuf(m,u,v,l,(p,q)=>x.fillRect(p,q,.018,l));}});
+// Toit plat : gravillon et étanchéité, lés de 1 m à peine visibles
+matiere('etancheite',8,43,(x,m,r)=>{for(let i=0;i<9000;i++){const u=r(0,m),v=r(0,m),d=r(.02,.06);x.fillStyle=r(0,1)<.5?`rgba(12,12,12,${r(.06,.2)})`:`rgba(255,255,250,${r(.05,.17)})`;neuf(m,u,v,d,(p,q)=>x.fillRect(p,q,d,d));}
+  for(let i=0;i<8;i++){x.fillStyle='rgba(12,12,12,.09)';x.fillRect(i,0,.04,m);x.fillStyle='rgba(255,255,255,.05)';x.fillRect(i+.04,0,.04,m);}});
+const MAT_TOIT={roof_tiles:'tuiles',tile:'tuiles',tiles:'tuiles',clay_tiles:'tuiles',concrete_tiles:'tuiles',brick:'tuiles',slate:'tuiles',eternit:'tuiles',fibre_cement:'tuiles',wood_shingle:'tuiles',stone:'tuiles',
+  metal:'metal',metal_sheet:'metal',tin:'metal',steel:'metal',zinc:'metal',aluminium:'metal',copper:'metal',iron:'metal',wood:'planches',bamboo:'planches'}; // roof:material -> motif ; autre valeur : étanchéité
+// Motif d'un toit : matière OSM ; sans matière, ESTIMÉ d'après la teinte et la forme (rouge et non plat : tuiles ; gris à pans : métal ; sinon étanchéité)
+function motifToit(b,col){if(b.rm&&MAT_TOIT[b.rm])return MAT_TOIT[b.rm];if(b.rm||b.rf&&b.rf.shape==='flat')return 'etancheite';
+  const v=/^#([0-9a-f]{6})$/i.exec(col),n=v?parseInt(v[1],16):0,R=n>>16,B=n&255;return R-B>45&&R>1.35*(n>>8&255)?'tuiles':b.rf&&Math.abs(R-B)<25?'metal':'etancheite';}
+function drawToit(b){const col=(b.st?LK.roof||b.rc||SITE.stationRoofCol:b.rc)||b.col; // toit : OSM roof:colour (b.rc) ; gare : GAME.look.roof > OSM roof:colour > SITE.stationRoofCol (issue #46)
+  const jeu=b.st&&!b.rf&&SITE.draw&&SITE.draw.stationRoof,a=bldA(b); // ancien dessin de jeu, seulement si OSM ne donne aucune forme : dessiné directement
+  if(jeu){ctx.save();dessineToit(b,col,a,jeu);ctx.restore();}else toitImage(b,col+(b.st&&LK.roof||''),a,a=>dessineToit(b,col,a));}
+function toitPans(b){const h=aleaFixe(germe(b.m)),g=b.rf||roofGeom(b.pts,{t:{'roof:shape':'flat'}});if(!g)return [];const o=()=>[g.c[0]+h()*8,g.c[1]+h()*8],e=[-g.d[1],g.d[0]];
+  return g.pans.length?g.pans.map(p=>({p:chemin(p.P),n:Math.hypot(p.n[0],p.n[1])>.5?p.n:e,o:o(),m:{}})):[{p:b.p,n:e,o:o(),m:{}}];} // sans pans : rangs parallèles au grand axe
+function dessineToit(b,col,a,jeu){ctx.save();ctx.globalAlpha=a;ctx.lineJoin='round';
+  if(!jeu)for(const [d,o] of [[.15,.12],[.35,.08]]){ctx.save();ctx.translate(d,d*.78);ctx.fillStyle=`rgba(14,12,10,${o})`;ctx.fill(b.p);ctx.restore();} // ombre de l'égout
+  ctx.fillStyle=col;ctx.fill(b.p);ctx.save();ctx.clip(b.p);
+  if(b.bd&&!(b.st&&LK.roof)){const z=b.bd,e=[-z.d[1],z.d[0]],W=ROOF_BANDE,H=z.hw*1.01;
+    for(let k=0,t=-z.hl;t<z.hl;t+=W,k++){ctx.fillStyle=z.cols[k%z.cols.length];
+      ctx.beginPath(); // bandes PERPENDICULAIRES au faîtage / grand axe (propriétaire 04/12) : elles se succèdent le long de d, chacune traverse toute la largeur
+      for(const[u,v]of[[t,-H],[t,H],[t+W,H],[t+W,-H]])ctx.lineTo(z.c[0]+z.d[0]*u+e[0]*v,z.c[1]+z.d[1]*u+e[1]*v);ctx.fill();}}
+  if(!b.toile){const nom=motifToit(b,col),P=b.kt||(b.kt=toitPans(b)),
+      dit=b.rcs&&b.rcs.length||b.st&&LK.roof; // couleur donnée par OSM ou réglée : motif et usure plus légers, elle doit rester lisible
+    ctx.globalAlpha=b.bd?a*.35:dit?a*.7:a;for(const p of P){ctx.fillStyle=matFill(nom,p.o,p.n,p.m);ctx.fill(p.p);}
+    if(P.length){const q=P[0];ctx.globalAlpha=b.bd?a*.2:dit?a*.35:a*.7;ctx.fillStyle=matFill('usure',q.o,q.n,q.m);ctx.fill(b.p);ctx.globalAlpha=a;}}
+  if(b.rf&&b.rf.pans.length)drawPans(b.rf,a); // toit à pans lu dans OSM (roof:shape) : prime sur le dessin SITE.draw.stationRoof
+  else if(jeu)jeu(ctx,b,API);
+  else for(const [w,k] of [[1.5,.3],[.7,.55],[.32,1]]){ctx.lineWidth=w*2;ctx.strokeStyle=`rgba(255,255,255,${.17*k})`;ctx.stroke(b.lit);ctx.strokeStyle=`rgba(0,0,0,${.2*k})`;ctx.stroke(b.dark);} // rive éclairée, rive à l'ombre
+  ctx.restore();ctx.globalAlpha=a;ctx.strokeStyle='rgba(38,28,24,.55)';lw(.14,.7);ctx.stroke(b.p);ctx.restore();}
+

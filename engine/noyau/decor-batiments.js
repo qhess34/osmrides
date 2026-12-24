@@ -72,17 +72,4 @@ const ROOF_BANDE=1; // largeur d'une bande de toit à couleurs multiples (m) : E
 function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
   if(/^(thatch|reed)$/.test(b.rm)&&!b.bd&&drawChaume(b,b.st&&LK.roof||b.rc,b.canopy?bldA(b)/.8:bldA(b)))
     return; // chaume (textures.js) : opaque même en auvent (bldA : 80 %), sinon le toit du dessous le teinte
-  ctx.globalAlpha=bldA(b);ctx.fillStyle=(b.st?LK.roof||b.rc||SITE.stationRoofCol:b.rc)||
-    b.col; // toit : OSM roof:colour (b.rc) ; gare : GAME.look.roof > OSM roof:colour > SITE.stationRoofCol (issue #46)
-  ctx.fill(b.p);
-  ctx.save();ctx.clip(b.p);
-  if(b.bd&&!(b.st&&LK.roof)){const z=b.bd,e=[-z.d[1],z.d[0]],W=ROOF_BANDE,al=ctx.globalAlpha,H=z.hw*1.01;
-    for(let k=0,t=-z.hl;t<z.hl;t+=W,k++){ctx.fillStyle=z.cols[k%z.cols.length];ctx.globalAlpha=al;
-    ctx.beginPath(); // bandes PERPENDICULAIRES au faîtage / grand axe (propriétaire 04/12) : elles se succèdent le long de d, chacune traverse toute la largeur
-    for(const[u,v]of[[t,-H],[t,H],[t+W,H],[t+W,-H]])ctx.lineTo(z.c[0]+z.d[0]*u+e[0]*v,z.c[1]+z.d[1]*u+e[1]*v);ctx.fill();}}
-  if(s>4&&!b.toile){ctx.fillStyle=TEX.rows;ctx.globalAlpha*=.35;ctx.fill(b.p);ctx.globalAlpha=bldA(b);}
-  if(b.rf&&b.rf.pans.length)drawPans(b.rf,bldA(b)); // toit à pans lu dans OSM (roof:shape) : prime sur le dessin SITE.draw.stationRoof
-  else if(b.st&&!b.rf&&SITE.draw&&SITE.draw.stationRoof)SITE.draw.stationRoof(ctx,b,API); // ancien dessin de jeu, seulement si OSM ne donne aucune forme
-  else{ctx.lineWidth=3.4;ctx.strokeStyle='rgba(255,255,255,.2)';ctx.stroke(b.lit);ctx.strokeStyle='rgba(0,0,0,.24)';ctx.stroke(b.dark);}
-  ctx.restore();ctx.strokeStyle='rgba(40,25,20,.6)';lw(.25,.8);ctx.stroke(b.p);
-}
+  drawToit(b);} // tuiles, métal, bois, étanchéité (textures.js)

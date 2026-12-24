@@ -5,12 +5,12 @@ require('./lib.js').essai('decor-rang', async ({ ouvrir, ok }) => {
   await page.waitForFunction(() => GM.decors.every(d => decorImg(d.src)), null, { timeout: 5000 });
   const S = await page.evaluate(() => { // ordre de dessin : toits (w90 à w94) et décors e1 à e5
     cam.x = -32; cam.z = -70; cam.s = 3; G.wx.type = 'sun'; wet = 0;
-    let on = false; const a0 = appel, seq = [], dr = ctx.drawImage, f = ctx.fill, roofs = new Map(LY.bld.map(b => [b.p, b])), ids = new Map(OSM.feats.map(q => [q.id, q]));
+    let on = false; const a0 = appel, seq = [], dr = ctx.drawImage, f = drawBld, ids = new Map(OSM.feats.map(q => [q.id, q]));
     const imgs = new Set(GM.decors.map(d => decorImg(d.src))), nom = (x) => GM.decors.reduce((b, d) => Math.hypot(d.x - x, d.z + 70) < Math.hypot(b.x - x, b.z + 70) ? d : b).id;
     appel = (n, ...a) => { if (n === 'objets') on = true; return a0(n, ...a); }; // ombres des bâtiments avant : ignorées
-    ctx.fill = function (...a) { const b = roofs.get(a[0]); if (b && on) { const q = OSM.feats.find(q => q.p && q.p[0][0] === b.bb[0] && q.p[0][1] === b.bb[2]); if (q && /^w9/.test(q.id)) seq.push(q.id); } return f.apply(this, a); };
+    drawBld = function (b, s) { if (on) { /* toit : dessin direct ou image gardée (textures.js) */ const q = OSM.feats.find(q => q.p && q.p[0][0] === b.bb[0] && q.p[0][1] === b.bb[2]); if (q && /^w9/.test(q.id)) seq.push(q.id); } return f(b, s); };
     ctx.drawImage = function (im, ...a) { if (imgs.has(im)) { const T = this.getTransform(); const x = (T.e / DPR - VW / 2) / cam.s + cam.x; const id = nom(x); if (on && /^e/.test(id) && Math.abs(GM.decors.find(d => d.id === id).x - x) < .01) seq.push(id); } return dr.call(this, im, ...a); };
-    render(1 / 30); appel = a0; ctx.fill = f; ctx.drawImage = dr; return seq;
+    render(1 / 30); appel = a0; drawBld = f; ctx.drawImage = dr; return seq;
   });
   const p = id => S.indexOf(id), apres = (d, b) => p(d) > p(b), avant = (d, b) => p(d) >= 0 && p(d) < p(b);
   ok('journal complet (cinq toits, cinq décors)', ['w90', 'w91', 'w92', 'w93', 'w94', 'e1', 'e2', 'e3', 'e4', 'e5'].every(i => p(i) >= 0), S);
