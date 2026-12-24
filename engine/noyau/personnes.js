@@ -240,7 +240,7 @@ function qRoute(){BARV++;let dO=0,dA=0; // distance jusqu'à la gare : par des b
   QOUV=dO<Infinity;if(QOK)buildQueue();}
 var QOUV=true; // un trajet de l'entrée à la gare ne franchit que des barrières ouvertes (profil envoyé à la page du lieu, noyau/demarrage.js)
 // clic sur la carte (engine/render.js) : une barrière, seule
-function toggleBar(i){const b=BARS[i];if(!b)return;b.open=!b.open;if(b.open&&b.wq){b.wq.forEach((k,j)=>{k.hold=j*SP/(k.sp||3);k.bwb=null;});b.wq=null;}qRoute();log('Barrière '+b.key+(b.open?' ouverte':' fermée')+' — file : '+Math.floor(QLEN/SP)+' places.');}
+function toggleBar(i){const b=BARS[i];if(!b)return;b.open=!b.open;if(b.open&&b.wq){b.wq.forEach((k,j)=>{k.hold=j*SP/(k.sp||3);k.bwb=null;});b.wq=null;}qRoute();log('Barrière '+b.key+(b.open?' ouverte':' fermée')+' — file : '+Math.floor(QLEN/SP)+' places.'+(QOUV?'':' Aucun trajet libre jusqu\'à la gare : la file s\'arrête devant un vantail.'),QOUV?'':'warn');}
 // premier vantail fermé franchi par le déplacement (x0, z0) → (x1, z1) d'un marcheur (arrivant, évacué) : vantail sans ses 0,3 premiers mètres (le poteau est sur la
 // bordure commune de deux allées à une fourche : un marcheur de l'autre allée, écarté de l'axe, ne s'y accroche pas)
 const barHit=(x0,z0,x1,z1,full)=>{for(const b of BARS)if(!b.open){const u=segX([x0,z0],[x1,z1],full?b.H:b.H2,b.A);if(u!=null&&u>1e-6)return b;}return null;};
@@ -452,7 +452,7 @@ function updateVisitors(dt){
   // avance dans la file : chacun reste derrière celui qui le précède et ne franchit une fourche que par la barrière ouverte
   if(!ev)for(const e of SEGS){
     qRetreat(e,dt);
-    const l=e.list,sh=arrets(e),n0=l.length?nextSeg(e):null,t0=n0&&n0.list[n0.list.length-1],h0=t0?Math.max(0,SP-(n0.len-t0.r)):0; // premier du tronçon : écart SP avec le dernier du tronçon suivant
+    const l=e.list,sh=arrets(e),n0=l.length?nextSeg(e):null,t0=n0&&n0.list[n0.list.length-1],f0=n0&&n0.fk,a0=f0&&(n0===f0.loop?f0.short:f0.loop).list.at(-1),h0=Math.max(0,t0?SP-(n0.len-t0.r):0,a0?SP-(a0.e.len-a0.r):0); // premier du tronçon : écart SP avec le dernier du tronçon suivant et avec celui resté à l'entrée de l'autre allée de la fourche (a0)
     for(let j=0;j<l.length;j++){const v=l[j];if(v.rv)continue; // recule (qRetreat)
       if(v.gl){const g=Math.hypot(v.gl[0],v.gl[1]),k=Math.max(0,1-QRET*dt/(g||1));v.gl=k>0?[v.gl[0]*k,v.gl[1]*k]:null;v.mv=true;qPlace(v);continue;} // change d'allée à la fourche (qRetreat)
       let nr=Math.max(j?qBehind(e,l[j-1].r):h0,v.r-4.5*dt*stepK(v.x,v.z));

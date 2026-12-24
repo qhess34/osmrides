@@ -10,7 +10,7 @@ function essaiOperateur(){const s=trains.find(o=>o.st==='station'&&['unload','bo
   if(!s.depReq){if(!G.resOpen&&!s.rcT)act('res');else if(!G.gatesOpen)act('gates');}
   else if(G.gatesOpen)act('gates');else if((G.resOpen||s.rcT)&&G.gate<.05)act('res');}
 function essaiPas(n){
-  if(!ESSAI){act('speed',0);G.auto=true;if(!G.open)act('open');BARS.forEach((b,i)=>{if(!b.open)toggleBar(i);});
+  if(!ESSAI){act('speed',0);G.auto=true;if(!G.open)act('open');BARS.forEach((b,i)=>{if(!QOUV&&!b.open)toggleBar(i);});
     ESSAI={t:0,max:0,T:trains.map(t=>({st:t.st,dep:0,plein:0,pax:0,parti:null,tour:null,un:null}))};}
   for(let i=0;i<n&&ESSAI.t<ESSAI_MAX;i++){step(ESSAI_DT);ESSAI.t+=ESSAI_DT;essaiOperateur();
     trains.forEach((t,k)=>{const r=ESSAI.T[k];if(!r||r.st===t.st)return;
