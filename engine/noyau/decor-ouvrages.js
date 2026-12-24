@@ -80,17 +80,21 @@ const COVL=[];for(const P of COV){let acc=1.2;
   acc-=l;}} // plafonniers des couloirs couverts
 // Hauteur ESTIMÉE du rocher : voie en tunnel dessous (OSM.tunnels / SITE.tunnels, prolongés jusqu'aux bords du rocher) la plus haute + 2,2 m ; si une voie SANS tunnel
 // le traverse, elle passe PAR-DESSUS : rocher = voie du dessus la plus basse − 0,9 m (au moins voie du dessous + 1,6 m) ; sans voie : 3 m ; SITE.rocks[k]={h} force.
+const hRocher=(cf,ty,tu,to)=>cf.h!=null?cf.h:to<1e9?Math.max(to-.9,tu>=0?tu+1.6:0,1):ty>=0?ty+2.2:3;
 const ROCKS=ROCKP.map((P,k)=>{const m=cen(P);
   let {ty,tu,to,rk}=fournit('hauteurRocher',{ty:-1,tu:-1,to:1e9,rk:0},
   P); // voie dans le rocher : plus haute, plus haute en tunnel, plus basse hors tunnel (couche du type)
-  const cf=(SITE.rocks||[])[k]||{},h=cf.h!=null?cf.h:to<1e9?Math.max(to-.9,tu>=0?tu+1.6:0,1):ty>=0?ty+2.2:3,pa=mkPath(P,true),
+  const cf=(SITE.rocks||[])[k]||{},h=hRocher(cf,ty,tu,to),pa=mkPath(P,true),
     inset=mkPath(P.map(q=>[m[0]+(q[0]-m[0])*.55,m[1]+(q[1]-m[1])*.55]),true);
   const cov=ty>=0||COVF.some(C=>C.some(q=>pipXZ(P,q[0],q[1])||dPoly(q[0],q[1],P)<1.2)),ports=[];
   for(const C of COVF)for(const [e,f] of [[C[0],C[1]],
     [C[C.length-1],C[C.length-2]]])if(pipXZ(P,e[0],e[1])||dPoly(e[0],e[1],P.concat([P[0]]))<1.2){const dx=e[0]-f[0],dz=e[1]-f[1],l=Math.hypot(dx,dz)||1;
     ports.push({x:e[0],z:e[1],ox:dx/l,oz:dz/l});}
   const ridges=new Path2D;P.forEach((q,i)=>{if(i%2)return;ridges.moveTo(q[0],q[1]);ridges.lineTo(m[0]+(q[0]-m[0])*.55,m[1]+(q[1]-m[1])*.55);});
-  return {P,m,h,pa,inset,ridges,cov,ports,rk:rk||0};});
+  return {P,m,h,pa,inset,ridges,cov,ports,rk:rk||0,v:{ty,tu,to}};});
+// rocher aussi traversé par la voie d'une attraction voisine (v : hauteurRocher de son type) : même règle, les deux voies réunies
+function rocherVoisine(r,k,v){if(!v||!(v.ty>=0))return;const o=r.v;o.ty=Math.max(o.ty,v.ty);o.tu=Math.max(o.tu,v.tu);o.to=Math.min(o.to,v.to);r.rk=Math.max(r.rk,v.rk||0);
+  r.h=hRocher((SITE.rocks||[])[k]||{},o.ty,o.tu,o.to);}
 function drawRock(r){
   const a=r.cov?.05+.95*hideA:1; // « Masquer la gare » : rocher presque invisible, seul son contour reste
   ctx.save();ctx.globalAlpha=a;

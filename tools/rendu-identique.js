@@ -2,6 +2,7 @@
 'use strict';
 /* Preuve qu'un changement ne change rien à l'écran : les quatre attractions sont dessinées avec le moteur de référence et avec celui d'ici (aléa, horloge et images figés), puis comparées au pixel.
      git worktree add /tmp/ref HEAD && NODE_PATH=$(npm root -g) node tools/rendu-identique.js /tmp/ref/engine [--parcs=../osmrides_parks]
+   Les attractions voisines (engine/noyau/voisines.js), chargées en différé, sont ôtées du catalogue pour que la comparaison ne dépende pas du moment de la capture.
    Une ligne par attraction ; code 1 si une image diffère ou si une page est en erreur. */
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const LIB = path.resolve(__dirname, '..'), args = process.argv.slice(2);
@@ -16,10 +17,12 @@ async function images(b, el, moteur) {
     let s = 1; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     performance.now = () => 1000; Date.now = () => 1.7e12; window.requestAnimationFrame = () => 0; window.__graine = () => { s = 1; };
   });
+  await p.route('**/lieux/index.js', async r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(PARCS, 'lieux', 'index.js'), 'utf8') + '\n;window.__sansVoisines=1;LIEUX.forEach(l=>{l.elements=(l.elements||[]).filter(e=>e.id===' + JSON.stringify(el) + ');});' }));
   const url = 'file://' + PARCS + '/jeu.html?type=parc&lieu=asterix&el=' + el + '&moteur=' + path.relative(PARCS, moteur) + '/';
   await p.goto(url); await p.waitForFunction(() => typeof render === 'function' && document.readyState === 'complete');
   await p.waitForTimeout(1200);
   const charge = await p.evaluate(() => [...document.scripts].map(s => s.src).filter(s => /noyau\/base\.js$/.test(s))[0] || '');
+  if (!await p.evaluate(() => window.__sansVoisines)) erreurs.push('catalogue non remplacé : voisines présentes');
   if (charge !== 'file://' + moteur + '/noyau/base.js') erreurs.push('moteur chargé inattendu : ' + charge);
   const vues = await p.evaluate(() => {
     localStorage.clear(); __graine(); act('speed', 0); G.wx.next = 1e9;

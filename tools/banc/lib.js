@@ -23,7 +23,7 @@ async function essai(nom, corps) {
     await page.evaluate(() => { try { act('closeHelp'); } catch (e) {} act('speed', 0); G.wx.next = 1e6; });
     return page;
   };
-  try { browser = await pw.chromium.launch(); await corps({ ouvrir, ok, construire }); }
+  try { browser = await pw.chromium.launch(); await corps({ ouvrir, ok, construire, navigateur: () => browser, erreurs: errors }); } // navigateur, erreurs : pages ouvertes par le test lui-même (voisines.test.js)
   catch (e) { fails++; out.push('FAIL exception ' + String(e && e.message || e).split('\n')[0]); }
   if (browser) await browser.close();
   if (errors.length) { fails++; out.push('FAIL pageerror ' + errors.slice(0, 2).join(' | ')); }

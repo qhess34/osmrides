@@ -116,3 +116,4 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `eau-file` | file et voie d'eau : ordre des niveaux, garde-corps par niveau quand la file se croise, visiteur du dessous, limite droite entre deux matières |
 | `toits-rang` | deux toits qui se recouvrent : ordre de leurs `layer` |
 | `scripts` | scripts et capteurs : données refusées, capteur, rail, frein retenu, attente avec raison, arrêt d'urgence, Manuel, partie reprise, un seul bateau |
+| `voisines` | attractions voisines (dépôt de jeu jetable, origines différentes) : calage par les objets OSM communs, rien de vivant, tracé simplifié non doublé, ordre vertical, voisine absente, lointaine, illisible ou incomplète = image identique au pixel ; pages ouvertes par le test (`navigateur()`, `erreurs`) |
