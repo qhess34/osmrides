@@ -1,11 +1,12 @@
 'use strict';
 /* Toits, tranchées, structures et bâtiments. */
 const ROOF_L=[-.8,-.6];
-function drawPans(g,a){ctx.globalAlpha=a;
+function drawPans(g,a,nu){ // nu : ombrage des pans seul (chaume : son faîtage est dessiné à part)
+  ctx.globalAlpha=a;
   for(const p of g.pans){if(!p.fs){const k=(p.n[0]*ROOF_L[0]+p.n[1]*ROOF_L[1])*Math.sin(p.sl)*2.2;
   p.fs=k>0?`rgba(255,255,255,${Math.min(.24,k*.3)})`:`rgba(0,0,0,${Math.min(.3,-k*.36)})`;}
     ctx.fillStyle=p.fs;ctx.beginPath();p.P.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.fill();}
-  if(g.lines.length){ctx.strokeStyle='rgba(255,250,235,.3)';lw(.14,.6);ctx.beginPath();for(const l of g.lines){ctx.moveTo(l[0][0],l[0][1]);ctx.lineTo(l[1][0],l[1][1]);}
+  if(!nu&&g.lines.length){ctx.strokeStyle='rgba(255,250,235,.3)';lw(.14,.6);ctx.beginPath();for(const l of g.lines){ctx.moveTo(l[0][0],l[0][1]);ctx.lineTo(l[1][0],l[1][1]);}
     ctx.stroke();}} // faîtage, arêtiers et ruptures de pente (g.lines)
 // Tranchée OSM (man_made=excavation fermé, issue #68) : une ouverture dans les surfaces au sol (eau, pelouses, sable) qu'elle perce ; voie, chemins, passerelles
 // et couvertures, de niveau supérieur, restent dessus. Fond en béton (material=concrete|cement) sinon en terre, ombre portée des murs vers l'intérieur, chaperon clair.
@@ -82,19 +83,8 @@ function drawFloors(r){const dalle=(p,c,q)=>{ctx.fillStyle=c;ctx.fill(p);ctx.sav
 const ROOF_BANDE=1; // largeur d'une bande de toit à couleurs multiples (m) : ESTIMÉE (OSM ne donne que la liste des couleurs)
 function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
   if(b.perg)return drawPergola(b,s);
-  ctx.globalAlpha=bldA(b);ctx.fillStyle=(b.st?LK.roof||b.rc||SITE.stationRoofCol:b.rc)||
-    b.col; // toit : OSM roof:colour (b.rc) ; gare : GAME.look.roof > OSM roof:colour > SITE.stationRoofCol (issue #46)
-  ctx.fill(b.p);
-  ctx.save();ctx.clip(b.p);
-  if(b.bd&&!(b.st&&LK.roof)){const z=b.bd,e=[-z.d[1],z.d[0]],W=ROOF_BANDE,al=ctx.globalAlpha,H=z.hw*1.01;
-    for(let k=0,t=-z.hl;t<z.hl;t+=W,k++){ctx.fillStyle=z.cols[k%z.cols.length];ctx.globalAlpha=al;
-    ctx.beginPath(); // bandes PERPENDICULAIRES au faîtage / grand axe (propriétaire 04/12) : elles se succèdent le long de d, chacune traverse toute la largeur
-    for(const[u,v]of[[t,-H],[t,H],[t+W,H],[t+W,-H]])ctx.lineTo(z.c[0]+z.d[0]*u+e[0]*v,z.c[1]+z.d[1]*u+e[1]*v);ctx.fill();}}
-  if(s>4&&!b.toile){ctx.fillStyle=TEX.rows;ctx.globalAlpha*=.35;ctx.fill(b.p);ctx.globalAlpha=bldA(b);}
-  if(b.rf&&b.rf.pans.length)drawPans(b.rf,bldA(b)); // toit à pans lu dans OSM (roof:shape) : prime sur le dessin SITE.draw.stationRoof
-  else if(b.st&&!b.rf&&SITE.draw&&SITE.draw.stationRoof)SITE.draw.stationRoof(ctx,b,API); // ancien dessin de jeu, seulement si OSM ne donne aucune forme
-  else{ctx.lineWidth=3.4;ctx.strokeStyle='rgba(255,255,255,.2)';ctx.stroke(b.lit);ctx.strokeStyle='rgba(0,0,0,.24)';ctx.stroke(b.dark);}
-  ctx.restore();ctx.strokeStyle='rgba(40,25,20,.6)';lw(.25,.8);ctx.stroke(b.p);
+  if(!(/^(thatch|reed)$/.test(b.rm)&&!b.bd&&drawChaume(b,b.st&&LK.roof||b.rc,b.canopy?bldA(b)/.8:bldA(b)))) // chaume (textures.js) : opaque même en auvent (bldA : 80 %), sinon le toit du dessous le teinte
+    drawToit(b); // tuiles, métal, bois, étanchéité (textures.js)
   if((b.abri||b.file)&&!G.roofOff&&!G.hideSt)toitContour(b);
 }
 // Abri, ou tout toit au-dessus de la file (b.file, gare comprise), effacé au zoom (propriétaire 24/12) : son emprise OSM reste lisible par un contour fin, clair doublé de sombre, qui apparaît à mesure que le toit s'efface ; ni poteau ni voile (absents d'OSM).

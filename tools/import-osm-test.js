@@ -44,6 +44,8 @@ ok(O.cps[0][1] === 4n && /"cps":\[\[-?[\d.]+,4,/.test(t1), 'hauteur de la gare �
   const cx = col.p.slice(1).reduce((a, q) => a + q[0], 0) / (col.p.length - 1), cz = col.p.slice(1).reduce((a, q) => a + q[1], 0) / (col.p.length - 1), R = col.p.map(q => Math.hypot(q[0] - cx, q[1] - cz)), mR = R.reduce((a, b) => a + b) / R.length;
   ok(dec(col.p, 2) && !dec(col.p, 1) && Math.max(...R.map(r => Math.abs(r - mR) / mR)) < .05, 'petit polygone (colonne de 1,07 m, emprise < 8 m) : 2 décimales, cercle fidèle à 5 % près');
   ok(dec(gr.p, 1) && dec(O.feats.find(f => f.k === 'man_made=structure').p, 1), 'grand polygone (gare 35 m, structure 10 m) : 1 décimale'); }
+{ const E = extrait(); E.elements.push({ type: 'way', id: 25, version: 1, nodes: [2001, 2003], tags: { 'roof:ridge': 'yes', level: '1' } }); const g = I.build(E, FICHE).res.feats.find(f => f.id === 'w25');
+  ok(g && g.k === 'roof:ridge=yes' && g.c === 0n && g.p.length === 2 && I.build(E, FICHE, { sansNouveaux: true }).res.feats.every(f => f.k !== 'roof:ridge=yes'), 'faîtage roof:ridge=yes importé (versants des toits)'); }
 const bat = O.feats.find(f => f.id === 'w20'), st = O.feats.find(f => f.k === 'man_made=structure');
 ok(bat && bat.t && bat.t['roof:shape'] === 'gabled' && st.t && st.t.material === 'steel' && O.feats.find(f => f.k === 'natural=water').t.layer === '-1', 'tags transportés f.t (toit, structure, niveau)');
 ok(Array.isArray(O.levels) && O.levels.length === 1 && O.levels[0][2] === 1n && O.levels[0][0] > 0, 'OSM.levels : tronçon du circuit à layer=1 (s du moteur)');
