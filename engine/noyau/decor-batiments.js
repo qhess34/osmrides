@@ -82,4 +82,9 @@ function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
   else if(b.st&&!b.rf&&SITE.draw&&SITE.draw.stationRoof)SITE.draw.stationRoof(ctx,b,API); // ancien dessin de jeu, seulement si OSM ne donne aucune forme
   else{ctx.lineWidth=3.4;ctx.strokeStyle='rgba(255,255,255,.2)';ctx.stroke(b.lit);ctx.strokeStyle='rgba(0,0,0,.24)';ctx.stroke(b.dark);}
   ctx.restore();ctx.strokeStyle='rgba(40,25,20,.6)';lw(.25,.8);ctx.stroke(b.p);
+  if(b.abri&&!G.roofOff&&!G.hideSt)abriContour(b);
 }
+// Abri effacé au zoom (propriétaire 24/12) : son emprise OSM reste lisible par un contour fin, clair doublé de sombre, qui apparaît à mesure que le toit s'efface ; ni poteau ni voile (absents d'OSM).
+// Largeurs et teintes ESTIMÉES. Rien avec « Toits retirés » ou « Masquer la gare » : le joueur a demandé à ne plus voir les toits.
+function abriContour(b){const a=1-roofA;if(a<.02)return;ctx.globalAlpha=a*.75;ctx.strokeStyle='#33322e';lw(.2,2.4);ctx.stroke(b.p);
+  ctx.strokeStyle='#cfcabb';lw(.09,1.1);ctx.stroke(b.p);ctx.globalAlpha=bldA(b);}
