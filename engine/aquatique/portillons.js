@@ -3,13 +3,13 @@
    Propriétaire, 24/12 (La Revanche des Pirates) : « portillons pour embarquer ». SITE.water.station='arret' : le bateau s'arrête, ses passagers sortent du côté de la sortie, les portillons s'ouvrent,
    une travée par rangée ; portillons fermés, le départ est donné si la ligne de frein suivante a une place. Aucune barre de maintien. Automatique : les opérateurs enchaînent ; manuel : boutons Portillons et Départ.
    Durées et distances ESTIMÉES. */
-const T_SORTIE=5,T_ATTENTE=8; // s : sortie des passagers avant d'ouvrir ; attente d'un visiteur de plus avant de fermer
+const T_SORTIE=5,T_ATTENTE=8,T_PAS=.35; // s : fin de la sortie des passagers avant d'ouvrir ; attente d'un visiteur de plus avant de fermer
 Object.assign(G,{portes:false,porteA:0}); // portillons ouverts ; ouverture dessinée (0 à 1)
 const aQuai=()=>bateaux.find(o=>!o.served&&!absent(o)&&o.v<.01&&(x=>x<.06||x>L-.06)(aval(o.s,ARRET)));
 const apresGare=FREINS.findIndex(f=>FREINS.every(g=>aval(ARRET||0,f.s0)<=aval(ARRET||0,g.s0))); // ligne de frein qui suit la gare
 const placeDevant=()=>apresGare<0||bateaux.filter(o=>!absent(o)&&(x=>x>.1&&x<=aval(ARRET,FREINS[apresGare].hp)+.02)(aval(ARRET,o.s))).length<FREINS[apresGare].cap;
 // temps minimal entre deux départs (s, ESTIMÉ) : arrêt en gare, ou canton le plus lent
-const cyclePossible=()=>{let t=EAU.len/EAU.station+T_SORTIE+14;for(const f of FREINS){let c=0;for(let u=0;u<f.long;u+=1){const q=secAt((f.hp+u)%L);c+=1/(q&&q.t==='lift'?VL0[LIFTS.indexOf(q)]:q&&q.t==='drop'?6:EAU.current);}t=Math.max(t,c/f.adm);}return t;};
+const cyclePossible=()=>{let t=EAU.len/EAU.station+T_SORTIE+EAU.seats*T_PAS+14;for(const f of FREINS){let c=0;for(let u=0;u<f.long;u+=1){const q=secAt((f.hp+u)%L);c+=1/(q&&q.t==='lift'?VL0[LIFTS.indexOf(q)]:q&&q.t==='drop'?6:EAU.current);}t=Math.max(t,c/f.adm);}return t;};
 const refusPortillons=()=>{const o=aQuai();return G.estop?'Arrêt d\'urgence enclenché.':!o?'Aucun bateau arrêté en gare.':!o.descendu||o.tq<T_SORTIE?'Les passagers sortent encore du bateau.':null;};
 const refusDepart=()=>{const o=aQuai();return G.estop?'Arrêt d\'urgence enclenché.':!o?'Aucun bateau arrêté en gare.':G.portes||G.porteA>.05?'Portillons ouverts : fermez-les avant le départ.':G.mont.length?'Des visiteurs montent encore.':!o.descendu?'Les passagers sortent encore du bateau.':!placeDevant()?'La ligne de frein après la gare est pleine.':null;};
 function portillons(){if(G.portes){G.portes=false;log('Portillons fermés.');return;}const non=refusPortillons();if(non)return log(non,'warn');G.portes=true;aQuai().att=0;log('Portillons ouverts.');}
@@ -19,7 +19,11 @@ function pasPortillons(dt){
   for(const b of bateaux)if(b.descendu&&dansGare(b)==null){b.descendu=false;b.tq=0;}
   if(!o||G.estop){G.portes=false;return;}
   o.tq=(o.tq||0)+dt;
-  if(!o.descendu){if(o.tq>1){o.vide=!o.seats.some(Boolean);descendre(o);o.descendu=true;o.tq=o.vide?T_SORTIE:0;}return;}
+  if(!o.descendu){ // un passager tous les T_PAS s, le plus proche de la porte de sortie d'abord : jamais l'un sur l'autre
+    if(!o.sorti&&o.tq<=1)return; // bien arrêté
+    if(!o.seats.some(Boolean)){o.descendu=true;o.tq=o.sorti?0:T_SORTIE;o.sorti=false;}
+    else if(o.tq>T_PAS){const D=SITE.exit.door||SITE.exit.path[0],d=i=>{const q=siege(o,i);return Math.hypot(q[0]-D[0],q[1]-D[1]);};let k=-1;o.seats.forEach((v,i)=>{if(v&&(k<0||d(i)<d(k)))k=i;});descendre(o,k);o.sorti=true;o.tq=0;}
+    return;}
   const pret=G.plat.some((r,i)=>r&&r.on&&!o.seats[i]),plein=o.seats.every(Boolean);
   if(G.portes&&G.porteA>.9&&pret){appeler(o);o.att=0;}
   if(!G.auto)return;

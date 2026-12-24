@@ -98,7 +98,7 @@
     const xk = Object.keys(P).find(k => /^exit\d*$/.test(k) && Array.isArray(P[k]) && P[k].length > 1);
     if (xk) { S.exit = { door: X + 'OSM.paths.' + xk + '[0]', path: X + 'OSM.paths.' + xk }; lu.push('sortie'); }
     else { const e = [pt(mid, -5), pt(mid, -15)]; S.exit = { door: e[0], path: e }; est.push('sortie : droite de 10 m de l\'autre côté de la gare (ESTIMÉ, à tracer dans OSM)'); }
-    S.paths = [];
+    S.paths = xk ? [X + 'OSM.paths.' + xk] : []; // chemin de sortie : dessiné par le moteur (comme Trace du Hourra)
     const ip = t => { const i = tag(t); return i >= 0 ? [r1(C[i][0]), r1(C[i][2])] : [r1(mid[0]), r1(mid[2])]; }, cm = [r1(cx), r1(cz)];
     S.jobsites = { liftFix: ip('lift1'), chainRev: ip('lift1'), trackRev: [r1(C[C.length >> 1][0]), r1(C[C.length >> 1][2])], brakeFix: ip('brk'), brakeRev: ip('brk'), trainRev: cm, rearm: cm };
     // limites et cadrage : emprise de l'attraction (circuit, bâtiment de la gare, file, sortie : lue dans OSM) ; marges de vueEmprise (engine/noyau/carte.js) : cadrage 20 m, limites 60 m (ESTIMÉ)
