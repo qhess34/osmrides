@@ -20,7 +20,7 @@ Options du constructeur (toutes fausses par défaut) : `railMobile` (rail mobile
 
 | Test (`--seulement=`) | Vérifie | Commit du défaut |
 |---|---|---|
-| `eau-gare` | gare des parcours d'eau : places derrière les portillons, embarquement, départ refusé portillons ouverts, débarquement, évacuation, arrêt d'urgence, bûches et bouées | gare en marche : montée et descente sans arrêt, ni portillon, arrêt d'urgence, sauvegarde |
+| `eau-gare` | gare des parcours d'eau : places derrière les portillons, embarquement, départ refusé portillons ouverts, débarquement, évacuation, arrêt d'urgence, bûches et bouées ; tirage fixe, `GRAINE=<n>` : un autre | gare en marche : montée et descente sans arrêt, ni portillon, arrêt d'urgence, sauvegarde |
 | `eau-freins` | gare à l'arrêt et lignes de frein : portillons, départ refusé portillons ouverts, plusieurs bateaux par ligne, cantons, attente avant chaque descente, frein serré et lâcher, arrêt d'urgence, sauvegarde, places de front, tunnel | bateau arrêté un arrondi après le point d'attente d'une descente : il partait trop tôt (24/12) |
 | `eau` | couche aquatique (`eau.js`, parcours fictif) : boucle, attente avant une descente occupée, jamais deux bateaux l'un sur l'autre ni deux dans une descente, vitesses, gerbe, bouées, ordre de dessin (`docs/ref/aquatique.md`) | 23/12 |
 | `passerelle` | ordre de dessin d'un plancher de passerelle et du train : inversé, plancher avant le train suspendu ; assis, passerelle latérale avant le wagon (journal des appels `drawCatwalk` / `drawCar`) | c554d7b |
@@ -70,7 +70,7 @@ Options du constructeur (toutes fausses par défaut) : `railMobile` (rail mobile
 | `tour` | un tour complet (gare, lift, bloc, zone finale, retour) sans erreur de page : assis, inversé + passerelle, pont, gare / tranchée / structures | |
 | `wagon-deux-rangs` | wagon à cheval sur deux tronçons de `layer` différents (24/12) : un bout sous le chemin de file `layer=1`, l'autre au-dessus de sa voie |
 | `barriere-poteaux` | taille dessinée de l'axe et des butoirs d'une barrière de file, par matière et par zoom : 12 cm au plus (pierre 25 cm) ou 2 px, au plus 1,5 fois l'épaisseur du vantail ; `CAPTURE=<png>` | 24/12 |
-| `barriere-aiguillage` | barrière à une fourche de la file (24/12) : fermée elle barre la boucle, ouverte son vantail barre le raccourci ; personne ne traverse le vantail, ceux qui sont devant reculent |
+| `barriere-aiguillage` | barrière à une fourche de la file (24/12) : fermée elle barre la boucle, ouverte son vantail barre le raccourci ; personne ne traverse le vantail, ceux qui sont devant reculent ; file à l'arrêt sur tirages fixes (4, 9 et 12 : interblocage à la fourche, 24/12), sans saut ni visiteurs collés ; `GRAINES=<a>-<b>` : autre plage de tirages |
 | `evacuation` | évacuation devant une barrière de file fermée (osmrides#73) : deux évacués partis collés, celui qui suit plus rapide : il ne traverse ni ne double celui qui le précède, écart `QD` en marche, arrêtés à `QPW` au moins | #73 |
 | `reserve` | premier arrivé, premier servi : réserve de la zone d'attente pleine (`resFree() < 0`), place de portillon libre : l'arrivant de la file attend, il ne passe jamais devant ceux de la réserve (`jumpQ`, `passQ` de Goudurix) | — |
 | `reserve-croisement` | « jamais l'un sur l'autre » : réserve plus ou moins remplie (300 tirages fixes, gare tournée de 41°), aucun arrivant ne passe à moins de `QPW` d'une place occupée ; ordre des places de réserve inchangé par une translation | — |
@@ -117,7 +117,8 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `eau-file` | file et voie d'eau : ordre des niveaux, garde-corps par niveau quand la file se croise, visiteur du dessous, limite droite entre deux matières |
 | `toits-rang` | deux toits qui se recouvrent : ordre de leurs `layer` |
 | `scripts` | scripts et capteurs : données refusées, capteur, rail, frein retenu, attente avec raison, arrêt d'urgence, Manuel, partie reprise, un seul bateau |
-| `abri` | abri `amenity=shelter` : toit ouvert (rang `layer` / `level`, teinte OSM sinon gris ESTIMÉ), jamais pris pour la gare, effacé au zoom avec contour ; option `abri` | propriétaire 24/12 (La Revanche des Pirates) |
-| `rocher-zoom` | rocher au-dessus de la file effacé au zoom et par « Toits », sol en béton dessous, rocher isolé inchangé ; option `rocherFile` | propriétaire 24/12 (La Revanche des Pirates) |
+| `rocher-zoom` | rocher au-dessus de la file effacé au zoom et par « Toits », sol en béton dessous, rocher isolé inchangé ; option `rochers` | propriétaire 24/12 (La Revanche des Pirates) |
 | `file-entree` | file déduite depuis `entry0` quel que soit l'ordre des chemins ; aucun promeneur dans la file | propriétaire 24/12 (« des gens se baladent dans la file alors que l'attraction est fermée ») |
 | `eau-operateur` | freins à roues de friction, portails d'un tunnel, gare à portillons ou envoi par l'opérateur, schéma | propriétaire 24/12 |
+| `abri` | abri `amenity=shelter` : toit ouvert (rang `layer` / `level`, teinte OSM sinon gris ESTIMÉ), jamais pris pour la gare, effacé au zoom avec contour, comme tout toit au-dessus de la file ; `building=yes` + `amenity=shelter` = abri ; toits voisins : pas de mur intérieur ; options `abri`, `abriBati`, `abriVoisin` | propriétaire 24/12 (La Revanche des Pirates) |
+| `rochers` | « Masquer la gare » : un rocher ne s'efface que s'il cache la file, un chemin couvert ou une voie en tunnel ; option `rochers` | propriétaire 24/12 (La Revanche des Pirates) |

@@ -64,6 +64,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     const b=Object.assign({p:mkPath(pts,true),pts,m,lit,dark,st:near(SITE.stationAt),h:7,canopy:false,fade:(SITE.fade||[]).some(near),
       cvb:COV.some(P=>P.some(q=>pin(pts,q[0],q[1]))),yd:!near(SITE.stationAt)&&vrai('couvreVoie',pts)},
       o); // yd : remise au-dessus d'une voie de garage (toit effaçable comme la gare, bldA) // cvb : couvre un chemin couvert, effacé seulement par « Masquer la gare »
+    b.file=SHF.some(q=>pin(pts,q[0],q[1])); // toit au-dessus de la file : contour gardé quand il s'efface (toitContour)
     if(b.abri)b.st=false; // un abri voisin de la gare (SITE.stationAt) n'est pas la gare : ni sa couleur, ni son dessin
     if(!b.cvb&&(b.canopy||SHP.some(q=>pin(pts,q[0],
       q[1])))||b.abri)b.fade=b.ab=true; // abri (issue #15) : auvent OSM building=roof, ou bâtiment au-dessus de la file ou du quai : s'efface comme les toits SITE.fade ; abri amenity=shelter (b.abri) : toujours, même au-dessus d'un chemin couvert
@@ -85,9 +86,9 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
       for(let i=0;i<P.length;i++){const a=P[i],b=P[Math.min(P.length-1,i+1)],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
         for(let t=0;t<n;t++)if(pipXZ(pts,a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n))return true;}return false;});};
   // points de la file (tronçons, liaison) et des quais, tous les 1 m : un bâtiment qui en recouvre un est un abri
-  const SHP=[];{const add=P=>{for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])));
+  const SHP=[],SHF=[];{const add=P=>{for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])));
     for(let k=0;k<=n;k++)SHP.push([a[0]+(c[0]-a[0])*k/n,a[1]+(c[1]-a[1])*k/n]);}};
-    for(const g of SEGS)add(g.P);add((QS.link||[]).concat([ENTRY0]));
+    for(const g of SEGS)add(g.P);add((QS.link||[]).concat([ENTRY0]));SHF.push(...SHP);
     for(const q of [].concat(...appel('pointsAbri')))SHP.push(q);} // quais (couche du type)
   // chemins de la file (QIDS, topologie de l'import) au-dessus du sol (layer / level > 0, file qui monte à la gare par un escalier : propriétaire 15/12) : pas redessinés en allée
   // à leur rang ; ils recouvraient le sol de la file (QWP) en haut de l'escalier. La file les dessine (sol, bordures, garde-corps).
