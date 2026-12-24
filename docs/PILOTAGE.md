@@ -48,7 +48,7 @@ la session de pilotage :
 
 _Mis à jour le 23/12 par le Chef moteur (session n° 8, passage à la n° 9)._
 
-**0.27.0 en préparation** : lot 1 des scripts fait (`docs/ref/scripts.md`), suite : lot 2 (blocs à glisser), 3 (rebroussement), 4 (Pégase), plan `docs/plans/scripts.md`. Intégrées : barrières, abris, rocher et tunnels des Pirates, textures, attractions voisines, boutons Auto / Manuel, reprise des bateaux (scène du propriétaire non reproduite : si elle revient, demander si le local a été déplacé et si le treuil servait), escalier de la file, progression du chargement. La session « Attractions voisines » prépare la 0.27.0 à la demande du propriétaire. **Sessions en cours, une branche chacune, à intégrer** : `claude/editeur-escaliers`. Dans les parcs, à l'adoption : `claude/ecran-chargement` (écran de chargement de `jeu.html`), `claude/pirates-rocher-tunnels-freins`, puis réimporter les Pirates (pergola) et les toits de Menhir.
+**0.27.0 à étiqueter par le propriétaire** : toutes les branches du 24/12 sont dans `main`, aucune session en cours (décision du propriétaire : une seule version avec tout, préparée par le pilote). Bateaux empilés à la reprise : réparés, scène du propriétaire non reproduite ; si elle revient, demander si le local a été déplacé et si le treuil servait. Suite des scripts (`docs/plans/scripts.md`) : lot 2 (blocs à glisser), 3 (rebroussement), 4 (Pégase). Dans les parcs, à l'adoption : `claude/ecran-chargement` (écran de chargement de `jeu.html`), `claude/pirates-rocher-tunnels-freins`, puis réimporter les Pirates (pergola) et les toits de Menhir.
 
 **0.26.0 (24/12, n° 9), étiquetée** : gare à portillons, lignes de frein et cantons des parcours d'eau ; adoptée par les parcs avec La Revanche des Pirates.
 
