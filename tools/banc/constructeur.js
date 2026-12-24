@@ -50,6 +50,7 @@
                   une allée w72 layer 2 et une allée w73 sans niveau (loin de la voie) ; voies voisines OSM.others : une layer 1 en travers du lift, une sans niveau en travers du retour (OSM.othersLv [1, null])
      matieres     [tags…] un bâtiment w900… par objet de tags roof:* (matières vues du ciel, textures.js)
      eauArbres    un plan d'eau et trois arbres isolés au sud du circuit
+     cheminZone   deux zones piétonnes qui se chevauchent, traversées par une allée et une voie de service
      toitsRang    [a, b] petit toit bleu w181 (layer a, premier de la liste) dans l'emprise d'un grand toit rouge w182 (layer b)
      rangsSansTags  même géométrie que rangs, sans aucun niveau (ni OSM.levels, ni layer, ni OSM.othersLv) : rendu d'avant
      solTous      sol de TOUT bâtiment (04/12) : herbe landuse=grass x -70..-20, z 200..260 et sous la gare (x -9..9, z -21..7) ; w150 building=yes (x -60..-48, z 205..213, effaçable SITE.fade) ; w151 building=yes min_height 5, height 8, level 2, gabled (x -44..-32, même z, effaçable) ; w152 building=roof (x -60..-48, z 220..228) au-dessus du chemin w154 ; w153 building=roof seul (x -44..-32, même z) ; w155 building=yes (x -60..-48, z 232..248, non effaçable) qui couvre un chemin couvert w156 (cv, building_passage) ; w157 building=yes sur l'emprise de la gare, min_height 5, level 2 (effaçable : SITE.fade de la gare)
@@ -223,6 +224,9 @@ function construire(opt) {
   if (o.niveauxVoie) OSM.levels = o.niveauxVoie; // [[s0, s1, niveau]…] tels quels
   if (o.niveauCircuit) OSM.levels = [[0, 1e5, o.niveauCircuit]]; // tout le circuit au niveau OSM donné (rang de tri)
   if (o.toitsRang) [['w181', o.toitsRang[0], 'blue', rect(66, 70, 72, 76)], ['w182', o.toitsRang[1], 'red', rect(60, 64, 80, 82)]].forEach(([id, layer, c, p]) => OSM.feats.push({ k: 'building=yes', n: null, c: 1, p, id, v: 1, t: { layer: layer ? String(layer) : undefined, 'roof:colour': c, 'roof:shape': 'flat' } }));
+  if (o.cheminZone) { // deux zones piétonnes qui se chevauchent (x 40-80 et 70-110), traversées par une allée (z 80) et une voie de service (z 95) qui en sortent à l'ouest
+    for (const [id, a, b] of [['w960', 40, 80], ['w961', 70, 110]]) OSM.feats.push({ k: 'highway=pedestrian', n: null, c: 1, p: rect(a, 70, b, 105), id, v: 1, t: { area: 'yes' } });
+    OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[20, 80], [120, 80]], id: 'w962', v: 1, t: { surface: 'asphalt', width: '4' } }, { k: 'highway=service', n: null, c: 0, p: [[20, 95], [120, 95]], id: 'w963', v: 1, t: { width: '4', surface: 'asphalt' } }); }
   if (o.eauArbres) { // plan d'eau de 40 x 40 m et trois arbres isolés, dont deux voisins (eau et arbres vus du ciel, textures.js)
     OSM.feats.push({ k: 'natural=water', n: null, c: 1, p: rect(40, 70, 80, 110), id: 'w950', v: 1, t: { natural: 'water' } });
     OSM.trees = (OSM.trees || []).concat([[100, 90], [120, 90], [122, 91.5]]); }

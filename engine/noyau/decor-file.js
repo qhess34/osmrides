@@ -2,8 +2,14 @@
 /* Dessin de la file et des allées : largeurs, sol à son rang, visiteurs de passage. */
 const stationP=mkPath(SITE.stationPoly,true);let queueAllP=new Path2D; // let : file redessinée à chaud (reFile, plus bas)
 // extérieur des zones piétonnes (grand rectangle + zones, règle evenodd : les trous des zones comptent comme extérieur) : masque des bordures d'allées
-const PEDOUT=LY.footA.length?(()=>{const p=new Path2D;p.rect(VIEW.bounds[0]-500,VIEW.bounds[2]-500,VIEW.bounds[1]-VIEW.bounds[0]+1000,VIEW.bounds[3]-VIEW.bounds[2]+1000);
-  for(const a of LY.footA)p.addPath(a);return p;})():null;
+// Bords d'un chemin (allée, voie, file) : jamais dans une zone piétonne (propriétaire 24/12). PEDOUT : tracés « tout sauf ces zones » (pair-impair) ; deux zones qui se chevauchent sont dans
+// deux tracés différents (dans un seul, leur partie commune redeviendrait « dehors » et les bords y réapparaîtraient). horsPieton(dessin) : dessine en dehors de toutes les zones.
+const PEDOUT=(()=>{const G=[];for(const a of LY.footA){const b=(a.pts||[]).reduce((q,p)=>[Math.min(q[0],p[0]),Math.max(q[1],p[0]),Math.min(q[2],p[1]),Math.max(q[3],p[1])],[1e9,-1e9,1e9,-1e9]);
+    let g=G.find(g=>g.b.every(c=>b[1]<c[0]||b[0]>c[1]||b[3]<c[2]||b[2]>c[3]));
+    if(!g){G.push(g={b:[],p:new Path2D});g.p.rect(VIEW.bounds[0]-500,VIEW.bounds[2]-500,VIEW.bounds[1]-VIEW.bounds[0]+1000,VIEW.bounds[3]-VIEW.bounds[2]+1000);}
+    g.b.push(b);g.p.addPath(a);}
+  return G.map(g=>g.p);})();
+const horsPieton=dessin=>{if(!PEDOUT.length)return dessin();ctx.save();for(const p of PEDOUT)ctx.clip(p,'evenodd');dessin();ctx.restore();};
 for(const sg of SEGS)sg.P.forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
 (QS.link||[]).concat([ENTRY0]).forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1])); // raccord entre l'allée du parc et l'entrée de la file
 // Largeur dessinée de la file, adaptée à la densité : là où des allées sont proches et parallèles (lacets serrés), la demi-largeur est ramenée à la moitié de
