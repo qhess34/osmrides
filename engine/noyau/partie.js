@@ -64,7 +64,7 @@ function step(dt){
   const m=dt*ESTIME.HORLOGE;if(!HOTE){G.time+=m;if(G.time>=T_CLOSE)G.time-=T_CLOSE-T_OPEN;}G.played=(G.played||0)+m;
   if(!G.sandbox){G.wage=(G.wage||0)+dt*WAGE/3600;if(G.wage>=1){const n=Math.floor(G.wage);G.wage-=n;pay(n);}}
   if(G.sandbox)appel('bacASable'); // bac à sable : ni usure ni panne (chaque couche remet les siennes à zéro)
-  updateWeather(dt);updateVisitors(dt);evacTick(dt);appel('step',dt); // couches : quai, véhicules…
+  updateWeather(dt);updateVisitors(dt);evacTick(dt);appel('step',dt);pasAnnonces(dt); // couches : quai, véhicules…
   pasDebit(dt);
   if(G.job){G.job.rem-=dt;if(G.job.rem<=0)finishJob();}
   if(!G.sandbox&&!G.over&&G.money<OVER){G.over=true;G.open=false;log('Le budget est dans le rouge : fin de partie.','bad');bilan();}
@@ -101,7 +101,7 @@ function act(a,arg){
   else if(a==='closeBil'){if(G.over){location.reload();return;}$('mBil').classList.add('hidden');}
   else if(a==='open'){if(!G.open&&G.over)return;G.open=!G.open;
     log(G.open?'Entrée ouverte : les visiteurs entrent dans la file.':'Entrée fermée : plus personne n\'entre. Les '+G.queue.filter(v=>v.mode==='q').length+' visiteurs déjà dans la file continuent d\'embarquer.',G.open?'good':'warn');}
-  else if(a==='evac'){const nq=G.queue.length;if(!evacCan())return; // évacuation : file à rebours ; puis chaque couche (places d'attente, véhicule à quai…)
+  else if(a==='evac'){const nq=G.queue.length;if(!evacCan())return;if(!evacOn())annoncer('evacuation'); // évacuation : file à rebours ; puis chaque couche (places d'attente, véhicule à quai…)
     for(const v of G.queue)walker(backPath(v,true),v.ci,null,rnd(3,3.8),0,'evac');
     clearQueue();let n=nq,nt=0,ou='',suite='';for(const r of appel('evacuer')){n+=r.n||0;nt+=r.nt||0;ou+=r.ou||'';suite+=r.suite||'';}
     G.sat=clamp(G.sat-Math.min(8,(n+nt)*.03),0,100);log('File évacuée : '+n+' visiteurs'+ou+' ressortent par l\'entrée'+(suite||'.'),'warn');}
@@ -113,7 +113,7 @@ function act(a,arg){
 }
 // quelque chose à évacuer (bouton bEvac) : file, marcheurs vers une place d'attente, ou ce que le type déclare
 const evacCan=()=>!!(G.queue.length||vrai('aEvacuer')||G.walkers.some(k=>k.kind==='wait'));
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)act(b.dataset.act,b.dataset.arg);});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled){sfx.bouton();act(b.dataset.act,b.dataset.arg);}});
 // patience des visiteurs (G.patL, niveau 0…5) : multiplie la patience tirée à l'arrivée (v.pat) ; le dernier niveau est infini (personne ne quitte la file)
 const PAT_M=[.5,1,2,4,8,Infinity],PAT_N=['faible','normale','grande','très grande','extrême','infinie'];
 // Aide : plus ouverte au lancement (propriétaire, 2026-11-17), seulement au bouton « ? » ; le son démarre au premier geste du joueur

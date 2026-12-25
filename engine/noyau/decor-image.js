@@ -216,6 +216,6 @@ function render(dt){
     cam.s=lerp(cam.s,cam.g.s,Math.min(1,dt*3));} // caméra qui suit un véhicule (couche du type)
   else if(cam.g){const k=Math.min(1,dt*4);cam.x=lerp(cam.x,cam.g.x,k);cam.z=lerp(cam.z,cam.g.z,k);cam.s=lerp(cam.s,cam.g.s,k);}
   drawWorld(dt);drawOverlay(dt);
-  sfx.update(dt,Object.assign({rumble:0,wind:0,lift:null},...appel('sons'),
-    {rain:w==='storm'?.16:w==='rain'?.09:0,crowd:Math.min(.07,.012+G.queue.length/3000)})); // grondement, vent, chaîne : couche du type
+  const S=appel('sons').filter(Boolean),V=S.filter(r=>r.sources).flatMap(r=>r.sources); // véhicules, lift, eau : couches du type ; ambiance : noyau/sons.js
+  sfx.update(dt,Object.assign({rumble:0,wind:0,lift:null},...S,{sources:V.length||!S.some(r=>r.rumble)?V:null}));
 }
