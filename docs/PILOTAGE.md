@@ -48,7 +48,7 @@ la session de pilotage :
 
 _Mis à jour le 23/12 par le Chef moteur (session n° 8, passage à la n° 9)._
 
-**0.27.0 (25/12, n° 9), étiquetée** (`8f55528`) et adoptée par les parcs (`71dad6c` : écran de chargement, freins des Pirates, Pirates réimportés, toits de Menhir réimportés). Session en cours : `claude/sons-realistes` (sons, ambiance, annonces micro d'évacuation et de panne ; freins inchangés). En attente d'une décision : réimport des chemins, de l'eau et du tunnel de Menhir. Bateaux empilés à la reprise : réparés, scène du propriétaire non reproduite ; si elle revient, demander si le local a été déplacé et si le treuil servait. Suite des scripts (`docs/plans/scripts.md`) : lot 2 (blocs à glisser), 3 (rebroussement), 4 (Pégase).
+**0.27.0 (25/12, n° 9), étiquetée** (`8f55528`) et adoptée par les parcs (`71dad6c` : écran de chargement, freins des Pirates, Pirates réimportés, Menhir réimporté en entier). Session en cours : `claude/sons-realistes` (sons, ambiance, annonces micro d'évacuation et de panne ; freins inchangés). Bateaux empilés à la reprise : réparés, scène du propriétaire non reproduite ; si elle revient, demander si le local a été déplacé et si le treuil servait. Suite des scripts (`docs/plans/scripts.md`) : lot 2 (blocs à glisser), 3 (rebroussement), 4 (Pégase).
 
 **0.26.0 (24/12, n° 9), étiquetée** : gare à portillons, lignes de frein et cantons des parcours d'eau ; adoptée par les parcs avec La Revanche des Pirates.
 
