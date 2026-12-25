@@ -113,7 +113,7 @@ function act(a,arg){
 }
 // quelque chose à évacuer (bouton bEvac) : file, marcheurs vers une place d'attente, ou ce que le type déclare
 const evacCan=()=>!!(G.queue.length||vrai('aEvacuer')||G.walkers.some(k=>k.kind==='wait'));
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)act(b.dataset.act,b.dataset.arg);});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled){sfx.bouton();act(b.dataset.act,b.dataset.arg);}});
 // patience des visiteurs (G.patL, niveau 0…5) : multiplie la patience tirée à l'arrivée (v.pat) ; le dernier niveau est infini (personne ne quitte la file)
 const PAT_M=[.5,1,2,4,8,Infinity],PAT_N=['faible','normale','grande','très grande','extrême','infinie'];
 // Aide : plus ouverte au lancement (propriétaire, 2026-11-17), seulement au bouton « ? » ; le son démarre au premier geste du joueur

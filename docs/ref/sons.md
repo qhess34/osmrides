@@ -1,0 +1,62 @@
+# Sons et ambiance sonore
+
+Quand la lire : ajouter ou régler un son, une plainte sur un son, ou un nouveau type d'attraction qui doit se faire entendre.
+
+Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exception des bruits de freins les autres sons ne sont pas réalistes ». **Les bruits de freins (`sfx.brake`, `brakeOn`, `brakeOff`) lui conviennent : leur rendu ne change pas** (empreinte vérifiée par le micro-test `sons`).
+
+## Organisation
+
+| Fichier | Rôle |
+|---|---|
+| `engine/noyau/sons-matieres.js` | `MATIERES_SON` : échantillons calculés (chocs, bulles d'eau, voix, oiseaux, aspérités de la voie) ; aucun enregistrement |
+| `engine/noyau/sons.js` | `sfx` : mélangeur (voix continues, sons brefs, ambiance, freins, pause) |
+| `engine/montagnes-russes/sons.js`, `engine/aquatique/sons.js` | point d'appel `sons()` du type : ce qui doit s'entendre à cet instant |
+
+- Son coupé par défaut. **Rien n'est créé ni calculé tant qu'il l'est.** Au premier « Son activé », les matières sont calculées dans un Worker (texte de `fabriqueMatieres`), sinon par tranches de 4 ms entre les images ; chaque son devient audible dès que sa matière est prête. Mémoire : environ 20 Mo.
+- Tous les volumes, distances, timbres et seuils sont **ESTIMÉS**.
+
+## Liste des sons
+
+| Son | Déclenchement | Fabrication | Avant |
+|---|---|---|---|
+| roulement `acier`, `bois`, `bob` | train en marche, selon `SITE.kind` et la vitesse | aspérités écrites en mètres (joints, traverses, essieux), lues à la vitesse du train à travers les résonances de la voie ; grondement et chant qui montent avec la vitesse | un seul bruit grave filtré |
+| lift à chaîne `chaine` | train tiré | maillons lus à la vitesse, réducteur, moteur | dent de scie et bruit grave |
+| linguets anti-retour | lift à chaîne sauf `bob` ; `SITE.liftSound` `{antiRollback, gain, pitch}` | 6 chocs d'acier amortis, programmés à l'heure exacte | résonances de cloche, rythme calé sur les images |
+| roues motrices `pneus` | lift à roues, gare, zones à entraînement | moteur, engrenage, pneus | dent de scie plus aiguë |
+| lapbars `resAir`, `resClose` | sécurités du train | déverrouillage : verrous et petit souffle ; fermeture : crans qui se resserrent puis verrou | air des freins ; cliquetis de bruit |
+| portillons `portillons` | changement d'état | vérins puis vantaux en butée | aucun |
+| départ `bell` | train envoyé, bateau envoyé (gare à portillons) | ronfleur électrique | deux notes pures |
+| cris `scream` | chaque plongeon (pente et vitesse, `SON_CRI`), selon le nombre de passagers et la pente | 8 voix à formants, montée brusque, voix rauque, chute ; femmes, enfants, hommes, « wouh » | dents de scie, une fois par tour |
+| canal, clapot, coque | parcours d'eau : point du canal le plus proche de la vue ; bateau en marche ; choc de temps en temps | bulles qui montent en s'éteignant | aucun |
+| lifts et tapis de gare des bateaux | en marche, selon l'entraînement (`tapis`, `planches`, `roues`) | rouleaux ou lattes, moteur | aucun |
+| descente `torrent`, `gerbe` | bateau en descente ; arrivée dans l'eau, selon la vitesse | eau vive ; choc, paquet d'eau, retombée, gouttes | aucun |
+| foule | visiteurs autour de la vue (file, marcheurs, promeneurs), affluence, attraction ouverte, météo | murmure de 13 voix ; petit groupe de 5 voix de près, sans mot | bruit filtré |
+| vent, feuillage | météo, rafales | bruit rose à coupure mobile | seulement caméra sur un train |
+| oiseaux | beau temps, toutes les 3 à 12 s | moineau, merle, mésange, ramier (sifflés) | aucun |
+| pluie, tonnerre | averse, orage | gouttes ; trait de foudre en segments, plus tardif et plus sourd s'il est loin | bruit aigu ; deux bouffées graves |
+| bouton, alarme | clic sur un bouton `data-act` ; défauts, arrêt d'urgence | deux petits déclics ; avertisseur à 4 coups | aucun ; deux bips carrés |
+| freins | inchangés | inchangés | inchangés |
+
+## Mélange
+
+- **Écoute** (`ecoute`) : le micro est au-dessus du centre de la vue, d'autant plus haut que l'on voit large. Le volume baisse avec la distance et hors du cadre, les aigus aussi ; le panoramique suit la position à l'écran. Les freins gardent leur ancienne règle (`spat`).
+- **Limiteur** sur tout sauf les freins. 7 voix placées au plus à la fois (les plus fortes), 70 sons brefs au plus.
+- **Boucles** : 9 s ou plus, refermées sans saut ; les fonds sont joués deux fois, à gauche et à droite, à des vitesses un peu différentes.
+- **Pause, fenêtre ouverte, page cachée, son coupé** : fondu puis silence, contexte audio suspendu (aucun calcul).
+- Réglages refaits 20 fois par seconde, pas à chaque image.
+
+## Ajouter un son
+
+- Continu : une entrée de `VOIX` (`sons.js`), au besoin une matière ; la couche du type rend dans `sons()` `{sources: [{id, type, v, n, x, z}], lift, wind}` : `id` stable tant que le son dure, `n` volume de 0 à 1, `v` vitesse en m/s.
+- Bref : une matière à variantes et une fonction de `sfx` qui appelle `joue`, avec son compteur `sfx.N`.
+- Une couche ancienne qui rend seulement `{rumble, wind, lift}` marche encore (roulement non placé).
+- `essieux()` (facultatif) : position des essieux d'un véhicule, pour le « tac-tac » des joints.
+
+## Mesurer
+
+`tools/banc/ecoute.js` rend le son du jeu hors ligne (OfflineAudioContext), à graine fixe : niveaux, saturation, silences. Le réalisme, lui, se juge à l'oreille : fournir au propriétaire un fichier avant / après.
+
+## Limites
+
+- Trains en manœuvre au garage et rails mobiles : pas de son propre. Pas d'effet Doppler. Oiseaux et feuillage ne dépendent pas des arbres d'OSM.
+- Page du lieu : chaque attraction garde son propre bouton Son.

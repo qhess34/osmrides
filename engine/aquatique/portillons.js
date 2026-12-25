@@ -14,7 +14,7 @@ const refusPortillons=()=>{const o=aQuai();return G.estop?'Arrêt d\'urgence enc
 const refusDepart=()=>{const o=aQuai();return G.estop?'Arrêt d\'urgence enclenché.':!o?'Aucun bateau arrêté en gare.':G.portes||G.porteA>.05?(EAU.envoi?'L\'opérateur envoie encore des visiteurs.':'Portillons ouverts : fermez-les avant le départ.'):G.mont.length?'Des visiteurs montent encore.':!o.descendu?'Les passagers sortent encore du bateau.':!placeDevant()?'La ligne de frein après la gare est pleine.':null;};
 // EAU.envoi (propriétaire 24/12 : « ou alors un envoi des visiteurs par opérateur, comme dans Menhir ») : mêmes étapes, sans portillon ; G.portes = l'opérateur fait signe de monter
 function portillons(){if(G.portes){G.portes=false;log(EAU.envoi?'Envoi des visiteurs arrêté.':'Portillons fermés.');return;}const non=refusPortillons();if(non)return log(non,'warn');G.portes=true;aQuai().att=0;log(EAU.envoi?'L\'opérateur envoie les visiteurs au bateau.':'Portillons ouverts.');}
-function departEau(){const non=refusDepart();if(non)return log(non,'warn');const o=aQuai();o.served=true;o.ferme=false;o.tq=0;if(o.seats.some(Boolean))G.stats.disp++;}
+function departEau(){const non=refusDepart();if(non)return log(non,'warn');const o=aQuai();o.served=true;o.ferme=false;o.tq=0;if(o.seats.some(Boolean))G.stats.disp++;if(!EAU.envoi){const p=placeQuai(0);sfx.bell(p[0],p[2]);}}
 function pasPortillons(dt){
   G.porteA=clamp(G.porteA+(G.portes?dt:-dt)*1.6,0,1);const o=aQuai();
   for(const b of bateaux)if(b.descendu&&dansGare(b)==null){b.descendu=false;b.tq=0;}

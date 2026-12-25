@@ -78,7 +78,7 @@ function pasBateau(o,dt){
   else{let but=q&&q.t==='lift'?G.vLifts[LIFTS.indexOf(q)]:q&&q.t==='station'?G.vGare:EAU.current;
     if(q&&(q.t==='lift'?!liftMarche(q):q.t==='station'&&!tapisDe(o)))but=0; // arrêt d'urgence : tapis et convoyeur de gare coupés
     if(o.wet&&o.v>EAU.current+.3){ // bas de la descente : l'eau freine, gerbe en V
-      if(!o.splashed){gerbe(o,o.v);o.splashed=true;}o.v=Math.max(but,o.v-EAU.drag*o.v*o.v*dt);if(alea()<dt*14)gerbe(o,o.v*.4);}
+      if(!o.splashed){gerbe(o,o.v);sfx.gerbe(o.v,f0.p.x,f0.p.z);o.splashed=true;}o.v=Math.max(but,o.v-EAU.drag*o.v*o.v*dt);if(alea()<dt*14)gerbe(o,o.v*.4);}
     else{o.wet=false;o.splashed=false;o.v+=clamp(but-o.v,-EAU.brake*dt,1.2*dt);}}
   let lim=1e9; // distance que l'avant peut encore parcourir
   o.held=-1;
