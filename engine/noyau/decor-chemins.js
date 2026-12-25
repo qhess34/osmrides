@@ -145,6 +145,10 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
         ctl:!!f.id&&Array.isArray(OSM.ctl)&&OSM.ctl.some(r=>r&&r.id===f.id)}); // ctl : bâtiment de la salle de contrôle (OSM.ctl), dessiné après les autres toits
     else autre(k,f,p,c);
   });
+  { // trajet de sortie : tracé d'un way OSM absent d'OSM.feats (PW), dessiné d'après ses tags même si SITE.paths ne le liste pas (propriétaire 25/12, Menhir Express) ; réservé à la sortie : aucun promeneur
+    const X=SITE.exit&&SITE.exit.path,J=JSON.stringify(X),w=X&&X.length>1&&!cheminsSite().some(p=>JSON.stringify(p)===J)&&PW.find(o=>JSON.stringify(o.p)===J);
+    if(w&&!QWAYS.some(a=>a.id===w.id)&&!QIDS.has(w.id)){const cs=cutStairs(w.p);addFoot(cs.map(q=>mkPath(q)),cs,rangOf(lvOf(w)),w);way(w,fwOf(w)/2+.3);}
+  }
   for(const p of cheminsSite()){const w=PW.find(o=>o.p===p)||PW.find(o=>JSON.stringify(o.p)===JSON.stringify(p)),
     f=w&&!QWAYS.some(a=>a.id===w.id)?w:null; // allée de la configuration : tracé d'un way OSM (OSM.paths) -> ses tags
     {const cs=cutStairs(p);addFoot(cs.map(q=>mkPath(q)),cs,f?rangOf(lvOf(f)):0,f);}if(f)way(f,fwOf(f)/2+.3);stroll(p);}          // allées ajoutées par la configuration

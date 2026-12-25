@@ -92,10 +92,13 @@ extension({nom:'aquatique',
     restaure(d){const e=d.eau;if(!Array.isArray(d.g.lifts)||d.g.lifts.length!==LIFTS.length)G.lifts=LIFTS.map(()=>true);if(d.g.convoyeur==null)G.convoyeur=true;if(!Array.isArray(d.g.freins)||d.g.freins.length!==FREINS.length){G.freins=FREINS.map(()=>true);G.lacher=FREINS.map(()=>false);}if(!Array.isArray(d.g.vLifts)||d.g.vLifts.length!==LIFTS.length)G.vLifts=VL0.slice();if(!(d.g.vGare>0))G.vGare=EAU.station; // partie d'avant ces commandes : en marche
       if(!d.g.atelier)G.atelier={sel:-1};if(d.g.convoyeur2==null)G.convoyeur2=G.convoyeur;
       G.plat=e.plat.map(a=>a?{ci:a[0],ph:a[1],on:!!a[2]}:null);
+      // visiteur dont le trajet vers sa place a été perdu (partie rouverte deux fois avant la 0.28.0) : il est à sa place, jamais une place bloquée
+      const enRoute=new Set(d.walkers.filter(o=>o.k==='wait'&&o.place!=null).map(o=>o.place));G.plat.forEach((r,i)=>{if(r&&!r.on&&!enRoute.has(i))r.on=true;});
       e.b.forEach((a,i)=>{const o=bateaux[i];[o.s,o.v,o.dwell]=a;[o.served,o.wet,o.splashed,o.descendu,o.monte]=a.slice(3,8).map(Boolean);o.tours=a[8];o.ang=a[9];
         o.seats=a[10].map(s=>s?{ci:s[0],on:!!s[1]}:null);
         o.tq=a[12]||0;const w=a[11];if(w){o.wear=ATL?w[0]:0;o.hs=!!ATL&&!!w[1];const t=w[2];if(t){if(!ATL)throw new Error('local de maintenance retiré');o.at={e:t[0],d:t[1],t:t[2],k:t[3],rev:t[4],s:t[5]};}}});repriseAtelier();},
-    finMarcheur(o){const v=o.place!=null&&G.plat[o.place];return v?()=>{v.on=true;}:null;}},
+    finMarcheur(o,k){k.place=o.place;const v=o.place!=null&&G.plat[o.place]; // place gardée : la partie peut être enregistrée de nouveau pendant le trajet
+      return v?()=>{v.on=true;}:null;}},
   passagersBloques:()=>G.estop&&bateaux.some(o=>!absent(o)&&o.v<.05&&o.seats.some(Boolean)&&!(EAU.arret&&STATION&&dans(o.s,STATION.s0,STATION.s1))), // bateau arrêté à quai (gare à portillons) : on peut en descendre
   aEvacuer:()=>G.plat.some(Boolean),
   evacuer(){let n=0;if(!QUAI)return {n};

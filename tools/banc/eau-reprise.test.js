@@ -29,6 +29,12 @@ const path = require('path'), fs = require('fs'), os = require('os'), { pw } = r
     ok('un bateau est en cours de remise, un autre attend à la jonction', r.e === 'remise' && r.pire > 0, r);
     for (const dz of [2.5, -2.5]) { const s = await ouvrir({ atelier: Object.assign({}, AT, { z: AT.z + dz }) }, await garde(r1)); const v = await s.evaluate(i => { const e = ecart(), o = bateaux[i]; va(60); const r = { e, pire, at: o.at && o.at.e }; if (!G.convoyeur2) act('tapisPartie', 'aval'); va(200); r.fin = pire; r.marche = G.convoyeur2; return r; }, r.i);
       ok('local déplacé de ' + dz + ' m pendant une remise : jamais deux bateaux l\'un sur l\'autre', v.e > 0 && v.fin > 0 && v.marche, v); }
+    // visiteurs en route vers leur place au quai : partie rouverte deux fois de suite, puis partie déjà abîmée (trajets sans place)
+    const v1 = await ouvrir({}); await v1.evaluate(() => { act('open'); va(400); va(300, () => G.walkers.filter(k => k.kind === 'wait' && k.done).length >= 2); }); const route = await v1.evaluate(() => G.walkers.filter(k => k.kind === 'wait' && k.done).length);
+    const g1 = await garde(v1), g2 = await garde(await ouvrir({}, g1)), casse = JSON.parse(g1[1]); casse.walkers.forEach(o => delete o.place);
+    const places = p => p.evaluate(() => { act('tapisGare'); va(40); return G.plat.filter(r => r && !r.on).length + (G.plat.some(r => !r) ? 10 : 0); }); // montées suspendues : toutes les places se remplissent
+    ok('des visiteurs étaient en route vers le quai', route >= 2, route); const n2 = await places(await ouvrir({}, g2)), n3 = await places(await ouvrir({}, [g1[0], JSON.stringify(casse)]));
+    ok('partie rouverte deux fois : toutes les places du quai servent', n2 === 0, n2); ok('partie déjà abîmée : places réparées à la reprise', n3 === 0, n3);
     ok('aucune erreur de page', !errors.length, errors.slice(0, 3));
   } catch (e) { ok('reprise : ' + (e && e.message || e), false); } finally { if (browser) await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
   console.log(out.join('\n')); console.log(fails ? 'FAIL' : 'PASS'); process.exit(fails ? 1 : 0); })();

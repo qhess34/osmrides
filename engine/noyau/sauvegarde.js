@@ -59,7 +59,7 @@
     for(const v of G.queue)if(v.mode==='q'){qPlace(v);}
     G.walkers=d.walkers.map(o=>{const pts=[[o.x,0,o.z]];for(let j=0;j<o.p.length;j+=2)pts.push([o.p[j],0,o.p[j+1]]);
       const k={kind:o.k,pts,i:1,x:o.x,y:0,z:o.z,ci:o.ci,done:null,sp:o.sp,ph:o.ph};
-      for(const v of SV)if(v.finMarcheur){const f=v.finMarcheur(o);if(f)k.done=f;}
+      for(const v of SV)if(v.finMarcheur){const f=v.finMarcheur(o,k);if(f)k.done=f;}
       return k;});
     for(const [k,o] of d.bars||[]){const b=BARS.find(b=>b.key===k);if(b){b.open=!!o;b.t=o?0:1;}}qRoute(); // barrières indépendantes (issue #37) ; chemin des fourches recalculé
     Object.assign(cam,d.cam);if(cam.follow>=0&&!cam.g)cam.g={s:12};

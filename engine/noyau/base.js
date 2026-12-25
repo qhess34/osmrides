@@ -10,7 +10,7 @@ const GM=(()=>{let g=typeof GAME!=='undefined'&&GAME&&typeof GAME==='object'?GAM
    Le noyau ne connaît aucun type d'attraction : chaque couche (engine/voies/, engine/montagnes-russes/…) s'inscrit par extension({nom, …}), une ou plusieurs fois,
    depuis n'importe lequel de ses fichiers ; le noyau appelle ce qui est inscrit, dans l'ordre d'inscription. Champs reconnus :
    - fichiers : {<étape> : [noms]} (manifeste <couche>/extension.js, lu par engine/moteur.js) ; surcharges : clés de SITE que GAME.site peut surcharger ;
-   - actions : {nom : fonction(arg)} (boutons data-act, act) ; sauvegarde : {horsEtat, signature(n), capture(d), marcheur(k, o), finMarcheur(o), restaure(d), cible(i)} ;
+   - actions : {nom : fonction(arg)} (boutons data-act, act) ; sauvegarde : {horsEtat, signature(n), capture(d), marcheur(k, o), finMarcheur(o, k) (o : marcheur sauvegardé, k : marcheur repris), restaure(d), cible(i)} ;
      embarquement : repère et ligne du quai de la zone d'attente (engine/noyau/attente.js) ; textes : {bilanCorrect, bilanDifficile} ;
    - fonctions (appel, vrai, fournit) : step(dt), bacASable(), ui(), enCours() (ids des boutons dont l'action temporaire est en cours, interface.js), hud(), bilan(), accueil(), alarme(), passagersBloques() (véhicule occupé immobilisé par une panne ou l'arrêt d'urgence, annonces.js), aEvacuer(), evacuer(), escaliers(), hauteurSous(P, r),
      surVoieDeGarage(P), couvreVoie(P), voiesHorsCircuit(), sousVoie(P), pointsAbri(), presDeLaVoie(x, z, r), degagement(S), horsGardeCorps(x, z), hauteurRocher(P), angleQuai(), rangMinSous(P, ferme, d), rangMaxA(x, z, d), rangQuaiSous(P),

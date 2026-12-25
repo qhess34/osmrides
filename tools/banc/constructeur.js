@@ -292,6 +292,8 @@ function construire(opt) {
   if (o.batBois) site.fade.push([-54, 149, 5]);
   if (o.solTous) site.fade.push([-54, 209, 9], [-38, 209, 9]);
   if (o.sansVue) delete site.view;
+  if (o.sortieOsm) { OSM.paths = Object.assign({}, OSM.paths, { exit: sortie }); OSM.src = Object.assign({}, OSM.src); OSM.src.paths = Object.assign({}, OSM.src.paths, { exit: [['w91', 1]] }); // sortie : un way OSM, tags dans OSM.pathTags ; 'liste' : aussi dans SITE.paths
+    OSM.pathTags = { w91: { highway: 'footway', surface: 'concrete', width: '1' } }; if (o.sortieOsm === 'liste') site.paths = [sortie]; }
   if (o.passerelle) site.catwalks = { side: o.passerelle && typeof o.passerelle === 'object' ? o.passerelle : { Lift: 1 } }; else site.catwalks = false;
   // garage : toujours déclaré (le moteur exige SITE.yard) ; aiguillage coulissant en aval de la gare, une voie à l'est
   site.yard = { at: 'station', device: 'switch', a: .8, b: 6.4, slide: 3.4, side: -1, len: 8.6, lanes: [{ name: 'Garage', pts: [[5, 8], [5, 24]] }], move: { v: 2.4, t: 3 } };
