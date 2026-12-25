@@ -96,6 +96,7 @@ extension({nom:'aquatique',
         o.seats=a[10].map(s=>s?{ci:s[0],on:!!s[1]}:null);
         o.tq=a[12]||0;const w=a[11];if(w){o.wear=ATL?w[0]:0;o.hs=!!ATL&&!!w[1];const t=w[2];if(t){if(!ATL)throw new Error('local de maintenance retiré');o.at={e:t[0],d:t[1],t:t[2],k:t[3],rev:t[4],s:t[5]};}}});repriseAtelier();},
     finMarcheur(o){const v=o.place!=null&&G.plat[o.place];return v?()=>{v.on=true;}:null;}},
+  passagersBloques:()=>G.estop&&bateaux.some(o=>!absent(o)&&o.v<.05&&o.seats.some(Boolean)&&!(EAU.arret&&STATION&&dans(o.s,STATION.s0,STATION.s1))), // bateau arrêté à quai (gare à portillons) : on peut en descendre
   aEvacuer:()=>G.plat.some(Boolean),
   evacuer(){let n=0;if(!QUAI)return {n};
     G.plat.forEach((r,i)=>{if(!r)return;n++;walker([placeQuai(i),P3q(QUAI.at(QUAI.place(i),QUAI.allee)),P3q(QUAI.at(QUAI.entree,QUAI.allee)),

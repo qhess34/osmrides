@@ -10,6 +10,7 @@ Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exceptio
 |---|---|
 | `engine/noyau/sons-matieres.js` | `MATIERES_SON` : échantillons calculés (chocs, bulles d'eau, voix, oiseaux, aspérités de la voie) ; aucun enregistrement |
 | `engine/noyau/sons.js` | `sfx` : mélangeur (voix continues, sons brefs, ambiance, freins, pause) |
+| `engine/noyau/annonces.js` | annonces au micro : textes et déclencheurs |
 | `engine/montagnes-russes/sons.js`, `engine/aquatique/sons.js` | point d'appel `sons()` du type : ce qui doit s'entendre à cet instant |
 
 - Son coupé par défaut. **Rien n'est créé ni calculé tant qu'il l'est.** Au premier « Son activé », les matières sont calculées dans un Worker (texte de `fabriqueMatieres`), sinon par tranches de 4 ms entre les images ; chaque son devient audible dès que sa matière est prête. Mémoire : environ 20 Mo.
@@ -36,6 +37,21 @@ Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exceptio
 | pluie, tonnerre | averse, orage | gouttes ; trait de foudre en segments, plus tardif et plus sourd s'il est loin | bruit aigu ; deux bouffées graves |
 | bouton, alarme | clic sur un bouton `data-act` ; défauts, arrêt d'urgence | deux petits déclics ; avertisseur à 4 coups | aucun ; deux bips carrés |
 | freins | inchangés | inchangés | inchangés |
+
+## Annonces au micro
+
+Propriétaire, 25/12 ; textes mot pour mot dans `engine/noyau/annonces.js` (`ANNONCES`), les mêmes pour les trains et les bateaux.
+
+| Annonce | Déclencheur |
+|---|---|
+| évacuation | bouton « Évacuer » (`act('evac')`), une fois par évacuation en cours |
+| panne | `passagersBloques()` de la couche vrai pendant 1,5 s : véhicule **occupé et immobile** hors gare, par arrêt d'urgence, panne du lift (train sur le lift) ou défaut des freins (train dans la zone) ; bateaux : arrêt d'urgence seulement (seule panne qui les arrête). Une fois par arrêt, redite toutes les 90 s réelles |
+
+- Ne la déclenchent pas : lift arrêté à la main, frein serré au pupitre, défaut de lapbar à quai, attente normale d'un canton.
+- Texte au journal, son activé ou non. Carillon, puis voix française de l'appareil (`speechSynthesis`, de préférence une voix locale), ambiance baissée à 30 %, freins non baissés. Une seule à la fois, la suivante attend.
+- Coupée par le bouton Son, la pause, la page cachée ou quittée ; elle n'est pas reprise ensuite.
+- Limites : la voix ne passe pas par Web Audio (ni effet de haut-parleur, ni placement) et dépend de l'appareil. Sans voix française : carillon et journal.
+- Micro-test : `annonces` (voix simulée).
 
 ## Mélange
 

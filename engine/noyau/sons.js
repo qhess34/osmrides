@@ -8,12 +8,14 @@
    sfx.N (compteurs) : espion pour les tests (appels même sans contexte audio). Volumes, distances et timbres ESTIMÉS. */
 const sfx=(()=>{
   let ac=null,master,noise,verb,muted=true,crantT=0,liftOn=false;
-  const N={brakeOn:0,brakeOff:0,resAir:0,resClose:0,liftClick:0,liftStart:0,liftStop:0,cri:0,gerbe:0,portillons:0,depart:0,bouton:0,alarme:0,tonnerre:0,oiseau:0,coque:0};
+  const N={brakeOn:0,brakeOff:0,resAir:0,resClose:0,liftClick:0,liftStart:0,liftStop:0,cri:0,gerbe:0,portillons:0,depart:0,bouton:0,alarme:0,tonnerre:0,oiseau:0,coque:0,annonce:0};
 
   /* ── Mise en route ── */
-  let sec,envoi; // sorties directe et réverbérée de tout ce qui n'est pas un frein
+  const PAROLE=window.speechSynthesis&&window.SpeechSynthesisUtterance?window.speechSynthesis:null; // synthèse vocale de l'appareil (absente : carillon seul)
+  let sec,envoi,apres; // apres : sortie du limiteur ; sec, envoi : sorties directe et réverbérée de tout ce qui n'est pas un frein
   function init(){ // appelé à chaque premier geste et par toggle : rien n'est créé tant que le son est coupé
     if(muted)return;if(ac){reveille();return;}
+    if(PAROLE){PAROLE.getVoices();const u=new SpeechSynthesisUtterance('');u.volume=0;PAROLE.speak(u);} // les téléphones n'autorisent la voix qu'après un essai fait pendant un geste
     const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
     ac=new AC();master=ac.createGain();master.gain.value=.8;master.connect(ac.destination);
     noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
@@ -22,7 +24,7 @@ const sfx=(()=>{
     const vg=ac.createGain();vg.gain.value=.22;verb.connect(vg);vg.connect(master);
     const lim=ac.createDynamicsCompressor();lim.threshold.value=-14;lim.knee.value=8;lim.ratio.value=14;lim.attack.value=.003;lim.release.value=.22;
     sec=ac.createGain();envoi=ac.createGain();sec.gain.value=envoi.gain.value=0;
-    const apres=ac.createGain();apres.gain.value=.55;sec.connect(lim);lim.connect(apres);apres.connect(master); // le limiteur de Web Audio remonte le niveau de lui-même : ramené ici
+    apres=ac.createGain();apres.gain.value=.55;sec.connect(lim);lim.connect(apres);apres.connect(master); // le limiteur de Web Audio remonte le niveau de lui-même : ramené ici
     envoi.connect(verb);fabrique();
   }
   const reveille=()=>{if(ac&&ac.state!=='running'&&ac.resume)Promise.resolve(ac.resume()).catch(()=>{});};
@@ -157,14 +159,31 @@ const sfx=(()=>{
     const t=ac.currentTime,s=ac.createBufferSource();s.buffer=noise;s.loop=true;const fl=ac.createBiquadFilter();fl.type='highpass';fl.frequency.value=3200;fl.Q.value=.7;const g=ac.createGain();
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.06);g.gain.exponentialRampToValueAtTime(.0001,t+1.1);s.connect(fl);fl.connect(g);g.connect(master);s.start(t,Math.random());s.stop(t+1.1+.1);}
 
+  /* ── Annonces au micro (noyau/annonces.js) : carillon, puis voix française de l'appareil, ambiance baissée ──
+     La voix ne passe pas par Web Audio : ni effet de haut-parleur, ni placement, et sa qualité dépend de l'appareil. Sans voix française : carillon seul (le texte est au journal). */
+  let micro=null; // annonce en cours {m : minuteries, u : phrase}
+  const voixFr=()=>{const V=PAROLE?PAROLE.getVoices().filter(v=>/^fr/i.test(v.lang)):[],f=t=>V.find(t);return f(v=>v.localService&&/^fr[-_]FR/i.test(v.lang))||f(v=>v.localService)||V[0]||null;}; // de préférence une voix de l'appareil, qui marche hors ligne
+  function carillon(){const t0=ac.currentTime+.05,h=ac.createBiquadFilter();h.type='bandpass';h.frequency.value=1100;h.Q.value=.5;h.connect(apres);
+    [784,659.3,523.3].forEach((f,i)=>{for(const [k,a,d] of [[1,.3,.5],[2,.09,.3],[3.01,.04,.16]]){const o=ac.createOscillator(),g=ac.createGain(),t=t0+i*.45;o.frequency.value=f*k;g.gain.setValueAtTime(0,t);
+      g.gain.linearRampToValueAtTime(a,t+.008);g.gain.setTargetAtTime(0,t+.008,d);o.connect(g);g.connect(h);o.start(t);o.stop(t+d*6);}});
+    return h;}
+  function finAnnonce(){if(!micro)return;const a=micro;micro=null;a.m.forEach(clearTimeout);a.h.disconnect();if(a.u)PAROLE.cancel();if(actif)for(const g of [sec,envoi])T(g.gain,1,.5);}
+  function annonce(texte){ // rend faux si le micro est pris, le son coupé ou le jeu en pause
+    if(!vit()||!actif||micro)return false;N.annonce++;for(const g of [sec,envoi])T(g.gain,.3,.25);
+    const a=micro={m:[],h:carillon(),u:null},fin=()=>{if(micro===a)finAnnonce();};
+    a.m.push(setTimeout(()=>{const v=voixFr();if(!v){a.m.push(setTimeout(fin,1500));return;}
+      const u=a.u=new SpeechSynthesisUtterance(texte);u.voice=v;u.lang=v.lang;u.rate=.95;u.onend=u.onerror=fin;a.m.push(setTimeout(fin,30000));PAROLE.speak(u);},1900)); // 30 s : certains appareils ne signalent pas la fin
+    return true;}
+  addEventListener('pagehide',()=>{if(micro)finAnnonce();}); // partie quittée : la voix ne continue pas sur la page suivante
+
   /* ── Pause, page cachée : fondu, puis contexte suspendu ── */
   let actif=false,depuis=0,pasT=0,cache=document.hidden;
-  function marche(m){if(m===actif)return;actif=m;depuis=ac.currentTime;for(const g of [sec,envoi]){g.gain.cancelScheduledValues(ac.currentTime);T(g.gain,m?1:0,m?.15:.05);}}
+  function marche(m){if(m===actif)return;actif=m;depuis=ac.currentTime;if(!m)finAnnonce();for(const g of [sec,envoi]){g.gain.cancelScheduledValues(ac.currentTime);T(g.gain,m?1:0,m?.15:.05);}}
   document.addEventListener('visibilitychange',()=>{cache=document.hidden;if(ac&&cache){marche(false);setTimeout(()=>{if(cache)endors();},400);}});
 
   return {init,N,muted:()=>muted,pret:()=>Object.keys(mat).length/Object.keys(MATIERES_SON.liste).length, // pret : part des matières calculées, 0 à 1
     audible:nom=>[...voix.keys()].includes(nom), // voix en cours (tests)
-    toggle(){muted=!muted;if(ac)master.gain.value=muted?0:.8;init();if(muted)endors();return muted;},
+    toggle(){muted=!muted;if(ac)master.gain.value=muted?0:.8;if(muted)finAnnonce();init();if(muted)endors();return muted;},
     brake(){if(vit())frottement();},
     brakeOff(x,z){N.brakeOff++;if(vit())air(x,z,vr(.22,.2),vr(.45,.2));},   // frein qui se desserre : relâchement d'air
     brakeOn(x,z){N.brakeOn++;if(vit())clack(x,z,vr(.3,.15));},              // frein qui se serre : claquement métallique
@@ -174,6 +193,7 @@ const sfx=(()=>{
       for(let b=0;b<2;b++){let t=t0+rnd(.05,.55),dt=rnd(.08,.12);for(let i=0,n=5+Math.floor(Math.random()*4);i<n;i++){joue('cran',d,t,vr(.5,.3));t+=dt*vr(1,.2);dt*=.9;}joue('verrou',d,t,vr(.6,.2),vr(1.3,.06));}},
     portillons(x,z,ouvre){N.portillons++;if(!vit())return;const t=ac.currentTime+.01,d=lieuSon(x,z,.3,.5,1.5);souffle(d,t,1100,.35,.05,.5); // vérins, puis les vantaux en butée
       for(let i=0;i<5;i++)joue('verrou',d,t+(ouvre?.5:.62)+i*rnd(.015,.06),vr(.55,.35),vr(.85,.1));},
+    annonce,
     bouton(){N.bouton++;if(vit())joue('bouton',lieuSon(null,null,.16,.1,.3),ac.currentTime,1);},
     alarm(){N.alarme++;if(vit())signal(lieuSon(null,null,1,.15,2),960,.12,[[960,1.5,1],[2880,4,.6],[4800,5,.3]],[0,1,2,3].map(i=>[i*.3,.17]));}, // avertisseur du pupitre
     thunder(){N.tonnerre++;if(!vit())return;const t=ac.currentTime;if(t-(dernier.eclair||-9)<4)return;dernier.eclair=t;const loin=Math.random(),b=mat[loin<.4?'tonnerre0':'tonnerre1'];if(!b)return; // l'éclair d'abord ; plus il est loin, plus le tonnerre tarde, faible et sourd
