@@ -119,7 +119,7 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 - `banc.html` copie le squelette DOM de `jeu.html` des jeux : un identifiant ajouté à l'interface du moteur doit y être ajouté (l'oubli se voit à une erreur de page à l'ouverture).
 - Le site fabriqué n'a ni parc, ni plan, ni catalogue : la sauvegarde (`cleSauvegarde`) et les lieux ne sont pas testés ici.
 | `eau-capteurs` | frein commandé par un script à deux capteurs : éloignement tenu, nombre de bateaux admis ignoré, retour à la règle ordinaire en Manuel |
-| `eau-osm` | parcours d'eau lu dans OSM : fiche, repères, hauteurs, configuration, réglages |
+| `eau-osm` | parcours d'eau lu dans OSM : fiche, repères, hauteurs (estimées, ou `ele` des nœuds de voie), nœuds de voie gardés, configuration, réglages |
 | `eau-lifts` | bûches rangées sur les lifts au départ, chaque lift commandé seul, rangement à la main, partie reprise |
 | `eau-atelier` | local de maintenance des bateaux : deux tapis de gare, clic, treuil, révision, remise, verrou, avarie, partie reprise |
 | `eau-selection` | parcours d'eau sans local : une case par bateau, sélection par la case et par un vrai clic dans la vue, contour, état et passagers, embarquement inchangé, partie reprise et ancienne partie, cases au doigt |
@@ -142,4 +142,5 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `pupitre-survol` | bouton de position d'un rail mobile (`pos`, `ra`, `mv`) survolé ou au focus clavier : ses rails surlignés sur la carte, aucune commande | propriétaire 29/12 |
 | `rails-chaud` | positions des rails mobiles (`yard.rails`, `movs`) ajoutées, déplacées, renommées, supprimées, passerelle : à chaud, même jeu qu'un chargement ; rails séparés : reconstruction demandée | propriétaire 29/12 |
 | `sons` | son du jeu rendu hors ligne (`ecoute.js`, OfflineAudioContext, graine fixe) : freins, lapbars et signal de départ identiques au moteur d'avant (empreinte), roulement selon la vitesse et la distance, lift, cris, parcours d'eau, averse, aucune saturation, silence en pause et son coupé, boucles sans saut, coût par image ; ne juge pas le réalisme (`docs/ref/sons.md`) | propriétaire 25/12 (« les autres sons ne sont pas réalistes ») |
+| `trains-liste` | pupitre : une case par train (couleur = état, pâle au garage), clic = la caméra le suit et son état s'affiche ; annonces dans leur section | propriétaire 29/12 |
 | `annonces` | annonces au micro (voix simulée) : textes exacts, évacuation une fois, panne seulement avec des passagers immobilisés, rappel à 90 s, reprise, une seule à la fois à ×8, coupées par la pause et le bouton Son, sans voix française, bateaux ; boutons du pupitre | propriétaire 25/12, 29/12 |

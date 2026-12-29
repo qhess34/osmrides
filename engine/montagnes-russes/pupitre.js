@@ -49,7 +49,9 @@ const mvLignes=()=>MVR.filter(r=>r.pos.length>1).map(r=>`<div class="dsec"><span
     +sec('Zones de freinage','brk','<button class="pb sq sm blue" id="zAuto" data-act="zauto" title="Toutes les zones de freinage en AUTO">TOUT AUTO</button>',1)
     +`<div id="mvDesk" style="display:contents">${mvLignes()}</div>`
     +`<div class="dsec"${NOGAR?' hidden':''}><span>Garage</span></div><div class="deskrow"${NOGAR?' hidden':''}><div class="ctl" style="flex:2"><div class="pair" id="yPos"></div><div class="plate"><span id="yName"></span><br><span id="yState"></span></div></div></div>`
-    +ZONES.filter(Z=>Z.sec==='gar').map(lrow).join('');}
+    +ZONES.filter(Z=>Z.sec==='gar').map(lrow).join('')
+    // une case par train, comme les bateaux (propriétaire, 29/12) : couleur = état, pâle au garage ; clic = la caméra suit ce train et son état s'affiche, second clic = elle ne le suit plus
+    +'<div class="dsec"><span>Trains</span></div>'+casesVehicules(trains.length,'trB','trTxt','trainSel');}
 const yATitre=p=>`${RAN} (rail du circuit) : ${RAP?'« '+RA_NM[p]+' »'+(p?', aucune voie en face':', sur le circuit'):p?'retiré vers l\'extérieur':'sur le circuit'}`;
 const yBoutons=()=>{$('yPos').innerHTML=POS_ORDER.map(p=>`<button class="pb sq sm blue" id="y${posId(p)}" data-act="pos" data-arg="${p}" title="${DEVN} : ${(POSN[p]&&POSN[p]!==posId(p)?'« '+POSN[p]+' », ':'')+(p===PG?'position G, rail de garage sur le circuit':p>=PX0?'position sans voie en face':p?'position voie '+p+' ('+LANES[p-1].name+')':'position P, circuit')}">${posId(p)}</button>`).join('');};yBoutons();
 $('yName').textContent=DEVN;
@@ -94,6 +96,9 @@ extension({nom:'montagnes-russes',
     $('tR'+t.i).disabled=!!enRev()||t.st!=='garage'||!!t.mv;
     $('tA'+t.i).disabled=!!G.job||t.fault!=='lapbars';
   }
+  {const s=trains[cam.follow],lieu=t=>trainStatus(t)+(tZone(t)?', '+zName(tZone(t)):'');
+    $('trTxt').textContent=s?s.name+' : '+lieu(s)+'. État : '+etatTrain(s)+', usure '+Math.round(s.wear)+' %.':'Cliquez sur un train pour le suivre et voir son état. Pâle : au garage.';
+    for(const t of trains)uiCase('trB',t.i,t.name+' : '+lieu(t)+', '+etatTrain(t)+', usure '+Math.round(t.wear)+' %',t.hs||t.fault?'var(--bad)':t.wear>=RISQUES.train.revoir?'var(--warn)':'var(--ok)',t===s,t.st==='garage');}
   for(const Z of ZONES){const z=Z.id,ts=zT(z),mv=ts.some(t=>t.st==='garage'?t.mv:t.v>0),err=(z==='Lift'&&(G.liftBroken||G.estop))||((z===ZF||z===ZP)&&G.brakeFault);
     $('lz'+z).className='zl'+(err?' err':mv?' mv':ts.length?' occ':''); // voyant de zone : vert = train en mouvement, orange = occupée, rouge = défaut
     if(Z.sec==='gar'){const b=$('z'+z+'_d');b.classList.toggle('lit',ts.some(t=>t.mv));b.disabled=!!G.estop;continue;} // voie : allumé pendant un mouvement

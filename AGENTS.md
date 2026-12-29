@@ -12,6 +12,7 @@
 - **Synchronisation vers OSM** (issue #46, `docs/ARCHITECTURE.md` D12) : tout réglage de l'éditeur qui a un équivalent OSM est lu dans OSM et peut y être renvoyé à la demande.
 - **Commande par zones, jamais par train** ; portillons et sécurités au bouton seulement ; barrières de file posées à la main.
 - **Visiteurs** : seulement sur les chemins, seulement par les barrières ouvertes, jamais l'un sur l'autre, face à leur marche.
+- **Mutualiser** (propriétaire, 29/12 : « le principe d'avoir un moteur c'est de mutualiser ») : un réglage ou un affichage qui a un sens pour plusieurs types d'attraction est écrit une fois, dans `noyau/` ou `voies/`, jamais dans la couche d'un seul type.
 - **Générique, KISS, lisible** : aucune coordonnée ni texte propre à un lieu dans `engine/` ou `editor/` ; ce qui est propre aux parcs ou au ski est codé dans leur dépôt (#51).
 - **Pas de « frein final » ni de « frein avant gare »** (propriétaire, 26/11) : ces notions n'existent pas ; il n'y a que des zones de freinage ordinaires (freins de bloc), toutes identiques au pupitre et dans l'éditeur. Aucun nouveau texte, bouton ou réglage ne les distingue ; l'existant (`Fin`, `Pre`, `holdBack`) se supprime avec #57 point 4.
 - **Éditeur sur ordinateur seulement** (propriétaire, 22/12) : souris et clavier, aucune adaptation tactile ni téléphone pour l'éditeur ; le jeu reste jouable au téléphone.
@@ -27,7 +28,7 @@ Aucune dépendance, aucun serveur pour le jeu : `file://`, sans `fetch` ni modul
 | `jeu.html`, `sw.js` | redirection de l'ancienne adresse du jeu, retrait de l'ancien mode hors ligne |
 | `engine/moteur.js` | point d'entrée : charge le noyau puis les couches de `SITE.extensions` (manifeste `extension.js`), étape par étape (`docs/ARCHITECTURE.md` D14) |
 | `engine/noyau/` | commun à tous les jeux : inscription des couches (`base.js`), scripts et capteurs (`scripts.js`), son (`sons.js`, `docs/ref/sons.md`), carte, visiteurs, file, zone d'attente, météo, partie, sauvegarde |
-| `engine/voies/` | mécanique partagée sans dessin : tracé, abscisse `s`, cantonnement facultatif, zones d'attente et arrêt, garage, aiguillage et pont transbordeur, commande par zones (le type déclare ses zones : `reseau.js`) |
+| `engine/voies/` | mécanique partagée sans dessin : tracé, abscisse `s`, cantonnement facultatif, zones d'attente et arrêt, garage, aiguillage et pont transbordeur, commande par zones (le type déclare ses zones : `reseau.js`) ; éditeur des hauteurs et des rails |
 | `engine/montagnes-russes/` | propre au type : physique, lift, freins, zones de freinage déclarées à `voies/`, quai à portillons, pupitre, tout le dessin ; `schema.js`, `editeur.js` (sections de l'éditeur) |
 | `editor/` | éditeur local (`editor/README.md`) : sert `editor/` et `engine/` d'ici, `jeu.html` et `lieux/` du dépôt de jeu (`T2Z_ROOT`) ; page : `editor/ed/*.js` ; import OSM : `editor/import/*.js` |
 | `tools/adopter.sh`, `tools/integrer.sh` | adopter une version dans un dépôt de jeu ; intégrer une branche (à préférer à un agent) |

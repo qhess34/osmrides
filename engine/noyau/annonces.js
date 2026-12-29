@@ -22,11 +22,11 @@ function pasAnnonces(dt){ // à chaque pas de simulation ; durées en secondes r
     if(ANN.arret&&!G.estop&&!G.liftBroken&&!G.brakeFault){ANN.arret=false;annoncer('reprise');}}
   if(sfx.muted())ANN.file.length=0;else if(ANN.file.length&&sfx.annonce(ANNONCES[ANN.file[0]]))ANN.dit=ANN.file.shift();
 }
-/* Boutons du pupitre. Ajoutés par le moteur : ils marchent avec toute page de jeu. */
+/* Boutons du pupitre, dans leur propre section, tout en bas : ils n'agissent sur rien. Ajoutés par le moteur : ils marchent avec toute page de jeu. */
 const ANN_B=[['panne','bAnnPanne','amber','INTER.','Interruption','Annoncer que l\'attraction est arrêtée et demander aux passagers de rester assis (n\'arrête rien)'],
   ['reprise','bAnnRep','green','REPR.','Reprise','Annoncer que l\'attraction redémarre (ne relance rien ; impossible pendant un arrêt d\'urgence ou une panne)'],
-  ['evacuation','bAnnEvac','amber','ÉVAC.','Fermeture','Redire l\'annonce de fermeture et d\'évacuation de la file (n\'évacue personne : bouton « Évacuer la file »)']];
-{const L=$('lEvac')&&$('lEvac').closest('.lamps');if(L)L.insertAdjacentHTML('afterend','<div class="note" style="margin:6px 0 2px">Annonces au micro</div><div class="deskrow">'+
+  ['evacuation','bAnnEvac','amber','FERM.','Fermeture','Redire l\'annonce de fermeture et d\'évacuation de la file (n\'évacue personne : bouton « Évacuer la file »)']];
+{const z=$('deskZones');if(z)z.insertAdjacentHTML('afterend','<div class="dsec"><span>Annonces au micro</span></div><div class="deskrow">'+
   ANN_B.map(([k,id,c,t,n,x])=>`<div class="ctl"><button class="pb sq ${c}" id="${id}" data-act="annonce" data-arg="${k}" title="${x}">${t}</button><div class="plate">${n}</div></div>`).join('')+'</div>');}
 const annonceImpossible=k=>k==='reprise'&&!!(G.estop||G.liftBroken||G.brakeFault);
 const annonceEnCours=k=>ANN.file.includes(k)||ANN.dit===k&&sfx.micro(); // en attente du micro, ou en train d'être dite

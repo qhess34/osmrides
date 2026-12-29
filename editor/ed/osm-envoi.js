@@ -1,7 +1,8 @@
 'use strict';
 /* Envoi vers OSM (issue #46). */
 // ── envoi vers OSM (issue #46, D12) : écarts GAME ↔ OSM.attrs (S.osmDiff), cases à cocher, changeset commenté ; l'envoi lui-même est fait par le serveur (OAuth2 PKCE, editor/server.js) ──
-const PLATS = '(()=>{const a=BAYS[NCARS-1],b=BAYS[0],P=Object.assign({load:7.9,exit:0,back:1.5,front:1.6},SITE.plat),bk=P.back+CAR/2;const q=(l0,l1)=>[[a.x-a.tx*bk+a.rx*l0,a.z-a.tz*bk+a.rz*l0],[b.x+b.tx*P.front+b.rx*l0,b.z+b.tz*P.front+b.rz*l0],[b.x+b.tx*P.front+b.rx*l1,b.z+b.tz*P.front+b.rz*l1],[a.x-a.tx*bk+a.rx*l1,a.z-a.tz*bk+a.rz*l1]].map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);return P.exit?[q(PEDGE,P.load),q(-PEDGE,-P.exit)]:[q(PEDGE,P.load)];})()';
+// quai des trains (rectangle calculé par les travées) ; sans travées (parcours d'eau) : aucun quai à proposer à OSM
+const PLATS = '(()=>{if(typeof BAYS==="undefined"||typeof NCARS==="undefined"||!BAYS.length)return [];const a=BAYS[NCARS-1],b=BAYS[0],P=Object.assign({load:7.9,exit:0,back:1.5,front:1.6},SITE.plat),bk=P.back+CAR/2;const q=(l0,l1)=>[[a.x-a.tx*bk+a.rx*l0,a.z-a.tz*bk+a.rz*l0],[b.x+b.tx*P.front+b.rx*l0,b.z+b.tz*P.front+b.rz*l0],[b.x+b.tx*P.front+b.rx*l1,b.z+b.tz*P.front+b.rz*l1],[a.x-a.tx*bk+a.rx*l1,a.z-a.tz*bk+a.rz*l1]].map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);return P.exit?[q(PEDGE,P.load),q(-PEDGE,-P.exit)]:[q(PEDGE,P.load)];})()';
 // objets OSM des tunnels dessinés (matière, #74) : engine/montagnes-russes/dessin.js tunnelsEd()
 const TUNS = '(typeof tunnelsEd==="function"?tunnelsEd():[]).flatMap(t=>t.ids)';
 /* Renvoi de « ele » (#74, D12) : nœuds de voie importés (OSM.trackNodes : [s d'origine, id, version, ele, gare]) avec leur hauteur d'origine (PROF.s0 / PROF.h0, interpolation comme

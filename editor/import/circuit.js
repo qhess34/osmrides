@@ -2,6 +2,17 @@
 /* Lecture du circuit : chaîne des tronçons, profil, gare, rails mobiles. Partie de editor/import-osm.js (Node : require ; navigateur : self.ImportOSMParts). I.x : défini dans un fichier chargé après, lu à l'appel. */
 (function (I) {
   const { fsum, pyFloat, pyRound, pyRoundInt, pmod, pysum, DEG, hyp, isIntLit } = I; // des fichiers chargés avant
+  // ── « ele » des nœuds de voie, commun à tous les types (montagnes russes ici, parcours d'eau dans engine/aquatique/import.js) ; chain : nœuds du circuit fermé (le premier répété à la fin) ──
+  const fnum = x => pyFloat(String(x == null ? 'None' : x).replace(/,/g, '.').replace(/m/g, '').trim());
+  const lusEle = (chain, cumr, NTAG) => { const R = []; for (let i = 0; i < chain.length - 1; i++) { const e = fnum((NTAG.get(chain[i]) || {}).ele); if (e != null) R.push([cumr[i], e]); } return R; }; // [[s au sol, altitude], …]
+  // altitude de la hauteur 0 : fiche (ele_ground), sinon médiane des nœuds de la gare (jusqu'à finGare), qui est à la hauteur level ; null = aucune référence
+  function solEle(ELE, finGare, level, spec, warn) {
+    if (spec.ele_ground != null) return spec.ele_ground;
+    const st = ELE.filter(([a]) => a <= finGare + .5).map(q => q[1]).sort((a, b) => a - b); if (st.length) return st[Math.floor(st.length / 2)] - level;
+    warn(ELE.length + ' nœuds de voie ont « ele » mais aucune référence du sol (fiche ele_ground, ou ele sur un nœud de la gare) : ignorés'); return null; }
+  // nœuds de voie (#74, renvoi de « ele » vers OSM, docs/ref/editeur.md) : [s du moteur, 'n<id>', version, ele lue (m) ou null, 1 = nœud du tronçon de gare de départ]
+  const noeudsVoie = (chain, sDe, gare, NODE, NTAG) => chain.slice(0, -1).map((i, k) => [pyRound(sDe(k), 1), 'n' + i, BigInt(NODE.get(i).v || 0), fnum((NTAG.get(i) || {}).ele), gare.has(i) ? 1n : 0n]);
+
   function circuit(K) {
     const { track, WAY, NODE, NTAG, nds, W, tags, xy, dist, spec, specRaw, TUNV, levelInt, lvOfWay, p, warn } = K;
     const ends = new Map(), push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
@@ -120,15 +131,11 @@
       for (let i = a; i <= Math.min(b, n - 1); i++) { const t = (i - a - 1) * (L0 / n) / l; pts[pmod(i, n)] = [o[0] + (q[0] - o[0]) * t, o[1] + (q[1] - o[1]) * t]; } }
     // profil en hauteur (fiche ; « ele » des nœuds de voie si présent)
     let H = spec.profile, flat = spec.flat; const level = spec.level;
-    const fnum = x => pyFloat(String(x == null ? 'None' : x).replace(/,/g, '.').replace(/m/g, '').trim());
-    const ELE = []; for (let i = 0; i < N0; i++) { const e = fnum((NTAG.get(chain[i]) || {}).ele); if (e != null) ELE.push([cumr[i], e]); }
+    const ELE = lusEle(chain, cumr, NTAG);
     let ele_pts = [];
     if (ELE.length) {
-      let g0 = spec.ele_ground;
-      if (g0 == null) { const st_e = ELE.filter(([a]) => a <= (auto.has('st1') ? auto.get('st1') : 0) + .5).map(q => q[1]).sort((a, b) => a - b);
-        g0 = st_e.length ? st_e[Math.floor(st_e.length / 2)] - level : null; }
-      if (g0 == null) warn(ELE.length + ' nœuds de voie ont « ele » mais aucune référence du sol (fiche ele_ground, ou ele sur un nœud de la gare) : ignorés');
-      else {
+      const g0 = solEle(ELE, auto.has('st1') ? auto.get('st1') : 0, level, spec, warn);
+      if (g0 != null) {
         ele_pts = ELE.map(([a, e]) => [pyRound(a, 1), pyRound(e - g0, 2)]); const kp = spec.ele_keep ?? 10;
         H = H.filter(q => ele_pts.every(([a]) => Math.abs(q[0] - a) > kp)).concat(ele_pts.map(q => q.slice())).sort((a, b) => a[0] - b[0]);
         p(`  hauteurs relevées (ele, sol ${g0.toFixed(2)} m) : ${ele_pts.length} points ; le reste du profil est ESTIMÉ`);
@@ -262,9 +269,7 @@
     for (let i = 0; i < N0; i++) { const v = lvOfWay(tags(W(ewy[i]))); if (v === null) continue; const L = lv_iv[lv_iv.length - 1];
       if (L && L[2] === v && Math.abs(L[1] - cumr[i]) < 1e-6) L[1] = cumr[i + 1]; else lv_iv.push([cumr[i], cumr[i + 1], v]); }
     const levels = lv_iv.map(([a, b, v]) => [pyRound(engine_s(a), 1), pyRound(engine_s(b), 1), Number.isInteger(v) ? BigInt(v) : v]);
-    // nœuds de voie (#74, renvoi de « ele » vers OSM, docs/ref/editeur.md) : [s du moteur, 'n<id>', version, ele lue (m) ou null, 1 = nœud du tronçon de gare de départ]
-    const stN = new Set(nds(W(cur))), track_nodes = chain.slice(0, -1).map((i, k) => [pyRound(engine_s(cumr[k]), 1), 'n' + i, BigInt(NODE.get(i).v || 0),
-      fnum((NTAG.get(i) || {}).ele), stN.has(i) ? 1n : 0n]);
+    const track_nodes = noeudsVoie(chain, k => engine_s(cumr[k]), new Set(nds(W(cur))), NODE, NTAG);
     // ways du circuit tagués tunnel (#74, matière des tunnels de voie) : abscisses du moteur de chacun, pour OSM.attrs rôle 'tunnel'
     const tun_ways = []; for (let i = 0; i < N0; i++) { const m = ewy[i]; if (!tun_edges.has(ek(chain[i], chain[i + 1]))) continue;
       const L = tun_ways.find(t => t[0] === m && Math.abs(t[2] - cumr[i]) < 1e-6); if (L) L[2] = cumr[i + 1]; else tun_ways.push([m, cumr[i], cumr[i + 1]]); }
@@ -288,5 +293,5 @@
     const r = x => Math.round(x * 100) / 100;
     return { h, flat: [a, end], profile: [[r(a), level, 'lin'], [r(b), level + h, 'lin'], [r(b + drop), r(level + h - d1), 'lin'], [r(end), level]] };
   }
-  Object.assign(I, { circuit, estimateProfile });
+  Object.assign(I, { circuit, estimateProfile, lusEle, solEle, noeudsVoie });
 })(typeof module === 'object' && module.exports ? require('./socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));
