@@ -45,6 +45,11 @@ function ui(){
   uiEnCours();
 }
 
+/* Liste des véhicules au pupitre, commune aux trains et aux bateaux : une phrase et une case par véhicule (couleur = état ; bord blanc = choisi). cases : le HTML, id des cases = pre + rang ; uiCase : l'état d'une case */
+const doigtPupitre=()=>matchMedia('(pointer:coarse)').matches;
+const casesVehicules=(n,pre,idTxt,action)=>'<p class="note" id="'+idTxt+'" style="margin:4px 0"></p><div id="'+pre+'" style="display:grid;grid-template-columns:repeat(auto-fill,minmax('+(doigtPupitre()?44:32)+'px,1fr));gap:4px;margin-bottom:8px">'
+  +Array.from({length:n},(_,i)=>'<button data-act="'+action+'" data-arg="'+i+'" id="'+pre+i+'" style="font-size:11px;min-height:'+(doigtPupitre()?44:28)+'px;border-radius:3px;padding:0;border:2px solid transparent;color:#10151c"></button>').join('')+'</div>';
+function uiCase(pre,i,titre,fond,choisi,pale){const e=$(pre+i);e.textContent=i+1;e.title=titre;e.style.background=fond;e.style.opacity=pale?.45:1;e.style.borderColor=choisi?'#fff':'transparent';}
 /* ══════════ MOBILE ET PLEIN ÉCRAN : onglets Carte / Pupitre / Journal, mode « dm » (téléphone, tablette étroite) ══════════ */
 const MQ=matchMedia('(max-width:900px), (max-height:520px) and (orientation:landscape)');
 function setTab(t){

@@ -80,6 +80,7 @@ Tous les parcours d'eau, avec ou sans local : une case par bateau au pupitre (44
 
 ## Hauteurs et tunnels
 
+- **Comme les montagnes russes** (propriétaire 29/12) : « Hauteurs du circuit » règle `GAME.profile` et « Envoyer vers OSM » renvoie `ele` (`editeur/circuit.md`, `editeur/osm.md`). Import : `ele` des nœuds de voie donne la hauteur exacte à ces nœuds, référence = médiane des nœuds de la gare ; entre deux nœuds relevés, l'écart avec l'estimation est réparti selon la distance (ESTIMÉ). Sans `ele`, estimation ci-dessous. Lecture commune : `lusEle`, `solEle`, `noeudsVoie` (`editor/import/circuit.js`).
 - **Aucun `layer` sur le parcours** : hauteurs déduites des descentes, en remontant depuis la gare au sol (`PENTE` = 0,375, **estimée** ; une voie `slide` sans `incline` à côté d'une voie `incline=down` est plate), la montée rattrape le tout. Avec des `layer` : 4 m par niveau.
 - **Tunnels** : voies `tunnel=*` → `OSM.tunnels` ; couverture enherbée en talus, portails de pierre et ombre des entrées (`TUNNELS`, `dessin.js` ; formes **estimées**), couverture effacée au zoom et par « Toits », portails toujours visibles ; sous un rocher ou un bâtiment d'OSM, rien de plus n'est dessiné.
 

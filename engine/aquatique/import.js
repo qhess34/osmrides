@@ -2,8 +2,8 @@
 /* ══════════ IMPORT ET CRÉATION d'un parcours d'eau (docs/ref/aquatique.md) ══════════
    Type déclaré à l'import générique (editor/import/) : ses étiquettes OSM, la lecture de son circuit, sa configuration. Chargé par editor/import-osm.js
    (Node) et par l'éditeur (navigateur). Aucun nom ni coordonnée de lieu.
-   Voies : water_ride=track ; water_ride:track = station | lift_hill | wheeled | slide | brake_run (ou break, brake : ligne de frein), le reste est du canal. OSM ne donne aucune hauteur : elles sont
-   ESTIMÉES d'après layer, incline et les montées et descentes étiquetées (PAR_COUCHE m par couche). */
+   Voies : water_ride=track ; water_ride:track = station | lift_hill | wheeled | slide | brake_run (ou break, brake : ligne de frein), le reste est du canal. Hauteurs : « ele » des nœuds de voie quand il
+   existe, sinon ESTIMÉES d'après layer, incline et les montées et descentes étiquetées (PAR_COUCHE m par couche). */
 (function (I) {
   const PAR_COUCHE = 4, BOSSE = .25; // BOSSE : montée d'une bosse, en part de la hauteur de sa descente (ESTIMÉE)
   const PENTE = .375; // sans aucun layer sur le parcours : pente moyenne d'une descente (ESTIMÉE ; donne 11 m pour une attraction dont la hauteur publiée est 11 m)
@@ -28,7 +28,7 @@
     return S; }
 
   function circuit(K) {
-    const { track, nds, W, tags, xy, dist, spec } = K, ids = [String(spec.start_way)];
+    const { track, nds, W, tags, xy, dist, spec, NODE, NTAG, warn } = K, ids = [String(spec.start_way)];
     let seq = nds(W(ids[0])).slice(); if (spec.start_reversed) seq.reverse();
     const chaine = [seq]; let fin = seq[seq.length - 1];
     for (;;) { const m = track.find(x => !ids.includes(x) && (nds(W(x))[0] === fin || nds(W(x)).slice(-1)[0] === fin)); if (!m) break;
@@ -67,22 +67,30 @@
     const roues = i => T[(i + n) % n]['water_ride:track'] === 'wheeled'; let nr = 0;
     for (let i = 0; i < n; i++) if (roues(i) && (!i || !roues(i - 1))) { let j = i; while (j + 1 < n && roues(j + 1)) j++;
       (debutVoie[i] = debutVoie[i] || []).push('r' + nr + 'a'); (finVoie[(j + 1) % n] = finVoie[(j + 1) % n] || []).push('r' + nr++ + 'b'); }
+    // « ele » des nœuds de voie (lecture commune, editor/import/circuit.js) : hauteur exacte aux nœuds relevés ; entre deux, l'écart avec l'estimation est réparti selon la distance, ce qui garde
+    // la forme estimée (ESTIMÉ). Gare : reste plate. dN : distance de chaque nœud, estN : sa hauteur estimée
+    const noeuds = chaine.flatMap(c => c.slice(0, -1)).concat(chaine[0][0]), dN = [0], estN = [H[n - 1]], hGare = H[0];
+    chaine.forEach((c, i) => { const h0 = H[(i + n - 1) % n], tot = long(c) || 1; let f = 0; for (let j = 0; j + 1 < c.length; j++) { const l = dist(xy(c[j]), xy(c[j + 1])); f += l; dN.push(dN[dN.length - 1] + l); estN.push(h0 + (H[i] - h0) * f / tot); } });
+    const ELE = I.lusEle(noeuds, dN, NTAG), finGare = long(chaine[0]), g0 = ELE.length ? I.solEle(ELE, finGare, hGare, spec, warn) : null, tour = dN[dN.length - 1];
+    const EC = g0 == null ? null : [[0, 0], [finGare, 0]].concat(ELE.filter(q => q[0] > finGare + .01).map(q => [q[0], q[1] - g0 - estN[dN.indexOf(q[0])]]), [[tour, 0]]);
+    const ecart = d => { if (!EC) return 0; let k = 1; while (k < EC.length - 1 && EC[k][0] < d) k++; const a = EC[k - 1], b = EC[k]; return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (d - a[0]) / ((b[0] - a[0]) || 1))); };
+    const iN = []; let dVoie = 0; // premier point de contrôle de chaque nœud
     const debut = []; // premier point de contrôle de chaque voie
     chaine.forEach((c, i) => { debut.push(cps.length);
       const h0 = H[(i + n - 1) % n], h1 = H[i], tot = long(c) || 1; let fait = 0; raw.push(...c.slice(0, -1).map(x => xy(x)));
-      for (let j = 0; j + 1 < c.length; j++) { const a = xy(c[j]), b = xy(c[j + 1]), l = dist(a, b), pas = Math.max(1, Math.round(l / 2.5));
-        for (let m = 0; m < pas; m++) { const u = m / pas, h = h0 + (h1 - h0) * (fait + l * u) / tot;
+      for (let j = 0; j + 1 < c.length; j++) { const a = xy(c[j]), b = xy(c[j + 1]), l = dist(a, b), pas = Math.max(1, Math.round(l / 2.5)); iN.push(cps.length);
+        for (let m = 0; m < pas; m++) { const u = m / pas, h = h0 + (h1 - h0) * (fait + l * u) / tot + ecart(dVoie + fait + l * u);
           cps.push([Math.round((a[0] + (b[0] - a[0]) * u) * 100) / 100, Math.round(h * 100) / 100, Math.round((a[1] + (b[1] - a[1]) * u) * 100) / 100, 0]
             .concat(!j && !m ? (finVoie[i] || []).concat(debutVoie[i] || []) : [])); }
         fait += l; }
-    });
+      dVoie += fait; });
     // niveaux OSM des voies (layer, sinon level ; non nuls) -> OSM.levels=[[s0,s1,niveau],…], comme les montagnes russes (docs/ref/voie.md « Ordre vertical »)
     const S = abscisses(cps), levels = [];
     T.forEach((t, i) => { const v = parseFloat(t.layer !== undefined ? t.layer : t.level); if (!v) return;
       const a = I.pyRound(S[debut[i]], 1), b = I.pyRound(S[i + 1 < n ? debut[i + 1] : cps.length], 1), d = levels[levels.length - 1], nv = Number.isInteger(v) ? BigInt(v) : v;
       if (d && d[2] === nv && d[1] === a) d[1] = b; else levels.push([a, b, nv]); });
     const tunnels = []; T.forEach((t, i) => { if (!t.tunnel || t.tunnel === 'no') return; const a = I.pyRound(S[debut[i]], 1), b = I.pyRound(S[i + 1 < n ? debut[i + 1] : cps.length], 1), d = tunnels[tunnels.length - 1]; if (d && d[1] === a) d[1] = b; else tunnels.push([a, b]); });
-    return { chain_ways: ids, raw, cps, cpsOut: cps, tunnels, inversions: [], elements: [], stations: [], ele_out: [], levels, track_nodes: [], tun_ways: [], mv_ways: [] };
+    return { chain_ways: ids, raw, cps, cpsOut: cps, tunnels, inversions: [], elements: [], stations: [], ele_out: EC ? ELE.map(q => [I.pyRound(S[iN[dN.indexOf(q[0])]], 1), I.pyRound(q[1] - g0, 2)]) : [], levels, track_nodes: I.noeudsVoie(noeuds, k => S[iN[k]], new Set(chaine[0]), NODE, NTAG), tun_ways: [], mv_ways: [] };
   }
 
   const svg = d => '<g fill="none" stroke="#8b929c" stroke-width="4">' + d + '</g>';
@@ -98,7 +106,8 @@
     reconnu(D, R, T) { const C = (R && R.cps) || [], nb = p => C.reduce((n, c) => n + c.slice(4).filter(t => p.test(t)).length, 0), P = D.spec.paths || {};
       let L = 0; for (let i = 1; i < C.length; i++) L += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]);
       const ok = ['Parcours trouvé : ' + D.spec.track_ways.length + ' tronçon(s)' + (L ? ', ' + Math.round(L) + ' m' : '') + '.', 'Gare trouvée.',
-        nb(/^m\d+a$/) + ' montée(s) et ' + nb(/^d\d+a$/) + ' descente(s) trouvées' + (nb(/^f\d+a$/) ? ', ' + nb(/^f\d+a$/) + ' ligne(s) de frein' : '') + '.'], av = ['Hauteurs absentes d\'OSM : estimées d\'après les couches (layer) et les montées.'];
+        nb(/^m\d+a$/) + ' montée(s) et ' + nb(/^d\d+a$/) + ' descente(s) trouvées' + (nb(/^f\d+a$/) ? ', ' + nb(/^f\d+a$/) + ' ligne(s) de frein' : '') + '.'], av = [];
+      (R && R.ele && R.ele.length ? ok : av).push(R && R.ele && R.ele.length ? 'Hauteurs lues dans OSM (ele), estimées entre les nœuds relevés.' : 'Hauteurs absentes d\'OSM : estimées d\'après les couches (layer) et les montées.');
       (D.spec.queue_paths ? ok : av).push(D.spec.queue_paths ? 'File d\'attente trouvée.' : 'Pas de file d\'attente : une file droite provisoire sera posée.');
       (Object.keys(P).some(k => /^exit/.test(k)) ? ok : av).push(Object.keys(P).some(k => /^exit/.test(k)) ? 'Sortie trouvée.' : 'Pas de sortie : une sortie droite provisoire sera posée.');
       if (T) (T.kind ? ok : av).push(T.kind ? 'Bateaux lus dans OSM (' + T.lu + ').' : 'Type de bateaux absent d\'OSM : à choisir ci-dessous.');

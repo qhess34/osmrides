@@ -32,7 +32,7 @@ const { LIB, ROOT, BASE, SITES, ONLY, fs, path, gp, ed, drag, sleep, lancer, sta
     // ── rail mobile du circuit sans garage (osmrides#74, propriétaire 08/12) : --seulement=rail-mobile ; bloc dans tools/editor-test-rail-mobile.js
     if (!ONLY || ONLY === 'rail-mobile') fail += await require('./editor-test-rail-mobile.js')({ browser, ROOT, BASE, LIB, lancer, ed, drag, sleep });
     // ── hauteurs du circuit (propriétaire 08/12, #57 point 5 : points sur la carte, vue de profil zoomable) : --seulement=hauteurs ; bloc dans tools/editor-test-hauteurs.js
-    if (!ONLY || ONLY === 'hauteurs') fail += await require('./editor-test-hauteurs.js')({ browser, ROOT, BASE, lancer, ed, drag, sleep });
+    if (!ONLY || ONLY === 'hauteurs') { fail += await require('./editor-test-hauteurs.js')({ browser, ROOT, BASE, lancer, ed, drag, sleep }); fail += await require('./editor-test-hauteurs-eau.js')({ browser, ROOT, BASE, lancer, ed, sleep }); }
     // ── frein modifié sans régénérer les textures (propriétaire 10/12) : --seulement=perf ; bloc dans tools/editor-test-perf.js
     if (!ONLY || ONLY === 'perf') fail += await require('./editor-test-perf.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, sleep });
     // ── caméras et limites de la carte en WYSIWYG (propriétaire 10/12) : --seulement=cameras ; bloc dans tools/editor-test-cameras.js

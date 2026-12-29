@@ -16,10 +16,10 @@ const api = (u, o) => fetch(u, Object.assign({ cache: 'no-store' }, o)).then(asy
   () => errModal('Le serveur de l\'éditeur ne répond plus (arrêté ?). Relancer l\'éditeur (tools/editeur.sh ou docker compose up -d), puis recharger la page.'));
 const GM = () => E('GM');
 // Sections enfichables (docs/ARCHITECTURE.md D14) : engine/<couche>/editeur.js appelle T2ZEditeur.section({id, titre, avant, box, panel(X), panelLite(X), hit(p, tol, X), hitBas(p, tol, X) (après tout le reste),
-// drag(p, X), draw(P, oc, X), selHTML(X), contexte(X), ed(X)}) ; une poignée renvoyée par hit est {t: id de la section, m}. X : outils de l'éditeur (plus bas).
+// si(X) : section présente ou non pour le jeu ouvert (sinon selon sa couche), mode() vrai : sa poignée passe avant les autres, drag(p, X), draw(P, oc, X), selHTML(X), contexte(X), ed(X)}) ; une poignée renvoyée par hit est {t: id de la section, m}. X : outils de l'éditeur (plus bas).
 const SECS = [], secOf = t => SECS.find(d => d.id === t); window.T2ZEditeur = { section: d => SECS.push(Object.assign(d, { couche: window.T2ZCouche })) };
 let TOUTES = null; // toutes les sections chargées ; SECS : celles des couches de l'attraction ouverte
-function sectionsDe(noms) { if (!TOUTES) return; const act = TOUTES.filter(d => !d.couche || d.couche === 'noyau' || noms.includes(d.couche));
+function sectionsDe(noms) { if (!TOUTES) return; const act = TOUTES.filter(d => d.si ? d.si(X) : !d.couche || d.couche === 'noyau' || noms.includes(d.couche));
   SECS.length = 0; SECS.push(...act); for (const d of TOUTES) for (const el of [$(d.id), $('bBloc-' + d.id)]) if (el) el.hidden = !act.includes(d);
   $('bAttr').hidden = !act.some(d => d.onglets); } // fenêtre « Attraction » : seulement si une couche y met des onglets
 const vctx = () => Object.assign({}, ...SECS.map(d => d.contexte ? d.contexte(X) : {})); // contexte de validation (nombre de trains au plus…)
