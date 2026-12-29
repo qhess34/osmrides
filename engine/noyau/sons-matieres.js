@@ -56,12 +56,6 @@ function fabriqueMatieres(){ // fonction complète en elle-même : son texte est
   const enchaine=(duree,fait)=>function*(){const b=new Float32Array(sec(duree));yield* fait(b);return creste(b,.9);};
   // linguet anti-retour qui retombe sur la crémaillère d'un lift : acier épais tenu par la structure, donc très amorti
   const linguet=choc(.3,[[312,.04,.5],[688,.032,.6],[1130,.024,.55],[1815,.017,.45],[2640,.011,.35],[3920,.007,.25],[5230,.005,.15]],[.0025,1.6,7000],[128,.03,.9]);
-  // cran d'un cliquet de lapbar : petite pièce, sec et aigu
-  const cran=choc(.09,[[1480,.006,.4],[2730,.006,.6],[4150,.004,.5],[6200,.003,.35]],[.0012,1.4,9000],[310,.007,.5]);
-  // verrou de lapbar ou butée de portillon : deux contacts rapprochés, pièce creuse
-  const verrou=enchaine(.35,function*(b){for(const [t,a] of [[0,1],[entre(.018,.03),.55]]){
-    bouffee(b,sec(t),.0005,.004,1.3*a,250,5500);
-    for(const [f,tau,x] of [[205,.028,.8],[430,.026,.6],[905,.018,.45],[1620,.012,.3],[2850,.007,.2]])mode(b,sec(t),f*entre(.94,1.06),tau,x*a);}});
   // coque de bateau (résine, creuse) contre le bord du canal
   const coque=choc(.5,[[92,.07,.9],[178,.055,.7],[296,.035,.4],[540,.018,.2]],[.006,.35,1400]);
   // bouton de pupitre : enfoncement puis retour du ressort
@@ -110,27 +104,6 @@ function fabriqueMatieres(){ // fonction complète en elle-même : son texte est
     for(let i=b.length-sec(1.2),k=0;i<b.length;i++,k++)b[i]*=1-k/sec(1.2);});
 
   /* ── Voix ── */
-  const VOYELLES=[[730,1200,2500],[570,900,2450],[400,2050,2650],[300,2250,3000],[320,800,2250],[500,1750,2500],[440,1000,2400]];
-  // murmure d'un groupe : n personnes qui parlent chacune à son rythme ; aucun mot, seulement syllabes, accents et silences
-  const murmure=(duree,n,loin)=>function*(){
-    const N=sec(duree),b=new Float32Array(N);
-    for(let p=0;p<n;p++){
-      const type=alea(),f0=type<.42?entre(98,135):type<.85?entre(175,235):entre(260,330),taille=type<.42?1:type<.85?1.14:1.28,niveau=entre(.35,1)*(alea()<.25?1.5:1),debit=entre(.75,1.3),coupe=1-Math.exp(-TAU*entre(loin?900:1600,loin?1800:3600)/FE);
-      let t=entre(0,2),V=parmi(VOYELLES),ph=0,lp=0,fr=0;const z=[0,0,0,0,0,0];
-      while(t<duree-.4){const syl=Math.floor(entre(3,13)),ton=f0*entre(.9,1.15);
-        for(let s=0;s<syl&&t<duree-.4;s++){const W=parmi(VOYELLES),d=entre(.11,.24)/debit*(s===syl-1?1.5:1),m=sec(d),i0=sec(t),accent=alea()<.25?1.18:1,fin=ton*accent*(1.08-.22*s/syl),chuinte=alea()<.35;
-          let c=[];for(let i=0;i<m;i++){const u=i/m;
-            if(!(i&63)){const g=Math.min(1,u*3);c=[0,1,2].map(k=>{const f=(V[k]+(W[k]-V[k])*g)*taille,r=Math.exp(-Math.PI*(60+f*.05)/FE),w=TAU*f/FE;return [2*r*Math.cos(w),-r*r,(1-r)*2*Math.sin(w)*[1,.9,.7][k]*(k&1?-1:1)];});}
-            ph+=fin*(1+.03*Math.sin(u*Math.PI))/FE;if(ph>=1)ph-=1;
-            const glotte=ph<.55?Math.sin(Math.PI*ph/.55)*Math.sin(2*Math.PI*ph/.55)*1.4:0; // débit d'air dérivé, corde vocale refermée ensuite
-            const e=Math.pow(Math.sin(Math.PI*Math.min(1,u*1.02)),.6),x=(glotte+(alea()-.5)*.08)*e;let y=0;
-            for(let k=0;k<3;k++){const q=c[k][0]*z[k*2]+c[k][1]*z[k*2+1]+c[k][2]*x*8;z[k*2+1]=z[k*2];z[k*2]=q;y+=q;}
-            if(chuinte&&u<.35){const w=alea()*2-1;y+=(w-fr)*.16*Math.sin(Math.PI*u/.35);fr=w;}
-            lp+=coupe*(y-lp);b[(i0+i)%N]+=lp*niveau;}
-          V=W;t+=d*entre(.9,1.05);yield;}
-        t+=alea()<.3?entre(1.2,3.5):entre(.25,.9);}
-    }
-    return efficace(b,.12);};
   // cri de montagnes russes : voix poussée (harmoniques presque égales), montée brusque, tenue rauque et instable, chute ; g : 'f', 'e' (enfant) ou 'h' ; ouh : « wouh » arrondi
   const cri=(g,ouh)=>function*(){
     const T=entre(1.1,2.3),n=sec(T),b=new Float32Array(n),f0=g==='h'?entre(330,470):g==='e'?entre(820,1050):entre(620,860),ech=g==='h'?1:g==='e'?1.25:1.14;
@@ -157,13 +130,13 @@ function fabriqueMatieres(){ // fonction complète en elle-même : son texte est
 
   const liste={
     rose:function*(){return efficace(yield* rose(sec(9)),.12);},
-    joints:essieux=>piste(240,10,11,.25,.0016,.05,essieux)(), traverses:essieux=>piste(190,10,1,.12,.0022,.09,essieux)(),
+    joints:essieux=>piste(240,10,11,.25,.0016,.05,essieux)(),
     maillons:piste(31,2.5,.13,.18,.0012,.05,[0,.03]), rouleaux:piste(17,1.4,.24,.12,.009,.12), lattes:piste(17,1.4,.3,.05,.003,.05,[0,.05]),
     ruisseau:courante(13,260,380,2400,.06,180,1400), torrent:courante(11,450,160,1500,.5,120,4200),
-    pluie, foule:murmure(15,13,true), groupe:murmure(13,5,false)
+    pluie
   };
   // variantes d'un même son : jamais deux fois de suite le même échantillon (sons.js joue)
-  const variantes={linguet:[linguet,6],cran:[cran,5],verrou:[verrou,4],coque:[coque,4],bouton:[bouton,3],gerbe:[gerbeEau,3],moineau:[moineau,3],merle:[merle,3],mesange:[mesange,2],ramier:[ramier,1]};
+  const variantes={linguet:[linguet,6],coque:[coque,4],bouton:[bouton,3],gerbe:[gerbeEau,3],moineau:[moineau,3],merle:[merle,3],mesange:[mesange,2],ramier:[ramier,1]};
   for(const k in variantes)for(let i=0;i<variantes[k][1];i++)liste[k+i]=variantes[k][0];
   liste.tonnerre0=tonnerre(true);liste.tonnerre1=tonnerre(false);
   ['f','e','f','h','f','e'].forEach((g,i)=>{liste['cri'+i]=cri(g);});['h','f'].forEach((g,i)=>{liste['cri'+(6+i)]=cri(g,true);});

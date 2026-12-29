@@ -217,5 +217,5 @@ function render(dt){
   else if(cam.g){const k=Math.min(1,dt*4);cam.x=lerp(cam.x,cam.g.x,k);cam.z=lerp(cam.z,cam.g.z,k);cam.s=lerp(cam.s,cam.g.s,k);}
   drawWorld(dt);drawOverlay(dt);
   const S=appel('sons').filter(Boolean),V=S.filter(r=>r.sources).flatMap(r=>r.sources); // véhicules, lift, eau : couches du type ; ambiance : noyau/sons.js
-  sfx.update(dt,Object.assign({rumble:0,wind:0,lift:null},...S,{sources:V.length||!S.some(r=>r.rumble)?V:null}));
+  sfx.update(dt,Object.assign({rumble:0,wind:0,lift:null},...S,{sources:V}));
 }
