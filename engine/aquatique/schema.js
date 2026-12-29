@@ -17,7 +17,6 @@
           else if (k === 'brake') { if (!FREINS.includes(v)) E.push('site.water.brake : ' + FREINS.join(' | ')); }
           else if (k === 'brakes') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !FREINS.includes(x))) E.push('site.water.brakes : {numéro de frein: ' + FREINS.join(' | ') + '}'); }
           else if (k === 'cantons') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !Number.isInteger(x) || x < 1 || x > 9)) E.push('site.water.cantons : {numéro de frein: nombre de bateaux, 1 à 9}'); }
-          else if (k === 'eloignements') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !S.num(x, 1, 500))) E.push('site.water.eloignements : {numéro de frein: mètres, 1 à 500}'); }
           else if (k === 'beltSpeeds') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !S.num(x, NB.belt[0], NB.belt[1]))) E.push('site.water.beltSpeeds : {numéro de montée: vitesse de ' + NB.belt[0] + ' à ' + NB.belt[1] + '}'); }
           else if (k === 'atelier') { const A = { x: [-5000, 5000], z: [-5000, 5000], angle: [-360, 360], w: [4, 40], d: [2, 20], places: [1, 40] }; // local de maintenance (atelier.js)
             if (!objet(v) || !('x' in v) || !('z' in v) || Object.entries(v).some(([q, x]) => !A[q] || !S.num(x, A[q][0], A[q][1]) || q === 'places' && !Number.isInteger(x))) E.push('site.water.atelier : {x, z, angle, w (4 à 40), d (2 à 20), places (1 à 40)}'); }

@@ -27,8 +27,7 @@ const NIV=Array.isArray(OSM.levels)?OSM.levels:[],nivEau=s=>{const l=NIV.find(l=
 const DROPS=SECT.filter(q=>q.t==='drop').map(q=>({s0:q.s0,s1:q.s1,hp:(q.s0-.3+L)%L,fin:(q.s1+EAU.splash+EAU.len)%L}));
 const STATION=SECT.find(q=>q.t==='station')||null,ARRET=STATION?(STATION.s1-.6+L)%L:null;
 /* Lignes de frein (propriétaire 24/12, La Revanche des Pirates : « les freins servent à réguler les cantons, plusieurs bateaux peuvent aller sur une même ligne ») : les bateaux s'y serrent derrière le premier, retenu au
-   bout (hp) tant que son canton, de ce frein à la ligne suivante (ou à la gare), a déjà ses adm bateaux. adm : SITE.water.cantons[k], sinon un bateau par CANTON m (ESTIMÉ).
-   ecart (propriétaire 29/12, SITE.water.eloignements[k], m) remplace ce compte : le premier part quand l'arrière du bateau de devant est à cette distance du bout du frein ; au-delà de la ligne suivante, c'est elle qui règle. Avant une descente, la règle DROPS s'ajoute. */
+   bout (hp) tant que son canton, de ce frein à la ligne suivante (ou à la gare), a déjà ses adm bateaux. adm : SITE.water.cantons[k], sinon un bateau par CANTON m (ESTIMÉ). Avant une descente, la règle DROPS s'ajoute. */
 // entraînement au choix pour chaque lift, chaque frein et la gare (propriétaire 24/12) : 'tapis' (noir), 'planches' (tapis à planches) ou 'roues' (roues de friction). Dessin seul : la marche des bateaux ne change pas.
 // Freins : SITE.water.brakes {n° de frein: type}, sinon SITE.water.brake (tous), sinon garnitures le long du canal. Gare : SITE.water.stationBelt, sinon tapis en marche, ou canal quand le bateau s'arrête.
 // Rivière (attraction=river_rafting : bouées ou grandes barques) : sans réglage, roues de friction en gare et sur tous les freins (propriétaire 29/12).
@@ -36,7 +35,7 @@ const RIVIERE=EAU.shape==='bouee'||EAU.look==='large';
 const typeGare=()=>(SITE.water||{}).stationBelt||(RIVIERE?'roues':EAU.shape==='buche'&&!EAU.arret?'tapis':'canal');
 const typeFrein=k=>(w=>(w.brakes||{})[k]||w.brake||(RIVIERE?'roues':'garnitures'))(SITE.water||{});
 const CANTON=80,FREINS=(()=>{const F=SECT.filter(q=>q.t==='frein');return F.map((q,k)=>{const hp=(q.s1-.3+L)%L,s=[...F.filter(f=>f!==q).map(f=>f.s0),...(STATION?[STATION.s0]:[])].sort((a,b)=>aval(hp,a)-aval(hp,b))[0],fin=s==null?q.s0:s,long=aval(hp,fin);
-  return {s0:q.s0,s1:q.s1,hp,fin,long,ecart:+((SITE.water||{}).eloignements||{})[k]||0,cap:Math.max(1,Math.floor((q.s1-q.s0-.3+EAU.gap)/(EAU.len+EAU.gap))),adm:((SITE.water||{}).cantons||{})[k]>0?+SITE.water.cantons[k]:Math.max(1,Math.round(long/CANTON))};});})();
+  return {s0:q.s0,s1:q.s1,hp,fin,long,cap:Math.max(1,Math.floor((q.s1-q.s0-.3+EAU.gap)/(EAU.len+EAU.gap))),adm:((SITE.water||{}).cantons||{})[k]>0?+SITE.water.cantons[k]:Math.max(1,Math.round(long/CANTON))};});})();
 const bateaux=Array.from({length:Math.max(1,Math.min(EAU.boats,Math.floor(L/(EAU.len+2))))},(_,i)=>({i,s:0,v:0,dwell:0,served:false,held:-1,wet:false,tours:0,ang:0,
   seats:new Array(EAU.seats).fill(null),descendu:false,monte:false})); // gare (quai.js) : voyageurs déjà descendus, nouveaux déjà appelés
 // montées commandées une par une au pupitre (propriétaire 23/12) : G.lifts[k] vrai = en marche. Attraction fermée : les bûches sont rangées sur les montées et dans la gare, tapis à l'arrêt ; les bouées restent réparties dans le canal
@@ -54,9 +53,8 @@ const surAval=o=>!!ATL&&dans(o.s,(ATL.coupe+.03)%L,(STATION.s1+EAU.len)%L);
 const tapisAmont=()=>!G.estop&&G.convoyeur!==false,tapisAval=()=>ATL?!G.estop&&G.convoyeur2!==false:tapisAmont(),tapisDe=o=>surAval(o)?tapisAval():tapisAmont();
 const gareMarche=()=>tapisAmont()||tapisAval(),dansStation=()=>STATION?bateaux.filter(o=>!absent(o)&&dans((o.s-EAU.len/2+L)%L,STATION.s0,STATION.s1)).length:0;
 const dansCanton=(k,self)=>bateaux.filter(o=>o!==self&&!absent(o)&&(x=>x>.02&&x<=FREINS[k].long)(aval(FREINS[k].hp,o.s))).length,surFrein=k=>bateaux.filter(o=>!absent(o)&&dans(o.s,FREINS[k].s0,FREINS[k].hp)).length;
-const devantFrein=(k,self)=>Math.min(1e9,...bateaux.filter(o=>o!==self&&!absent(o)).map(o=>aval(FREINS[k].hp,o.s)).filter(x=>x>.02&&x<=FREINS[k].long).map(x=>Math.max(0,x-EAU.len))); // m, du bout du frein à l'arrière du bateau de devant
-// frein commandé par un script : ses capteurs décident seuls, ni compte ni distance (propriétaire 29/12) ; en Manuel les scripts sont arrêtés, la règle ordinaire revient
-const voieLibre=(k,o)=>scrFrein('F'+(k+1))||(FREINS[k].ecart?devantFrein(k,o)>=FREINS[k].ecart:dansCanton(k,o)<FREINS[k].adm);
+// frein commandé par un script : ses capteurs décident seuls, sans compter les bateaux (propriétaire 29/12) ; en Manuel les scripts sont arrêtés, la règle ordinaire revient
+const voieLibre=(k,o)=>scrFrein('F'+(k+1))||dansCanton(k,o)<FREINS[k].adm;
 const freinLache=(k,o)=>!G.estop&&(G.lacher[k]||G.freins[k]&&(c=>c!==undefined?c>0:!(G.zs&&G.zs['F'+(k+1)]))((G.zc||{})['F'+(k+1)]))&&voieLibre(k,o);
 const liftMarche=q=>!G.estop&&G.lifts[LIFTS.indexOf(q)]!==false;
 // départ, attraction en marche : un à l'arrêt en gare, les autres répartis dans le canal (jamais sur une descente ni dans sa gerbe)
