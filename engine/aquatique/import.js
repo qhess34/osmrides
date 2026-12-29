@@ -90,10 +90,11 @@
     famille: 'parcours d\'eau', titre: 'Type de bateaux',
     TYPES: [
       { kind: 'buche', nom: 'Bûches', aide: 'Barques longues dans un canal étroit, passagers les uns derrière les autres.', svg: svg('<path d="M8 36H72"/>') + '<rect x="22" y="18" width="36" height="14" rx="7" fill="#76523a"/>' },
+      { kind: 'splash', nom: 'Grandes barques', aide: 'Grandes barques à rangées de front, arrêtées en gare ; roues de friction en gare et sur les freins.', svg: svg('<path d="M8 40H72"/>') + '<rect x="14" y="12" width="52" height="22" rx="5" fill="#b5532e"/>' },
       { kind: 'bouee', nom: 'Bouées rondes', aide: 'Bouées rondes dans une rivière large, passagers assis en cercle.', svg: svg('<path d="M8 40H72"/>') + '<circle cx="40" cy="24" r="14" fill="#6c6f72"/>' }],
     typeDepuisOSM(els, rel) { const R = els.find(e => e.type === 'relation' && e.id === rel), t = (R && R.tags) || {},
       objs = [t].concat(((R && R.members) || []).map(m => (els.find(e => e.type === m.type && e.id === m.ref) || {}).tags || {}));
-      for (const [v, kind] of [['river_rafting', 'bouee'], ['log_flume', 'buche'], ['flume_ride', 'buche']]) if (objs.some(o => o.attraction === v)) return { kind, lu: 'attraction=' + v, objet: 'r' + rel };
+      for (const [v, kind] of [['river_splash', 'splash'], ['river_rafting', 'bouee'], ['log_flume', 'buche'], ['flume_ride', 'buche']]) if (objs.some(o => o.attraction === v)) return { kind, lu: 'attraction=' + v, objet: 'r' + rel };
       return { kind: null, lu: null, cherche: ['attraction'] }; },
     reconnu(D, R, T) { const C = (R && R.cps) || [], nb = p => C.reduce((n, c) => n + c.slice(4).filter(t => p.test(t)).length, 0), P = D.spec.paths || {};
       let L = 0; for (let i = 1; i < C.length; i++) L += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]);
@@ -108,6 +109,7 @@
       let L = 0; const C = o.cps; for (let i = 1; i < C.length; i++) L += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]);
       for (const k of ['car', 'trains', 'phys', 'plat', 'catwalks', 'yard', 'stopBack']) delete S[k];
       S.extensions = ['aquatique']; S.water = { boat: { shape: o.kind }, boats: Math.max(3, Math.round(L / 40)) };
+      if (o.kind === 'splash') Object.assign(S.water, { boat: { shape: 'buche', look: 'large', len: 5.7, width: 2.5, seats: 20, cols: 4, col: '#b5532e' }, station: 'arret', channel: 3.4 }); // mesures de l'éditeur (« grande barque »), ESTIMÉES
       return { lu: ['parcours, montées et descentes'], est: ['bateaux (' + S.water.boats + '), places, vitesses et hauteurs ESTIMÉS'] };
     }
   };

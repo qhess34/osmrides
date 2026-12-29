@@ -51,7 +51,7 @@
     atBind(B);
     if ($('eauCol')) $('eauCol').onchange = e => X.setSite(['water', 'boat', 'col'], e.target.value);
     if ($('eauGare')) $('eauGare').onchange = e => X.setSite(['water', 'station'], e.target.value);
-    if ($('eauTG')) $('eauTG').onchange = e => { if (e.target.value === 'canal') X.siteChange(s => X.delSite(s, ['water', 'stationBelt'])); else X.setSite(['water', 'stationBelt'], e.target.value); };
+    if ($('eauTG')) $('eauTG').onchange = e => { if (e.target.value === 'canal' && X.E('EAU.look') !== 'large') X.siteChange(s => X.delSite(s, ['water', 'stationBelt'])); else X.setSite(['water', 'stationBelt'], e.target.value); };
     for (let k = 0; $('eauT' + k); k++) $('eauT' + k).onchange = e => X.setSite(['water', 'brakes', String(k)], e.target.value);
     for (let k = 0; $('eauF' + k); k++) $('eauF' + k).onchange = e => { const v = Math.round(+e.target.value); if (v > 0) X.setSite(['water', 'cantons', String(k)], v); };
     if ($('eauRangs')) $('eauRangs').onchange = e => X.setSite(['water', 'boat', 'rows'], e.target.value ? e.target.value.split('+').map(Number) : [1]);

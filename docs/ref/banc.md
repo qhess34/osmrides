@@ -21,7 +21,7 @@ Options du constructeur (toutes fausses par défaut) : `railMobile` (rail mobile
 | Test (`--seulement=`) | Vérifie | Commit du défaut |
 |---|---|---|
 | `eau-gare` | gare des parcours d'eau : places derrière les portillons, embarquement, départ refusé portillons ouverts, débarquement, évacuation, arrêt d'urgence, bûches et bouées ; tirage fixe, `GRAINE=<n>` : un autre | gare en marche : montée et descente sans arrêt, ni portillon, arrêt d'urgence, sauvegarde |
-| `eau-freins` | gare à l'arrêt et lignes de frein : portillons, départ refusé portillons ouverts, plusieurs bateaux par ligne, cantons, attente avant chaque descente, frein serré et lâcher, arrêt d'urgence, sauvegarde, places de front, tunnel | bateau arrêté un arrondi après le point d'attente d'une descente : il partait trop tôt (24/12) |
+| `eau-freins` | gare à l'arrêt et lignes de frein : portillons, départ refusé portillons ouverts, plusieurs bateaux par ligne, cantons, attente avant chaque descente, frein serré et lâcher, arrêt d'urgence, sauvegarde, places de front, tunnel, roues de friction par défaut des grandes barques | bateau arrêté un arrondi après le point d'attente d'une descente : il partait trop tôt (24/12) |
 | `eau` | couche aquatique (`eau.js`, parcours fictif) : boucle, attente avant une descente occupée, jamais deux bateaux l'un sur l'autre ni deux dans une descente, vitesses, gerbe, bouées, ordre de dessin (`docs/ref/aquatique.md`) | 23/12 |
 | `passerelle` | ordre de dessin d'un plancher de passerelle et du train : inversé, plancher avant le train suspendu ; assis, passerelle latérale avant le wagon (journal des appels `drawCatwalk` / `drawCar`) | c554d7b |
 | `passerelle-cotes` | côté des passerelles de service par zone (option `passerelle` = objet `{Lift, B1…}`) : `both` deux passerelles de côtés opposés et tour une seule fois, `left` / `right` / `-1` un côté, `none` aucune, absent = `auto` ; lift, zone surélevée (`freins` + `montee`) et zone au sol (`freins`) | 03/12 ; capture `docs/img/banc-passerelles.jpg` (`CAPTURE=`) |
@@ -118,7 +118,7 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 
 - `banc.html` copie le squelette DOM de `jeu.html` des jeux : un identifiant ajouté à l'interface du moteur doit y être ajouté (l'oubli se voit à une erreur de page à l'ouverture).
 - Le site fabriqué n'a ni parc, ni plan, ni catalogue : la sauvegarde (`cleSauvegarde`) et les lieux ne sont pas testés ici.
-| `eau-osm` | parcours d'eau lu dans OSM : fiche, repères, hauteurs, configuration, réglages |
+| `eau-osm` | parcours d'eau lu dans OSM : fiche, repères, hauteurs, configuration (dont `river_splash`), réglages |
 | `eau-lifts` | bûches rangées sur les lifts au départ, chaque lift commandé seul, rangement à la main, partie reprise |
 | `eau-atelier` | local de maintenance des bateaux : deux tapis de gare, clic, treuil, révision, remise, verrou, avarie, partie reprise |
 | `eau-reprise` | partie reprise avec des bateaux empilés (enregistrée ainsi, bateaux rallongés, local déplacé pendant une remise) : espacés, argent, heure et statistiques gardés ; partie saine inchangée ; partie rouverte deux fois pendant qu'un visiteur gagne sa place au quai : aucune place bloquée, parties abîmées réparées |
