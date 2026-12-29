@@ -7,6 +7,7 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 | Fichier | Rôle |
 |---|---|
 | `bateaux.js` | réglages `EAU`, tronçons, mouvement des bateaux, attente avant descente, gouttes (`GERBES`) |
+| `selection.js` | bateau sélectionné (clic dans la vue ou case du pupitre), état d'un bateau |
 | `dessin.js` | canal, tapis et planches, glissière, écume, bateaux, voyageurs assis, gerbes, ombres |
 | `portillons.js` | gare à l'arrêt : arrêt du bateau, portillons, départ, séparations des rangées |
 | `quai.js` | quai, portillons, places d'attente, embarquement, débarquement, départs, évacuation |
@@ -58,6 +59,13 @@ Panneau « Bateaux » (`editeur.js`, `schema.js` : `GAME.site.water`) : **type d
 ## Sauvegarde et aide
 
 La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, les voyageurs qui montent et l'état de chaque lift. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. À la reprise, les bateaux qui se chevauchent (partie enregistrée ainsi, longueur des bateaux changée, local déplacé) sont espacés vers l'amont, jamais dans une descente (`espacer`, `repriseAtelier`) ; un bateau en cours de remise dont la place est prise retourne au local. Micro-test `eau-reprise`. L'aide, le voyant « Lifts » et le bilan parlent de bateaux.
+
+## Liste et sélection des bateaux (`selection.js`, propriétaire 29/12)
+
+Tous les parcours d'eau, avec ou sans local : une case par bateau au pupitre (44 px au doigt), un clic sur la case ou sur le bateau dans la vue le sélectionne, un second clic retire la sélection. Contour clair autour du bateau, case entourée. `G.atelier.sel` (nom gardé pour les parties enregistrées), `choisi(o)`.
+
+- **Avec un local** : couleur selon l'usure, et plus personne ne monte dans le bateau sélectionné (`cible`), pour le sortir au treuil.
+- **Sans local** : couleur selon l'état lu dans la simulation (`etatBateau` : vert en gare, jaune à l'arrêt ailleurs, gris en marche) ; le texte donne l'état (à quai, frein ou lift et son numéro, descente, canal) et les passagers à bord du bateau sélectionné. Aucun effet sur l'embarquement ni sur la marche. Micro-test `eau-selection`.
 
 ## Local de maintenance (`atelier.js`, propriétaire 24/12)
 

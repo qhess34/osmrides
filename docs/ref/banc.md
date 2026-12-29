@@ -122,6 +122,7 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `eau-osm` | parcours d'eau lu dans OSM : fiche, repères, hauteurs, configuration, réglages |
 | `eau-lifts` | bûches rangées sur les lifts au départ, chaque lift commandé seul, rangement à la main, partie reprise |
 | `eau-atelier` | local de maintenance des bateaux : deux tapis de gare, clic, treuil, révision, remise, verrou, avarie, partie reprise |
+| `eau-selection` | parcours d'eau sans local : une case par bateau, sélection par la case et par un vrai clic dans la vue, contour, état et passagers, embarquement inchangé, partie reprise et ancienne partie, cases au doigt |
 | `eau-reprise` | partie reprise avec des bateaux empilés (enregistrée ainsi, bateaux rallongés, local déplacé pendant une remise) : espacés, argent, heure et statistiques gardés ; partie saine inchangée ; partie rouverte deux fois pendant qu'un visiteur gagne sa place au quai : aucune place bloquée, parties abîmées réparées |
 | `revision` | entretien des trains : états, vérification plus longue, révision au garage, équipe technique libre |
 | `eau-file` | file et voie d'eau : ordre des niveaux, garde-corps par niveau quand la file se croise, visiteur du dessous, visiteurs visibles sur un escalier relevé (option `escalier` de `eau.js`), limite droite entre deux matières |

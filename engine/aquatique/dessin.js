@@ -118,7 +118,7 @@ function coque(o,part){
     forme(l,w);ctx.fillStyle='#6b4d36';ctx.fill();ctx.strokeStyle='#3d2b1d';ctx.stroke();forme(l*.82,w*.66);ctx.fillStyle='#3b3128';ctx.fill();
     const n=EAU.seats,pas=l*1.45/n;if(RANGS){ctx.fillStyle='#80858a';for(const x of RANGS.sep)ctx.fillRect(x-.06,-w*.62,.12,w*1.24);} // séparation grise entre deux rangs
     else for(let i=0;i<n;i++){ctx.fillStyle='#8c6e50';ctx.fillRect(-l*.74+i*pas,-w*.62,pas*.34,w*1.24);}}
-  if(ATL&&cible(o)){ctx.strokeStyle='#e9dfb8';ctx.lineWidth=.12;ctx.beginPath();ctx.ellipse(0,0,l+.15,w+.2,0,0,7);ctx.stroke();} // bateau sélectionné
+  if(choisi(o)){ctx.strokeStyle='#e9dfb8';ctx.lineWidth=.12;ctx.beginPath();ctx.ellipse(0,0,l+.15,w+.2,0,0,7);ctx.stroke();} // bateau sélectionné
   if(EAU.shape!=='bouee'&&o.v>.5&&(secAt(c)||{}).t!=='lift'){ctx.strokeStyle=`rgba(214,230,230,${Math.min(.55,o.v*.09)})`;ctx.lineWidth=.14;
     for(const k of [-1,1]){ctx.beginPath();ctx.moveTo(l*.7,k*w);ctx.lineTo(-l-o.v*.25,k*(w+.35));ctx.stroke();}} // sillage
     for(let i=0;i<o.seats.length;i++){const v=o.seats[i];if(!v||!v.on)continue;const [x,y]=siegeLocal(i); // voyageurs assis : épaules et tête
