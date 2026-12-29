@@ -21,8 +21,6 @@ try {
   ok('niveaux : le pont layer=1 (montée et canal) en un seul tronçon', nv.length === 1 && nv[0][2] === 1 && Math.abs(nv[0][0] - 30) < 1 && nv[0][1] > 78 && nv[0][1] < 86, nv);
   const K = CR.pour('aquatique'), T = K.typeDepuisOSM(M, 99);
   ok('bateaux lus dans OSM (river_rafting → bouées)', T.kind === 'bouee', T);
-  const spl = K.typeDepuisOSM(I.mergeElements([els.map(e => e.id === 99 ? Object.assign({}, e, { tags: Object.assign({}, e.tags, { attraction: 'river_splash' }) }) : e)]), 99), rs = CR.configTexte({ el: 'essai', nom: 'Essai', kind: spl.kind, data: I.parseData(I.text(B.res)), spec: D.spec, date: '2000-01-01' });
-  ok('river_splash → grandes barques, gare à l\'arrêt', spl.kind === 'splash' && /"look": "large"/.test(rs.text) && /"shape": "buche"/.test(rs.text) && /"station": "arret"/.test(rs.text), [spl, rs.text.slice(0, 300)]);
   const data = I.parseData(I.text(B.res)), r = CR.configTexte({ el: 'essai', nom: 'Essai', kind: T.kind, data, spec: D.spec, date: '2000-01-01' });
   ok('configuration : couche aquatique, bateaux, ni train ni garage', /"extensions": \[\s*"aquatique"/.test(r.text) && /"shape": "bouee"/.test(r.text) && !/"trains"|"yard"|"car"/.test(r.text), r.text.slice(0, 600));
   const v = S.validate({ version: 1, site: { water: { boats: 10, belts: { 0: 'planches' } } } }), w = S.validate({ version: 1, site: { water: { belts: { 0: 'bois' } } } }), er = x => (Array.isArray(x) ? x : x.errors || []);

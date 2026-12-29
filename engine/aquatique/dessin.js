@@ -31,7 +31,7 @@ function travers(o,pas,phase,fn){const f=mkF();for(let s=Math.ceil((o.s0-phase)/
 function barre(x,z,rx,rz,demi,ep,c){ctx.strokeStyle=c;ctx.lineWidth=ep;ctx.beginPath();ctx.moveTo(x-rx*demi,z-rz*demi);ctx.lineTo(x+rx*demi,z+rz*demi);ctx.stroke();}
 /* Roues de friction d'un frein, d'un lift ou de la gare (q : tronçon entier, phase : mètres parcourus ; propriétaire 24/12, La Revanche des Pirates : « roue de friction avec axe perpendiculaire au parcours ») : une rangée au milieu du canal, chaque roue dans le
    sens de la marche sur un axe en travers, tenu par un palier de chaque côté. Diamètre, largeur, écartement et teintes ESTIMÉS (OSM ne les donne pas). */
-const ROUE={d:.75,l:.42,pas:1.2};
+const ROUE={d:.75,l:.42,pas:2.4}; // écartées à la demande du propriétaire (29/12) ; valeurs ESTIMÉES
 function dessinRoues(o,q,phase){const W=EAU.channel,f=mkF(),n=Math.max(1,Math.floor((aval(q.s0,q.s1)-ROUE.d)/ROUE.pas)+1),u0=(aval(q.s0,q.s1)-(n-1)*ROUE.pas)/2;
   for(let i=0;i<n;i++){const s=(q.s0+u0+i*ROUE.pas)%L;if(s<o.s0||s>=o.s1)continue;frameAt(s,f);const m=ROUE.d/2,l=ROUE.l/2;
     ctx.save();ctx.translate(f.p.x,f.p.z);ctx.rotate(Math.atan2(f.T.z,f.T.x)); // x : sens de la marche ; y : en travers
@@ -47,7 +47,7 @@ function bande(o,type,phase,q){const W=EAU.channel;
   if(type==='planches'){trait(o.P,W,'#2b2a27');travers(o,.55,phase,(x,z,rx,rz)=>{barre(x,z,rx,rz,W*.4,.34,'#7d6248');barre(x,z,rx,rz,W*.4,.07,'#9a7d5e');});for(const c of [-1,1])trait(o.P,.1,'#55565a',c*W*.43);return;}
   trait(o.P,W,'#46484a');trait(o.P,W*.72,'#1d1e1f');travers(o,1.1,phase,(x,z,rx,rz)=>barre(x,z,rx,rz,W*.36,.09,'#3b3d3e'));for(const c of [-1,1])trait(o.P,.06,'rgba(200,198,188,.35)',c*W*.38);}
 function dessinCanal(o){
-  const W=EAU.channel,gare=o.t==='station'&&/^(tapis|planches)$/.test(typeGare()),lift=o.t==='lift'||gare,kf=o.t==='frein'?FREINS.findIndex(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)):-1,phG=ATL&&surAval({s:(o.s0+o.s1)/2})?tapisGare2:tapisGare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées : canal
+  const W=EAU.channel,gare=o.t==='station'&&/^(tapis|planches)$/.test(typeGare()),lift=o.t==='lift'||gare,kf=o.t==='frein'?FREINS.findIndex(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)):-1,phG=ATL&&surAval({s:(o.s0+o.s1)/2})?tapisGare2:tapisGare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées et grandes barques : roues (typeGare)
   ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
   for(const q of o.sup){barre(q.x,q.z,q.rx,q.rz,q.e+.2,.42,'#4d4a44');barre(q.x,q.z,q.rx,q.rz,q.e+.14,.26,'#8a857a');} // traverses des supports
   trait(o.P,W+.5,lift?'#6c675c':'#8c8779'); // murets de la goulotte

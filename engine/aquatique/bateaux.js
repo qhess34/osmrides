@@ -30,9 +30,10 @@ const STATION=SECT.find(q=>q.t==='station')||null,ARRET=STATION?(STATION.s1-.6+L
    bout (hp) tant que son canton, de ce frein à la ligne suivante (ou à la gare), a déjà ses adm bateaux. adm : SITE.water.cantons[k], sinon un bateau par CANTON m (ESTIMÉ). Avant une descente, la règle DROPS s'ajoute. */
 // entraînement au choix pour chaque lift, chaque frein et la gare (propriétaire 24/12) : 'tapis' (noir), 'planches' (tapis à planches) ou 'roues' (roues de friction). Dessin seul : la marche des bateaux ne change pas.
 // Freins : SITE.water.brakes {n° de frein: type}, sinon SITE.water.brake (tous), sinon garnitures le long du canal. Gare : SITE.water.stationBelt, sinon tapis en marche, ou canal quand le bateau s'arrête.
-// Grandes barques (attraction=river_splash) : roues de friction en gare et sur tous les freins (propriétaire 29/12).
-const typeGare=()=>(SITE.water||{}).stationBelt||(EAU.look==='large'?'roues':EAU.shape==='buche'&&!EAU.arret?'tapis':'canal');
-const typeFrein=k=>(w=>(w.brakes||{})[k]||w.brake||(EAU.look==='large'?'roues':'garnitures'))(SITE.water||{});
+// Rivière (attraction=river_rafting : bouées ou grandes barques) : sans réglage, roues de friction en gare et sur tous les freins (propriétaire 29/12).
+const RIVIERE=EAU.shape==='bouee'||EAU.look==='large';
+const typeGare=()=>(SITE.water||{}).stationBelt||(RIVIERE?'roues':EAU.shape==='buche'&&!EAU.arret?'tapis':'canal');
+const typeFrein=k=>(w=>(w.brakes||{})[k]||w.brake||(RIVIERE?'roues':'garnitures'))(SITE.water||{});
 const CANTON=80,FREINS=(()=>{const F=SECT.filter(q=>q.t==='frein');return F.map((q,k)=>{const hp=(q.s1-.3+L)%L,s=[...F.filter(f=>f!==q).map(f=>f.s0),...(STATION?[STATION.s0]:[])].sort((a,b)=>aval(hp,a)-aval(hp,b))[0],fin=s==null?q.s0:s,long=aval(hp,fin);
   return {s0:q.s0,s1:q.s1,hp,fin,long,cap:Math.max(1,Math.floor((q.s1-q.s0-.3+EAU.gap)/(EAU.len+EAU.gap))),adm:((SITE.water||{}).cantons||{})[k]>0?+SITE.water.cantons[k]:Math.max(1,Math.round(long/CANTON))};});})();
 const bateaux=Array.from({length:Math.max(1,Math.min(EAU.boats,Math.floor(L/(EAU.len+2))))},(_,i)=>({i,s:0,v:0,dwell:0,served:false,held:-1,wet:false,tours:0,ang:0,
