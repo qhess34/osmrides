@@ -16,7 +16,7 @@ const ATL=(()=>{const a=(SITE.water||{}).atelier;if(!a||!isFinite(a.x)||!isFinit
   return {x:+a.x,z:+a.z,w,d,ang:(+a.angle||0)*Math.PI/180,sc,uc,D,c0:[f.p.x,f.p.z],t,n,h:f.p.y,places:Math.max(1,Math.min(40,Math.round(a.places>0?a.places:ENTRETIEN.places))),
     cols,col:k=>(cols/2-(k<0?cols:k%cols))*pas2,porte:.8,coupe:(STATION.s0+uc-EAU.len/2-EAU.gap-.5)%L, // porte : écart (m) toléré entre le bateau et la poutre ; coupe : jonction des deux tapis (l'avant des bateaux y attend)
     degage:EAU.channel/2+EAU.width/2+.25};})(); // cols : étagères côte à côte sous la poutre (le fond d'abord), le reste en hauteur ; k = -1 : place de réparation ; col : décalage de l'étagère k le long de la poutre ; degage : distance à l'axe où le bateau ne gêne plus le tapis
-G.atelier={sel:-1};G.convoyeur2=G.convoyeur; // bateau sélectionné ; tapis devant le local (G.convoyeur : tapis amont)
+G.convoyeur2=G.convoyeur; // tapis devant le local (G.convoyeur : tapis amont)
 bateaux.forEach((o,i)=>{o.wear=ATL?(i*37)%58:0;o.hs=false;o.at=null;}); // usure de départ étalée : tous les bateaux n'ont pas le même âge
 /* o.at : bateau au treuil ou au local {e:'sort'|'stock' (posé)|'mut' (du stockage à la réparation ou l'inverse)|'remise', s (abscisse de son milieu sur le tapis), d (m parcourus le long de la poutre depuis l'axe du tapis), t (s d'accroche restantes), k (étagère, -1 : réparation), rev (s de révision restantes)} */
 const finA=k=>ATL.D+ATL.col(k);
@@ -25,7 +25,7 @@ function poseAtelier(o){const a=o.at,e=a.e==='sort'?(aval(STATION.s0,a.s)-ATL.uc
 const auLocal=()=>bateaux.filter(o=>o.at&&o.at.e==='stock'),auTreuil=()=>bateaux.find(o=>o.at&&o.at.e!=='stock')||null;
 const prets=()=>auLocal().filter(o=>o.at.rev<=0).sort((a,b)=>a.at.k-b.at.k),aReparer=()=>auLocal().find(o=>o.at.k<0)||null,enRevision=()=>{const o=aReparer();return o&&o.at.rev>0?o:null;};
 const aRevoir=o=>o.hs||o.wear>=ENTRETIEN.revoir;
-const cible=o=>!!ATL&&G.atelier.sel===o.i; // bateau sélectionné : les opérateurs n'y font plus monter
+const cible=o=>!!ATL&&choisi(o); // bateau à sortir (sélectionné, selection.js) : les opérateurs n'y font plus monter
 const uMil=o=>aval(STATION.s0,(o.s-EAU.len/2+L)%L),devantLocal=o=>!o.at&&surAval(o)&&Math.abs(uMil(o)-ATL.uc)<=ATL.porte;
 // place libre sous la poutre : abscisse du milieu du bateau, sinon null
 function placeLibre(){const m=EAU.len+EAU.gap,s=(ATL.sc+EAU.len/2)%L;return bateaux.some(o=>!absent(o)&&(x=>x<m-.05||x>L-m+.05)(aval(s,o.s)))?null:ATL.sc;}
@@ -52,8 +52,6 @@ function repriseAtelier(){if(!ATL)return espacer();
   else{const d=a.d;a.d=finA(a.k);espacer();a.s=ATL.sc;o.s=(a.s+EAU.len/2)%L; // sorti du canal le temps de voir si sa place est libre
     if(bateaux.some(q=>!absent(q)&&(x=>x<EAU.len||x>L-EAU.len)(aval(o.s,q.s)))){a.e='stock';a.t=0;}else a.d=d;}
   if(verrouTreuil())G.convoyeur2=false;}
-function selectionne(i){if(!ATL||!bateaux[i])return;const o=bateaux[i];if(o.at)return log('Bateau '+(i+1)+(o.at.e!=='stock'?' au treuil.':o.at.k<0&&o.at.rev>0?' en réparation.':o.at.rev>0?' stocké, à réviser.':' au local, révisé.'));
-  G.atelier.sel=G.atelier.sel===i?-1:i;if(G.atelier.sel===i)log('Bateau '+(i+1)+' sélectionné (usure '+Math.round(o.wear)+' %'+(o.hs?', hors service':'')+') : les opérateurs n\'y font plus monter.');}
 // pourquoi l'ordre est refusé ('' : possible)
 function refusTreuil(q){if(G.estop)return 'Arrêt d\'urgence enclenché : treuil coupé.';if(auTreuil())return 'Le treuil est occupé : attendez la fin de la manœuvre.';
   if(q==='remettre'&&!prets().length)return 'Aucun bateau révisé à remettre.';if(q==='sortir'&&!bateaux[G.atelier.sel])return 'Cliquez d\'abord sur le bateau à sortir.';
@@ -87,8 +85,7 @@ function dessinPoutre(){const a=-EAU.channel/2-.2,b=finA(0)+EAU.width/2+.2,o=auT
 extension({nom:'aquatique',step:pasAtelier,
   bacASable(){for(const o of bateaux){o.wear=0;o.hs=false;}},
   couvreVoie(pts){return ATL&&pipXZ(pts,ATL.x,ATL.z)?true:undefined;}, // bâtiment OSM au-dessus du local : toit effacé au zoom
-  actions:{treuil(q){treuil(q);},bateauSel(i){selectionne(+i);}},
-  clicCarte(x,z){if(!ATL)return;let b=null,m=EAU.len/2+.2;for(const o of bateaux){if(o.at)continue;const f=frameAt((o.s-EAU.len/2+L)%L,mkF()),d=Math.hypot(f.p.x-x,f.p.z-z);if(d<m){m=d;b=o;}}if(b)selectionne(b.i);}, // clic sur un bateau (propriétaire, 24/12)
+  actions:{treuil(q){treuil(q);}},
   bilan:()=>ATL&&!G.sandbox?[['Bateaux révisés',G.stats.rev||0],['Bateaux mis hors service',G.stats.avaries||0]]:[],
   objets(items){if(ATL)items.push({h:ATL.h+.02,r:rangEau(ATL.sc),atelier:true},{h:ATL.h+.25,r:rangEau(ATL.sc),poutre:true});},
   dessinObjet(o){if(o.atelier){dessinAtelier();return true;}if(o.poutre){dessinPoutre();return true;}}});
