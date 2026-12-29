@@ -4,7 +4,7 @@
    Chargé par editor/ed/ (GET /api/couches) ; X = outils de l'éditeur (cadre du jeu, brouillon, panneau, rechargement, sélection). */
 (function () {
   let X = null; const S = window.T2ZSchema, $ = id => document.getElementById(id), E = s => X.E(s), GM = () => X.GM(), esc = s => X.esc(s), draft = () => X.draft(), panel = () => X.panel(), reloadPreview = () => X.reloadPreview();
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), R2 = v => Math.round(v * 100) / 100;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), R2 = v => Math.round(v * 100) / 100, fr1 = v => String(Math.round(v * 10) / 10).replace('.', ',');
   // profondeur des travées d'attente (issue #27) : GAME.board={depth} ; boardDepth() du moteur donne la valeur, le calcul, les bornes et le repère de la poignée
   // (ligne des portillons du portillon du milieu, direction vers l'arrière du quai)
   const dep = () => E('boardDepth()');
@@ -234,7 +234,7 @@
   const nearL = (L, p, w) => { for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1e-9, t = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / l2, 0, 1);
     if (Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w) return true; } return false; };
   const pip = (P, p) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > p[1]) !== (P[j][1] > p[1]) && p[0] < (P[j][0] - P[i][0]) * (p[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
-  const kmh = v => Math.round(v * 3.6); // fr1 : plus bas (Hauteurs du circuit)
+  const kmh = v => Math.round(v * 3.6);
   const vTxt = v => v > 0 ? fr1(v) + ' m/s (' + kmh(v) + ' km/h)' : '—';
   function fKeep() { fkeep = { sel: Object.assign({}, X.getSel()), open: X.modalOn() }; fz = null; }
   // valeur d'origine d'un réglage de zone : SITE.zones (zone, puis groupe B), sinon défaut du moteur (sans GAME)
