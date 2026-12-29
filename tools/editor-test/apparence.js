@@ -11,8 +11,8 @@ module.exports = async (C, { id, ok, errors }) => {
     pl.on('pageerror', e => errors.push('look: ' + String(e.message || e)));
     await pl.goto(BASE + '/editor/?site=' + id); await pl.waitForFunction(() => window.ED && window.ED.ready, null, { timeout: 40000 }); await sleep(500);
     // fenêtres « Allée de file » et « Quai » (propriétaire 08/12 : réglages en fenêtre, listes bornées) ; ouvertes par leurs boutons du panneau (comme un clic sur la carte)
-    const openF = async pg => { await pg.keyboard.press('Escape'); await pg.click('#bLookFile'); await sleep(150); },
-      openQ = async pg => { await pg.keyboard.press('Escape'); await pg.click('#bLookQuai'); await sleep(150); };
+    const openF = async pg => { await pg.keyboard.press('Escape'); await pg.evaluate(() => ED.objet('file')); await sleep(150); },
+      openQ = async pg => { await pg.keyboard.press('Escape'); await pg.evaluate(() => ED.objet('quai')); await sleep(150); };
     const nMod = async pg => { await openF(pg); const a = await ed(pg, `document.querySelectorAll('#mSel .fld.mod').length`); await openQ(pg);
       const b = await ed(pg, `document.querySelectorAll('#mSel .fld.mod').length`); await pg.keyboard.press('Escape'); return a + b; };
     await openF(pl); const nf = await ed(pl, `document.querySelectorAll('#mSel .fld [data-l]').length`); await openQ(pl);

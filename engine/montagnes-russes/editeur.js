@@ -200,11 +200,7 @@
   }
   // pièce d'onglet : rendu protégé (clé d'origine absente de SITE : message clair plutôt qu'un onglet vide, osmrides#53)
   const piece = (id, titre, ordre, si, html) => ({ id, titre, ordre, si, html: () => { try { return html(); } catch (e) { console.error(e); return '<p class="err">Onglet illisible : SITE doit garder ses valeurs d\'origine (kind, car, trains, track ou trough, phys) ; GAME.site ne contient que les modifications. Détail : ' + esc(e.message) + '</p>'; } }, bind: el => bindSite(el) });
-  T2ZEditeur.section({ id: 'secSite', titre: 'Attraction', avant: 'secAcces', box: 'attrBox',
-    panel(x) { // panneau : un bouton qui ouvre la fenêtre (aussi : bouton de l'en-tête, clic sur la gare)
-      X = x; const ov = GM().site || {}, n = Object.keys(ov).length;
-      $('attrBox').innerHTML = `<p class="note">Sous-type, objectif, wagons, trains, apparence, physique et gare : une fenêtre à onglets, ouverte aussi par un clic sur la gare (carte).${n ? ' Réglages modifiés : ' + n + '.' : ''}</p><div class="row"><button id="bAttr2" class="go">Ouvrir « Attraction »</button></div>`;
-      $('bAttr2').onclick = () => X.attr(); },
+  T2ZEditeur.section({ id: 'secSite',
     onglets(x) { X = x; const kind = SKIND();
       return [piece('gen', 'Général', 10, true, genHTML), piece('train', 'Train', 20, true, trainHTML), piece('trains', 'Trains', 30, true, trainsHTML),
         piece('look', 'Apparence', 40, kind === 'inverted' || kind === 'steel' || kind === 'bob', lookHTML), piece('phys', 'Physique', 50, true, physHTML),
@@ -344,15 +340,16 @@
     const bd = $('bFDepth'); if (bd) bd.onclick = () => { X.setSel({ t: 'depth' }); X.openSel(); };
   }
   function fShow(id) { const z = fZone(id); if (!z) return; const m = z.pts[Math.floor(z.pts.length / 2)]; X.focus(m[0], m[1]); if (id === 'St') return X.attr('gare'); X.setSel({ t: 'freins', id }); panel(); X.openSel(); } // gare : fenêtre « Attraction », onglet « Gare »
-  T2ZEditeur.section({ id: 'freins', bloc: 'acces', sous: 'Lift, freins et gare', box: 'freinsBox',
+  T2ZEditeur.section({ id: 'freins',
     hitBas(p, tol, x) { X = x; const F = FE(); if (!F) return; const w = Math.max(tol, 1.2); // priorité la plus basse : après les poignées, barrières, salle, zone d'attente
       for (const z of F.zones) if (nearL(z.pts, p, w)) return { t: 'freins', id: z.id, m: 'z', p };
       if (F.lift && nearL(F.lift.pts, p, w)) return { t: 'freins', id: 'Lift', m: 'l', p };
       if (nearL(F.gare.pts, p, w)) return { t: 'freins', id: 'St', m: 'g', p };
+      if (JSON.parse(E('JSON.stringify(trains.filter(t=>t.st!=="garage").map(t=>[0,.25,.5,.75,1].map(k=>{const p=frameAt((t.s-VL*k+L)%L,mkF()).p;return [p.x,p.z];})))')).some(Q => nearL(Q, p, w))) return { t: 'freins', id: 'Train', m: 't', p }; // train hors d'une zone
       if (F.gare.poly && pip(F.gare.poly, p)) return { t: 'freins', id: 'St', m: 'gp', p }; }, // emprise de la gare : après le quai (editor.js hit)
     drag(p, x) { X = x; const s = fSel(); if (!fpan) { fpan = s && s.p ? s.p : p; E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = E('cam'); c.x -= p[0] - fpan[0]; c.z -= p[1] - fpan[1]; }, // glisser sur une zone : déplace la carte
     end(d, x) { X = x; fpan = null; },
-    tap(d, x) { X = x; fpan = null; if (d.id === 'St') X.setSel({ t: 'attr', tab: 'gare' }); }, // clic sur la gare (tronçon d'arrêt ou emprise) : fenêtre « Attraction », onglet « Gare »
+    tap(d, x) { X = x; fpan = null; if (d.id === 'St') X.setSel({ t: 'attr', tab: 'gare' }); if (d.id === 'Train') X.setSel({ t: 'attr', tab: 'train' }); }, // clic sur la gare (tronçon d'arrêt ou emprise) : fenêtre « Attraction », onglet « Gare »
     draw(P, oc, x) { X = x; const F = FE(); if (!F) return; const s = fId(), sc = E('cam').s;
       const line = (L, col, a, w, dash) => { const Q = L.map(q => P(q[0], q[1])); oc.lineCap = 'butt'; oc.setLineDash(dash || []); oc.strokeStyle = col; oc.globalAlpha = a; oc.lineWidth = w; oc.beginPath(); Q.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); oc.globalAlpha = 1; oc.setLineDash([]); return Q; };
       const tag = (q, t, col) => { oc.font = '600 11px system-ui'; oc.lineWidth = 3; oc.strokeStyle = '#0b1120'; oc.strokeText(t, q[0] + 8, q[1] - 6); oc.fillStyle = col; oc.fillText(t, q[0] + 8, q[1] - 6); };
@@ -363,13 +360,8 @@
         if (sc > 2.2 || on) tag(Q[Math.floor(Q.length / 2)], z.name, on ? '#f2c14e' : '#e0a060'); } },
     selHTML(x) { X = x; const s = fSel(), z = s && fZone(s.id); return !z ? '<span class="err">Zone introuvable.</span>' : s.id === 'St' ? gareHTML(z) : s.id === 'Lift' ? liftHTML(z) : zoneHTML(z); },
     selBind(x) { X = x; const s = fSel(); fBind(s && s.id); },
-    panel(x) { X = x; fz = null; fpan = null; const B = $('freinsBox'); if (!B) return; const F = FE();
-      if (fkeep && !X.getSel()) { const k = fkeep; fkeep = null; if (k.sel && k.sel.t && (k.sel.t !== 'freins' || fZone(k.sel.id))) { X.setSel(k.sel); if (k.open) X.openSel(); } } fkeep = null;
-      if (!F) { B.innerHTML = '<p class="note">Aucune zone de freinage sur cette attraction.</p>'; return; }
-      const s = fId(), mods = id => !!pth(GM().site || {}, ['zones', id]) || pth(GM().site || {}, ['catwalks', 'side', id]) !== undefined;
-      B.innerHTML = `<p class="note">Ou cliquer le lift, une zone de freinage ou la gare sur la carte (contour orange).</p><div class="row">`
-        + fAll(F).map(z => `<button data-fsel="${z.id}"${s === z.id ? ' class="go"' : ''}>${esc(z.name)}${z.id !== 'St' && mods(z.id) || z.id === 'St' && GM().site && (GM().site.stopBack !== undefined || GM().site.plat || GM().site.station) ? ' *' : ''}</button>`).join('') + '</div>';
-      for (const el of B.querySelectorAll('[data-fsel]')) el.onclick = () => fShow(el.dataset.fsel); },
+    panel(x) { X = x; fz = null; fpan = null; // sélection rendue après une reconstruction
+      if (fkeep && !X.getSel()) { const k = fkeep; fkeep = null; if (k.sel && k.sel.t && (k.sel.t !== 'freins' || fZone(k.sel.id))) { X.setSel(k.sel); if (k.open) X.openSel(); } } fkeep = null; },
     ed(x) { X = x; return { freins: { info: () => (fz = null, FE()), show: id => fShow(id), cur: (id, k) => zCur(fZone(id), k), orig: (id, k) => zOrig(fZone(id), k) } }; } });
   /* ── Hauteurs du circuit (GAME.profile, osmrides#53 lot 2 ; #57 point 5, propriétaire 08/12 : « je clique sur un point ou plusieurs du parcours et je peux régler la hauteur ;
      j'ai également une vue de profil (zoomable) ») ; le moteur (engine/voies/trace.js, PROF) applique, format inchangé [[s, h(, 'lin')], …].

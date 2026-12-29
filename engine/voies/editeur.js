@@ -162,7 +162,7 @@
     on('bRDel', () => delPos(R, r.id, s.pos));
     on('bRMove', () => { moveI = s.pos; ghost = { k: mover(R, r), v: positions(R, r.id)[s.pos].place }; X.closeSel(); X.panel(); });
   }
-  T2ZEditeur.section({ id: 'rails', bloc: 'acces', sous: 'Rails mobiles', box: 'railsBox',
+  T2ZEditeur.section({ id: 'rails',
     hit(p, tol, x) { X = x; const R = RD(); if (!R) return; const w = Math.max(tol, .8), s = S0(), r0 = s && railOf(R, s.id), k = r0 && mover(R, r0), P = r0 ? positions(R, r0.id) : [];
       const onPos = i => P[i] && R.rails.some(r => mover(R, r) === k && near(R, r, dOf(r, P[i].place), p, w * .8)) ? (lastHit = { p, id: r0.id }, { t: 'rails', id: r0.id, pos: i, m: 'pos' }) : null;
       if (s && s.pos != null && onPos(s.pos)) return onPos(s.pos); // position choisie : prioritaire (glisser = la redéplacer)
@@ -202,21 +202,8 @@
     _bas0(p, tol) { if (RD()) return; const A = AP(); return A && enLigne(A.pts, p, Math.max(tol, 1.2)) ? { t: 'rails', id: 'dev', m: 'dev', p } : undefined; },
     selHTML(x) { X = x; const sv = S0(); if (sv && sv.id === 'voie') return voieHTML(sv); const R = RD(); if (R) return modalHTML(R); const A = AP(); return A ? devHTML(A) : ''; },
     selBind(x) { X = x; const sv = S0(); if (sv && sv.id === 'voie') return X.ongletBind('garage', $('selBox')); const R = RD(); if (R) return modalBind(R); if (AP()) X.ongletBind('garage', $('selBox')); },
-    panel(x) { X = x; const B = $('railsBox'); if (!B) return; drag0 = null; cache = null; const R = RD();
-      // rails mobiles du circuit (engine/voies/rails-mobiles.js, section editeur-rails-mobiles.js) : leurs boutons ici aussi
-      let MV = []; try { MV = (X.E('typeof railsMobilesEd==="function"?railsMobilesEd():[]') || []).filter(r => !r.gar); } catch (e) { }
-      const mvBtns = () => '<div class="row">' + MV.map(r => `<button data-mvsel="${esc(r.id)}">${esc(r.name)}</button>`).join('') + '</div>';
-      const mvBind = () => { for (const el of B.querySelectorAll('[data-mvsel]')) el.onclick = () => { const r = MV.find(q => q.id === el.dataset.mvsel), m = r.pts[Math.floor(r.pts.length / 2)]; X.setSel({ t: 'mobiles', id: r.id }); X.focus(m[0], m[1]); X.panel(); X.openSel(); }; };
-      if (R && keep && !X.getSel()) { const k = keep; keep = null; if (k.sel && railOf(R, k.sel.id)) { X.setSel(k.sel); if (k.open) X.openSel(); } } keep = null;
-      if (!R && AP()) { const A = AP(); B.innerHTML = '<p class="note">Aucun rail mobile réglable ; l\'appareil du garage se règle dans sa fenêtre (cliquer le tronçon en tirets orange sur la carte).</p><div class="row"><button id="bRDev">' + esc(A.nom) + '</button></div>';
-        $('bRDev').onclick = () => { const m = A.pts[Math.floor(A.pts.length / 2)]; X.setSel({ t: 'rails', id: 'dev' }); X.focus(m[0], m[1]); X.panel(); X.openSel(); }; if (MV.length) { B.insertAdjacentHTML('beforeend', '<p class="note">Rails mobiles du circuit :</p>' + mvBtns()); mvBind(); } return; }
-      if (!R) { B.innerHTML = MV.length ? '<p class="note">Rails mobiles du circuit (roller_coaster:track=moving dans OSM) : cliquer un rail sur la carte, ou ci-dessous.</p>' + mvBtns() : '<p class="note">Aucun rail mobile sur cette attraction (aucun tronçon roller_coaster:track=moving dans OSM, aucun garage).</p>'; mvBind(); return; }
-      const sid = selId(), on = new Set(sid ? selIds(R) : []);
-      B.innerHTML = `<p class="note">Ou cliquer un rail mobile sur la carte (contour orange) : positions, groupe et passerelle dans sa fenêtre ; l'appareil et le garage : cliquer la voie de garage.</p>${pick ? '<p class="note warn">Cliquer un autre rail sur la carte…</p>' : ''}${moveI >= 0 ? '<p class="note warn">Glisser le rail sur la carte : la position est enregistrée au lâcher.</p>' : ''}<div class="row">`
-        + R.rails.map(q => `<button data-rsel="${q.id}"${on.has(q.id) ? ' class="go"' : ''}>${esc(q.name)}</button>`).join('') + `<button id="bRRev2" ${R.rec ? '' : 'disabled'} title="Revenir aux positions d'origine">Origine</button></div>`;
-      for (const el of B.querySelectorAll('[data-rsel]')) el.onclick = () => { const q = railOf(R, el.dataset.rsel), m = q.pts[Math.floor(q.pts.length / 2)]; X.setSel({ t: 'rails', id: q.id }); ghost = null; pick = false; moveI = -1; X.focus(...W(R, m[0], m[1] - q.d)); X.panel(); X.openSel(); };
-      $('bRRev2').onclick = revert; if (MV.length) { B.insertAdjacentHTML('beforeend', '<p class="note">Rails mobiles du circuit (indépendants du garage) :</p>' + mvBtns()); mvBind(); }
-    },
+    panel(x) { X = x; drag0 = null; cache = null; const R = RD(); // sélection rendue après une reconstruction
+      if (R && keep && !X.getSel()) { const k = keep; keep = null; if (k.sel && railOf(R, k.sel.id)) { X.setSel(k.sel); if (k.open) X.openSel(); } } keep = null; },
     ed(x) { X = x; const cur = () => { const R = RD(); return [R, selId()]; };
       return { rails: { info: () => RD(), groups: () => groups(RD()), sel: id => { X.setSel({ t: 'rails', id }); X.panel(); }, ghost: () => ghost, pick: () => pick,
         setGhost: v => { const [R, id] = cur(); ghost = { k: mover(R, railOf(R, id)), v }; X.panel(); },

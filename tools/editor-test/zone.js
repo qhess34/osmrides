@@ -23,7 +23,7 @@ module.exports = async (C, { ok, page }) => {
   ok(D1.depth === DT && D1.rows === Math.floor((DT - D1.min) / .6 + 1e-6) + 1 && await ed(page, `ED.E('GDEPTH===${DT}&&BWALK>=PGATE+GDEPTH+.5-.31')`),
     `travées : profondeur saisie ${DT} m, ${D1.rows} rangs (écrite)`);
   // ── zone d'attente du quai (GAME.boardAreas) ──
-  await page.click('#bLookQuai'); await sleep(150); await page.click('#mSel #bQArea'); await sleep(150); await page.keyboard.press('Escape');
+  await page.evaluate(() => ED.objet('quai')); await sleep(150); await page.click('#mSel #bQArea'); await sleep(150); await page.keyboard.press('Escape');
     await sleep(60); // fenêtre du quai, puis zone d'attente
   const A0 = await ed(page, `ED.area()`);
   ok(A0.length >= 3 && !(await ed(page, `ED.areaEd()`)) && await ed(page, `ED.sel().t==='area'`), `zone d'attente calculée affichée (${A0.length} sommets)`);

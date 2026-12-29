@@ -6,7 +6,7 @@ const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const S = require('../../editor/schema.js');
 // LIB = ce dépôt (éditeur, moteur) ; ROOT = dépôt de jeu cloné à côté (JEU=…, défaut ../osmrides_parks), ouvert avec le moteur de LIB (?moteur=, docs/versions.md)
-const LIB = path.resolve(__dirname, '..', '..'), ROOT = path.resolve(process.env.JEU || path.join(LIB, '..', 'osmrides_parks')), PORT = 8791,
+const LIB = path.resolve(__dirname, '..', '..'), ROOT = path.resolve(process.env.JEU || path.join(LIB, '..', 'osmrides_parks')), PORT = +process.env.PORT_TEST || 8791,
   BASE = 'http://127.0.0.1:' + PORT;
 // fiche d'import d'une attraction du dépôt de jeu : lieux/parc/asterix/<el>.fiche.json ; dépôt pas encore migré : ancien emplacement tools/specs/<el>.json (ce que l'éditeur migre)
 const ficheJeu = el => [path.join(ROOT, 'lieux', 'parc', 'asterix', el + '.fiche.json'), path.join(ROOT, 'tools', 'specs', el + '.json')].find(f => fs.existsSync(f)) ||

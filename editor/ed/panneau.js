@@ -58,7 +58,7 @@ function attrHTML() { const T = onglets(); if (!T.length) return '<div><b>Attrac
   return `<div><b>Attraction</b></div><div class="row onglets" role="tablist" aria-label="Onglets">${T.map(t => `<button role="tab" data-atab="${esc(t.id)}" aria-selected="${t.id === sel.tab}" aria-pressed="${t.id === sel.tab}">${esc(t.titre)}</button>`).join('')}</div><div id="siteBox" role="tabpanel">${ongletHTML(sel.tab)}</div>`; }
 function attrOpen(tab) { if (!ready) return; sel = { t: 'attr', tab: tab || lastTab }; if (tab) lastTab = tab; panel(); openSel(); }
 /* Blocs du panneau en fenêtres (propriétaire 15/12 : « sur le menu de droite, des boutons qui lancent des modales plutôt que tout mettre en défilement vertical ») : chaque bloc
-   « Accès rapide » / « Ajouter » d'une couche n'est plus qu'un bouton ; son élément (contenu rendu par la couche dans son box, inchangé) est garé caché dans #blocs et déplacé dans la
+   « Réglages » / « Ajouter » d'une couche n'est plus qu'un bouton ; son élément (contenu rendu par la couche dans son box, inchangé) est garé caché dans #blocs et déplacé dans la
    fenêtre commune quand on l'ouvre (sélection {t:'bloc', b:<id>}), puis rendu à #blocs dès qu'une autre sélection s'affiche. */
 function blocRendre() { for (const el of [...$('selBox').querySelectorAll(':scope > .bloc')]) $('blocs').appendChild(el); }
 // bloc montré dans la fenêtre : celui de la sélection {t:'bloc'}, ou celui d'une section dont la sélection propre est un mode de réglage (fenetre: true : « Régler sur la carte » de la vue)
@@ -106,21 +106,11 @@ function nearDir(k, q) { try { return E(`(()=>{const L=${k === 'path' ? 'SEGS.ma
 function panel() {
   if (!ready) return;
   $('secMig').hidden = migrated() || !(E('!!B0') || E('!!defRoom()'));
-  { const n = qways().length, L = GM().look || {},
-    r0 = rooms()[0]; // accès rapide (propriétaire 14/12) : file, quai, salle ; puis les blocs des couches (vue, rails, freins, hauteurs)
-    $('lookBox').innerHTML = `<p class="note">Tout se règle en cliquant l'objet sur la carte ; ces boutons y mènent aussi.</p><div class="row"><button id="bLookFile">File d'attente${n ?
-      ' (' + n + ' chemins et escaliers)' : ''}${L.queue || L.ways || L.rail ? ' *' : ''}</button><button id="bLookQuai">Quai${L.plat || L.gate || areaEd() ? ' *' :
-      ''}</button>${r0 ? '<button id="bSelRoom">Salle de contrôle</button>' : ''}</div>`;
-    $('bLookFile').onclick = () => { const W = fileWays(), a = W[0]; sel = { t: 'file', w: a && a.id, all: true };
-      if (a) viser(a.p[Math.floor(a.p.length / 2)][0], a.p[Math.floor(a.p.length / 2)][1]); panel(); openSel(); };
-    $('bLookQuai').onclick = () => { sel = { t: 'quai' }; const Q = quaiPolys()[0];
-      if (Q) viser(Q.reduce((a, q) => a + q[0], 0) / Q.length, Q.reduce((a, q) => a + q[1], 0) / Q.length); panel(); openSel(); };
-    if ($('bSelRoom')) $('bSelRoom').onclick = () => { sel = { t: 'room' }; const r = rooms()[0]; viser(r.x, r.z); panel(); openSel(); }; }
   panelLite();
   // ajouter : barrière (bouton puis clic sur l'allée), salle de contrôle (s'il n'y en a pas), puis les blocs des couches (décors images, étiquettes, poste de maintenance)
   $('roomBox').innerHTML = rooms()[0] ? '' : '<div class="row"><button id="bNewRoom" class="go">Créer la salle de contrôle</button></div>';
   if ($('bNewRoom')) $('bNewRoom').onclick = createRoom;
-  for (const d of SECS) if (d.panel) d.panel(X); // sections des couches (Attraction, accès rapide, ajouts…)
+  for (const d of SECS) if (d.panel) d.panel(X); // sections des couches (réglages, ajouts…)
   $('bAddGate').textContent = adding ? 'Cliquer l\'allée sur la carte… (annuler)' : 'Ajouter une barrière';
   $('bAddGate').onclick = () => { adding = !adding; panel(); };
   etat();

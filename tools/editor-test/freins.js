@@ -18,8 +18,8 @@ module.exports = async (C) => {
       ok(F.zones.length >= 1 && F.zones.every((z, i) => z.name === 'Frein ' + (i + 1) && z.id === 'B' + (i + 1) && z.pts.length > 2) && F.gare.name === 'Gare' &&
         F.gare.pts.length > 2,
         `freins ${id} : zones ${F.zones.map(z => z.name).join(', ')} et gare dessinées sur la carte (aucune « finale »)`);
-      ok(await pn.locator('#freinsBox [data-fsel]').count() === F.zones.length + 1 + (F.lift ? 1 : 0) && !/[Ff]rein final|avant gare/.test(await pn.textContent('body')),
-        `freins ${id} : un bouton par zone, le lift et la gare dans la section, aucun texte « frein final »`);
+      ok(!/[Ff]rein final|avant gare/.test(await pn.textContent('body')),
+        `freins ${id} : aucun texte « frein final »`);
       const at = async (P, f = .5) => { const q = P[Math.min(P.length - 1, Math.round((P.length - 1) * f))];
         await ed(pn, `(()=>{const c=ED.E('cam');c.g=null;c.follow=-1;c.key='';c.x=${q[0]};c.z=${q[1]};c.s=10;})()`); await sleep(250);
         return ed(pn, `ED.toScr(${q[0]},${q[1]})`); };

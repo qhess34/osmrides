@@ -88,12 +88,12 @@ module.exports = async (C, { id, ok, errors }) => {
     }
     // valeurs déduites : affichées, corrigeables
     const dv = JSON.parse(ded); ok(dv.loadSide === 1 || dv.loadSide === -1 || dv.loadSide === null, `lot 1 : valeurs déduites exposées (${ded}, côté ${ls0})`);
-    await pn.click('#bLookQuai'); await sleep(200); await pn.selectOption('#mSel select[data-p="loadSide"]', String(-ls0)); await rdn(); // fenêtre du quai (14/12)
+    await pn.evaluate(() => ED.objet('quai')); await sleep(200); await pn.selectOption('#mSel select[data-p="loadSide"]', String(-ls0)); await rdn(); // fenêtre du quai (14/12)
     ok(await ed(pn, `ED.E('LS')`) === -ls0 && await ed(pn, `ED.draft().site.loadSide`) === -ls0, 'lot 1 : côté du quai corrigé (priorité GAME)');
     await pn.click('#mSel [data-rev="loadSide"]'); await rdn(); await pn.keyboard.press('Escape');
     ok(await ed(pn, `ED.E('LS')`) === ls0, 'lot 1 : côté du quai revenu à la valeur d\'origine');
     // gyrophare : poignée glissée sur la carte (plus de champ chiffré)
-    await pn.click('#bSelRoom').catch(() => { }); await sleep(200); await pn.keyboard.press('Escape');
+    await pn.evaluate(() => ED.objet('room')); await sleep(200); await pn.keyboard.press('Escape');
       await sleep(60); // salle choisie, fenêtre fermée (poignées sur la carte)
     { const rp = await ed(pn, `ED.E('roomPos()')`), r = await ed(pn, `ED.rooms()[0]`);
       if (rp && rp.beacon && r) { const t = r.angle * Math.PI / 180,

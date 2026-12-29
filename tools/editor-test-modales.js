@@ -44,7 +44,7 @@ module.exports = async function modales(T) {
     const esc = async () => { await p.keyboard.press('Escape'); await sleep(100); };
     // 1) lift : tronçon lu dans OSM, cliquable ; fenêtre ; passerelle de service à chaud
     const F = await ed(p, 'ED.freins.info()'), Lf = F && F.lift;
-    ok(!!Lf && Lf.pts.length > 10 && (await p.locator('#freinsBox [data-fsel="Lift"]').count()) === 1, 'lift : décrit par le moteur (freinsEd().lift, ' + (Lf ? Math.round(Lf.b - Lf.a) : 0) + ' m) et bouton « Lift » dans la section « Lift, freins et gare »');
+    ok(!!Lf && Lf.pts.length > 10, 'lift : décrit par le moteur (freinsEd().lift, ' + (Lf ? Math.round(Lf.b - Lf.a) : 0) + ' m)');
     if (Lf) { const m = Lf.pts[Math.floor(Lf.pts.length / 2)]; await clic(m[0], m[1]); const s = await sel();
       ok(s && s.t === 'freins' && s.id === 'Lift' && await modal() && /Lift/.test(await titre()) && /chaîne/i.test(await p.textContent('#selBox')), 'lift : clic sur le lift = fenêtre « Lift » (chaîne, pupitre)');
       await p.click('#selBox [data-fb="cw"][data-v="both"]'); await sleep(400);
@@ -109,7 +109,7 @@ module.exports = async function modales(T) {
       await p.click('#selBox #bQArea'); await sleep(200); ok((await sel()).t === 'area' && /Zone d'attente du quai/.test(await titre()), 'quai : « Zone d\'attente du quai » ouvre sa fenêtre'); await esc(); }
     // 6) panneau de droite allégé
     const side = await ed(p, `(()=>{const q=s=>document.querySelectorAll(s).length;return {lookIn:q('#lookBox input,#lookBox select'),qe:q('#qeLen,#qeAng,#qeBox'),area:q('#areaBox'),depth:q('#side #depth'),roof:q('[data-l="roof"]'),cw:q('#siteBox [data-cw]'),num:q('#lookBox input[type=number],#qeBox input[type=number]')};})()`);
-    ok(!side.lookIn && !side.qe && !side.area && !side.depth && !side.roof && !side.cw && /Accès rapide/.test(await p.textContent('#secAcces h2')) && await p.isVisible('#bLookFile'), 'panneau : file et quai réduits à deux boutons de l\'« Accès rapide » ; entrée de la file sans valeur à saisir ; plus de toit de la gare, de passerelle du lift ni de profondeur chiffrée ' + JSON.stringify(side));
+    ok(!side.lookIn && !side.qe && !side.area && !side.depth && !side.roof && !side.cw && !(await p.$('#bLookFile,#bLookQuai,#bSelRoom,#bBloc-freins,#bBloc-rails,#secSite')) && /cliquez-le sur la carte/.test(await p.textContent('#secAcces')), 'panneau : aucun bouton pour ce qui se clique sur la carte (file, quai, salle, freins, rails, attraction) ; entrée de la file sans valeur à saisir ; plus de toit de la gare, de passerelle du lift ni de profondeur chiffrée ' + JSON.stringify(side));
     ok(await vivant(), 'aucune modification n\'a rechargé le jeu affiché (' + n0 + ' chargement)');
     await p.close();
   } catch (e) { ok(false, 'modales : ' + String(e && e.message || e).split('\n')[0]); }

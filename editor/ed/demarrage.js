@@ -25,6 +25,10 @@ window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => read
   area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site,
   sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, hit: (x, z) => hit([x, z]), quais: () => quaiPolys(),
   openSel: () => openSel(), closeSel: () => closeSel(), attr: tab => attrOpen(tab), onglets: () => onglets().map(t => t.id), bloc: id => blocOuvrir(id),
+  // fenêtre d'un objet, comme après un clic sur la carte (carte centrée dessus) : 'file', 'quai', 'room' ou une sélection {t, id…}
+  objet: s => { const Q = quaiPolys()[0], W = fileWays()[0], r = rooms()[0]; if (s === 'quai' && Q) viser(Q.reduce((a, q) => a + q[0], 0) / Q.length, Q.reduce((a, q) => a + q[1], 0) / Q.length);
+    if (s === 'file' && W) { const q = W.p[Math.floor(W.p.length / 2)]; viser(q[0], q[1]); } if (s === 'room' && r) viser(r.x, r.z);
+    sel = s === 'file' ? { t: 'file', w: W && W.id, all: true } : typeof s === 'string' ? { t: s } : s; panel(); openSel(); },
   montre: q => { const el = document.querySelector(q), b = el && el.closest('.bloc');
   if (b && !(mOpen && $('selBox').contains(b))) blocOuvrir(b.id); } }; // montre : ouvre le bloc qui contient cet élément s'il est rangé (tests)
 window.T2ZEd = { open: id => ouvrir(id), showJeu, ask, api, esc, jeuUrl, modal: () => mOpen,
@@ -39,7 +43,7 @@ window.T2ZEd = { open: id => ouvrir(id), showJeu, ask, api, esc, jeuUrl, modal: 
   for (const d of SECS) if (d.titre) { const el = document.createElement('section'); el.id = d.id;
     el.innerHTML = '<h2>' + d.titre + '</h2><div id="' + d.box + '"></div>'; $('side').insertBefore(el, $(d.avant) || null); }
     else if (d.bloc && d.box) { const el = document.createElement('div'); el.id = d.id; el.className = 'bloc'; el.innerHTML = '<div id="' + d.box + '"></div>';
-      $('blocs').appendChild(el); // bloc « Accès rapide » ou « Ajouter » (propriétaire 14/12) : un bouton, contenu en fenêtre (15/12)
+      $('blocs').appendChild(el); // bloc « Réglages » ou « Ajouter » (propriétaire 14/12) : un bouton, contenu en fenêtre (15/12)
       const b = document.createElement('button'); b.id = 'bBloc-' + d.id; b.textContent = d.sous || d.titreBouton || d.id; b.onclick = () => blocOuvrir(d.id);
       $(d.bloc === 'ajout' ? 'ajBox' : 'accBox').appendChild(b); }
   for (const d of SECS) if (d.ed) Object.assign(window.ED, d.ed(X));

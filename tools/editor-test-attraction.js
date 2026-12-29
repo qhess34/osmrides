@@ -21,23 +21,23 @@ module.exports = async function attraction(T) {
     const onglet = async t => { await p.click(`#mSel [data-atab="${t}"]`); await sleep(150); };
     const reconstruit = async (k, f) => { await f(); await p.waitForFunction(k => window.ED.chargements() > k && window.ED.ready && window.ED.isReady(), k, { timeout: 60000 }); await sleep(400); };
 
-    // 1) panneau allégé : « Attraction », accès rapide, ajouts, fichier
+    // 1) panneau allégé : réglages sans objet sur la carte, ajouts, fichier
     const side = await ed(p, `(()=>{const S=document.getElementById('side'),q=s=>S.querySelectorAll(s).length,t=S.textContent;return {expl:q('#explBox input,#explBox select'),qe:q('#qeBox'),gl:q('#gList'),look:q('#secLook'),site:q('#siteBox,#side [data-p]'),num:q('input[type=number]'),
       renvoi:/Lift, gare et zones de freinage/.test(t),cote:/Côté du quai/.test(t),entree:/Entrée de la file/.test(t),meteo:/orage|éclair|foudre/i.test(t),
-      h2:[...S.querySelectorAll('section:not([hidden]) > h2')].map(h=>h.textContent),aj:['bAddGate','bDecAdd','bCamAdd'].every(i=>!!document.getElementById(i)),acc:['bLookFile','bLookQuai','bHaut','bVueSel'].every(i=>!!document.getElementById(i))&&q('#freinsBox [data-fsel]')>0};})()`);
-    ok(!side.expl && !side.qe && !side.gl && !side.look && !side.site && !side.num && !side.renvoi && !side.cote && !side.entree && !side.meteo && side.aj && side.acc && side.h2.join() === 'Attraction,Accès rapide,Ajouter,Fichier',
-      'panneau : « Attraction », « Accès rapide », « Ajouter », « Fichier » ; plus d\'« Exploitation », d\'entrée de la file, de liste des barrières, de renvoi ni de côté du quai ; aucune valeur à saisir ; ni orage ni éclair ' + JSON.stringify(side));
+      h2:[...S.querySelectorAll('section:not([hidden]) > h2')].map(h=>h.textContent),aj:['bAddGate','bDecAdd','bCamAdd'].every(i=>!!document.getElementById(i)),acc:['bHaut','bVueSel'].every(i=>!!document.getElementById(i))&&!q('#bLookFile,#bLookQuai,#bAttr2,[data-fsel],[data-rsel]')};})()`);
+    ok(!side.expl && !side.qe && !side.gl && !side.look && !side.site && !side.num && !side.renvoi && !side.cote && !side.entree && !side.meteo && side.aj && side.acc && side.h2.join() === 'Réglages,Ajouter,Fichier',
+      'panneau : « Réglages », « Ajouter », « Fichier », rien de ce qui se clique sur la carte ; plus d\'« Exploitation », d\'entrée de la file, de liste des barrières, de renvoi ni de côté du quai ; aucune valeur à saisir ; ni orage ni éclair ' + JSON.stringify(side));
 
     // 1 bis) propriétaire 15/12 : boutons qui ouvrent des fenêtres plutôt qu'un long défilement vertical
     { const sc = await ed(p, `(()=>{const S=document.getElementById('side');return {sh:S.scrollHeight,ch:S.clientHeight,b:[...S.querySelectorAll('#accBox > button,#ajBox > button')].map(b=>b.id)};})()`);
-      ok(sc.sh <= sc.ch + 2 && sc.b.includes('bBloc-secCadrage') && sc.b.includes('bBloc-freins'), 'panneau : sans défilement (' + sc.sh + ' / ' + sc.ch + ' px), un bouton par bloc ' + JSON.stringify(sc.b));
+      ok(sc.sh <= sc.ch + 2 && sc.b.includes('bBloc-secCadrage') && sc.b.includes('bBloc-secScripts') && !sc.b.includes('bBloc-freins'), 'panneau : sans défilement (' + sc.sh + ' / ' + sc.ch + ' px), un bouton par bloc ' + JSON.stringify(sc.b));
       await p.click('#bBloc-secCadrage'); await sleep(200);
       ok(await ed(p, 'ED.modal()') && /Vue, limites et caméras/.test(await p.textContent('#mSelT')) && await p.isVisible('#mSel #bVueSel') && await p.isVisible('#mSel #bCamAdd'), 'bloc « Vue, limites et caméras » : ouvert dans la fenêtre commune');
       await p.click('#mSel #bVueSel'); await sleep(200);
       ok(await ed(p, `ED.sel().t==='secCadrage'`) && !(await ed(p, 'ED.modal()')), 'bloc : « Régler sur la carte » ferme la fenêtre (elle couvrait les rectangles à glisser) et garde la sélection');
       await p.click('#bBloc-secCadrage'); await sleep(200); ok(await p.isVisible('#mSel #bCamAdd'), 'bloc « Vue, limites et caméras » : rouvert avec ses boutons');
-      await p.click('#bBloc-freins'); await sleep(200);
-      ok(await p.isVisible('#mSel [data-fsel]') && !(await p.isVisible('#bCamAdd')), 'bloc « Lift, freins et gare » : remplace le précédent dans la fenêtre');
+      await p.click('#bBloc-secScripts'); await sleep(200);
+      ok(await p.isVisible('#mSel #scNeuf') && !(await p.isVisible('#bCamAdd')), 'bloc « Scripts et capteurs » : remplace le précédent dans la fenêtre');
       await p.keyboard.press('Escape'); await sleep(100); }
 
     // 2) clic sur la gare (tronçon d'arrêt) : fenêtre « Attraction », onglet « Gare »
@@ -73,8 +73,11 @@ module.exports = async function attraction(T) {
     // 4) bouton « Attraction » de l'en-tête : dernier onglet
     await esc(); await p.click('#bAttr'); await sleep(200);
     ok(await ed(p, `ED.modal()&&ED.sel().t==='attr'&&ED.sel().tab==='gen'`) && (await titre()) === 'Attraction', 'en-tête : bouton « Attraction » = même fenêtre (dernier onglet)'); await esc();
+    // 4 bis) clic sur un train hors d'une zone : onglet « Train » (propriétaire, 29/12)
+    { const q = await p.evaluate(() => { ED.E('act("speed",0)'); const r = JSON.parse(ED.E('(()=>{const t=trains.find(o=>o.st!=="garage");for(let s=0;s<L;s+=2){t.s=s;const p=frameAt((s-VL/2+L)%L,mkF()).p;cam.g=null;cam.follow=-1;cam.key="";cam.s=14;cam.x=p.x;cam.z=p.z;const h=parent.ED.hit(p.x,p.z);if(h&&h.id==="Train")return JSON.stringify([p.x,p.z]);}return "null";})()')); return r; }); await sleep(200);
+      if (q) { const c = await ed(p, `ED.toScr(${q[0]},${q[1]})`); await p.mouse.click(c[0], c[1]); await sleep(250); } ok(q && await ed(p, `ED.modal()&&ED.sel().t==='attr'&&ED.sel().tab==='train'`), 'clic sur un train : fenêtre « Attraction », onglet « Train » ' + JSON.stringify(q)); await esc(); }
     // 5) côté du quai : fenêtre du quai
-    await p.click('#bLookQuai'); await sleep(200);
+    await p.evaluate(() => ED.objet('quai')); await sleep(200);
     ok(await p.locator('#mSel select[data-p="loadSide"]').count() === 1 && !(await p.locator('#mSel input').count()), 'quai : « Côté du quai d\'embarquement » dans la fenêtre du quai (liste)'); await esc();
     // 6) postes de maintenance (propriétaire 15/12) : plus de poignées ni de bloc dans l'attraction (doublon des postes du lieu) ; ancien réglage signalé et retiré dans « Général »
     ok(!(await p.$('#bBloc-secExpl')) && !(await p.$('#bJobAdd')) && !(await ed(p, `!!ED.postes`)), 'postes de maintenance : plus de bloc ni de poignées dans l\'attraction (page du lieu)');

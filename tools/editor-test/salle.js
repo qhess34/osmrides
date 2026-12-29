@@ -4,11 +4,11 @@ module.exports = async (C, { ok, page, p }) => {
   const { ed, sleep, drag } = C;
   // ── salle de contrôle ──
   // le jeu peut ne pas fournir de salle (SITE.booth retirée des parcs) : on la crée alors sur la carte, comme le fait le propriétaire
-  const roomFromGame = !!(await page.$('#bSelRoom')) && !(await page.$('#bNewRoom'));
+  const roomFromGame = !(await page.$('#bNewRoom'));
   if (!roomFromGame) { await ed(page, `ED.E('cam.x+=12;0')`); await page.click('#bNewRoom'); await sleep(100); await page.keyboard.press('Escape');
     await sleep(80); } // créée à 12 m des barrières posées au centre de la carte (sinon le glisser saisit la barrière)
-  await page.click('#bSelRoom'); await sleep(150); await page.keyboard.press('Escape');
-    await sleep(60); // accès rapide : salle choisie, fenêtre ouverte (fermée pour glisser la salle au centre)
+  await page.evaluate(() => ED.objet('room')); await sleep(150); await page.keyboard.press('Escape');
+    await sleep(60); // salle choisie, fenêtre ouverte (fermée pour glisser la salle au centre)
   const r0 = await ed(page, `ED.rooms()[0]`), s1 = await ed(page, `ED.E('cam.s')`);
   p = await ed(page, `ED.toScr(${r0.x},${r0.z})`);
   await drag(page, p, [p[0] - 25, p[1] + 20]);
@@ -17,7 +17,7 @@ module.exports = async (C, { ok, page, p }) => {
     `salle ${roomFromGame ? 'reprise d\'OSM ou de SITE.booth' : 'créée sur la carte'} et déplacée (${d.controlRooms && d.controlRooms[0].x}, ${d.controlRooms &&
     d.controlRooms[0].z})`);
   ok(await page.isHidden('#secMig'), 'migration faite');
-  await page.click('#bSelRoom'); await sleep(150); await page.click('#mSel #bDelRoom2'); await sleep(80); await page.keyboard.press('Escape');
+  await page.evaluate(() => ED.objet('room')); await sleep(150); await page.click('#mSel #bDelRoom2'); await sleep(80); await page.keyboard.press('Escape');
     await sleep(60); // supprimer : fenêtre de la salle
   d = await ed(page, `ED.draft()`); ok(d.controlRooms.length === 0, 'salle supprimée');
   ok(await ed(page, `ED.E('beaconAt()===null&&boothLabelAt()===null')`), 'sans salle : ni gyrophare ni étiquette');
@@ -26,7 +26,7 @@ module.exports = async (C, { ok, page, p }) => {
   ok(r && r.w === 3.75, 'salle créée');
   p = await ed(page, `ED.toScr(${r.x},${r.z})`);
   const tgt = await ed(page, `ED.toScr(${r0.x + 1},${r0.z - .5})`);
-  await page.click('#bSelRoom'); await sleep(100); await page.keyboard.press('Escape'); await sleep(60); p = await ed(page, `ED.toScr(${r.x},${r.z})`);
+  await page.evaluate(() => ED.objet('room')); await sleep(100); await page.keyboard.press('Escape'); await sleep(60); p = await ed(page, `ED.toScr(${r.x},${r.z})`);
     const tg2 = await ed(page, `ED.toScr(${r0.x + 1},${r0.z - .5})`); void tgt;
   await drag(page, p, tg2);
   r = await ed(page, `ED.rooms()[0]`);
