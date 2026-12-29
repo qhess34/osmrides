@@ -18,7 +18,7 @@
      ne l'écoute pas (jeu.html plus ancien) n'y perd rien. Le nombre de fichiers des étapes n'est connu qu'après les manifestes : le début (réglages du lieu, base, manifestes) vaut DEBUT, part mesurée. */
   const DEBUT=.12;let phase=0,faits=0,total=1;
   const compte=(p,n)=>{phase=p;faits=0;total=n;};
-  const avance=()=>{if(window.T2Z_VOISINE)return;faits++;dispatchEvent(new CustomEvent('t2z-moteur-progres',{detail:{part:phase?DEBUT+(1-DEBUT)*faits/total:DEBUT*faits/total}}));};
+  const avance=()=>{if(window.T2Z_VOISINE)return;faits++;dispatchEvent(new CustomEvent('t2z-moteur-progres',{detail:{part:phase?1-(1-DEBUT)*(1-faits/total):DEBUT*faits/total}}));};
   const charge=(src,ok)=>{const s=document.createElement('script');s.src=src;if(window.T2Z_VOISINE)s.async=false;s.onload=()=>{avance();if(ok)ok();};
     s.onerror=()=>{document.body.innerHTML='<p style="padding:2em;color:#fff">Moteur incomplet : '+s.src+' introuvable.</p>';};document.body.appendChild(s);};
   const suite=(L,i,fin)=>window.T2Z_VOISINE&&L.length?L.forEach((u,k)=>charge(u,k<L.length-1?null:fin)): // cadre d'une voisine : demandés ensemble, exécutés dans l'ordre (async=false)
