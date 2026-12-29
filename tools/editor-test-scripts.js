@@ -33,6 +33,12 @@ module.exports = async function scripts(T) {
     await choix('.scp [data-q][data-k="q"]', 'depart'); await choix('.scp .scb[data-ch="1"] [data-k="e"]', 'serre'); await p.evaluate(() => ED.E('for(let i=0;i<5;i++)step(.05)')); await sleep(500);
     ok(await p.evaluate(() => document.querySelector('.scb.on') && document.querySelector('.scb.on').dataset.ch) === '0', 'bloc en cours encadré pendant que le jeu tourne');
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+    // simulation (propriétaire, 29/12) : train fictif glissé sur la carte, zones et actions en direct
+    await clic('#siOn'); await p.evaluate(() => { const i = document.querySelector('#siS'); i.value = ED.E('BLK[0]+20'); ED.E('simPose(0,BLK[0]+22)'); }); await sleep(250);
+    { const x0 = await ed(p, "ED.E('SIM.V[0].s')"), m = await pt(1), k = await pt(9); await p.mouse.move(m[0], m[1]); await p.mouse.down(); await p.mouse.move((m[0] + k[0]) / 2, (m[1] + k[1]) / 2, { steps: 4 }); await p.mouse.move(k[0], k[1], { steps: 4 }); await p.mouse.up(); await sleep(300);
+      const x1 = await ed(p, "ED.E('SIM.V[0].s')"); ok(x1 - x0 > 4 && x1 - x0 < 10 && await p.isVisible('#simBox') && await p.locator('#siZ span').count() > 1, 'simulation : train glissé le long de la voie, zones affichées ' + JSON.stringify([x0, x1])); }
+    ok(/activé/.test(await p.textContent('#siLog')) && await ed(p, "ED.E('simVue().Z.find(z=>z.id===\"B1\").e')") === 'serre', 'simulation : frein activé par le script, écrit et en rouge'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-sim.png') });
+    await clic('#siOff'); ok(await ed(p, "ED.E('SIM===null')") && !(await p.locator('#simBox').count()), 'simulation fermée');
     q = await pt(0); const r = await pt(5); await p.keyboard.press('Escape'); await sleep(150); const a0 = (await def()).capteurs[0]; await p.mouse.move(q[0], q[1]); await p.mouse.down(); await p.mouse.move((q[0] + r[0]) / 2, (q[1] + r[1]) / 2, { steps: 3 }); await p.mouse.move(r[0], r[1], { steps: 3 }); await p.mouse.up(); await sleep(300);
     const a1 = (await def()).capteurs[0]; ok(Math.abs(Math.hypot(a1.x - a0.x, a1.z - a0.z) - 5) < .6, 'capteur glissé de 5 m le long de la voie ' + JSON.stringify([a0, a1]));
     await p.mouse.click(r[0], r[1]); await sleep(300); await p.fill('#scNom', 'Sortie du frein'); await p.press('#scNom', 'Enter'); await sleep(200); ok((await def()).capteurs[0].name === 'Sortie du frein', 'clic sur le capteur : fenêtre, renommé');
