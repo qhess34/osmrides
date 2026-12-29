@@ -61,6 +61,12 @@ module.exports = async function railMobile(T) {
       await drag(p, await at(0), await at(3)); await sleep(300); await rdn();
       const G1 = await ed(p, 'ED.draft().site.movs'), E1 = await ed(p, `ED.E('railsMobilesEd()[0].pos.map(q=>q.conn)')`), g1 = G1 && G1[r.id];
       ok(g1 && g1.pos.length === 2 && Math.abs(Math.abs(g1.pos[1].d) - 3) < .3 && JSON.stringify(E1) === '["circuit",null]' && await ed(p, 'ED.modal()') && await p.isVisible('#mSel #bMvUndo'), 'rail glissé de 3 m = position ajoutée (' + JSON.stringify(g1) + '), moteur : sur le circuit + décalée ; fenêtre avec « Annuler »');
+      { // survol à la souris : ligne -> carte, carte -> ligne ; un seul champ « Nom » par position ; rien d'écrit
+        const av = JSON.stringify(await ed(p, 'ED.draft()')), actif = () => ed(p, 'T2ZPositions.active()'), k = 'mobiles:' + r.id + ':1', surv = () => p.$eval('#mSel [data-mvrow="1"]', e => e.classList.contains('surv'));
+        await p.hover('#mSel [data-mvrow="1"] .mvq'); await sleep(150); const a1 = await actif(), s1 = await surv();
+        const q = await at(g1.pos[1].d); await p.mouse.move(q[0], q[1]); await sleep(150); const a2 = await actif(), s2 = await surv(); await p.mouse.move(5, 5); await sleep(150);
+        ok(a1 === k && s1 && a2 === k && s2 && await actif() === null && JSON.stringify(await ed(p, 'ED.draft()')) === av && !(await p.$('#mSel datalist')) && g1.pos[1].name === 'Position 2',
+          'survol d\'une position (ligne, puis carte) = surlignée des deux côtés, rien d\'écrit ; nom par défaut « Position 2 » ' + JSON.stringify([a1, s1, a2, s2])); }
       { const i = await p.$('#mSel [data-mvname="1"]'); await i.fill('Retiré'); await i.press('Enter'); } await rdn();
       ok((await ed(p, `ED.E('railsMobilesEd()[0].pos[1].name')`)) === 'Retiré', 'position renommée en place (« Retiré »)'); await esc();
       // enregistrement : game.js écrit

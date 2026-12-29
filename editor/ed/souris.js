@@ -34,6 +34,8 @@ function hit(p) {
   if (quaiPolys().some(P => pipE(P, p[0], p[1]))) return { t: 'quai' }; // quai : fenêtre « Quai » (sol, portillons, zone d'attente), avant l'emprise de la gare
   return hb || null;
 }
+// position de rail sous la souris (crochet `survol` d'une section : clé de la position ou null) : surlignée par engine/voies/editeur-positions.js
+function survoler(h) { const d = h && secOf(h.t); if (window.T2ZPositions) window.T2ZPositions.survolCarte(d && d.survol ? d.survol(h, X) : null); }
 function hook() {
   const cv = E('cv');
   const pos = e => toW(e.clientX, e.clientY);
@@ -59,9 +61,10 @@ function hook() {
   W.addEventListener('pointermove', e => {
     if (!drag) { if (e.target === cv && picking) { cv.style.cursor = 'crosshair'; e.stopImmediatePropagation(); return; }
       if (e.target === cv && adding) { cv.style.cursor = 'crosshair'; e.stopImmediatePropagation(); return; }
-      if (e.target === cv && hit(pos(e))) { cv.style.cursor = 'move'; e.stopImmediatePropagation(); } return; }
+      const h = e.target === cv ? hit(pos(e)) : null; survoler(h);
+      if (h) { cv.style.cursor = 'move'; e.stopImmediatePropagation(); } return; }
     e.stopImmediatePropagation(); e.preventDefault(); const p = pos(e), dx = p[0] - drag.p0[0], dz = p[1] - drag.p0[1];
-    if (!drag.moved && Math.hypot(dx, dz) * E('cam').s < 3) return; drag.moved = true;
+    if (!drag.moved && Math.hypot(dx, dz) * E('cam').s < 3) return; drag.moved = true; survoler(null);
     if (drag.t === 'gate') {
       const g = gates().find(x => x.key === drag.key); if (!g) return;
       if (!drag.o0) drag.o0 = JSON.parse(JSON.stringify(ovrOf(g.g)));
@@ -96,6 +99,7 @@ function hook() {
     }
     panelLite();
   }, true);
+  cv.addEventListener('pointerleave', () => survoler(null));
   const up = e => { if (!drag) return; e.stopImmediatePropagation(); e.preventDefault(); const d = drag; drag = null; snapped = null;
     if (d.t === 'qe' && d.moved) { reSel = { t: 'qe' }; reloadPreview(); return; }
     const sc = secOf(d.t);

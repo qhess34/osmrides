@@ -51,7 +51,7 @@ async function ouvreB(page, k) { await page.keyboard.press('Escape');
 // fenêtre « Attraction » (propriétaire 14/12) ouverte sur un onglet : bouton de l'en-tête, puis l'onglet
 async function onglet(page, t) { await page.keyboard.press('Escape'); await page.click('#bAttr'); await page.click(`#mSel [data-atab="${t}"]`); await sleep(150); }
 // Rails mobiles sur la carte (osmrides#64, #69) : un seul mécanisme (groupes de rails verrouillés, positions communes) ; clic = fenêtre modale ; glisser aimanté ;
-// position ajoutée, cliquée sur la carte, renommée (nom proposé), redéplacée (glisser), supprimée ; deux rails choisis sur la carte puis verrouillés ; Origine
+// position ajoutée, cliquée sur la carte, survolée, renommée en place, redéplacée (glisser), supprimée ; deux rails choisis sur la carte puis verrouillés ; Origine
 
 const C = { LIB, ROOT, PORT, BASE, MOT, ARGS: args, SITES, CHECK, SHOT, ONLY, sleep, gp, ficheJeu, lancer, arreter, startServer, stopServer, drag, ed, ouvreB, onglet,
   vuBloc, S, fs, path, execFileSync, chromium };
