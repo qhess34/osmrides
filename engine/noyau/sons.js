@@ -194,9 +194,9 @@ const sfx=(()=>{
     alarm(){N.alarme++;if(vit())signal(lieuSon(null,null,1,.15,2),960,.12,[[960,1.5,1],[2880,4,.6],[4800,5,.3]],[0,1,2,3].map(i=>[i*.3,.17]));}, // avertisseur du pupitre
     thunder(){N.tonnerre++;if(!vit())return;const t=ac.currentTime;if(t-(dernier.eclair||-9)<4)return;dernier.eclair=t;const loin=Math.random(),b=mat[loin<.4?'tonnerre0':'tonnerre1'];if(!b)return; // l'éclair d'abord ; plus il est loin, plus le tonnerre tarde, faible et sourd
       const o=sortie({p:rnd(-.5,.5),c:5000-4300*loin},.5),s=ac.createBufferSource();o.g.gain.value=.95-.5*loin;s.buffer=b;s.playbackRate.value=vr(.95,.1);s.connect(o.g);s.start(t+.15+2.6*loin);s.onended=()=>o.coupe();},
-    // cris des passagers d'un véhicule qui plonge : n passagers, un sur trois se fait entendre, décalés ; force 0…1 selon la descente
-    scream(n,x,z,force){N.cri++;if(!vit()||!n)return;const k=Math.min(8,Math.ceil(n/3*(force||1))),d=lieuSon(x,z,1.1/Math.sqrt(k),.7,4),t=ac.currentTime;
-      for(let i=0;i<k;i++)joue('cri',d,t+rnd(0,.25+.12*k),vr(.75,.35)*(.6+.4*(force||1)),vr(1,.08));},
+    // cris des passagers d'un véhicule qui plonge : n passagers, décalés, 8 voix au plus : même cri dans toutes les descentes (propriétaire, 29/12)
+    scream(n,x,z){N.cri++;if(!vit()||!n)return;const k=Math.min(8,n),d=lieuSon(x,z,1.1/Math.sqrt(k),.7,4),t=ac.currentTime;
+      for(let i=0;i<k;i++)joue('cri',d,t+rnd(0,.25+.12*k),vr(.75,.35),vr(1,.08));},
     gerbe(force,x,z){N.gerbe++;if(vit()){const f=clamp(force/12,.2,1);joue('gerbe',lieuSon(x,z,.75*f,.5,3),ac.currentTime,1,1.25-.35*f);}}, // bas d'une descente dans l'eau, force : vitesse (m/s)
     coque(x,z,force){N.coque++;if(vit())joue('coque',lieuSon(x,z,.45*clamp(force,.15,1),.4,1),ac.currentTime,1);},
     /* À chaque image. o.sources : voix placées {id, type (VOIX), v (m/s), n (0…1), x, z} de chaque couche ; o.lift : véhicule tiré {v, x, z, roue} ou null ; o.wind : vent de la course (caméra qui suit un

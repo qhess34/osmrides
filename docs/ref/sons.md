@@ -28,7 +28,7 @@ Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exceptio
 | lift, gare ou zone à roues `pneus` | entraînement à roues | **d'origine** : dent de scie et bruit grave | gardé |
 | lapbars `resAir`, `resClose` | sécurités du train | **d'origine** : air ; cliquetis | gardé |
 | départ `bell` | train envoyé | **d'origine** : deux notes | gardé |
-| cris `scream` | chaque plongeon (pente et vitesse, `SON_CRI`), selon le nombre de passagers et la pente | 8 voix à formants, montée brusque, voix rauque, chute ; femmes, enfants, hommes, « wouh » | dents de scie, une fois par tour |
+| cris `scream` | chaque plongeon (pente et vitesse, `SON_CRI`) ; une voix par passager, 8 au plus, même force partout | 8 voix à formants, montée brusque, voix rauque, chute ; femmes, enfants, hommes, « wouh » | dents de scie, une fois par tour |
 | canal, clapot, coque | parcours d'eau : point du canal le plus proche de la vue ; bateau en marche ; choc de temps en temps | bulles qui montent en s'éteignant | aucun |
 | lifts et tapis de gare des bateaux | en marche, selon l'entraînement (`tapis`, `planches`, `roues`) | rouleaux ou lattes, moteur | aucun |
 | descente `torrent`, `gerbe` | bateau en descente ; arrivée dans l'eau, selon la vitesse | eau vive ; choc, paquet d'eau, retombée, gouttes | aucun |

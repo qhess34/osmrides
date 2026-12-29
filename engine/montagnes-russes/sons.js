@@ -14,7 +14,7 @@ extension({nom:'montagnes-russes',
       if(z==='course'||z==='brake')vmax=Math.max(vmax,t.v);
       if(BOB)sources.push({id:'t'+t.i,type:'bob',v:t.v,n:clamp(Math.pow(t.v/22,1.25),.015,1),x,z:zz});
       if(z==='lift'&&t.s<S_LIFT1&&!lift)lift={v:t.v,x,z:zz,roue:LIFT.type==='tyre'};
-      if(pente>SON_CRI.pente&&t.v>SON_CRI.v){if(!sonCri[t.i]){sonCri[t.i]=true;sfx.scream(count(t),x,zz,clamp(.35+pente*.7,.4,1));}}
+      if(pente>SON_CRI.pente&&t.v>SON_CRI.v){if(!sonCri[t.i]){sonCri[t.i]=true;sfx.scream(count(t),x,zz);}}
       else if(pente<SON_CRI.pente*.2)sonCri[t.i]=false;}
     if(!lift){const t=trains.find(o=>o.st==='run'&&o.dz&&o.v>.05);if(t){frameAt(t.s-TLEN/2,_cf);lift={v:t.v,x:_cf.p.x,z:_cf.p.z,roue:t.dz==='tyre'};}} // entraînement réglé d'une zone ou de la gare (roues ou chaîne) : même son que le lift
     const f=cam.follow>=0?trains[cam.follow]:null;

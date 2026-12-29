@@ -21,7 +21,7 @@ extension({nom:'aquatique',
       const {x,z}=frameAt(s,mkF()).p,b={x,z,v:o.v};
       if(plonge||o.wet){sources.push({id:'d'+o.i,type:'torrent',n:clamp(o.v/9,.12,1),x,z});}
       else{nage.push(b);sources.push({id:'b'+o.i,type:'clapot',n:clamp(o.v/2,0,1)*(.45+.25*Math.sin(clock*2.3+o.i*1.7)),x,z});}
-      if(plonge&&o.v>3){if(!sonDescente[o.i]){sonDescente[o.i]=true;sfx.scream(o.seats.filter(p=>p&&p.on).length,x,z,.8);}}else if(!plonge)sonDescente[o.i]=false;}
+      if(plonge&&o.v>3){if(!sonDescente[o.i]){sonDescente[o.i]=true;sfx.scream(o.seats.filter(p=>p&&p.on).length,x,z);}}else if(!plonge)sonDescente[o.i]=false;}
     if(clock>sonCoque){sonCoque=clock+rnd(1.5,6);const b=nage[Math.floor(Math.random()*nage.length)];if(b)sfx.coque(b.x,b.z,b.v/4);}
     return {sources};
   }});
