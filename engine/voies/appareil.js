@@ -3,12 +3,25 @@
    Aiguillage (2 positions, en S, rotatif : géométrie dans engine/voies/garage.js) ou pont transbordeur (voie qui bouge : positions successives P, G, voies 1…n),
    rail escamotable du pont ; état G.dev / G.ra, verrouillages, commande de position, avancement. Aucun dessin (montagnes-russes/dessin.js, voie-dessin.js). */
 // Décalages du chariot : P, voies 1…n, G (pont à deux rails), puis positions enregistrées sans voie en face (POSX, osmrides#64 : X1, X2…)
-const OFF=[0].concat(LANES.map(l=>l.off),TRAV&&!SG?[GAP]:[],POSX),CMAX=Math.max(...OFF.map(Math.abs),RET);
-const POS_ORDER=POS_REC||(TRAV?(RA?[]:[0]).concat(SG?[]:[PG],LANES.map((_,j)=>j+1)):OFF.map((_,p)=>p)),posId=p=>p===PG?'G':p>=PX0?'X'+(p-PX0+1):p||'P';
+const OFF=[],POS_ORDER=[];let CMAX,DEV0,PIT_VA,PIT_VB; // calcCourse()
+const posId=p=>p===PG?'G':p>=PX0?'X'+(p-PX0+1):p||'P';
 const posLane=p=>p>=1&&p<=LANES.length; // position en face d'une voie de garage
-const DEV0=(()=>{if(SWI){const q=POS_ORDER.find(p=>!posLane(p));return q==null?0:q;}if(!RA)return 0;const r=YB.retract&&YB.retract.rest||1;return POS_ORDER.includes(r)?r:POS_ORDER.find(p=>p!==PG)||r;})(); // position du chariot au départ (rail A escamotable : face à une voie)
+const dev0De=()=>{if(SWI){const q=POS_ORDER.find(p=>!posLane(p));return q==null?0:q;}if(!RA)return 0;const r=YB.retract&&YB.retract.rest||1;return POS_ORDER.includes(r)?r:POS_ORDER.find(p=>p!==PG)||r;}; // position du chariot au départ (rail A escamotable : face à une voie)
 // Chariot généré (osmrides#64) : la fosse et le tablier couvrent toutes les positions (rail du circuit retiré, voies, positions sans voie en face)
-const PIT_VA=Math.max(RA?RET:GAP,...POSX)+1.5,PIT_VB=Math.min(...LANES.map(l=>-l.d),...POSX.map(c=>c-GAP))-1.6;
+function calcCourse(){
+  OFF.splice(0,OFF.length,0,...LANES.map(l=>l.off),...(TRAV&&!SG?[GAP]:[]),...POSX);CMAX=Math.max(...OFF.map(Math.abs),RET);
+  POS_ORDER.splice(0,POS_ORDER.length,...(POS_REC||(TRAV?(RA?[]:[0]).concat(SG?[]:[PG],LANES.map((_,j)=>j+1)):OFF.map((_,p)=>p))));DEV0=dev0De();
+  PIT_VA=Math.max(RA?RET:GAP,...POSX)+1.5;PIT_VB=Math.min(...LANES.map(l=>-l.d),...POSX.map(c=>c-GAP))-1.6;}
+calcCourse();
+/* Positions des rails du garage changées dans l'éditeur (GAME.site.yard.rails) : recalculées à chaud. Faux, sans rien changer, si les rails qui bougent ensemble changent (RA, SWI :
+   autre appareil, autres zones, autre pupitre). L'appareil reste où il est : même décalage, sinon la position du même nom (déplacée), sinon celle de départ. */
+function rePositions(rails){
+  const av=YD.rails,nm=Object.assign({},POSN),off=OFF.slice(),a=G.dev.to;if(rails===undefined)delete YD.rails;else YD.rails=rails;
+  RLS=rlsDe();if(raDe()!==RA||swiDe()!==SWI){if(av===undefined)delete YD.rails;else YD.rails=av;RLS=rlsDe();return false;}
+  calcPositions();calcCourse();
+  let p=POS_ORDER.find(q=>Math.abs(OFF[q]-off[a])<.005);if(p==null&&nm[a])p=POS_ORDER.find(q=>POSN[q]===nm[a]);if(p==null)p=DEV0;
+  if(devMoving()||p!==a)Object.assign(G.dev,{pos:p,to:p,k:1});
+  return true;}
 // État de l'appareil : G.dev={pos, to, k, d} (position quittée, position visée, avancement 0…1, durée du déplacement)
 // devOff : circuit non passant (aiguillage à deux groupes, SWI : tronçon droit hors ligne) ; devOn(j) : appareil en place sur la voie j (SWI : tronçon droit retiré aussi)
 const devMoving=()=>G.dev.pos!==G.dev.to, devOff=()=>SWI?!raIn():devMoving()||G.dev.pos!==0, devOn=j=>!devMoving()&&G.dev.pos===j+1&&(!SWI||raOut());

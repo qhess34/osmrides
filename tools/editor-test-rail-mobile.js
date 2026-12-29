@@ -4,7 +4,7 @@
    Attraction NOUVELLE créée comme par l'écran « Jeu » (editor/creation.js) sur un OSM simulé (gare, lift_hill, parcours, brake_run, moving SANS voie de garage), dépôt de jeu jetable.
    Vérifie : le tronçon moving est un rail mobile réglable (railsMobilesEd, engine/voies/rails-mobiles.js) sans appareil de garage ; clic sur le rail = fenêtre « Rail mobile » ; glisser
    le rail = nouvelle position (GAME.site.movs, position décalée) ; nom modifié en place ; enregistrement (game.js écrit) ;
-   la page de l'éditeur n'est jamais rechargée (yard : reconstruction discrète du jeu affiché, docs/ref/editeur/rechargement.md). */
+   la page de l'éditeur n'est jamais rechargée (positions appliquées à chaud, docs/ref/editeur/rechargement.md). */
 module.exports = async function railMobile(T) {
   const { browser, ROOT, BASE, lancer, ed, drag, sleep, LIB } = T, fs = require('fs'), path = require('path'), os = require('os');
   const IMP = require(path.join(LIB, 'editor/import-osm.js')), CR = require(path.join(LIB, 'editor/creation.js')), S = require(path.join(LIB, 'editor/schema.js'));
@@ -46,6 +46,7 @@ module.exports = async function railMobile(T) {
     await p.goto(BASE + '/editor/?site=parc/asterix/' + el);
     const rdn = async () => { for (;;) { await p.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(600); if (await p.evaluate(() => window.ED.ready && window.ED.isReady())) return; } };
     await rdn(); await p.evaluate(() => { window.__page = 1; }); const n0 = await ed(p, 'ED.chargements()');
+    await ed(p, `ED.E('window.__vivant=1')`); const vivant = async () => (await ed(p, `ED.E('window.__vivant')`)) === 1 && (await ed(p, 'ED.chargements()')) === n0; // à chaud : jeu affiché jamais rechargé
     const esc = async () => { await p.keyboard.press('Escape'); await sleep(100); };
     const M = await ed(p, `ED.E('railsMobilesEd()')`), r = M && M[0], gar = await ed(p, `ED.E('railsEd()||appareilEd()')`);
     ok(M && M.length === 1 && !r.gar && r.pos.length === 1 && r.pos[0].conn === 'circuit' && r.pos[0].name === 'Circuit' && !gar, 'moteur : rail mobile du circuit réglable (engine/voies/rails-mobiles.js : un rail, position sur le circuit) ; aucun appareil de garage sans voie de garage ' + JSON.stringify(M && M.map(x => [x.id, x.a, x.b])));
@@ -68,7 +69,13 @@ module.exports = async function railMobile(T) {
         ok(a1 === k && s1 && a2 === k && s2 && await actif() === null && JSON.stringify(await ed(p, 'ED.draft()')) === av && !(await p.$('#mSel datalist')) && g1.pos[1].name === 'Position 2',
           'survol d\'une position (ligne, puis carte) = surlignée des deux côtés, rien d\'écrit ; nom par défaut « Position 2 » ' + JSON.stringify([a1, s1, a2, s2])); }
       { const i = await p.$('#mSel [data-mvname="1"]'); await i.fill('Retiré'); await i.press('Enter'); } await rdn();
-      ok((await ed(p, `ED.E('railsMobilesEd()[0].pos[1].name')`)) === 'Retiré', 'position renommée en place (« Retiré »)'); await esc();
+      ok((await ed(p, `ED.E('railsMobilesEd()[0].pos[1].name')`)) === 'Retiré', 'position renommée en place (« Retiré »)');
+      ok(await vivant() && await ed(p, 'ED.modal()&&document.activeElement.dataset.mvname') === '1', 'position ajoutée puis renommée sans rechargement, fenêtre et curseur en place');
+      { const nom = () => ed(p, `ED.draft().site.movs['${r.id}'].pos[1].name`), dep = () => ed(p, `ED.draft().site.movs['${r.id}'].start`); // nom tapé puis clic direct sur un bouton : les deux comptent
+        await p.fill('#mSel [data-mvname="1"]', 'Dehors'); await p.click('#mSel [data-mvstart="1"]'); await sleep(200); const a1 = [await nom(), await dep()];
+        await p.fill('#mSel [data-mvname="1"]', 'Retiré'); await p.click('#mSelX'); await sleep(200); const a2 = [await nom(), await ed(p, 'ED.modal()')];
+        await ed(p, `ED.mobiles.start('${r.id}',0)`); await sleep(100);
+        ok(a1.join() === 'Dehors,Dehors' && a2[0] === 'Retiré' && !a2[1] && await vivant(), 'nom tapé puis clic sur un bouton : nom et action pris, sans rechargement ' + JSON.stringify([a1, a2])); } await esc();
       // enregistrement : game.js écrit
       await p.click('#bDiff'); await p.waitForSelector('#diff .a', { timeout: 30000 }); await p.click('#bSave'); await p.waitForFunction(() => window.ED.saved >= 1, null, { timeout: 30000 });
       const gj = path.join(LA, el + '.game.js'), sv = fs.existsSync(gj) && S.parse(fs.readFileSync(gj, 'utf8'));

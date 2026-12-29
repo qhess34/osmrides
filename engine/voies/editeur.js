@@ -66,9 +66,9 @@
   }
   const avant = () => { const y = X.GM().site && X.GM().site.yard; return y && y.rails ? JSON.parse(JSON.stringify(y.rails)) : null; };
   const maxPos = () => (X.S.SL && X.S.SL.rails) ? X.S.SL.rails.n[1] : 12, dire = t => { msg = t; if (X.modalOn()) X.panelLite(); return false; };
-  function write(D, s, fait, open) { msg = null; if (fait) undo = { prev: avant(), txt: fait }; keep = { sel: s || Object.assign({}, S0()), open: open || X.modalOn() }; X.siteChange(o => { if (!o.yard) o.yard = {}; o.yard.rails = { groups: D }; }); reset(); }
-  function revert() { msg = null; undo = { prev: avant(), txt: 'Positions d\'origine remises.' }; keep = { sel: S0() && { t: 'rails', id: selId() }, open: X.modalOn() }; X.siteChange(s => { if (s.yard) delete s.yard.rails; }); reset(); }
-  function annuler() { const u = undo; if (!u) return false; undo = null; msg = null; keep = { sel: S0() && { t: 'rails', id: selId() }, open: X.modalOn() }; X.siteChange(o => { if (u.prev) { o.yard = o.yard || {}; o.yard.rails = u.prev; } else if (o.yard) delete o.yard.rails; }); reset(); return true; }
+  function write(D, s, fait, open) { msg = null; if (fait) undo = { prev: avant(), txt: fait }; keep = { foyer: T2ZPositions.foyer(), sel: s || Object.assign({}, S0()), open: open || X.modalOn() }; reset(); X.siteChange(o => { if (!o.yard) o.yard = {}; o.yard.rails = { groups: D }; }); }
+  function revert() { msg = null; undo = { prev: avant(), txt: 'Positions d\'origine remises.' }; keep = { foyer: T2ZPositions.foyer(), sel: S0() && { t: 'rails', id: selId() }, open: X.modalOn() }; reset(); X.siteChange(s => { if (s.yard) delete s.yard.rails; }); }
+  function annuler() { const u = undo; if (!u) return false; undo = null; msg = null; keep = { foyer: T2ZPositions.foyer(), sel: S0() && { t: 'rails', id: selId() }, open: X.modalOn() }; reset(); X.siteChange(o => { if (u.prev) { o.yard = o.yard || {}; o.yard.rails = u.prev; } else if (o.yard) delete o.yard.rails; }); return true; }
   function addPos(R, id) {
     const D = groups(R), G = grpOf(D, id), place = curPlace(R, railOf(R, id)); if (!G) return false;
     if (G.pos.length >= maxPos()) return dire(maxPos() + ' positions au plus : en supprimer une d\'abord.');
@@ -121,8 +121,8 @@
   // ── passerelle de service d'un rail mobile : GAME.site.yard.catwalks[<id de rail>] = 'left' | 'right' | 'both' (absent = aucune ; engine/montagnes-russes/dessin.js, CATW.yard) ──
   const CWY = [['none', 'Aucune'], ['left', 'Gauche'], ['right', 'Droite'], ['both', 'Les deux']];
   const cwOf = id => { const c = X.GM().site && X.GM().site.yard && X.GM().site.yard.catwalks, b = X.pth(X.E('SITE_BASE'), ['yard', 'catwalks', id]), v = c && c[id] !== undefined ? c[id] : b; return CWY.some(o => o[0] === v) ? v : 'none'; };
-  function setCw(id, v) { keep = { sel: Object.assign({}, S0()), open: X.modalOn() }; const b = X.pth(X.E('SITE_BASE'), ['yard', 'catwalks', id]) || 'none';
-    X.siteChange(o => { const same = v === b; if (same) { if (o.yard && o.yard.catwalks) delete o.yard.catwalks[id]; } else { o.yard = o.yard || {}; o.yard.catwalks = o.yard.catwalks || {}; o.yard.catwalks[id] = v; } }); reset(); }
+  function setCw(id, v) { keep = { foyer: T2ZPositions.foyer(), sel: Object.assign({}, S0()), open: X.modalOn() }; const b = X.pth(X.E('SITE_BASE'), ['yard', 'catwalks', id]) || 'none';
+    reset(); X.siteChange(o => { const same = v === b; if (same) { if (o.yard && o.yard.catwalks) delete o.yard.catwalks[id]; } else { o.yard = o.yard || {}; o.yard.catwalks = o.yard.catwalks || {}; o.yard.catwalks[id] = v; } }); }
   // ── fenêtre modale (actions seulement) ──
   function modalHTML(R) {
     const s = S0(), r = s && railOf(R, s.id); if (!r) return '';
@@ -202,7 +202,7 @@
     selHTML(x) { X = x; const sv = S0(); if (sv && sv.id === 'voie') return voieHTML(sv); const R = RD(); if (R) return modalHTML(R); const A = AP(); return A ? devHTML(A) : ''; },
     selBind(x) { X = x; const sv = S0(); if (sv && sv.id === 'voie') return X.ongletBind('garage', $('selBox')); const R = RD(); if (R) return modalBind(R); if (AP()) X.ongletBind('garage', $('selBox')); },
     panel(x) { X = x; drag0 = null; cache = null; const R = RD(); // sélection rendue après une reconstruction
-      if (R && keep && !X.getSel()) { const k = keep; keep = null; if (k.sel && railOf(R, k.sel.id)) { X.setSel(k.sel); if (k.open) X.openSel(); } } keep = null; },
+      const k = keep; keep = null; if (R && k && k.sel && railOf(R, k.sel.id) && (!X.getSel() || S0())) T2ZPositions.rendre(X, k); },
     ed(x) { X = x; const cur = () => { const R = RD(); return [R, selId()]; };
       return { rails: { info: () => RD(), groups: () => groups(RD()), sel: id => { X.setSel({ t: 'rails', id }); X.panel(); }, ghost: () => ghost, pick: () => pick,
         setGhost: v => { const [R, id] = cur(); ghost = { k: mover(R, railOf(R, id)), v }; X.panel(); },

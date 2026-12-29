@@ -26,13 +26,17 @@ window.T2ZPositions = (() => {
       <div class="row"><button id="${o.idAjouter}" class="go" ${L.length >= o.max ? `disabled title="${o.max} positions au plus"` : ''}>Ajouter une position</button></div>`;
   }
   // A = {nommer(i, nom) -> faux si refusé, supprimer(i), depart(i), essayer(i)}
+  // nom saisi : écrit à la sortie du champ ; si c'est un clic dans la fenêtre qui la provoque, après ce clic (la liste refaite entre-temps le ferait perdre)
+  let bas = false, attente = null; const valide = () => { const f = attente; attente = null; if (f) f(); };
+  document.addEventListener('pointerdown', () => { bas = true; }, true);
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { bas = false; setTimeout(valide, 0); }, true);
   function lier(B, A) {
     liste = clavier = null; const t = (q, f) => { for (const el of B.querySelectorAll(q)) f(el); };
-    t('[data-mvstart]', el => { el.onclick = () => A.depart(+el.dataset.mvstart); });
-    t('[data-mvtry]', el => { el.onclick = () => A.essayer(+el.dataset.mvtry); });
-    t('[data-mvdel]', el => { el.onclick = () => A.supprimer(+el.dataset.mvdel); });
-    t('[data-mvname]', el => { const av = el.value, go = () => { if (el.value !== av && !A.nommer(+el.dataset.mvname, el.value)) el.value = av; };
-      el.onchange = go; el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; });
+    t('[data-mvstart]', el => { el.onclick = () => { valide(); A.depart(+el.dataset.mvstart); }; });
+    t('[data-mvtry]', el => { el.onclick = () => { valide(); A.essayer(+el.dataset.mvtry); }; });
+    t('[data-mvdel]', el => { el.onclick = () => { valide(); A.supprimer(+el.dataset.mvdel); }; });
+    t('[data-mvname]', el => { let av = el.value; const go = () => { const v = el.value, w = av; if (v === w) return; av = v; if (!A.nommer(+el.dataset.mvname, v)) el.value = av = w; };
+      el.onchange = () => { if (bas) attente = go; else go(); }; el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; });
     const R = [...B.querySelectorAll('[data-mvrow]')]; for (const el of R) { const k = el.dataset.pk; if (el.matches(':hover')) liste = k;
       el.onpointerenter = () => { liste = k; }; el.onpointerleave = () => { if (liste === k) liste = null; }; }
     // le focus posé par l'ouverture de la fenêtre ne compte pas : seulement celui que l'utilisateur déplace
@@ -50,6 +54,11 @@ window.T2ZPositions = (() => {
     const g = Math.max(0, b.left - f.left), d = Math.max(0, f.right - b.right), l = Math.max(g, d); if (l < 160) return; // place libre à gauche ou à droite de la fenêtre
     const s = Math.min(c.s, (l - 2 * m) / Math.max(1, x1 - x0), (k.h - 2 * m) / Math.max(1, z1 - z0)), cx = g >= d ? g / 2 : b.right - f.left + d / 2;
     X.E(`cam.g=null;cam.follow=-1;cam.key="";cam.s=${s};cam.x=${(x0 + x1) / 2 - (cx - k.w / 2) / s};cam.z=${(z0 + z1) / 2};0`); }
+  // sélection et fenêtre après une modification (k : {sel, open}) : appliquée à chaud, la fenêtre reste en place et le champ garde le focus ; après une reconstruction, elle est rouverte
+  // foyer() : élément qui a le focus, à relever avant la modification (le panneau refait la fenêtre)
+  function foyer() { const a = document.activeElement; if (!a || !a.closest || !a.closest('#selBox')) return null; if (a.id) return '#' + a.id;
+    const k = Object.keys(a.dataset)[0]; return k ? `[data-${k}="${a.dataset[k]}"]` : null; }
+  function rendre(X, k) { const m = X.modalOn(), q = k.foyer; X.setSel(k.sel); if (!k.open) return; if (!m) return X.openSel(); X.panelLite(); const el = q && $('selBox').querySelector(q) || $('mSelX'); if (q) el.focus(); }
   function marque() { if (!ouverte()) degagee = null; const a = active(); for (const el of document.querySelectorAll('#mSel [data-mvrow]')) el.classList.toggle('surv', el.dataset.pk === a); }
   // ── carte (L : tracé à l'écran) ──
   function trait(oc, L, larg, sty) { oc.lineCap = 'butt'; oc.setLineDash(sty.dash || []); oc.strokeStyle = sty.col; oc.lineWidth = larg; oc.globalAlpha = sty.a || 1;
@@ -62,5 +71,5 @@ window.T2ZPositions = (() => {
   // position en surbrillance : tous les rails du bloc à leur place (LL : un tracé par rail), par-dessus le reste
   function surligne(oc, LL, s, nom) { const w = Math.max(5, 1.3 * s); for (const L of LL) trait(oc, L, w + 5, { col: '#fff', a: .9 }); for (const L of LL) trait(oc, L, w, { col: OR });
     if (LL.length) nomme(oc, LL[LL.length - 1], nom, '#fff'); }
-  return { OR, GRIS, cle, active, nomDefaut, nettoie, html, lier, degage, marque, trait, tag, nomme, surligne, survolCarte: k => { carte = k || null; }, survolee: () => carte };
+  return { OR, GRIS, cle, active, nomDefaut, nettoie, html, lier, degage, marque, trait, tag, nomme, surligne, foyer, rendre, survolCarte: k => { carte = k || null; }, survolee: () => carte };
 })();

@@ -30,8 +30,8 @@
   const maxPos = () => (X.S.SL && X.S.SL.rails) ? X.S.SL.rails.n[1] : 12;
   // écriture : garde l'état d'avant pour « Annuler » (texte = ce qui vient d'être fait), sélection rendue après le rechargement du jeu
   function write(r, f, sel, fait, open) { const g = cfg(r); undo = fait ? { id: r.id, prev: g ? JSON.parse(JSON.stringify(g)) : null, txt: fait } : undo; msg = null;
-    keep = { sel: sel || Object.assign({}, S0()), open: open || X.modalOn() };
-    X.siteChange(o => { o.movs = o.movs || {}; const m = o.movs[r.id] = o.movs[r.id] || {}; f(m); if (!Object.keys(m).length) delete o.movs[r.id]; if (!Object.keys(o.movs).length) delete o.movs; }); cache = null; ghost = null; }
+    keep = { foyer: PO.foyer(), sel: sel || Object.assign({}, S0()), open: open || X.modalOn() };
+    cache = null; ghost = null; X.siteChange(o => { o.movs = o.movs || {}; const m = o.movs[r.id] = o.movs[r.id] || {}; f(m); if (!Object.keys(m).length) delete o.movs[r.id]; if (!Object.keys(o.movs).length) delete o.movs; }); }
   function annuler() { const u = undo, r = u && railOf(u.id); if (!r) return false; undo = null; write(r, m => { for (const k of Object.keys(m)) delete m[k]; if (u.prev) Object.assign(m, u.prev); }, { t: 'mobiles', id: r.id }); return true; }
   const dire = (r, txt) => { msg = { id: r.id, txt }; if (X.modalOn()) X.panelLite(); };
   function addAt(r, d) { const P = posOf(r); d = R2(d); const j = P.findIndex(q => Math.abs(q.d - d) < r.tol);
@@ -116,7 +116,7 @@
         else if (on) nomme(oc, L, 'Glisser pour ajouter une position', '#f2c14e', 16); } },
     selHTML(x) { X = x; const s = S0(), r = s && railOf(s.id); return r ? modalHTML(r, s) : ''; },
     selBind(x) { X = x; const s = S0(), r = s && railOf(s.id); if (r) modalBind(r); },
-    panel(x) { X = x; cache = null; if (keep && !X.getSel()) { const k = keep; keep = null; if (k.sel && railOf(k.sel.id)) { X.setSel(k.sel); if (k.open) X.openSel(); } } keep = null; },
+    panel(x) { X = x; cache = null; const k = keep; keep = null; if (k && k.sel && railOf(k.sel.id) && (!X.getSel() || S0())) PO.rendre(X, k); },
     ed(x) { X = x; return { mobiles: { info: () => RL(), pos: id => posOf(railOf(id)), rest: id => { const r = railOf(id); return restOf(r, posOf(r)); }, sel: (id, i) => { X.setSel(Object.assign({ t: 'mobiles', id }, i != null ? { pos: i } : {})); X.openSel(); },
       add: (id, d) => addAt(railOf(id), d), move: (id, i, d) => movePos(railOf(id), i, d), del: (id, i) => delPos(railOf(id), i), name: (id, i, n) => namePos(railOf(id), i, n), start: (id, i) => setStart(railOf(id), i),
       undo: () => annuler(), msg: () => msg && msg.txt, undoTxt: () => undo && undo.txt } }; } });
