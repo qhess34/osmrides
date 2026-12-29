@@ -36,7 +36,7 @@ require('./lib.js').essai('sons', async ({ ouvrir, ok, navigateur, erreurs }) =>
   const g = t.x[0], fini = x => x.every(c => c.every(Number.isFinite));
   ok('un tour de train : roulement, cliquetis du lift et cris entendus', t.voix.roulement === 1 && t.N.cri > 0 && t.N.liftClick > 0, [t.voix, t.N]);
   const T = []; for (let u = 4; u < 9; u += .05) T.push(E.efficace(c.x[0], u, u + .05)); const fond = E.efficace(c.x[0], 1.5, 3), bas = T.slice().sort((a, b) => a - b)[Math.floor(T.length * .2)];
-  ok('lift à chaîne : cliquetis francs, aucun bruit continu entre deux', Math.max(...T) > fond * 5 && bas < fond * 1.5, [fond, bas, Math.max(...T)]);
+  ok('lift à chaîne : cliquetis d\'origine, aucun bruit continu entre deux', Math.max(...T) > fond * 2 && bas < fond * 1.5, [fond, bas, Math.max(...T)]);
   ok('jamais de saturation', [f, t, r, w].every(q => fini(q.x) && q.x.every(c => E.crete(c) < .9)), [f, t, r, w].map(q => q.x.map(c => E.crete(c))));
   ok('pause : fondu, silence, contexte suspendu', E.efficace(g, 14, 16) > .004 && E.efficace(g, 17.5, 19) < 1e-4 && t.suspendu > 0, [E.efficace(g, 14, 16), E.efficace(g, 17.5, 19), t.suspendu]);
   ok('reprise après la pause, puis son coupé', E.efficace(g, 20, 22) > .002 && E.efficace(g, 22.2, 24) === 0, [E.efficace(g, 20, 22), E.efficace(g, 22.2, 24)]);

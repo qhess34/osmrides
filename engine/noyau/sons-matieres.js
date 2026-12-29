@@ -54,8 +54,6 @@ function fabriqueMatieres(){ // fonction complète en elle-même : son texte est
     if(sourd)mode(b,0,sourd[0]*entre(.92,1.08),sourd[1],sourd[2]);
     return creste(b,.9);};}
   const enchaine=(duree,fait)=>function*(){const b=new Float32Array(sec(duree));yield* fait(b);return creste(b,.9);};
-  // linguet anti-retour qui retombe sur la crémaillère d'un lift : acier épais tenu par la structure, donc très amorti
-  const linguet=choc(.3,[[312,.04,.5],[688,.032,.6],[1130,.024,.55],[1815,.017,.45],[2640,.011,.35],[3920,.007,.25],[5230,.005,.15]],[.0025,1.6,7000],[128,.03,.9]);
   // coque de bateau (résine, creuse) contre le bord du canal
   const coque=choc(.5,[[92,.07,.9],[178,.055,.7],[296,.035,.4],[540,.018,.2]],[.006,.35,1400]);
   // bouton de pupitre : enfoncement puis retour du ressort
@@ -136,7 +134,7 @@ function fabriqueMatieres(){ // fonction complète en elle-même : son texte est
     pluie
   };
   // variantes d'un même son : jamais deux fois de suite le même échantillon (sons.js joue)
-  const variantes={linguet:[linguet,6],coque:[coque,4],bouton:[bouton,3],gerbe:[gerbeEau,3],moineau:[moineau,3],merle:[merle,3],mesange:[mesange,2],ramier:[ramier,1]};
+  const variantes={coque:[coque,4],bouton:[bouton,3],gerbe:[gerbeEau,3],moineau:[moineau,3],merle:[merle,3],mesange:[mesange,2],ramier:[ramier,1]};
   for(const k in variantes)for(let i=0;i<variantes[k][1];i++)liste[k+i]=variantes[k][0];
   liste.tonnerre0=tonnerre(true);liste.tonnerre1=tonnerre(false);
   ['f','e','f','h','f','e'].forEach((g,i)=>{liste['cri'+i]=cri(g);});['h','f'].forEach((g,i)=>{liste['cri'+(6+i)]=cri(g,true);});

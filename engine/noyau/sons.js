@@ -4,7 +4,7 @@
    - voix continues (roulement, chaîne, eau, foule, pluie…) : décrites à chaque image par update(dt, o), créées à la demande, éteintes en fondu puis supprimées ;
    - sons brefs (cri, gerbe, bouton…) : joue(nom, …), une variante au hasard ;
    - freins (brake, brakeOn, brakeOff) : rendu d'origine, conservé à l'identique (propriétaire, 25/12 : « à l'exception des bruits de freins ») ; ils ont leur propre sortie, hors du limiteur.
-   Autres rendus d'origine gardés à sa demande (29/12) : roulement acier et bois, lift à roues, lapbars, signal de départ, foule.
+   Autres rendus d'origine gardés à sa demande (29/12) : roulement acier et bois, lift à roues, cliquetis du lift à chaîne (sans son bruit continu), lapbars, signal de départ, foule.
    Le reste passe par un limiteur (jamais de saturation) et se tait en fondu en pause, fenêtre d'aide ouverte ou page cachée ; le contexte audio est alors suspendu (aucun calcul).
    sfx.N (compteurs) : espion pour les tests (appels même sans contexte audio). Volumes, distances et timbres ESTIMÉS. */
 const sfx=(()=>{
@@ -34,7 +34,7 @@ const sfx=(()=>{
   /* ── Matières : calculées hors du fil du jeu (Worker fait du texte de MATIERES_SON), sinon par tranches de 4 ms ── */
   const mat={};let essieux=null;
   const ORDRE=['joints','rose','ruisseau','torrent','rouleaux','lattes'];
-  const aFaire=()=>{const L=Object.keys(MATIERES_SON.liste),p=k=>/^(linguet|bouton)/.test(k)?-1:ORDRE.includes(k)?ORDRE.indexOf(k):/^cri/.test(k)?1.5:20;return L.sort((a,b)=>p(a)-p(b));};
+  const aFaire=()=>{const L=Object.keys(MATIERES_SON.liste),p=k=>/^(bouton)/.test(k)?-1:ORDRE.includes(k)?ORDRE.indexOf(k):/^cri/.test(k)?1.5:20;return L.sort((a,b)=>p(a)-p(b));};
   function pose(nom,x){const b=ac.createBuffer(1,x.length,MATIERES_SON.FE);b.getChannelData(0).set(x);mat[nom]=b;}
   function fabrique(){
     essieux=fournit('essieux',null)||MATIERES_SON.ESSIEUX;let fini=false;
@@ -131,12 +131,7 @@ const sfx=(()=>{
     if((oiseauT-=dt)<=0){oiseauT=rnd(3,12);
       if(w==='clear'){N.oiseau++;const a=Math.random(),nom=a<.4?'moineau':a<.65?'merle':a<.88?'mesange':'ramier',loin=rnd(.25,1),o=sortie({p:rnd(-.8,.8),c:2500+7000*loin},.9);o.g.gain.value=.05*loin;joue(nom,o.g,ac.currentTime,1,vr(1,.04));setTimeout(()=>o.coupe(),6000);}}}
 
-  /* ── Lift à chaîne : seulement les linguets des anti-retours, aucun bruit continu (propriétaire, 29/12), à l'heure exacte (programmés un peu d'avance, sans dépendre des images) ── */
-  let clacT=0;
-  function linguets(L,LS){const t=ac.currentTime;if(clacT<t)clacT=t+.03;if(clacT>t+.16)return;const d=lieuSon(L.x,L.z,.34*LS.gain,.5,.6);
-    while(clacT<t+.16){joue('linguet',d,clacT,vr(.8,.25),vr(.68,.04));clacT+=LS.pitch/L.v*vr(1,.035);}}
-
-  /* ── Rendu d'origine, à ne pas modifier : freins (propriétaire, 25/12), lapbars et signal de départ (29/12) ; micro-test « sons » ── */
+  /* ── Rendu d'origine, à ne pas modifier : freins (propriétaire, 25/12), cliquetis du lift à chaîne, lapbars et signal de départ (29/12) ; micro-test « sons » ── */
   function spat(x,z){if(x==null||typeof cam==='undefined')return {g:1,p:0};const d=Math.hypot(x-cam.x,z-cam.z),near=Math.max(6,180/Math.max(.5,cam.s));
     return {g:clamp(1/(1+Math.pow(d/near,2)),.04,1),p:clamp((x-cam.x)*cam.s/Math.max(200,(typeof VW!=='undefined'?VW:800)/2),-.9,.9)};}
   function out(node,x,z,wet){const S=spat(x,z),g=ac.createGain();g.gain.value=S.g;node.connect(g);let o=g;
@@ -149,8 +144,12 @@ const sfx=(()=>{
   function clack(x,z,vol){ // action mécanique : impact bref, trois résonances métalliques, coup sourd
     const t=ac.currentTime+.005,bus=ac.createGain();out(bus,x,z,.6);nb(t,'bandpass',vr(1900,.15),.9,vol,.0015,.03,bus);
     for(const f of [vr(870,.08),vr(2330,.08),vr(3720,.08)])nb(t,'bandpass',f,vr(28,.2),vol*.5,.001,vr(.18,.3),bus);
-    const f=vr(115,.1),v=vol*.8,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f*1.6,t);o.frequency.exponentialRampToValueAtTime(f,t+.07*.3);
-    g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.07);o.connect(g);g.connect(bus);o.start(t);o.stop(t+.07+.02);}
+    knock(t,vr(115,.1),vol*.8,.07,bus);}
+  function knock(t,f,vol,dur,dst){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f*1.6,t);o.frequency.exponentialRampToValueAtTime(f,t+dur*.3);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(dst);o.start(t);o.stop(t+dur+.02);}
+  function cliquet(L,k){ // anti-retour du lift à chaîne : seul son de ce lift, aucun bruit continu ; k : SITE.liftSound.gain
+    const t=ac.currentTime+.005,bus=ac.createGain();out(bus,L.x,L.z,.5);nb(t,'bandpass',vr(2400,.1),1.2,.09*k,.001,.012,bus);nb(t,'bandpass',vr(1750,.06),22,.05*k,.001,vr(.11,.2),bus);
+    nb(t,'bandpass',vr(3300,.06),26,.03*k,.001,.07,bus);knock(t,vr(160,.1),.06*k,.05,bus);}
   function cremaillere(x,z){const t0=ac.currentTime+.01,bus=ac.createGain();out(bus,x,z,.4);
     const n=8+Math.floor(Math.random()*5),dt=vr(.028,.15);for(let i=0;i<n;i++){const t=t0+i*dt*(1+i*.04),v=.13*(1-i/n*.6);nb(t,'bandpass',vr(3100,.1),4,v,.0008,.018,bus);nb(t,'bandpass',vr(5200,.05),30,v*.4,.001,.04,bus);}}
   function note(f,vol,dur,delai){const t=ac.currentTime+delai,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f,t);
@@ -206,15 +205,15 @@ const sfx=(()=>{
       const p=G.speed!==0&&dt>0,L=o.lift,on=!!(L&&p);if(on!==liftOn){liftOn=on;N[on?'liftStart':'liftStop']++;} // espion : marche / arrêt de la chaîne
       // SITE.liftSound = {antiRollback (défaut : oui sauf bob et lift à roues de traction), gain, pitch (m de chaîne entre deux clacs, défaut 0,5)}
       const LS=Object.assign({antiRollback:SITE.kind!=='bob',gain:1,pitch:.5},SITE.liftSound);if(L&&L.roue)LS.antiRollback=false; // roues de traction : pas d'anti-retour (ESTIMÉ)
-      const crans=on&&LS.antiRollback&&L.v>.05;if(crans){crantT-=dt*L.v/LS.pitch;if(crantT<=0){crantT=1;N.liftClick++;}}
+      let cran=false;if(on&&LS.antiRollback&&L.v>.05){crantT-=dt*L.v/LS.pitch;if(crantT<=0){crantT=1;N.liftClick++;cran=true;}}
       if(!ac)return;if(muted||cache)return;
       if(!p){marche(false);if(ac.currentTime-depuis>2.5)endors();return;} // les derniers freins ont le temps de s'éteindre
-      reveille();marche(true);if((pasT+=dt)<.05)return;const pas=pasT;pasT=0; // 20 réglages par seconde suffisent, les fondus font le reste
+      reveille();marche(true);if(cran)cliquet(L,LS.gain);if((pasT+=dt)<.05)return;const pas=pasT;pasT=0; // 20 réglages par seconde suffisent, les fondus font le reste
       const S=(o.sources||[]).slice();
       if(o.rumble>.004)S.push({id:'roulement',type:'roulement',n:o.rumble});
       if(on&&L.roue)S.push({id:'liftR',type:'pneus',v:L.v,n:LS.gain,x:L.x,z:L.z});
       if(o.wind>.003)S.push({id:'course',type:'course',n:Math.min(1,o.wind*2.2),f:350+3600*o.wind});
       for(const q of S)q.E=ecoute(q.x,q.z);
-      ambiance(pas,S);regleTout(S);if(crans)linguets(L,LS);}
+      ambiance(pas,S);regleTout(S);}
   };
 })();

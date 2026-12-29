@@ -4,7 +4,7 @@ Quand la lire : ajouter ou régler un son, une plainte sur un son, ou un nouveau
 
 Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exception des bruits de freins les autres sons ne sont pas réalistes ». **Les bruits de freins (`sfx.brake`, `brakeOn`, `brakeOff`) lui conviennent : leur rendu ne change pas** (empreinte vérifiée par le micro-test `sons`).
 
-**Écoute du propriétaire, 29/12** : sons **d'origine** gardés pour le roulement acier et bois, le lift à roues, les lapbars, le signal de départ et la foule ; **aucun son de portillons** ; lift à chaîne : **seulement les cliquetis**, graves, aucun bruit continu ; tout le reste validé dans sa nouvelle version. Ne pas « améliorer » de nouveau ces sons sans sa demande.
+**Écoute du propriétaire, 29/12** : sons **d'origine** gardés pour le roulement acier et bois, le lift à roues, les lapbars, le signal de départ et la foule ; **aucun son de portillons** ; lift à chaîne : **seulement les cliquetis d'origine**, aucun bruit continu ; tout le reste validé dans sa nouvelle version. Ne pas « améliorer » de nouveau ces sons sans sa demande.
 
 ## Organisation
 
@@ -24,7 +24,7 @@ Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exceptio
 |---|---|---|---|
 | roulement `bob` | train en marche, `SITE.kind` `bob` | aspérités écrites en mètres, lues à la vitesse du train à travers les résonances de la gouttière | un seul bruit grave filtré |
 | roulement acier et bois (`rumble`) | train le plus rapide hors gare et lift | **d'origine** : bruit grave filtré, non placé | gardé |
-| linguets anti-retour | lift à chaîne sauf `bob` ; `SITE.liftSound` `{antiRollback, gain, pitch}` | 6 chocs d'acier amortis, programmés à l'heure exacte | résonances de cloche, rythme calé sur les images |
+| cliquetis du lift | lift à chaîne sauf `bob` ; `SITE.liftSound` `{antiRollback, gain, pitch}` | **d'origine** ; aucun bruit continu avec eux | gardé, grondement retiré |
 | lift, gare ou zone à roues `pneus` | entraînement à roues | **d'origine** : dent de scie et bruit grave | gardé |
 | lapbars `resAir`, `resClose` | sécurités du train | **d'origine** : air ; cliquetis | gardé |
 | départ `bell` | train envoyé | **d'origine** : deux notes | gardé |
