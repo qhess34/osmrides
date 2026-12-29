@@ -20,9 +20,11 @@ function scrVoie(x,z,y){const f=mkF();let b=null;for(let s=0;s<L;s+=.2){frameAt(
 // blocs mis à plat : {b, ch (chemin du bloc, éditeur), non (rang où aller si la condition est fausse)} ; b nul = saut vers `a`
 function scrPlat(blocs,ch,P){(blocs||[]).forEach((b,i)=>{const c=ch+i;if(b.b!=='si'){P.push({b,ch:c});return;}
   const t={b,ch:c,non:0};P.push(t);scrPlat(b.alors,c+'.a',P);if((b.sinon||[]).length){const j={a:0};P.push(j);t.non=P.length;scrPlat(b.sinon,c+'.s',P);j.a=P.length;}else t.non=P.length;});return P;}
-let SCRC={sig:null}; // scripts compilés : refaits quand les données changent
+let SCRC={sig:null,F:new Set()}; // scripts compilés : refaits quand les données changent
 function scrCompile(){const sig=JSON.stringify(scrDef());if(SCRC.sig===sig)return SCRC;
-  return SCRC={sig,L:scrListe().map(o=>({id:o.id,name:o.name,quand:o.quand||{},P:scrPlat(o.blocs,'',[])})),C:scrCapteurs().map(c=>({id:c.id,name:c.name,s:scrVoie(c.x,c.z,c.y).s}))};}
+  const L=scrListe().map(o=>({id:o.id,name:o.name,quand:o.quand||{},P:scrPlat(o.blocs,'',[])}));
+  return SCRC={sig,L,F:new Set(L.flatMap(o=>o.P.filter(i=>i.b&&i.b.b==='frein').map(i=>i.b.z))),C:scrCapteurs().map(c=>({id:c.id,name:c.name,s:scrVoie(c.x,c.z,c.y).s}))};}
+const scrFrein=z=>!!G.auto&&SCRC.F.has(z); // un script en marche commande cette zone de freinage
 const scrOcc=(c,V)=>V.some(v=>(((v.s-c.s)%L)+L)%L<=v.l); // un véhicule est sur le capteur, de l'avant à l'arrière
 const scrZone=z=>scrTous('zones').find(o=>o.id===z),scrRail=r=>scrTous('rails').find(o=>o.id===r);
 function scrVrai(q){if(!q)return true;

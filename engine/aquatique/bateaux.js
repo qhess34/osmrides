@@ -55,7 +55,8 @@ const tapisAmont=()=>!G.estop&&G.convoyeur!==false,tapisAval=()=>ATL?!G.estop&&G
 const gareMarche=()=>tapisAmont()||tapisAval(),dansStation=()=>STATION?bateaux.filter(o=>!absent(o)&&dans((o.s-EAU.len/2+L)%L,STATION.s0,STATION.s1)).length:0;
 const dansCanton=(k,self)=>bateaux.filter(o=>o!==self&&!absent(o)&&(x=>x>.02&&x<=FREINS[k].long)(aval(FREINS[k].hp,o.s))).length,surFrein=k=>bateaux.filter(o=>!absent(o)&&dans(o.s,FREINS[k].s0,FREINS[k].hp)).length;
 const devantFrein=(k,self)=>Math.min(1e9,...bateaux.filter(o=>o!==self&&!absent(o)).map(o=>aval(FREINS[k].hp,o.s)).filter(x=>x>.02&&x<=FREINS[k].long).map(x=>Math.max(0,x-EAU.len))); // m, du bout du frein à l'arrière du bateau de devant
-const voieLibre=(k,o)=>FREINS[k].ecart?devantFrein(k,o)>=FREINS[k].ecart:dansCanton(k,o)<FREINS[k].adm;
+// frein commandé par un script : ses capteurs décident seuls, ni compte ni distance (propriétaire 29/12) ; en Manuel les scripts sont arrêtés, la règle ordinaire revient
+const voieLibre=(k,o)=>scrFrein('F'+(k+1))||(FREINS[k].ecart?devantFrein(k,o)>=FREINS[k].ecart:dansCanton(k,o)<FREINS[k].adm);
 const freinLache=(k,o)=>!G.estop&&(G.lacher[k]||G.freins[k]&&(c=>c!==undefined?c>0:!(G.zs&&G.zs['F'+(k+1)]))((G.zc||{})['F'+(k+1)]))&&voieLibre(k,o);
 const liftMarche=q=>!G.estop&&G.lifts[LIFTS.indexOf(q)]!==false;
 // départ, attraction en marche : un à l'arrêt en gare, les autres répartis dans le canal (jamais sur une descente ni dans sa gerbe)
