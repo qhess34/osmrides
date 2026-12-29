@@ -75,9 +75,15 @@ La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, 
 - **Aucun `layer` sur le parcours** : hauteurs déduites des descentes, en remontant depuis la gare au sol (`PENTE` = 0,375, **estimée** ; une voie `slide` sans `incline` à côté d'une voie `incline=down` est plate), la montée rattrape le tout. Avec des `layer` : 4 m par niveau.
 - **Tunnels** : voies `tunnel=*` → `OSM.tunnels` ; couverture enherbée en talus, portails de pierre et ombre des entrées (`TUNNELS`, `dessin.js` ; formes **estimées**), couverture effacée au zoom et par « Toits », portails toujours visibles ; sous un rocher ou un bâtiment d'OSM, rien de plus n'est dessiné.
 
+## Zone d'attente du quai
+
+- **Éditable** (propriétaire, 29/12, La Revanche des Pirates) : même polygone que sur les trains (`GAME.boardAreas`, `engine/noyau/attente.js`, `quai.md`), à déplacer sur la carte (clic sur le quai, puis « Zone d'attente du quai »). Contour de départ : travées et allée (`boardArea`, `quai.js`).
+- Agrandie derrière l'allée, elle se remplit de places de réserve (`BRES`, pas `RES_EAU` = 2,4 m comme les trains) : l'arrivant de la file y entre, le plus ancien avance à une place libérée en face de son siège ; personne n'en frôle un autre, sinon il attend. Entrée de la zone libre (0,8 m).
+- Sans polygone, ou sans place derrière l'allée : la file mène droit aux places du quai, comme avant. Pas de « travées d'attente » réglables. Micro-test `eau-attente`.
+
 ## Pas encore fait
 
-Hauteurs réglables, zone d'attente éditable, synoptique et caméras de suivi.
+Hauteurs réglables, synoptique et caméras de suivi.
 
 ## Essai
 

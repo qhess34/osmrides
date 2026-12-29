@@ -5,7 +5,7 @@
 (function () {
   let X = null, undo = [], glisse = null, timer = 0; const $ = id => document.getElementById(id), esc = s => X.esc(s), cp = v => JSON.parse(JSON.stringify(v));
   const R = () => { const s = cp((X.GM().site || {}).scripts || {}); s.capteurs = s.capteurs || []; s.liste = s.liste || []; return s; };
-  const J = () => { try { return cp(X.E('scriptsEd()')); } catch (e) { return { zones: [], rails: [], occ: {}, etat: {} }; } };
+  const J = () => { try { return cp(X.E('scriptsEd()')); } catch (e) { return { zones: [], rails: [], lifts: [], occ: {}, etat: {} }; } };
   const ecrit = r => X.siteChange(s => { const o = {}; if (r.capteurs.length) o.capteurs = r.capteurs; if (r.liste.length) o.liste = r.liste; if (Object.keys(o).length) s.scripts = o; else delete s.scripts; });
   function maj(fn) { const a = R(), r = cp(a); if (fn(r) === false) return; undo.push(a); if (undo.length > 30) undo.shift(); ecrit(r); rendre(); }
   const neuf = (L, p) => { let n = 1; while (L.some(o => o.id === p + n)) n++; return p + n; }, nom = v => String(v).replace(/[\u0000-\u001f<>"\\]/g, '').trim().slice(0, 40);
@@ -23,12 +23,13 @@
   function texte(b, r, j) {
     if (b.b === 'rail') { const a = j.rails.find(q => q.id === b.r); return 'mettre ' + liste('r', j.rails.map(q => [q.id, q.name]), b.r) + ' en position ' + liste('p', (a ? a.pos : []).map(p => [p, p]), b.p); }
     if (b.b === 'frein') return liste('e', [['serre', 'activer'], ['lache', 'désactiver'], ['un', 'laisser passer un seul véhicule']], b.e) + ' : ' + liste('z', j.zones.filter(z => z.frein).map(z => [z.id, z.name]), b.z);
+    if (b.b === 'lift') return liste('e', [['arret', 'arrêter'], ['marche', 'remettre en marche']], b.e) + ' : ' + liste('l', j.lifts.map(q => [q.id, q.name]), b.l);
     if (b.b === 'moteur') { const M = j.zones.filter(z => z.moteur && z.moteur.length), z = M.find(q => q.id === b.z), O = { av: 'faire avancer', ar: 'faire reculer', stop: 'arrêter' };
       return liste('e', (z ? z.moteur : []).map(k => [k, O[k]]), b.e) + ' au ' + liste('z', M.map(q => [q.id, q.name]), b.z) + ' pendant ' + sec(b); }
     if (b.b === 'attends') return 'attendre ' + sec(b);
     return (b.b === 'jusqua' ? 'attendre : ' : 'si ') + cond(b.si, r, j); }
   const ajout = (ch, r, j) => '<select data-add="' + ch + '"><option value="">Ajouter un bloc…</option>' + (j.rails.length ? '<option value="rail">Rail : changer de position</option>' : '') + (j.zones.some(z => z.frein) ? '<option value="frein">Frein : activer, désactiver</option>' : '') +
-    (j.zones.some(z => z.moteur && z.moteur.length) ? '<option value="moteur">Frein : avancer, reculer, arrêter pendant un temps</option>' : '') + '<option value="attends">Attendre un temps</option>' + (objets(r, j).length ? '<option value="jusqua">Attendre un capteur, une zone, un rail</option><option value="si">Si … sinon …</option>' : '') + '</select>';
+    (j.zones.some(z => z.moteur && z.moteur.length) ? '<option value="moteur">Frein : avancer, reculer, arrêter pendant un temps</option>' : '') + (j.lifts.length ? '<option value="lift">Lift : arrêter, remettre en marche</option>' : '') + '<option value="attends">Attendre un temps</option>' + (objets(r, j).length ? '<option value="jusqua">Attendre un capteur, une zone, un rail</option><option value="si">Si … sinon …</option>' : '') + '</select>';
   function blocs(L, ch, r, j) { return L.map((b, i) => { const c = ch + i; return '<div class="scb" data-ch="' + c + '"><div class="scl"><span class="sct">' + texte(b, r, j) + '</span><span class="scx"><button data-mv="-1"' + (i ? '' : ' disabled') + ' title="Monter">Monter</button><button data-mv="1"' + (i < L.length - 1 ? '' : ' disabled') + ' title="Descendre">Descendre</button><button data-del="1">Retirer</button></span></div><div class="scq"></div>' +
       (b.b === 'si' ? '<div class="scs">' + blocs(b.alors, c + '.a.', r, j) + '</div><div>sinon</div><div class="scs">' + blocs(b.sinon, c + '.s.', r, j) + '</div>' : '') + '</div>'; }).join('') + ajout(ch, r, j); }
   function quand(q, r, j) { return 'Quand ' + liste('q', [['depart', 'les scripts démarrent']].concat(r.capteurs.length ? [['arrive', 'un véhicule passe au capteur'], ['quitte', 'un véhicule a quitté le capteur']] : [], j.zones.length ? [['arret', 'un véhicule s\'arrête à']] : []), q.q, 'data-q="1"') +
@@ -38,15 +39,15 @@
     '#scriptsBox .scc{display:flex;gap:6px;align-items:center;margin:4px 0}#scriptsBox .scc input{flex:1;min-width:0}#scriptsBox .scv{width:10px;height:10px;border-radius:50%;background:#444c66;flex:none}#scriptsBox .scv.on{background:#6fd08c}</style>';
   function rendre() { const B = $('scriptsBox'); if (!B || !X) return; const r = R(), j = J();
     B.innerHTML = CSS + '<h3>Capteurs</h3>' + r.capteurs.map(c => '<div class="scc" data-c="' + c.id + '"><span class="scv"></span><input type="text" maxlength="40" value="' + esc(c.name) + '"><button data-voir="1">Voir</button><button data-sup="1">Supprimer</button></div>').join('') +
-      '<div class="row"><button id="scCap">' + (glisse === 'pose' ? 'Cliquez la voie sur la carte…' : 'Poser un capteur sur la voie') + '</button><button id="scUndo"' + (undo.length ? '' : ' disabled') + '>Annuler</button></div><h3>Scripts</h3>' +
+      '<div class="row"><button id="scCap">' + (glisse === 'pose' ? 'Cliquez la voie sur la carte…' : 'Poser un capteur sur la voie') + '</button><button id="scUndo"' + (undo.length ? '' : ' disabled') + '>Annuler</button></div><h3>Scripts</h3><p class="note" id="scEtat"></p>' +
       r.liste.map(o => '<div class="scp" data-s="' + o.id + '"><div class="scc"><input type="text" data-nom="1" maxlength="40" value="' + esc(o.name) + '"><label><input type="checkbox" data-off="1" style="flex:none;width:auto"' + (o.off ? '' : ' checked') + '> actif</label><button data-sup="1">Supprimer</button></div><div>' + quand(o.quand, r, j) + '</div>' + blocs(o.blocs, '', r, j) + '</div>').join('') +
-      '<div class="row"><button id="scNeuf">Nouveau script</button></div><p class="note" id="scMsg"></p><p class="note">Les sécurités restent maîtres : un rail ne bouge pas sous un train et un véhicule ne part pas vers une section occupée ; le bloc attend. Pupitre en Manuel : les scripts s\'arrêtent.</p>';
+      '<div class="row"><button id="scNeuf">Nouveau script</button></div><p class="note" id="scMsg"></p><p class="note">Les sécurités restent maîtres : un rail ne bouge pas sous un train et un véhicule ne part pas vers une section occupée ; le bloc attend. Les scripts ne sont actifs que si le pupitre est en Auto ; en Manuel, ils s\'arrêtent, freins et lifts reprennent leur marche ordinaire.</p>';
     lie(B, j); direct(); }
   const utilise = (r, id) => JSON.stringify(r.liste).includes('"c":"' + id + '"');
   function supprime(id) { const r = R(), c = r.capteurs.find(q => q.id === id); if (utilise(r, id)) { const m = $('scMsg'); if (m) m.textContent = '« ' + c.name + ' » sert dans un script : retirez-le d\'abord du script.'; return false; } maj(q => { q.capteurs = q.capteurs.filter(a => a.id !== id); }); return true; }
   function poser() { glisse = 'pose'; rendre(); X.pick(p => { glisse = null; const v = voie(p); if (v.k > 6) { rendre(); $('scMsg').textContent = 'Trop loin de la voie : cliquez sur la voie.'; return; } // m (ESTIMÉ)
     maj(r => { const id = neuf(r.capteurs, 'c'); r.capteurs.push({ id, name: 'Capteur ' + id.slice(1), x: X.R2(v.x), z: X.R2(v.z), y: X.R2(v.y) }); }); }); }
-  const blocNeuf = (t, r, j) => { const o = objets(r, j)[0]; return t === 'rail' ? { b: t, r: j.rails[0].id, p: j.rails[0].pos[0] } : t === 'frein' ? { b: t, z: j.zones.find(z => z.frein).id, e: 'serre' } : t === 'moteur' ? (z => ({ b: t, z: z.id, e: z.moteur[0], s: 2 }))(j.zones.find(z => z.moteur && z.moteur.length)) : t === 'attends' ? { b: t, s: 2 } : t === 'jusqua' ? { b: t, si: condNeuve(o[0], j) } : { b: 'si', si: condNeuve(o[0], j), alors: [], sinon: [] }; };
+  const blocNeuf = (t, r, j) => { const o = objets(r, j)[0]; return t === 'rail' ? { b: t, r: j.rails[0].id, p: j.rails[0].pos[0] } : t === 'frein' ? { b: t, z: j.zones.find(z => z.frein).id, e: 'serre' } : t === 'lift' ? { b: t, l: j.lifts[0].id, e: 'arret' } : t === 'moteur' ? (z => ({ b: t, z: z.id, e: z.moteur[0], s: 2 }))(j.zones.find(z => z.moteur && z.moteur.length)) : t === 'attends' ? { b: t, s: 2 } : t === 'jusqua' ? { b: t, si: condNeuve(o[0], j) } : { b: 'si', si: condNeuve(o[0], j), alors: [], sinon: [] }; };
   function lie(B, j) {
     $('scCap').onclick = poser; $('scUndo').onclick = () => { const a = undo.pop(); if (a) { ecrit(a); rendre(); } };
     $('scNeuf').onclick = () => maj(r => { const id = neuf(r.liste, 's'); r.liste.push({ id, name: 'Script ' + id.slice(1), quand: r.capteurs.length ? { q: 'arrive', c: r.capteurs[0].id } : { q: 'depart' }, blocs: [] }); });
@@ -66,8 +67,9 @@
           else { b[k] = v; if (k === 'r') b.p = j.rails.find(a => a.id === v).pos[0]; if (k === 'z' && b.b === 'moteur') { const M = j.zones.find(q => q.id === v).moteur; if (!M.includes(b.e)) b.e = M[0]; } } });
         for (const m of l.querySelectorAll('[data-mv]')) m.onclick = () => maj(r => { const q = lieu(o(r), ch), b = q.L.splice(q.i, 1)[0]; q.L.splice(q.i + +m.dataset.mv, 0, b); });
         l.querySelector('[data-del]').onclick = () => maj(r => { const q = lieu(o(r), ch); q.L.splice(q.i, 1); }); } } }
+  const r0 = () => R().liste;
   // état en direct : bloc en cours, raison d'attendre, capteurs allumés
-  function direct() { const B = $('scriptsBox'); if (!B || !B.offsetParent) return; const j = J();
+  function direct() { const B = $('scriptsBox'); if (!B || !B.offsetParent) return; const j = J(), m = $('scEtat'); if (m) m.textContent = !r0().length ? '' : j.auto ? 'Pupitre en Auto : scripts actifs.' : 'Pupitre en Manuel : scripts arrêtés.';
     for (const d of B.querySelectorAll('.scc[data-c]')) d.querySelector('.scv').classList.toggle('on', !!j.occ[d.dataset.c]);
     for (const P of B.querySelectorAll('.scp')) { const e = j.etat[P.dataset.s] || {}; for (const D of P.querySelectorAll('.scb')) { const on = D.dataset.ch === e.ch; D.classList.toggle('on', on); D.querySelector(':scope>.scq').textContent = on ? e.q || '' : ''; } } }
   const S0 = () => { const s = X.getSel(); return s && s.t === 'secScripts' && s.c ? R().capteurs.find(c => c.id === s.c) : null; };

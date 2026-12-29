@@ -78,7 +78,7 @@ function quaiHTML() {
     fldL('gate', 'Couleur', colSel('gate', L.gate, 'vert ouvert / rouge fermé'), 'vert ouvert / rouge fermé', !!L.gate, L.gate, null));
   h.push(`<div class="note"><b>Zone d'attente du quai</b> : ${areaEd() ? 'éditée, ' + GM().boardAreas[0].pts.length + ' sommets' :
     'calculée (tirets jaunes)'}. Les visiteurs y attendent derrière les portillons ; elle se règle sur la carte (sommets à glisser).</div>`);
-  h.push(`<div class="row"><button id="bQArea">Zone d'attente du quai</button><button id="bQDepth">Travées d'attente</button><button id="bQAreaAuto" ${areaEd() ? '' :
+  h.push(`<div class="row"><button id="bQArea">Zone d'attente du quai</button>${secOf('depth') ? '<button id="bQDepth">Travées d\'attente</button>' : ''}<button id="bQAreaAuto" ${areaEd() ? '' :
     'disabled'}>Revenir au calcul auto</button>${secOf('freins') ? '<button id="bQGare">Gare (arrêt, profondeurs)</button>' : ''}</div>`);
   h.push('<p class="note">Appliqué tout de suite dans le jeu. Portillons de couleur réglée : leur état se lit à l\'angle du vantail et au voyant du poteau. Toit de la gare : lu dans OSM (<code>roof:colour</code>, <code>roof:material</code> du bâtiment), il se corrige dans OSM.</p>');
   h.push(ongletHTML('quai')); // réglages du quai déclarés par les couches (côté du quai d'embarquement, déplacé du panneau le 14/12)
@@ -94,10 +94,10 @@ function bindLook(B) {
   for (const el of B.querySelectorAll('[data-lrev]')) el.onclick = () => lookChange(L => {
     for (const p of allW(el.dataset.lrev.split('.'))) { let o = L; for (const k of p.slice(0, -1)) { o = o[k]; if (!o) break; } if (o) delete o[p[p.length - 1]]; } });
   for (const el of B.querySelectorAll('[data-lall]')) el.onclick = () => { if (s && s.t === 'file') { s.all = el.dataset.lall === '1'; panelLite(); } };
-  const qa = $('bQArea'); if (qa) qa.onclick = () => { sel = { t: 'area' }; openSel(); };
+  const qa = $('bQArea'); if (qa) qa.onclick = () => { sel = { t: 'area' }; openSel(); X.evite(areaPts()); }; // la fenêtre ne couvre pas la zone
   const qd = $('bQDepth'); if (qd) qd.onclick = () => { sel = { t: 'depth' }; openSel(); };
   const qg = $('bQGare'); if (qg) qg.onclick = () => attrOpen('gare');
   const qr = $('bQAreaAuto'); if (qr) qr.onclick = () => { delete GM().boardAreas; E('reBoard()'); panel(); };
 }
 // quais (sol du moteur : drawStationFloor) et quai lu dans OSM : polygones cliquables
-function quaiPolys() { try { const P = E(PLATS), Q = E('QUAI_OSM'); return Q && Q.length > 2 ? P.concat([Q]) : P; } catch (e) { return []; } }
+function quaiPolys() { try { if (E("typeof contoursQuai==='function'")) return E('contoursQuai()'); const P = E(PLATS), Q = E('QUAI_OSM'); return Q && Q.length > 2 ? P.concat([Q]) : P; } catch (e) { return []; } }

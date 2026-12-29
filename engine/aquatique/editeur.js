@@ -68,7 +68,10 @@
       else { const l = atLoc(o, p); v.w = R2(X.clamp(Math.abs(l[0]) * 2, 4, 40)); v.d = R2(X.clamp(Math.abs(l[1]) * 2, 2, 20)); } }, // coin : autour du milieu
     end(d, x) { X = x; const g = atG; atG = null; if (g) atEcrit(g.v); },
     tap(d, x) { X = x; atG = null; },
-    draw(P, oc, x) { X = x; const a = at(); if (!a) return; const s = X.getSel(), on = !!atG || !!(s && s.t === 'secEau'), C = COINS.map(c => P(...atPt(a, [c[0] * atW(a) / 2, c[1] * atD(a) / 2])));
+    draw(P, oc, x) { X = x; const sc = X.E('cam').s, W0 = Math.max(3, 1.1 * sc); // freins, lifts et gare nommés (propriétaire, 29/12), même dessin que les zones des trains
+      for (const z of X.E('tronconsNommes()')) { const Q = z.pts.map(q => P(q[0], q[1])), m = Q[Math.floor(Q.length / 2)]; oc.save(); oc.globalAlpha = .45; oc.strokeStyle = z.id[0] === 'F' ? '#d08a3a' : '#8fa3b8'; oc.lineWidth = W0 * .8; oc.beginPath(); Q.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); oc.globalAlpha = 1;
+        if (sc > 2.2) { oc.font = '600 11px system-ui'; oc.lineWidth = 3; oc.strokeStyle = '#0b1120'; oc.strokeText(z.name, m[0] + 8, m[1] - 6); oc.fillStyle = z.id[0] === 'F' ? '#e0a060' : '#c9d6e4'; oc.fillText(z.name, m[0] + 8, m[1] - 6); } oc.restore(); }
+      const a = at(); if (!a) return; const s = X.getSel(), on = !!atG || !!(s && s.t === 'secEau'), C = COINS.map(c => P(...atPt(a, [c[0] * atW(a) / 2, c[1] * atD(a) / 2])));
       oc.strokeStyle = '#7db7e8'; oc.lineWidth = on ? 2.5 : 1.2; oc.setLineDash(on ? [] : [5, 4]); oc.beginPath(); C.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.closePath(); oc.stroke(); oc.setLineDash([]);
       if (!atG) { const j = X.E('ATL?(()=>{const f=frameAt(ATL.coupe,mkF()),l=Math.hypot(f.R.x,f.R.z)||1,k=(EAU.channel/2+.6)/l;return [[f.p.x-f.R.x*k,f.p.z-f.R.z*k],[f.p.x+f.R.x*k,f.p.z+f.R.z*k]];})():null'); if (j) { const m = P(...j[0]), n = P(...j[1]); oc.lineWidth = 3; oc.beginPath(); oc.moveTo(m[0], m[1]); oc.lineTo(n[0], n[1]); oc.stroke(); } } // coupure du tapis
       if (!on) return; const b = P(...atPt(a, [0, atD(a) / 2])), r = P(...atRond(a)); oc.lineWidth = 1.5; oc.beginPath(); oc.moveTo(b[0], b[1]); oc.lineTo(r[0], r[1]); oc.stroke(); oc.fillStyle = '#7db7e8'; oc.beginPath(); oc.arc(r[0], r[1], 6, 0, 7); oc.fill();

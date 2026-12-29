@@ -5,14 +5,15 @@
    - vehicules : {i, s (abscisse de l'avant), l (longueur)} sur le parcours ;
    - zones : {id, name, frein (un script peut y retenir les véhicules), dedans() -> [{i, arret}] le plus en aval d'abord, libre() -> true ou raison,
      moteur:{av, ar, stop}} (sens possibles ; fonction qui rend '' ou la raison de ne pas le faire maintenant ; la couche applique G.zc[zone] = 1, -1 ou 0 tant que le bloc dure) ;
-   - rails : {id, name, pos:[noms], cur() -> rang en place ou -1 (en mouvement), va(p) -> true ou raison du refus}.
+   - rails : {id, name, pos:[noms], cur() -> rang en place ou -1 (en mouvement), va(p) -> true ou raison du refus} ;
+   - lifts : {id, name} (arrêt : liftScript(id), lu par la couche).
    Données : {capteurs:[{id, name, x, z, y}], liste:[{id, name, off?, quand, blocs}]} ;
-   quand : {q:'arrive'|'quitte', c} | {q:'arret', z} | {q:'depart'} ; blocs : {b:'rail', r, p} | {b:'frein', z, e:'serre'|'lache'|'un'} | {b:'moteur', z, e:'av'|'ar'|'stop', s} | {b:'attends', s} | {b:'jusqua', si} | {b:'si', si, alors, sinon} ;
+   quand : {q:'arrive'|'quitte', c} | {q:'arret', z} | {q:'depart'} ; blocs : {b:'rail', r, p} | {b:'frein', z, e:'serre'|'lache'|'un'} | {b:'lift', l, e:'arret'|'marche'} | {b:'moteur', z, e:'av'|'ar'|'stop', s} | {b:'attends', s} | {b:'jusqua', si} | {b:'si', si, alors, sinon} ;
    condition : {t:'capteur', c, e:'occupe'|'libre'} | {t:'zone', z, e:'occupe'|'libre'|'arret'} | {t:'rail', r, p}.
    Un script ne fait que demander : les verrous des rails et le cantonnement restent maîtres (demande refusée = le bloc attend et réessaie). Freins : G.zs[zone] vrai = véhicules retenus par un
    script, lu par la couche (zone en AUTO seulement). Arrêt d'urgence : scripts figés. Pupitre en Manuel : scripts arrêtés, retenues levées ; ils repartent de zéro en Auto. */
 const SCR_ESSAI=.5,SCR_AVIS=30; // s : délai entre deux essais d'une demande refusée ; attente signalée une fois au journal (ESTIMÉS)
-Object.assign(G,{scr:null,zs:{}}); // état sauvegardé avec la partie : {sig, occ, arr, e:{<script>:{pc, w, f, n, q, t}}}
+Object.assign(G,{scr:null,zs:{},zl:{}}); // état sauvegardé avec la partie : {sig, occ, arr, e:{<script>:{pc, w, f, n, q, t}}}
 const scrDef=()=>SITE.scripts&&typeof SITE.scripts==='object'?SITE.scripts:{},scrListe=()=>(Array.isArray(scrDef().liste)?scrDef().liste:[]).filter(o=>!o.off),scrCapteurs=()=>Array.isArray(scrDef().capteurs)?scrDef().capteurs:[];
 const scrTous=k=>{const r=[];for(const e of EXTENSIONS)if(e.scripts&&e.scripts[k])r.push(...e.scripts[k]());return r;};
 /* Point de la voie le plus proche d'un point de la carte : {s, x, z, y} ; y (hauteur) choisit la bonne voie quand le circuit se croise, sinon la plus haute (celle qu'on voit). */
@@ -25,6 +26,7 @@ function scrCompile(){const sig=JSON.stringify(scrDef());if(SCRC.sig===sig)retur
   const L=scrListe().map(o=>({id:o.id,name:o.name,quand:o.quand||{},P:scrPlat(o.blocs,'',[])}));
   return SCRC={sig,L,F:new Set(L.flatMap(o=>o.P.filter(i=>i.b&&i.b.b==='frein').map(i=>i.b.z))),C:scrCapteurs().map(c=>({id:c.id,name:c.name,s:scrVoie(c.x,c.z,c.y).s}))};}
 const scrFrein=z=>!!G.auto&&SCRC.F.has(z); // un script en marche commande cette zone de freinage
+const liftScript=l=>!!G.auto&&!!(G.zl&&G.zl[l]); // lift arrêté par un script (propriétaire, 29/12)
 const scrOcc=(c,V)=>V.some(v=>(((v.s-c.s)%L)+L)%L<=v.l); // un véhicule est sur le capteur, de l'avant à l'arrière
 const scrZone=z=>scrTous('zones').find(o=>o.id===z),scrRail=r=>scrTous('rails').find(o=>o.id===r);
 function scrVrai(q){if(!q)return true;
@@ -38,6 +40,7 @@ function scrBloc(b,e,dt){
   if(b.b!=='moteur'&&e.w>0){e.w-=dt;return e.q||'';} // demande refusée : on réessaie un peu plus tard
   if(b.b==='moteur'){const z=scrZone(b.z),m=z&&z.moteur&&z.moteur[b.e];if(!m)return 'Zone sans moteurs pour ce sens.'; // le temps ne compte qu'une fois un véhicule dans la zone et la commande possible
     if(!e.f){if(!z.dedans().length)return '';e.f=1;e.w=0;}const k=m();if(k)return k;e.w=(e.w||0)+dt;if(e.w>=b.s)return true;G.zc[b.z]=b.e==='av'?1:b.e==='ar'?-1:0;return '';}
+  if(b.b==='lift'){if(!scrTous('lifts').some(o=>o.id===b.l))return 'Lift introuvable.';(G.zl=G.zl||{})[b.l]=b.e==='arret';return true;}
   if(b.b==='rail'){const r=scrRail(b.r),p=r?r.pos.indexOf(b.p):-1;if(p<0)return r?r.name+' : position « '+b.p+' » introuvable.':'Rail introuvable.';
     if(r.cur()===p)return true;if(r.cur()<0)return '';const k=r.va(p);if(k!==true)e.w=SCR_ESSAI;return k===true?'':k;}
   if(b.b==='frein'){const z=scrZone(b.z);if(!z||!z.frein)return 'Zone de freinage introuvable.';
@@ -47,10 +50,10 @@ function scrBloc(b,e,dt){
   return true;}
 function scrPas(dt){
   G.zc=null;
-  if(!G.auto){if(G.scr){G.scr=null;G.zs={};}return;}
+  if(!G.auto){if(G.scr){G.scr=null;G.zs={};G.zl={};}return;}
   if(G.estop)return;
-  const C=scrCompile();if(!C.L.length){if(G.scr){G.scr=null;G.zs={};}return;}
-  let neuf=false;if(!G.scr||G.scr.sig!==C.sig){G.scr={sig:C.sig,occ:{},arr:{},e:{}};G.zs={};neuf=true;}
+  const C=scrCompile();if(!C.L.length){if(G.scr){G.scr=null;G.zs={};G.zl={};}return;}
+  let neuf=false;if(!G.scr||G.scr.sig!==C.sig){G.scr={sig:C.sig,occ:{},arr:{},e:{}};G.zs={};G.zl={};neuf=true;}
   G.zc={};const S=G.scr,V=scrTous('vehicules'),faits=neuf?['depart']:[];
   for(const c of C.C){const o=scrOcc(c,V);if(o!==!!S.occ[c.id])faits.push((o?'arrive:':'quitte:')+c.id);S.occ[c.id]=o;}
   if(C.L.some(o=>o.quand.q==='arret'))for(const z of scrTous('zones')){const a=z.dedans().filter(v=>v.arret).map(v=>v.i),av=S.arr[z.id]||[];if(a.some(i=>!av.includes(i)))faits.push('arret:'+z.id);S.arr[z.id]=a;}
@@ -64,7 +67,7 @@ function scrPas(dt){
       const r=scrBloc(i.b,e,dt);if(r===true){e.pc++;e.w=0;e.f=0;e.q='';e.t=0;continue;}
       e.q=r;if(r){const t=e.t||0;e.t=t+dt;if(t<SCR_AVIS&&e.t>=SCR_AVIS)log('Script « '+o.name+' » en attente : '+r,'warn');}break;}}}
 /* Éditeur et tests (lecture seule) : ce que les scripts peuvent commander, et leur état en direct. */
-function scriptsEd(){const C=scrCompile(),S=G.scr;return {zones:scrTous('zones').map(z=>({id:z.id,name:z.name,frein:!!z.frein,moteur:Object.keys(z.moteur||{})})),rails:scrTous('rails').map(r=>({id:r.id,name:r.name,pos:r.pos.slice()})),
+function scriptsEd(){const C=scrCompile(),S=G.scr;return {zones:scrTous('zones').map(z=>({id:z.id,name:z.name,frein:!!z.frein,moteur:Object.keys(z.moteur||{})})),rails:scrTous('rails').map(r=>({id:r.id,name:r.name,pos:r.pos.slice()})),lifts:scrTous('lifts'),auto:!!G.auto,
   actif:!!G.auto&&!G.estop,occ:S?Object.assign({},S.occ):{},zs:Object.assign({},G.zs),
   etat:Object.fromEntries(C.L.map(o=>{const e=S&&S.sig===C.sig&&S.e[o.id],i=e&&e.pc>=0?o.P[e.pc]:null;return [o.id,{ch:i?i.ch:null,q:i&&e.q||''}];}))};}
 extension({nom:'scripts',surcharges:['scripts'],step:scrPas,chaud:{'site.scripts':()=>true}});

@@ -12,6 +12,7 @@ require('./lib.js').essai('scripts', async ({ ouvrir, ok }) => {
     { id: 's2', name: 'Début', quand: { q: 'depart' }, blocs: [{ b: 'frein', z: 'B1', e: 'serre' }] }] } } };
   const V = S.validate(jeu, {}); ok('schéma : script valable accepté', !V.errors.length, V.errors);
   const mauvais = f => { const j = JSON.parse(JSON.stringify(jeu)); f(j.site.scripts); return S.validate(j, {}).errors.length > 0; };
+  ok('schéma : lift arrêté ou en marche, rien d\'autre', !mauvais(s => { s.liste[0].blocs[0] = { b: 'lift', l: 'Lift', e: 'arret' }; }) && mauvais(s => { s.liste[0].blocs[0] = { b: 'lift', l: 'Lift', e: 'vite' }; }));
   ok('schéma : bloc inconnu, capteur inconnu, clé en trop, balise refusés', mauvais(s => { s.liste[0].blocs[0].b = 'eval'; }) && mauvais(s => { s.capteurs.shift(); }) && mauvais(s => { s.liste[0].code = 'x'; }) && mauvais(s => { s.liste[0].name = '<b>'; }));
   ok('schéma : données rendues telles quelles', JSON.stringify(S.normalize(jeu).site.scripts.liste) === JSON.stringify(jeu.site.scripts.liste));
   await page.close(); page = await ouvrir({ railMobile: true, movs: [C], freins: true, trains: 1, jeu });
@@ -36,6 +37,10 @@ require('./lib.js').essai('scripts', async ({ ouvrir, ok }) => {
     const o = Object.assign({}, t, { i: 99, name: 'X' }); t.st = 'run'; t.s = BLK[0]; t.v = 0; t.zv = 0; o.st = 'run'; o.s = BLK[0] - 12; trains.push(o); R.derriere = scrZone('B1').moteur.ar(); trains.pop(); return R; });
   ok('moteurs du frein : reculer 3 s, arrêter, avancer ; le train ne recule pas au-delà du début de sa zone', m.ar > 2 && m.ar < 5 && m.stop < .05 && m.av > .5 && Math.abs(m.butee) < .3 && m.vit < .05 && !m.zm, m);
   ok('avancer, section suivante libre : le train repart ; reculer refusé si un train est derrière', m.parti && !m.zv && /derrière/.test(m.derriere), m);
+  // lift arrêté par un script (propriétaire, 29/12), en Auto seulement
+  const lt = await page.evaluate(() => { const R = {}, t = trains[0]; SITE.scripts = { capteurs: [], liste: [{ id: 's1', name: 'l', quand: { q: 'depart' }, blocs: [{ b: 'lift', l: 'Lift', e: 'arret' }, { b: 'attends', s: 10 }, { b: 'lift', l: 'Lift', e: 'marche' }] }] };
+    G.scr = null; t.st = 'run'; t.s = (S_LIFT0 + S_LIFT1) / 2; t.v = 1; t.zv = 0; va(1); const s0 = t.s; R.refus = liftArret(); va(6); R.fixe = Math.abs(t.s - s0); act('auto'); va(2); R.manuel = t.s - s0; act('auto'); va(1); const s1 = t.s; va(4); R.fixe2 = Math.abs(t.s - s1); va(10); R.repart = t.s - s1; return R; });
+  ok('lift arrêté puis remis en marche par un script ; en Manuel, le script ne compte plus', lt.refus && lt.fixe < .1 && lt.manuel > .5 && lt.fixe2 < .1 && lt.repart > 1, lt);
   // bateaux
   const fs = require('fs'), os = require('os'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'scr-')), site = ecrireEau(path.join(tmp, 's'), { freins: true, water: { boats: 6, station: 'arret', boat: { look: 'large', len: 4, width: 2.2, seats: 12, cols: 4 } } });
   await page.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(site) + '&mode=sandbox'); await page.waitForFunction(() => window.G && window.t2zSave && typeof QUAI !== 'undefined');
@@ -44,5 +49,10 @@ require('./lib.js').essai('scripts', async ({ ouvrir, ok }) => {
     let n = 0, av = false; const va = s => { for (let i = 0; i < s * 20; i++) { step(.05); const o = !!(G.scr && G.scr.occ.c1); if (o && !av) n++; av = o; } };
     va(50); R.avant = n; R.file = scrZone('F2').dedans().length; va(240); R.apres = n; R.zs = G.zs.F2; return R; });
   ok('bateaux : ligne de frein retenue, puis un seul bateau passe', g.avant <= 1 && g.apres === g.avant + 1 && g.zs === true, g);
+  const h2 = await page.evaluate(() => { const va = s => { for (let i = 0; i < s * 20; i++) step(.05); }, bl = e => ({ b: 'lift', l: 'Lift1', e }), R = {}; SITE.scripts = { capteurs: [], liste: [{ id: 's1', name: 'l', quand: { q: 'depart' }, blocs: [bl('arret')] }] };
+    G.crowd = 60; va(1); R.arret = !liftMarche(LIFTS[0]) && liftMarche(LIFTS[1]); va(200); const t = bateaux.map(o => o.tours).join(); va(200); R.pied = t === bateaux.map(o => o.tours).join() && bateaux.some(o => o.v < .01 && aval(o.s, LIFTS[0].s0) < 2); act('auto'); R.manuel = liftMarche(LIFTS[0]); act('auto'); va(.1); R.auto = !liftMarche(LIFTS[0]);
+    R.noms = tronconsNommes().map(z => z.name).join(); R.ed = scriptsEd().lifts.length; SITE.scripts.liste[0].blocs = [bl('marche')]; va(600); R.tourne = t !== bateaux.map(o => o.tours).join(); return R; });
+  ok('bateaux : un lift arrêté par un script, les bateaux attendent au pied, puis repartent', h2.arret && h2.pied && h2.manuel && h2.auto && h2.tourne, h2);
+  ok('bateaux : freins, lifts et gare nommés pour la carte de l\'éditeur', h2.noms === 'Frein 1,Frein 2,Lift 1,Lift 2,Gare' && h2.ed === 2, h2);
   fs.rmSync(tmp, { recursive: true, force: true }); await page.close();
 });
