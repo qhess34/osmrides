@@ -37,6 +37,8 @@ module.exports = async function scripts(T) {
     await clic('#siOn'); await p.evaluate(() => { const i = document.querySelector('#siS'); i.value = ED.E('BLK[0]+20'); ED.E('simPose(0,BLK[0]+22)'); }); await sleep(250);
     { const x0 = await ed(p, "ED.E('SIM.V[0].s')"), m = await pt(1), k = await pt(9); await p.mouse.move(m[0], m[1]); await p.mouse.down(); await p.mouse.move((m[0] + k[0]) / 2, (m[1] + k[1]) / 2, { steps: 4 }); await p.mouse.move(k[0], k[1], { steps: 4 }); await p.mouse.up(); await sleep(300);
       const x1 = await ed(p, "ED.E('SIM.V[0].s')"); ok(x1 - x0 > 4 && x1 - x0 < 10 && await p.isVisible('#simBox') && await p.locator('#siZ span').count() > 1, 'simulation : train glissé le long de la voie, zones affichées ' + JSON.stringify([x0, x1])); }
+    // le script serre à 2 s de simulation : attendre (10 s au plus) au lieu de regarder à un instant qui dépend de la machine
+    for (let q = 0; q < 100 && !(/activé/.test(await p.textContent('#siLog'))); q++) await sleep(100);
     ok(/activé/.test(await p.textContent('#siLog')) && await ed(p, "ED.E('simVue().Z.find(z=>z.id===\"B1\").e')") === 'serre', 'simulation : frein activé par le script, écrit et en rouge'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-sim.png') });
     await clic('#siOff'); ok(await ed(p, "ED.E('SIM===null')") && !(await p.locator('#simBox').count()), 'simulation fermée');
     q = await pt(0); const r = await pt(5); await p.keyboard.press('Escape'); await sleep(150); const a0 = (await def()).capteurs[0]; await p.mouse.move(q[0], q[1]); await p.mouse.down(); await p.mouse.move((q[0] + r[0]) / 2, (q[1] + r[1]) / 2, { steps: 3 }); await p.mouse.move(r[0], r[1], { steps: 3 }); await p.mouse.up(); await sleep(300);
