@@ -24,7 +24,7 @@ Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exceptio
 |---|---|---|---|
 | roulement `bob` | train en marche, `SITE.kind` `bob` | aspérités écrites en mètres, lues à la vitesse du train à travers les résonances de la gouttière | un seul bruit grave filtré |
 | roulement acier et bois (`rumble`) | train le plus rapide hors gare et lift | **d'origine** : bruit grave filtré, non placé | gardé |
-| cliquetis du lift | lift à chaîne sauf `bob` ; `SITE.liftSound` `{antiRollback, gain, pitch}` | **d'origine** ; aucun bruit continu avec eux | gardé, grondement retiré |
+| cliquetis du lift | lift à chaîne sauf `bob` ; `SITE.liftSound` `{antiRollback, gain, pitch}` | **d'origine**, 2,5 fois plus forts (+ 8 dB, `FORT_CLIQUET`, estimé) ; aucun bruit continu avec eux | gardé, grondement retiré ; monté à sa demande (29/12, 0.28.1 trop discret) |
 | lift, gare ou zone à roues `pneus` | entraînement à roues | **d'origine** : dent de scie et bruit grave | gardé |
 | lapbars `resAir`, `resClose` | sécurités du train | **d'origine** : air ; cliquetis | gardé |
 | départ `bell` | train envoyé | **d'origine** : deux notes | gardé |

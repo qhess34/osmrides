@@ -147,6 +147,7 @@ const sfx=(()=>{
     knock(t,vr(115,.1),vol*.8,.07,bus);}
   function knock(t,f,vol,dur,dst){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f*1.6,t);o.frequency.exponentialRampToValueAtTime(f,t+dur*.3);
     g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(dst);o.start(t);o.stop(t+dur+.02);}
+  const FORT_CLIQUET=2.5; // cliquetis montés à la demande du propriétaire (29/12) : + 8 dB (ESTIMÉ), timbre d'origine
   function cliquet(L,k){ // anti-retour du lift à chaîne : seul son de ce lift, aucun bruit continu ; k : SITE.liftSound.gain
     const t=ac.currentTime+.005,bus=ac.createGain();out(bus,L.x,L.z,.5);nb(t,'bandpass',vr(2400,.1),1.2,.09*k,.001,.012,bus);nb(t,'bandpass',vr(1750,.06),22,.05*k,.001,vr(.11,.2),bus);
     nb(t,'bandpass',vr(3300,.06),26,.03*k,.001,.07,bus);knock(t,vr(160,.1),.06*k,.05,bus);}
@@ -208,7 +209,7 @@ const sfx=(()=>{
       let cran=false;if(on&&LS.antiRollback&&L.v>.05){crantT-=dt*L.v/LS.pitch;if(crantT<=0){crantT=1;N.liftClick++;cran=true;}}
       if(!ac)return;if(muted||cache)return;
       if(!p){marche(false);if(ac.currentTime-depuis>2.5)endors();return;} // les derniers freins ont le temps de s'éteindre
-      reveille();marche(true);if(cran)cliquet(L,LS.gain);if((pasT+=dt)<.05)return;const pas=pasT;pasT=0; // 20 réglages par seconde suffisent, les fondus font le reste
+      reveille();marche(true);if(cran)cliquet(L,LS.gain*FORT_CLIQUET);if((pasT+=dt)<.05)return;const pas=pasT;pasT=0; // 20 réglages par seconde suffisent, les fondus font le reste
       const S=(o.sources||[]).slice();
       if(o.rumble>.004)S.push({id:'roulement',type:'roulement',n:o.rumble});
       if(on&&L.roue)S.push({id:'liftR',type:'pneus',v:L.v,n:LS.gain,x:L.x,z:L.z});
