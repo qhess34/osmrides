@@ -33,7 +33,7 @@ const sfx=(()=>{
 
   /* ── Matières : calculées hors du fil du jeu (Worker fait du texte de MATIERES_SON), sinon par tranches de 4 ms ── */
   const mat={};let essieux=null;
-  const ORDRE=['joints','maillons','rose','ruisseau','torrent','rouleaux','lattes'];
+  const ORDRE=['joints','rose','ruisseau','torrent','rouleaux','lattes'];
   const aFaire=()=>{const L=Object.keys(MATIERES_SON.liste),p=k=>/^(linguet|bouton)/.test(k)?-1:ORDRE.includes(k)?ORDRE.indexOf(k):/^cri/.test(k)?1.5:20;return L.sort((a,b)=>p(a)-p(b));};
   function pose(nom,x){const b=ac.createBuffer(1,x.length,MATIERES_SON.FE);b.getChannelData(0).set(x);mat[nom]=b;}
   function fabrique(){
@@ -82,7 +82,6 @@ const sfx=(()=>{
      et à droite : la boucle ne revient jamais à l'identique ; filtre [type, Hz, Q]. n : volume de la voix ; wet : part réverbérée. */
   const VOIX={
     bob:{exc:'joints',v0:10,res:[['bandpass',140,2,.6],['bandpass',330,3,.4]],grave:v=>[80+17*v,1],chant:v=>[215+4*v,2,1],n:1.2,wet:.3},
-    chaine:{exc:'maillons',v0:2.5,res:[['bandpass',145,2,.9],['bandpass',455,3,.9],['bandpass',1150,2,.6],['bandpass',2300,1,.2]],grave:()=>[95,.7],chant:v=>[175+23*v,14,.6],moteur:v=>[36+.6*v,.11],n:.5,wet:.4}, // plus grave (propriétaire, 29/12)
     tapis:{exc:'rouleaux',v0:1.4,res:[['bandpass',105,2,.9],['bandpass',255,2,.7],['bandpass',640,3,.4]],grave:()=>[120,.6],moteur:v=>[49+v,.07],n:.38,wet:.3},
     planches:{exc:'lattes',v0:1.4,res:[['bandpass',205,3,.9],['bandpass',470,4,.9],['bandpass',980,4,.7],['bandpass',1750,3,.4]],grave:()=>[130,.4],moteur:v=>[49+v,.06],n:.5,wet:.35},
     // sons d'origine préférés aux nouveaux (propriétaire, 29/12) : bruit filtré [type, Hz, Q], scie : moteur [Hz selon v] ; hors du limiteur, distance réglée comme les freins (spat)
@@ -132,7 +131,7 @@ const sfx=(()=>{
     if((oiseauT-=dt)<=0){oiseauT=rnd(3,12);
       if(w==='clear'){N.oiseau++;const a=Math.random(),nom=a<.4?'moineau':a<.65?'merle':a<.88?'mesange':'ramier',loin=rnd(.25,1),o=sortie({p:rnd(-.8,.8),c:2500+7000*loin},.9);o.g.gain.value=.05*loin;joue(nom,o.g,ac.currentTime,1,vr(1,.04));setTimeout(()=>o.coupe(),6000);}}}
 
-  /* ── Lift à chaîne : linguets des anti-retours, à l'heure exacte (programmés un peu d'avance, sans dépendre des images) ── */
+  /* ── Lift à chaîne : seulement les linguets des anti-retours, aucun bruit continu (propriétaire, 29/12), à l'heure exacte (programmés un peu d'avance, sans dépendre des images) ── */
   let clacT=0;
   function linguets(L,LS){const t=ac.currentTime;if(clacT<t)clacT=t+.03;if(clacT>t+.16)return;const d=lieuSon(L.x,L.z,.34*LS.gain,.5,.6);
     while(clacT<t+.16){joue('linguet',d,clacT,vr(.8,.25),vr(.68,.04));clacT+=LS.pitch/L.v*vr(1,.035);}}
@@ -213,7 +212,7 @@ const sfx=(()=>{
       reveille();marche(true);if((pasT+=dt)<.05)return;const pas=pasT;pasT=0; // 20 réglages par seconde suffisent, les fondus font le reste
       const S=(o.sources||[]).slice();
       if(o.rumble>.004)S.push({id:'roulement',type:'roulement',n:o.rumble});
-      if(on)S.push({id:L.roue?'liftR':'liftC',type:L.roue?'pneus':'chaine',v:L.v,n:LS.gain,x:L.x,z:L.z});
+      if(on&&L.roue)S.push({id:'liftR',type:'pneus',v:L.v,n:LS.gain,x:L.x,z:L.z});
       if(o.wind>.003)S.push({id:'course',type:'course',n:Math.min(1,o.wind*2.2),f:350+3600*o.wind});
       for(const q of S)q.E=ecoute(q.x,q.z);
       ambiance(pas,S);regleTout(S);if(crans)linguets(L,LS);}

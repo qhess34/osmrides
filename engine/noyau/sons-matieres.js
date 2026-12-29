@@ -131,7 +131,7 @@ function fabriqueMatieres(){ // fonction complète en elle-même : son texte est
   const liste={
     rose:function*(){return efficace(yield* rose(sec(9)),.12);},
     joints:essieux=>piste(240,10,11,.25,.0016,.05,essieux)(),
-    maillons:piste(31,2.5,.13,.18,.0012,.05,[0,.03]), rouleaux:piste(17,1.4,.24,.12,.009,.12), lattes:piste(17,1.4,.3,.05,.003,.05,[0,.05]),
+    rouleaux:piste(17,1.4,.24,.12,.009,.12), lattes:piste(17,1.4,.3,.05,.003,.05,[0,.05]),
     ruisseau:courante(13,260,380,2400,.06,180,1400), torrent:courante(11,450,160,1500,.5,120,4200),
     pluie
   };

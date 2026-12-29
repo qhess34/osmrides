@@ -14,7 +14,9 @@ const gardes = (t, k) => { G.speed = 1; cam.s = 18; cam.g = null; if (k === 2) {
 const tour = (t, k) => { if (!k) { const o = trains.find(o => o.st === 'station') || trains[0]; o.seats.fill({ ci: 1, on: true }); o.st = 'run'; o.v = 3; G.speed = 1; cam.g = null; cam.s = 14; window.T0 = o; window.dts = 0; window.voixVues = {}; }
   if (k === 320) G.speed = 0; if (k === 380) G.speed = 1; if (k === 440) act('mute');
   cam.x = T0 ? BAYS[0].x : cam.x; if (G.speed) step(.05); const S = Object.assign({}, ...appel('sons')), a = performance.now(); sfx.update(.05, S); window.dts += performance.now() - a;
-  for (const q of S.sources) if (sfx.audible(q.id)) voixVues[q.type] = 1; if (sfx.audible('liftC')) voixVues.chaine = 1; if (sfx.audible('roulement')) voixVues.roulement = 1; };
+  for (const q of S.sources) if (sfx.audible(q.id)) voixVues[q.type] = 1; if (sfx.audible('roulement')) voixVues.roulement = 1; };
+// lift à chaîne : des coups séparés, rien entre deux (propriétaire, 29/12 : pas de bruit continu)
+const lift = (t, k) => { G.speed = 1; cam.g = null; cam.s = 18; G.wx.type = 'calme'; sfx.update(.05, { sources: [], lift: k > 60 ? { v: 1, x: cam.x, z: cam.z } : null }); };
 // roulement : lent, vite, vite mais loin ; puis averse
 const roule = (t, k) => { G.speed = 1; cam.g = null; cam.s = 18; const loin = k >= 160 && k < 240, v = k < 80 ? 5 : 20;
   sfx.update(.05, { sources: k < 240 ? [{ id: 't', type: 'bob', v, n: Math.pow(v / 22, 1.25), x: cam.x + (loin ? 150 : 0), z: cam.z }] : [] }); if (k === 300) G.wx.type = 'rain'; };
@@ -25,14 +27,16 @@ require('./lib.js').essai('sons', async ({ ouvrir, ok, navigateur, erreurs }) =>
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sons-')), pageEau = await navigateur().newPage({ viewport: { width: 800, height: 600 } }); pageEau.on('pageerror', e => erreurs.push(String(e.message)));
   await pageEau.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(ecrireEau(tmp, { boats: 8 })) + '&mode=sandbox'); await pageEau.waitForFunction(() => window.G && window.t2zSave && typeof LIFTS !== 'undefined');
   await pageEau.evaluate(() => { act('closeHelp'); act('speed', 0); G.wx.next = 1e6; });
-  const P = await Promise.all([0, 0, 0, 0].map(() => ouvrir({}))), [f, t, r, w, o] = await Promise.all([lance(P[0], 7, freins), lance(P[1], 24, tour), lance(P[2], 20, roule), lance(pageEau, 40, eau), lance(P[3], 5, gardes)]);
+  const P = await Promise.all([0, 0, 0, 0, 0].map(() => ouvrir({}))), [f, t, r, w, o, c] = await Promise.all([lance(P[0], 7, freins), lance(P[1], 24, tour), lance(P[2], 20, roule), lance(pageEau, 40, eau), lance(P[3], 5, gardes), lance(P[4], 9, lift)]);
   fs.rmSync(tmp, { recursive: true, force: true });
   const niv = (x, F) => F.map(q => [0, 1].map(c => +E.efficace(x[c], ...q).toFixed(5))), pareil = (e, R) => e.every((q, i) => q.every((v, c) => Math.abs(v - R[i][c]) <= .00002 + R[i][c] * .01));
   const e = niv(f.x, FENETRES), l = niv(o.x, F_GARDES);
   ok('freins : même rendu que le moteur d\'avant', pareil(e, EMPREINTE), e);
   ok('lapbars et signal de départ : son d\'origine', pareil(l, GARDES), l);
   const g = t.x[0], fini = x => x.every(c => c.every(Number.isFinite));
-  ok('un tour de train : roulement, chaîne et cris entendus', t.voix.roulement + t.voix.chaine === 2 && t.N.cri > 0 && t.N.liftClick > 0, [t.voix, t.N]);
+  ok('un tour de train : roulement, cliquetis du lift et cris entendus', t.voix.roulement === 1 && t.N.cri > 0 && t.N.liftClick > 0, [t.voix, t.N]);
+  const T = []; for (let u = 4; u < 9; u += .05) T.push(E.efficace(c.x[0], u, u + .05)); const fond = E.efficace(c.x[0], 1.5, 3), bas = T.slice().sort((a, b) => a - b)[Math.floor(T.length * .2)];
+  ok('lift à chaîne : cliquetis francs, aucun bruit continu entre deux', Math.max(...T) > fond * 5 && bas < fond * 1.5, [fond, bas, Math.max(...T)]);
   ok('jamais de saturation', [f, t, r, w].every(q => fini(q.x) && q.x.every(c => E.crete(c) < .9)), [f, t, r, w].map(q => q.x.map(c => E.crete(c))));
   ok('pause : fondu, silence, contexte suspendu', E.efficace(g, 14, 16) > .004 && E.efficace(g, 17.5, 19) < 1e-4 && t.suspendu > 0, [E.efficace(g, 14, 16), E.efficace(g, 17.5, 19), t.suspendu]);
   ok('reprise après la pause, puis son coupé', E.efficace(g, 20, 22) > .002 && E.efficace(g, 22.2, 24) === 0, [E.efficace(g, 20, 22), E.efficace(g, 22.2, 24)]);
@@ -43,6 +47,6 @@ require('./lib.js').essai('sons', async ({ ouvrir, ok, navigateur, erreurs }) =>
   ok('réglage des sons : moins de 0,5 ms par image', t.dts / 480 < .5, t.dts / 480);
   // boucles : aucun saut au raccord, assez longues pour ne pas s'entendre
   const M = new Function(fs.readFileSync(path.join(__dirname, '../../engine/noyau/sons-matieres.js'), 'utf8') + ';return MATIERES_SON')(), B = {};
-  for (const k of ['rose', 'joints', 'maillons', 'rouleaux', 'lattes', 'ruisseau', 'torrent', 'pluie']) { const q = M.liste[k](M.ESSIEUX); let s; do s = q.next(); while (!s.done); const b = s.value; let d = 0; for (let i = 1; i < b.length; i++) d = Math.max(d, Math.abs(b[i] - b[i - 1])); B[k] = [b.length / M.FE, Math.abs(b[0] - b[b.length - 1]) / d]; }
+  for (const k of ['rose', 'joints', 'rouleaux', 'lattes', 'ruisseau', 'torrent', 'pluie']) { const q = M.liste[k](M.ESSIEUX); let s; do s = q.next(); while (!s.done); const b = s.value; let d = 0; for (let i = 1; i < b.length; i++) d = Math.max(d, Math.abs(b[i] - b[i - 1])); B[k] = [b.length / M.FE, Math.abs(b[0] - b[b.length - 1]) / d]; }
   ok('boucles : au moins 9 s, raccord sans saut', Object.values(B).every(q => q[0] >= 9 && q[1] <= 1), B);
 });
