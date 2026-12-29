@@ -9,7 +9,7 @@
    - lifts : {id, name} (arrêt : liftScript(id), lu par la couche) ;
    - coupes : raisons pour lesquelles la couche arrête tous les scripts (liste vide sinon).
    Données : {capteurs:[{id, name, x, z, y}], liste:[{id, name, off?, quand, blocs}]} ;
-   quand : {q:'arrive'|'quitte', c} | {q:'arret', z} | {q:'depart'} ; blocs : {b:'rail', r, p} | {b:'frein', z, e:'serre'|'lache'|'un'} | {b:'lift', l, e:'arret'|'marche'} | {b:'moteur', z, e:'av'|'ar'|'stop', s} | {b:'attends', s} | {b:'jusqua', si} | {b:'si', si, alors, sinon} ;
+   quand : {q:'arrive'|'quitte', c} | {q:'entre'|'sort'|'arret', z} | {q:'depart'} ; blocs : {b:'rail', r, p} | {b:'frein', z, e:'serre'|'lache'|'un'} | {b:'lift', l, e:'arret'|'marche'} | {b:'moteur', z, e:'av'|'ar'|'stop', s} | {b:'attends', s} | {b:'jusqua', si} | {b:'si', si, alors, sinon} ;
    condition : {t:'capteur', c, e:'occupe'|'libre'} | {t:'zone', z, e:'occupe'|'libre'|'arret'} | {t:'rail', r, p}.
    Un script ne fait que demander : les verrous des rails et le cantonnement restent maîtres (demande refusée = le bloc attend et réessaie). Freins : G.zs[zone] vrai = véhicules retenus par un
    script, lu par la couche (zone en AUTO seulement). Arrêt d'urgence : scripts figés. Pupitre en Manuel : scripts arrêtés, retenues levées ; ils repartent de zéro en Auto. */
@@ -59,7 +59,9 @@ function scrPas(dt){
   G.zc={};const S=G.scr,V=scrTous('vehicules'),faits=neuf?['depart']:[];
   for(const c of C.C){const o=scrOcc(c,V);if(o!==!!S.occ[c.id])faits.push((o?'arrive:':'quitte:')+c.id);S.occ[c.id]=o;}
   if(C.L.some(o=>o.quand.q==='arret'))for(const z of scrTous('zones')){const a=z.dedans().filter(v=>v.arret).map(v=>v.i),av=S.arr[z.id]||[];if(a.some(i=>!av.includes(i)))faits.push('arret:'+z.id);S.arr[z.id]=a;}
-  for(const o of C.L){const q=o.quand,k=q.q==='depart'?'depart':q.q+':'+(q.q==='arret'?q.z:q.c),e=S.e[o.id]=S.e[o.id]||{pc:-1,n:0,w:0,a:0};
+  // frein, gare ou lift comme déclencheur, sans capteur (propriétaire, 29/12) : véhicule entré ou sorti (son avant) depuis le pas d'avant ; ceux déjà là au démarrage ne comptent pas
+  if(C.L.some(o=>o.quand.q==='entre'||o.quand.q==='sort')){const av=S.ded,D=S.ded={};for(const z of scrTous('zones')){const a=D[z.id]=z.dedans().map(v=>v.i),b=av&&av[z.id];if(!b)continue;for(const i of a)if(!b.includes(i))faits.push('entre:'+z.id);for(const i of b)if(!a.includes(i))faits.push('sort:'+z.id);}}
+  for(const o of C.L){const q=o.quand,k=q.q==='depart'?'depart':q.q+':'+(q.z||q.c),e=S.e[o.id]=S.e[o.id]||{pc:-1,n:0,w:0,a:0};
     for(const f of faits)if(f===k)e.a=Math.min(9,e.a+1); // a : passages à traiter (un véhicule arrivé pendant que le script tourne n'est pas oublié)
     for(let n=0;n<200;n++){
       if(e.pc<0){if(!e.a)break;e.a--;e.pc=0;e.w=0;e.f=0;e.q='';e.t=0;}

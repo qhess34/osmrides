@@ -134,7 +134,7 @@ extension({nom:'aquatique',scripts:{ // scripts (engine/noyau/scripts.js) : lign
     vehicules:()=>bateaux.filter(o=>!absent(o)).map(o=>({i:o.i,s:o.s,l:EAU.len})),
     coupes:()=>DEPARTS==='cantons'&&(SITE.water||{}).departs?['freins en mode cantons']:[],
     lifts:()=>LIFTS.map((q,k)=>({id:'Lift'+(k+1),name:'Lift '+(k+1)})),
-    zones:()=>(STATION?[{id:'St',name:'Gare',frein:false,dedans:()=>bateaux.filter(o=>!absent(o)&&dans(o.s,STATION.s0,STATION.s1)).map(o=>({i:o.i,arret:o.v<.01}))}]:[]).concat(FREINS.map((f,k)=>({id:'F'+(k+1),name:'Frein '+(k+1),frein:true,moteur:{av:()=>G.freins[k]?'':'Frein '+(k+1)+' serré au pupitre.',stop:()=>''}, // un bateau ne recule pas
+    zones:()=>LIFTS.map((q,k)=>({id:'Lift'+(k+1),name:'Lift '+(k+1),frein:false,dedans:()=>bateaux.filter(o=>!absent(o)&&dans(o.s,q.s0,q.s1)).map(o=>({i:o.i,arret:o.v<.01}))})).concat(STATION?[{id:'St',name:'Gare',frein:false,dedans:()=>bateaux.filter(o=>!absent(o)&&dans(o.s,STATION.s0,STATION.s1)).map(o=>({i:o.i,arret:o.v<.01}))}]:[]).concat(FREINS.map((f,k)=>({id:'F'+(k+1),name:'Frein '+(k+1),frein:true,moteur:{av:()=>G.freins[k]?'':'Frein '+(k+1)+' serré au pupitre.',stop:()=>''}, // un bateau ne recule pas
      
       dedans:()=>bateaux.filter(o=>!absent(o)&&dans(o.s,f.s0,(f.hp+.02)%L)).sort((a,b)=>aval(a.s,f.s1)-aval(b.s,f.s1)).map(o=>({i:o.i,arret:o.v<.01})),
       libre:()=>!G.freins[k]?'Frein '+(k+1)+' serré au pupitre.':voieLibre(k)||'bateau de devant trop proche du frein '+(k+1)+'.'})))},

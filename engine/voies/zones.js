@@ -34,7 +34,7 @@ const zScript=Z=>({id:Z.id,name:Z.name,frein:!!Z.auto,dedans:()=>zT(Z.id).filter
   libre:()=>{if(G.zm[Z.id])return Z.name+' en MANU.';const t=zT(Z.id).find(o=>o.st==='run'&&o.v===0),o=t&&fournit('sectionOccupee','',Z.id,t);return o?'section après '+Z.name+' occupée ('+o+').':true;}});
 extension({nom:'voies',scripts:{
   vehicules:()=>VEHICULES.filter(t=>t.st!=='garage').map(t=>({i:t.i,s:t.s,l:VL})),
-  zones:()=>ZONES.filter(Z=>Z.auto||Z.id==='St').map(zScript),
+  zones:()=>ZONES.filter(Z=>Z.auto||Z.id==='St'||Z.id==='Lift').map(zScript),
   lifts:()=>ZONES.filter(Z=>Z.id==='Lift').map(Z=>({id:Z.id,name:Z.name})),
   rails:()=>MVR.map((r,i)=>({id:r.id,name:r.name,pos:r.pos.map(q=>q.name),cur:()=>mvMoving(r)?-1:mvSt(r).pos,va:p=>demande(()=>mvPos(i,p))}))
     .concat(NOGAR?[]:[{id:'garage',name:DEVN,pos:POS_ORDER.map(zPos),cur:()=>devMoving()?-1:POS_ORDER.indexOf(G.dev.pos),va:p=>demande(()=>yardPos(POS_ORDER[p]))}])},actions:{

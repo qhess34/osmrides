@@ -42,8 +42,8 @@
         if (!txt(o.name)) E.push(p + '.name : nom de 1 à 40 caractères'); if ('off' in o && o.off !== true) E.push(p + '.off : true ou absent');
         const q = o.quand; if (!obj(q)) E.push(p + '.quand : déclencheur attendu');
         else if (q.q === 'arrive' || q.q === 'quitte') { cles(q, ['q', 'c'], p + '.quand', E); capt(q.c, p + '.quand.c'); }
-        else if (q.q === 'arret') { cles(q, ['q', 'z'], p + '.quand', E); zone(q.z, p + '.quand.z'); }
-        else if (q.q === 'depart') cles(q, ['q'], p + '.quand', E); else E.push(p + '.quand.q : arrive, quitte, arret ou depart');
+        else if (['entre', 'sort', 'arret'].includes(q.q)) { cles(q, ['q', 'z'], p + '.quand', E); zone(q.z, p + '.quand.z'); }
+        else if (q.q === 'depart') cles(q, ['q'], p + '.quand', E); else E.push(p + '.quand.q : arrive, quitte, entre, sort, arret ou depart');
         blocs(o.blocs, p + '.blocs', 0, { v: 0 }); });
     },
     normalize(t, o) { if (!('scripts' in t)) return; const R = JSON.parse(JSON.stringify(t.scripts)), r = {};
