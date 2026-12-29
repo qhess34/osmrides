@@ -102,25 +102,29 @@ const railsPerRail=R=>{if(!R||!Array.isArray(R.groups))return R;const o={};
   for(const g of R.groups){if(!g||!Array.isArray(g.rails)||!g.rails.length||!Array.isArray(g.pos))continue;const h=g.rails.includes('circuit')?'circuit':g.rails[0];
     o[h]={pos:g.pos.map(q=>({name:q&&q.name,d:q&&q.d&&+q.d[h]}))};for(const id of g.rails)if(id!==h)o[id]={lock:h};}
   return o;};
-const RLS=YD.rails&&typeof YD.rails==='object'&&!NOGAR&&(TRAV||(YD.device==='switch'&&!LBK&&!ROT))?railsPerRail(YD.rails):null;
+const rlsDe=()=>YD.rails&&typeof YD.rails==='object'&&!NOGAR&&(TRAV||(YD.device==='switch'&&!LBK&&!ROT))?railsPerRail(YD.rails):null;
+let RLS=rlsDe(); // positions réglées : relues à chaud (rePositions, appareil.js)
 const rPos=id=>RLS&&RLS[id]&&Array.isArray(RLS[id].pos)&&RLS[id].pos.length?RLS[id].pos.filter(q=>q&&isFinite(q.d)):null;
-const RLOCK=!!RLS&&(!!(RLS.circuit&&RLS.circuit.lock==='garage')||!!(RLS.garage&&RLS.garage.lock==='circuit'));
-const RA=TRAV&&!SG&&(RLS&&rPos('circuit')&&!RLOCK?true:RLS&&RLOCK?false:!!YB.retract); // rail du circuit indépendant du chariot (escamotable)
+const rLock=()=>!!RLS&&(!!(RLS.circuit&&RLS.circuit.lock==='garage')||!!(RLS.garage&&RLS.garage.lock==='circuit'));
+const raDe=()=>TRAV&&!SG&&(RLS&&rPos('circuit')&&!rLock()?true:RLS&&rLock()?false:!!YB.retract),RA=raDe(); // rail du circuit indépendant du chariot (escamotable)
 /* Aiguillage coulissant à deux groupes (osmrides#72) : tronçon droit du circuit et tronçon en S ont chacun leurs positions (yard.rails, aucun verrou). Même mécanique que RA :
    le tronçon droit (G.ra) est en ligne (0) ou retiré (1, course RET) ; le chariot (G.dev) ne porte que le tronçon en S (P = hors ligne, voies 1…n, positions X).
    Circuit passant = tronçon droit en ligne ; verrouillages : le tronçon droit ne revient que si le S n'est pas en ligne (ni en mouvement), le S ne vient sur une voie
    que si le tronçon droit est retiré ; aucun des deux en ligne : retenue comme hors de P. Sans ces données (groupe unique ou ancien format) : chariot commun, inchangé. */
-const SWI=!TRAV&&!!RLS&&!RLOCK&&!!rPos('circuit')&&!!rPos('garage')&&LANES.length>0;
+const swiDe=()=>!TRAV&&!!RLS&&!rLock()&&!!rPos('circuit')&&!!rPos('garage')&&LANES.length>0,SWI=swiDe(); // RA, SWI : quels rails bougent ensemble (forme de l'appareil et du pupitre), fixés au chargement
 const RM=RA||SWI; // rail du circuit mobile seul (pont : RA, aiguillage : SWI) : état G.ra, commande « ra »
-const RAP=RM&&rPos('circuit'),RAX=RAP&&RAP.find(q=>Math.abs(q.d)>=RTOL)||null,RAI=RAP&&RAP.find(q=>Math.abs(q.d)<RTOL)||null;
-const RET=RM?(RAX?-RAX.d:YB.retract&&YB.retract.d||(SWI?LANES[0].off||GAP:GAP)):0,RAN=RM&&YB.retract&&YB.retract.name||(SWI?'Tronçon droit du circuit':'Rail mobile du parcours'),RAS=RM&&YB.retract&&YB.retract.short||(SWI?'Tronçon droit':'Rail parcours'); // nom complet (phrases), forme courte (plaques)
-const RA_NM=[RAI?RAI.name:'sur le circuit',RAX?RAX.name:'retiré']; // noms des deux positions du rail du circuit escamotable
+const RAN=RM&&YB.retract&&YB.retract.name||(SWI?'Tronçon droit du circuit':'Rail mobile du parcours'),RAS=RM&&YB.retract&&YB.retract.short||(SWI?'Tronçon droit':'Rail parcours'); // nom complet (phrases), forme courte (plaques)
+let RAP,RAX,RAI,RET,CM,CPOS,POS_REC;const RA_NM=[]; // RET : course du rail du circuit escamotable ; RA_NM : noms de ses deux positions
+const PX0=LANES.length+1+(TRAV&&!SG?1:0),POSX=[],POSN={}; // positions sans voie en face : indices PX0, PX0+1… (décalages POSX) ; POSN : noms enregistrés
+function calcPositions(){
+  RAP=RM&&rPos('circuit');RAX=RAP&&RAP.find(q=>Math.abs(q.d)>=RTOL)||null;RAI=RAP&&RAP.find(q=>Math.abs(q.d)<RTOL)||null;
+  RET=RM?(RAX?-RAX.d:YB.retract&&YB.retract.d||(SWI?LANES[0].off||GAP:GAP)):0;RA_NM.splice(0,2,RAI?RAI.name:'sur le circuit',RAX?RAX.name:'retiré');
+  POSX.length=0;for(const k of Object.keys(POSN))delete POSN[k];
 // Chariot (G.dev) : rail qui porte les positions enregistrées (CM) et décalage c du chariot pour chacune (rail A en v=c, rail B en v=c-GAP, rail unique ou aiguillage : v=c ;
 // v=-d ; tronçon en S seul (SWI) : en place sur la voie 1 en c=off de la voie 1, d'où c=off-d)
-const CM=!RLS?null:SWI?'garage':SG||!TRAV?'circuit':RA?'garage':RLOCK&&!rPos('garage')?'circuit':'garage';
-const CPOS=CM&&rPos(CM)?rPos(CM).map(q=>({name:String(q.name||''),c:-q.d+(TRAV&&!SG&&CM==='garage'?GAP:SWI?LANES[0].off:0)})):null;
-const PX0=LANES.length+1+(TRAV&&!SG?1:0),POSX=[],POSN={}; // positions sans voie en face : indices PX0, PX0+1… (décalages POSX) ; POSN : noms enregistrés
-const POS_REC=CPOS?(()=>{const R=[];
+CM=!RLS?null:SWI?'garage':SG||!TRAV?'circuit':RA?'garage':rLock()&&!rPos('garage')?'circuit':'garage';
+CPOS=CM&&rPos(CM)?rPos(CM).map(q=>({name:String(q.name||''),c:-q.d+(TRAV&&!SG&&CM==='garage'?GAP:SWI?LANES[0].off:0)})):null;
+POS_REC=CPOS?(()=>{const R=[];
   for(const q of CPOS){let p=-1;
     if(TRAV){if(!RA&&Math.abs(q.c)<RTOL)p=0;else if(!SG&&Math.abs(q.c-GAP)<RTOL)p=PG;else{const j=LANES.findIndex(l=>Math.abs(q.c-(GAP-l.d))<RTOL);if(j>=0)p=j+1;}}
     else if(Math.abs(q.c)<RTOL)p=0;else{const j=LANES.findIndex(l=>Math.abs(q.c-l.off)<RTOL);if(j>=0)p=j+1;} // aiguillage : tronçon en S en place sur la voie j
@@ -129,6 +133,8 @@ const POS_REC=CPOS?(()=>{const R=[];
   if(SWI){if(R.every(p=>p>=1&&p<=LANES.length)){R.push(0);console.warn('SITE.yard.rails : aucune position du tronçon en S hors des voies ; position P ajoutée.');}return R;} // le tronçon droit raccorde le circuit
   const need=TRAV&&!SG?PG:0;if(!R.includes(need)){R.unshift(need);console.warn('SITE.yard.rails : aucune position ne raccorde le circuit ; position '+(need?'G':'P')+' ajoutée.');}
   return R;})():null;
+}
+calcPositions();
 function gFrame(j,u,o){
   const GP=LANES[j].path;u=clamp(u,0,GP[GP.length-1].d);let i=1;while(i<GP.length-1&&GP[i].d<u)i++;
   const a=GP[i-1],b=GP[i],k=(u-a.d)/((b.d-a.d)||1),l=Math.hypot(b.x-a.x,b.z-a.z)||1;

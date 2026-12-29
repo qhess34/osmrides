@@ -8,7 +8,7 @@ let siteUndo = null, rt = 0, keep = null, sideTop = 0, reSel = null, reOpen = fa
 const setName = v => { try { fr.contentWindow.name = v; } catch (e) { } }; // window.name du cadre : survit à la navigation suivante (même origine)
 /* ── mise à jour de l'aperçu sans recharger (propriétaire 07/12 : « ne pas rafraîchir la page lors des modifications ») ──
    apercu() : applyGame(GM) du moteur (engine/noyau/applique.js) applique à chaud ce qui a changé dans GAME, sans recréer la partie (trains en place, visiteurs, heure) ; la caméra, le zoom,
-   la sélection et la fenêtre ne bougent pas. Une modification qui exige une reconstruction (géométrie : circuit, profil, garage, rails mobiles, sous-type…) recharge le cadre discrètement
+   la sélection et la fenêtre ne bougent pas. Une modification qui exige une reconstruction (géométrie : circuit, profil, garage, rails mobiles liés ou séparés, sous-type…) recharge le cadre discrètement
    (reconstruire) : image figée du jeu par-dessus pendant le chargement (pas de flash blanc), état de partie passé au nouveau jeu (t2zSave.garder : trains à leur abscisse s, sinon
    en gare avec avertissement), caméra, zoom, sélection, fenêtre et défilement du panneau gardés. */
 function apercu() {

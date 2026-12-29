@@ -31,22 +31,25 @@ const MVS=(()=>{
     const pts=[],n=Math.max(2,Math.ceil((b-a)/.25));for(let i=0;i<=n;i++)pts.push(pt(a+(b-a)*i/n));
     out.push({id:String(m.id),a,b,len:b-a,vx,vz,pts,gar,osm:Array.isArray(m.p)?m.p:null});}
   // positions : GAME.site.movs[id] ; réglage d'un rail mobile sans garage de 0.20 à 0.21 (yard.rails, rail 'circuit' ; yard.catwalks.circuit) repris pour le seul rail mobile
-  const CFG=SITE.movs&&typeof SITE.movs==='object'?SITE.movs:{},libres=out.filter(r=>!r.gar);
-  const ancien=()=>{const R=YD.rails;if(lanesGar||libres.length!==1||!R||typeof R!=='object')return null;
+  const libres=out.filter(r=>!r.gar);
+  const cfg=()=>SITE.movs&&typeof SITE.movs==='object'?SITE.movs:{},ancien=()=>{const R=YD.rails;if(lanesGar||libres.length!==1||!R||typeof R!=='object')return null;
     const g=Array.isArray(R.groups)?R.groups.find(x=>x&&Array.isArray(x.rails)&&x.rails.includes('circuit')):null;
     return g&&Array.isArray(g.pos)?g.pos.map(q=>({name:q&&q.name,d:q&&q.d&&+q.d.circuit})):R.circuit&&Array.isArray(R.circuit.pos)?R.circuit.pos:null;};
   out.forEach((r,i)=>{r.i=i;r.name=libres.length>1&&!r.gar?'Rail mobile '+(libres.indexOf(r)+1):'Rail mobile';if(r.gar)return;
-    const c=CFG[r.id]&&typeof CFG[r.id]==='object'?CFG[r.id]:{},P=(Array.isArray(c.pos)?c.pos:ancien()||[]).filter(q=>q&&isFinite(+q.d)).map(q=>({name:String(q.name||'').slice(0,40),d:+q.d}));
+    r.regle=()=>{const CFG=cfg(),c=CFG[r.id]&&typeof CFG[r.id]==='object'?CFG[r.id]:{},P=(Array.isArray(c.pos)?c.pos:ancien()||[]).filter(q=>q&&isFinite(+q.d)).map(q=>({name:String(q.name||'').slice(0,40),d:+q.d}));
     if(!P.some(q=>Math.abs(q.d)<RTOL))P.unshift({name:'Circuit',d:0}); // une position raccorde toujours le circuit (nommée « P » avant 0.22 : noms enregistrés gardés)
     const seen=new Set();r.pos=P.filter(q=>{const k=Math.round(q.d/RTOL);if(seen.has(k))return false;seen.add(k);return true;}).map((q,k)=>({name:q.name||'Position '+(k+1),d:q.d}));
     r.cw=c.cw!==undefined?c.cw:(libres.length===1&&!lanesGar&&YD.catwalks&&YD.catwalks.circuit)||'none';
     r.p0=Math.max(0,r.pos.findIndex(q=>Math.abs(q.d)<RTOL));const st=typeof c.start==='string'?r.pos.findIndex(q=>q.name===c.start):-1;if(st>=0)r.p0=st; // position de départ (repos) : GAME.site.movs[id].start = son nom, sinon celle du circuit
-    r.abr=mvAbr(r.pos.map(q=>q.name));
+    r.abr=mvAbr(r.pos.map(q=>q.name));};r.regle(); // relu à chaud quand GAME.site.movs change (reMovs)
     // zone de retenue : dernière zone d'attente dont le point d'arrêt est à plus de 0,5 m avant le rail
     r.hold=WZ.reduce((h,z)=>{const d=dnS(zStop(z),r.a);return d>.5&&(h==null||d<dnS(zStop(h),r.a))?z:h;},null);r.holdS=r.hold?zStop(r.hold):null;});
   return out;})();
 const MVR=MVS.filter(r=>!r.gar); // rails mobiles réglés ici
 const mvSt=r=>{G.mv=G.mv&&typeof G.mv==='object'?G.mv:{};let s=G.mv[r.id];if(!s||!(s.pos<r.pos.length)||!(s.to<r.pos.length))s=G.mv[r.id]={pos:r.p0,to:r.p0,k:1,d:MV.t};return s;};
+// positions changées dans l'éditeur : relues à chaud ; chaque rail reste où il est (même décalage, sinon la position du même nom, sinon celle de départ)
+function reMovs(){for(const r of MVR){const s=mvSt(r),q=r.pos[s.to];r.regle();let p=r.pos.findIndex(o=>Math.abs(o.d-q.d)<.005);if(p<0)p=r.pos.findIndex(o=>o.name===q.name);if(p<0)p=r.p0;
+  if(s.pos!==p||s.to!==p)Object.assign(s,{pos:p,to:p,k:1});}return true;}
 const mvMoving=r=>{const s=mvSt(r);return s.pos!==s.to;};
 const mvD=r=>{const s=mvSt(r);return lerp(r.pos[s.pos].d,r.pos[s.to].d,s.k);}; // décalage actuel (m)
 const mvOff=r=>mvMoving(r)||Math.abs(r.pos[mvSt(r).pos].d)>=RTOL; // circuit coupé

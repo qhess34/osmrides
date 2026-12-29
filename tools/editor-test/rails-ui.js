@@ -13,6 +13,9 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
   { const [x, z] = W(m.pts[m.pts.length >> 1][0], m.pts[m.pts.length >> 1][1] - m.d); await ed(pn, `ED.objet({t:'rails',id:'${R.master}'},${x},${z})`); } // rail choisi, carte centrée dessus
   await sleep(300);
   ok(await ed(pn, `ED.modal()`) && await pn.isVisible('#mSel #bRAdd'), `rails ${id} : rail choisi, fenêtre modale (actions)`); await esc();
+  // positions, noms, passerelles : appliqués à chaud (propriétaire 29/12), le jeu affiché n'est jamais rechargé
+  await ed(pn, `ED.E('window.__vivant=1')`); const n0 = await ed(pn, 'ED.chargements()');
+  const vivant = async () => (await ed(pn, `ED.E('window.__vivant')`)) === 1 && (await ed(pn, 'ED.chargements()')) === n0;
   { // passerelle de service d'un rail mobile (GAME.site.yard.catwalks) : écrite, relue par le moteur (CATW.yard), retour à aucune
     await ed(pn, `ED.rails.sel('${R.master}')`); await ed(pn, `ED.openSel()`);
     if (await ed(pn, `ED.E('SITE.kind')`) === 'wood') { // voie en bois : jamais de passerelle de service (bois-sans-passerelle) ; choix « sans objet », rien de dessiné
@@ -33,6 +36,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       `rails ${id} : retour à aucune (clé retirée, plus rien de dessiné)`); await esc();
     }
   }
+  ok(await vivant(), `rails ${id} : passerelle changée sans rechargement`);
   const c0 = R.rails[0], ac = await scr(c0, c0.d);
   await pn.mouse.click(ac[0], ac[1]); await sleep(250);
   const G0 = await ed(pn, `ED.rails.groups()`), g0 = G0.find(g => g.rails.includes(c0.id));
@@ -51,6 +55,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
   await ed(pn, `ED.rails.sel('${R.master}')`); await ed(pn, `ED.openSel()`); await pn.click('#mSel #bRAdd'); await sleep(150);
   ok(!(await ed(pn, `ED.modal()`)), 'rails : « Ajouter une position » ferme la fenêtre, le rail est à glisser');
   { const dX = Math.max(...m.axes.map(x => x.d)) + 4, A = m.car ? m.d : d0; await ed(pn, `ED.E('cam.s=Math.min(cam.s,14);0')`); await sleep(150); await drag(pn, await scr(m, A), await scr(m, dX)); await rdn(); }
+  ok(await vivant(), `rails ${id} : position ajoutée sans rechargement`);
   const s1 = JSON.parse(await st()), D1 = await ed(pn, `ED.draft().site.yard.rails`), G1 = D1.groups.find(g => g.rails.includes(R.master)), n = G1.pos.length - 1;
   ok(s1.X === 1 && G1.pos.length === G0.find(g => g.rails.includes(R.master)).pos.length + 1 && G1.rails.every(r => typeof G1.pos[n].d[r] === 'number') &&
     /^Position \d+$/.test(G1.pos[n].name) && (await ed(pn, `ED.sel()&&ED.sel().pos`)) === n && await ed(pn, `ED.modal()`),
@@ -77,6 +82,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
   // nom modifié en place
   { const i = await pn.$(`#mSel [data-mvname="${n}"]`); await i.fill('Hors service'); await i.press('Enter'); } await rdn();
   ok((await ed(pn, `ED.E('railsEd().car.find(q=>q.id==="X1").name')`)) === 'Hors service', 'rails : position renommée dans son champ « Nom »');
+  ok(await vivant() && await ed(pn, `ED.modal()&&document.activeElement.dataset.mvname`) === String(n), `rails ${id} : renommée sans rechargement, fenêtre et curseur en place`);
   await esc();
   // clic sur la position dessinée : fenêtre du rail, sa ligne encadrée ; glisser la position = la redéplacer (aimant), enregistrée au lâcher
   { const P = await ed(pn, `ED.E('railsEd()')`), q = P.car.find(x => x.id === 'X1'), r = P.rails.find(x => x.id === R.master), dq = m.car ? -(q.c + r.vo) : q.c;
@@ -91,6 +97,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
       `rails ${id} : position redéplacée en glissant, aimantée en face de « ${ax.label} »`); }
   await ed(pn, `ED.rails.sel('${R.master}')`); await ed(pn, `ED.openSel()`); await pn.click(`#mSel [data-mvdel="${n}"]`); await rdn();
   ok(await st() === s0, 'rails : position supprimée (fenêtre) = comportement d\'origine (positions reprises du moteur à l\'identique)');
+  ok(await vivant(), `rails ${id} : position redéplacée puis supprimée sans rechargement`);
   if (R.lockable) { // pont à deux rails ou aiguillage coulissant : deux rails choisis sur la carte puis verrouillés ensemble (un bloc), puis déverrouillés
     const ra0 = await ed(pn, `ED.E('RM')`), R2 = await ed(pn, `ED.E('railsEd()')`), A = R2.rails[0], B = R2.rails[1];
     if (ra0) {
