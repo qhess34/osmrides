@@ -48,7 +48,10 @@ $('trains').innerHTML=trains.map(t=>`<div class="card">
     +sec('Zones de freinage','brk','<button class="pb sq sm blue" id="zAuto" data-act="zauto" title="Toutes les zones de freinage en AUTO">TOUT AUTO</button>',1)
     +MVR.filter(r=>r.pos.length>1).map(r=>`<div class="dsec"><span>${r.name}</span></div><div class="deskrow"><div class="ctl" style="flex:2"><div class="pair">${r.pos.map((q,p)=>`<button class="pb sq sm blue" id="mv${r.i}_${p}" data-act="mv" data-arg="${r.i}:${p}" title="${r.name} : « ${q.name} »${Math.abs(q.d)<RTOL?', sur le circuit':', circuit coupé'}">${r.abr[p]}</button>`).join('')}</div><div class="plate">${r.name}<br><span id="mvS${r.i}"></span></div></div></div>`).join('') // rails mobiles du circuit (engine/voies/rails-mobiles.js) ; une seule position : rien à commander, pas de bouton (propriétaire, 29/12)
     +`<div class="dsec"${NOGAR?' hidden':''}><span>Garage</span></div><div class="deskrow"${NOGAR?' hidden':''}><div class="ctl" style="flex:2"><div class="pair" id="yPos"></div><div class="plate"><span id="yName"></span><br><span id="yState"></span></div></div></div>`
-    +ZONES.filter(Z=>Z.sec==='gar').map(lrow).join('');}
+    +ZONES.filter(Z=>Z.sec==='gar').map(lrow).join('')
+    // une case par train, comme les bateaux (propriétaire, 29/12) : couleur = état, pâle au garage ; clic = la caméra suit ce train et son état s'affiche, second clic = elle ne le suit plus
+    +`<div class="dsec"><span>Trains</span></div><p class="note" id="trTxt" style="margin:4px 0"></p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(${(d=>d?44:32)(matchMedia('(pointer:coarse)').matches)}px,1fr));gap:4px;margin-bottom:8px">`
+    +trains.map(t=>`<button data-act="trainSel" data-arg="${t.i}" id="trB${t.i}" style="font-size:11px;min-height:${matchMedia('(pointer:coarse)').matches?44:28}px;border-radius:3px;padding:0;border:2px solid transparent;color:#10151c"></button>`).join('')+'</div>';}
 $('yPos').innerHTML=POS_ORDER.map(p=>`<button class="pb sq sm blue" id="y${posId(p)}" data-act="pos" data-arg="${p}" title="${DEVN} : ${(POSN[p]&&POSN[p]!==posId(p)?'« '+POSN[p]+' », ':'')+(p===PG?'position G, rail de garage sur le circuit':p>=PX0?'position sans voie en face':p?'position voie '+p+' ('+LANES[p-1].name+')':'position P, circuit')}">${posId(p)}</button>`).join('');
 $('yName').textContent=DEVN;
 if(RM)$('yPos').parentElement.insertAdjacentHTML('beforebegin','<div class="ctl"><div class="pair">'+[0,1].map(p=>`<button class="pb sq sm blue" id="yA${p}" data-act="ra" data-arg="${p}" title="${RAN} (rail du circuit) : ${RAP?'« '+RA_NM[p]+' »'+(p?', aucune voie en face':', sur le circuit'):p?'retiré vers l\'extérieur':'sur le circuit'}">${p?'E':'C'}</button>`).join('')+'</div><div class="plate">'+RAS+'<br><span id="yAState"></span></div></div>');
@@ -78,6 +81,10 @@ extension({nom:'montagnes-russes',
     $('tR'+t.i).disabled=!!enRev()||t.st!=='garage'||!!t.mv;
     $('tA'+t.i).disabled=!!G.job||t.fault!=='lapbars';
   }
+  {const s=trains[cam.follow],lieu=t=>trainStatus(t)+(tZone(t)?', '+zName(tZone(t)):'');
+    $('trTxt').textContent=s?s.name+' : '+lieu(s)+'. État : '+etatTrain(s)+', usure '+Math.round(s.wear)+' %.':'Cliquez sur un train pour le suivre et voir son état. Pâle : au garage.';
+    for(const t of trains){const b=$('trB'+t.i);b.textContent=t.i+1;b.title=t.name+' : '+lieu(t)+', '+etatTrain(t)+', usure '+Math.round(t.wear)+' %';b.style.background=t.hs||t.fault?'var(--bad)':t.wear>=RISQUES.train.revoir?'var(--warn)':'var(--ok)';
+      b.style.opacity=t.st==='garage'?.45:1;b.style.borderColor=t===s?'#fff':'transparent';}}
   for(const Z of ZONES){const z=Z.id,ts=zT(z),mv=ts.some(t=>t.st==='garage'?t.mv:t.v>0),err=(z==='Lift'&&(G.liftBroken||G.estop))||((z===ZF||z===ZP)&&G.brakeFault);
     $('lz'+z).className='zl'+(err?' err':mv?' mv':ts.length?' occ':''); // voyant de zone : vert = train en mouvement, orange = occupée, rouge = défaut
     if(Z.sec==='gar'){const b=$('z'+z+'_d');b.classList.toggle('lit',ts.some(t=>t.mv));b.disabled=!!G.estop;continue;} // voie : allumé pendant un mouvement
