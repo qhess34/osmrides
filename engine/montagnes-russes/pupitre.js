@@ -54,6 +54,19 @@ $('yName').textContent=DEVN;
 if(RM)$('yPos').parentElement.insertAdjacentHTML('beforebegin','<div class="ctl"><div class="pair">'+[0,1].map(p=>`<button class="pb sq sm blue" id="yA${p}" data-act="ra" data-arg="${p}" title="${RAN} (rail du circuit) : ${RAP?'« '+RA_NM[p]+' »'+(p?', aucune voie en face':', sur le circuit'):p?'retiré vers l\'extérieur':'sur le circuit'}">${p?'E':'C'}</button>`).join('')+'</div><div class="plate">'+RAS+'<br><span id="yAState"></span></div></div>');
 $('trackName').textContent=SITE.trackName||'Voie';
 
+/* Bouton de position d'un rail mobile (appareil du garage, rail du circuit, rails mobiles) sous la souris ou au focus clavier : ses rails surlignés sur la carte à cette position ; aucune commande. */
+let posVue=null; // tracés (m), null = rien
+function posTraces(b){const a=b.dataset.arg;if(b.dataset.act==='pos')return devTrace(+a);
+  if(b.dataset.act==='mv'){const q=a.split(':'),r=MVR.find(o=>o.i===+q[0]),d=r.pos[+q[1]].d;return [r.pts.map(p=>[p[0]+r.vx*d,p[1]+r.vz*d])];}
+  const E=railsEd(),F=E&&E.frame;return E?E.rails.filter(r=>!r.car).map(r=>r.pts.map(q=>{const v=q[1]+(+a?RET:0);return [F.x+q[0]*F.tx+v*F.vx,F.z+q[0]*F.tz+v*F.vz];})):[];}
+{const D=$('deskZones'),de=e=>e.target.closest&&e.target.closest('[data-act=pos],[data-act=ra],[data-act=mv]'),montre=b=>{posVue=b?posTraces(b):null;};
+  D.addEventListener('pointerover',e=>{if(e.pointerType==='mouse')montre(de(e));});D.addEventListener('pointerleave',()=>montre(null));
+  D.addEventListener('focusin',e=>{const b=de(e);montre(b&&b.matches(':focus-visible')?b:null);});D.addEventListener('focusout',()=>montre(null));}
+function drawPosVue(){if(!posVue)return;const s=cam.s,w=Math.max(4,1.2*s);ctx.save();ctx.lineCap='butt';ctx.setLineDash([]);
+  for(const [col,l] of [['rgba(255,255,255,.9)',w+4],['#f2c14e',w]]){ctx.strokeStyle=col;ctx.lineWidth=l;
+    for(const P of posVue){ctx.beginPath();P.forEach((q,i)=>{const x=(q[0]-cam.x)*s+VW/2,y=(q[1]-cam.z)*s+VH/2;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();}}
+  ctx.restore();}
+
 const inSynXY=(x,y)=>{const b=SYN.box;if(!synOn||!b)return false;return x>=b[0]&&x<=b[0]+b[2]&&y>=b[1]&&y<=b[1]+b[3];}; // point de l'écran sur le synoptique
 extension({nom:'montagnes-russes',
   ui(){ // pupitre, voyants, trains (engine/noyau/interface.js ui)
@@ -116,4 +129,4 @@ extension({nom:'montagnes-russes',
   suivi(i){carFrame(trains[i],0,_cf);return _cf.p;}, // caméra « Suivre T<i> »
   surEcran:(x,y)=>inSynXY(x,y),
   clicEcran(x,y){if(!inSynXY(x,y))return;const h=SYN.hits.find(h=>Math.hypot(h.x-x,h.y-y)<=h.r);if(h)setCam('suivi'+h.i);}, // clic sur un train du synoptique : caméra qui le suit
-  dessinEcran(){drawSyn();}});
+  dessinEcran(){drawPosVue();drawSyn();}});

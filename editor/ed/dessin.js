@@ -54,6 +54,7 @@ function draw() {
     const t = 'entrée ' + L.toFixed(1).replace('.', ',') + ' m'; oc.font = '600 11px system-ui'; oc.lineWidth = 3; oc.strokeText(t, q[0] + 10, q[1] + 14);
       oc.fillStyle = '#7fb2ff'; oc.fillText(t, q[0] + 10, q[1] + 14); }
   for (const d of SECS) if (d.draw) d.draw(P, oc, X); // poignées des sections des couches
+  if (window.T2ZPositions) window.T2ZPositions.marque(); // ligne de la position survolée
   for (const g of gates()) {
     const col = g.g.open0 ? '#f0a23b' : '#5fd3e6', on = sel && sel.t === 'gate' && sel.key === g.key, h = P(g.g.h[0], g.g.h[1]), a = P(g.g.a[0], g.g.a[1]),
       b = P(g.g.b[0], g.g.b[1]);
