@@ -7,7 +7,7 @@
      moteur:{av, ar, stop}} (sens possibles ; fonction qui rend '' ou la raison de ne pas le faire maintenant ; la couche applique G.zc[zone] = 1, -1 ou 0 tant que le bloc dure) ;
    - rails : {id, name, pos:[noms], cur() -> rang en place ou -1 (en mouvement), va(p) -> true ou raison du refus} ;
    - lifts : {id, name} (arrêt : liftScript(id), lu par la couche) ;
-   - facultatif, simulation de l'éditeur : plage:[début, bout] de chaque zone, noms() (« Bateau »), longueurs() ;
+   - facultatif, simulation de l'éditeur : plage:[début, bout] de chaque zone et de chaque rail, passe(p) (rail en position p : voie continue), trace(p) (tracés du rail, m), noms() (« Bateau »), longueurs() ;
    - coupes : raisons pour lesquelles la couche arrête tous les scripts (liste vide sinon).
    Données : {capteurs:[{id, name, x, z, y}], liste:[{id, name, off?, quand, blocs}]} ;
    quand : {q:'arrive'|'quitte', c} | {q:'entre'|'sort'|'arret', z} | {q:'depart'} ; blocs : {b:'rail', r, p} | {b:'frein', z, e:'serre'|'lache'|'un'} | {b:'lift', l, e:'arret'|'marche'} | {b:'moteur', z, e:'av'|'ar'|'stop', s} | {b:'attends', s} | {b:'jusqua', si} | {b:'si', si, alors, sinon} ;
