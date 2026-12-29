@@ -6,7 +6,8 @@
    - zones : {id, name, frein (un script peut y retenir les véhicules), dedans() -> [{i, arret}] le plus en aval d'abord, libre() -> true ou raison,
      moteur:{av, ar, stop}} (sens possibles ; fonction qui rend '' ou la raison de ne pas le faire maintenant ; la couche applique G.zc[zone] = 1, -1 ou 0 tant que le bloc dure) ;
    - rails : {id, name, pos:[noms], cur() -> rang en place ou -1 (en mouvement), va(p) -> true ou raison du refus} ;
-   - lifts : {id, name} (arrêt : liftScript(id), lu par la couche).
+   - lifts : {id, name} (arrêt : liftScript(id), lu par la couche) ;
+   - coupes : raisons pour lesquelles la couche arrête tous les scripts (liste vide sinon).
    Données : {capteurs:[{id, name, x, z, y}], liste:[{id, name, off?, quand, blocs}]} ;
    quand : {q:'arrive'|'quitte', c} | {q:'arret', z} | {q:'depart'} ; blocs : {b:'rail', r, p} | {b:'frein', z, e:'serre'|'lache'|'un'} | {b:'lift', l, e:'arret'|'marche'} | {b:'moteur', z, e:'av'|'ar'|'stop', s} | {b:'attends', s} | {b:'jusqua', si} | {b:'si', si, alors, sinon} ;
    condition : {t:'capteur', c, e:'occupe'|'libre'} | {t:'zone', z, e:'occupe'|'libre'|'arret'} | {t:'rail', r, p}.
@@ -25,8 +26,9 @@ let SCRC={sig:null,F:new Set()}; // scripts compilés : refaits quand les donné
 function scrCompile(){const sig=JSON.stringify(scrDef());if(SCRC.sig===sig)return SCRC;
   const L=scrListe().map(o=>({id:o.id,name:o.name,quand:o.quand||{},P:scrPlat(o.blocs,'',[])}));
   return SCRC={sig,L,F:new Set(L.flatMap(o=>o.P.filter(i=>i.b&&i.b.b==='frein').map(i=>i.b.z))),C:scrCapteurs().map(c=>({id:c.id,name:c.name,s:scrVoie(c.x,c.z,c.y).s}))};}
-const scrFrein=z=>!!G.auto&&SCRC.F.has(z); // un script en marche commande cette zone de freinage
-const liftScript=l=>!!G.auto&&!!(G.zl&&G.zl[l]); // lift arrêté par un script (propriétaire, 29/12)
+const scrCoupe=()=>!G.auto?'pupitre en Manuel':scrTous('coupes')[0]||''; // raison pour laquelle les scripts sont arrêtés, vide s'ils tournent
+const scrFrein=z=>!scrCoupe()&&SCRC.F.has(z); // un script en marche commande cette zone de freinage
+const liftScript=l=>!scrCoupe()&&!!(G.zl&&G.zl[l]); // lift arrêté par un script (propriétaire, 29/12)
 const scrOcc=(c,V)=>V.some(v=>(((v.s-c.s)%L)+L)%L<=v.l); // un véhicule est sur le capteur, de l'avant à l'arrière
 const scrZone=z=>scrTous('zones').find(o=>o.id===z),scrRail=r=>scrTous('rails').find(o=>o.id===r);
 function scrVrai(q){if(!q)return true;
@@ -50,7 +52,7 @@ function scrBloc(b,e,dt){
   return true;}
 function scrPas(dt){
   G.zc=null;
-  if(!G.auto){if(G.scr){G.scr=null;G.zs={};G.zl={};}return;}
+  if(scrCoupe()){if(G.scr){G.scr=null;G.zs={};G.zl={};}return;}
   if(G.estop)return;
   const C=scrCompile();if(!C.L.length){if(G.scr){G.scr=null;G.zs={};G.zl={};}return;}
   let neuf=false;if(!G.scr||G.scr.sig!==C.sig){G.scr={sig:C.sig,occ:{},arr:{},e:{}};G.zs={};G.zl={};neuf=true;}
@@ -67,7 +69,7 @@ function scrPas(dt){
       const r=scrBloc(i.b,e,dt);if(r===true){e.pc++;e.w=0;e.f=0;e.q='';e.t=0;continue;}
       e.q=r;if(r){const t=e.t||0;e.t=t+dt;if(t<SCR_AVIS&&e.t>=SCR_AVIS)log('Script « '+o.name+' » en attente : '+r,'warn');}break;}}}
 /* Éditeur et tests (lecture seule) : ce que les scripts peuvent commander, et leur état en direct. */
-function scriptsEd(){const C=scrCompile(),S=G.scr;return {zones:scrTous('zones').map(z=>({id:z.id,name:z.name,frein:!!z.frein,moteur:Object.keys(z.moteur||{})})),rails:scrTous('rails').map(r=>({id:r.id,name:r.name,pos:r.pos.slice()})),lifts:scrTous('lifts'),auto:!!G.auto,
-  actif:!!G.auto&&!G.estop,occ:S?Object.assign({},S.occ):{},zs:Object.assign({},G.zs),
+function scriptsEd(){const C=scrCompile(),S=G.scr;return {zones:scrTous('zones').map(z=>({id:z.id,name:z.name,frein:!!z.frein,moteur:Object.keys(z.moteur||{})})),rails:scrTous('rails').map(r=>({id:r.id,name:r.name,pos:r.pos.slice()})),lifts:scrTous('lifts'),coupe:scrCoupe(),
+  actif:!scrCoupe()&&!G.estop,occ:S?Object.assign({},S.occ):{},zs:Object.assign({},G.zs),
   etat:Object.fromEntries(C.L.map(o=>{const e=S&&S.sig===C.sig&&S.e[o.id],i=e&&e.pc>=0?o.P[e.pc]:null;return [o.id,{ch:i?i.ch:null,q:i&&e.q||''}];}))};}
 extension({nom:'scripts',surcharges:['scripts'],step:scrPas,chaud:{'site.scripts':()=>true}});

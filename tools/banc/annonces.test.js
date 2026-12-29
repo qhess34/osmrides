@@ -3,6 +3,7 @@
 const fs = require('fs'), os = require('os'), path = require('path'), { ecrireEau } = require('./eau.js');
 const EVAC = 'Chers visiteurs, suite à un incident sur l\'attraction, nous devons la fermer. Merci d\'évacuer la file d\'attente. Veuillez nous excuser pour la gêne occasionnée.';
 const PANNE = 'Chers visiteurs, l\'attraction est momentanément arrêtée, pour votre sécurité, veuillez rester assis dans les embarcations.';
+const REPRISE = 'Chers visiteurs, l\'attraction redémarre. Merci de rester bien assis dans les embarcations. Nous vous remercions de votre patience.';
 // voix simulée ; sans image ni minuterie réelle : avance(s) fait vivre le jeu et l'horloge ensemble
 const simule = voix => { window.dits = []; window.coupe = 0;
   Object.assign(window.speechSynthesis, { getVoices: () => voix ? [{ lang: 'en-US', localService: true }, { lang: 'fr-FR', localService: true }] : [{ lang: 'en-US', localService: true }], speak: u => { if (u.text) { dits.push(u.text); window.phrase = u; } }, cancel: () => { window.coupe++; } });
@@ -20,18 +21,19 @@ require('./lib.js').essai('annonces', async ({ ouvrir, ok, navigateur, erreurs }
   ok('évacuation : texte exact, une fois même si le bouton est pressé deux fois', e.dits.length === 1 && e.dits[0] === EVAC && e.apres === 1 && e.n === 1 && e.j === 1, e);
   const a = await p.evaluate(() => { dits.length = 0; G.walkers.length = 0; const o = trains.find(o => o.st === 'station'), r = {}; o.st = 'run'; o.s = S_LIFT0 + 5; o.v = 0; G.liftBroken = true; avance(5); r.vide = dits.length;
     o.seats[0] = { ci: 1, on: true }; avance(5); r.dits = dits.slice(); phrase.onend(); avance(60); r.avant = dits.length; avance(40); r.rappel = dits.length; phrase.onend(); r.j = journal();
-    G.liftBroken = false; avance(1); G.estop = true; o.v = 0; avance(5); r.arret = dits.length; r.dernier = dits[dits.length - 1]; phrase.onend(); return r; });
+    G.liftBroken = false; avance(4); r.reprise = dits[dits.length - 1]; phrase.onend(); r.jr = journal(); G.estop = true; o.v = 0; avance(5); r.arret = dits.length; r.dernier = dits[dits.length - 1]; phrase.onend(); return r; });
   ok('panne du lift : rien si le train est vide, texte exact s\'il est occupé', a.vide === 0 && a.dits.length === 1 && a.dits[0] === PANNE, a);
   ok('redite après 90 s seulement, une ligne au journal par arrêt', a.avant === 1 && a.rappel === 2 && a.j === 2, a);
-  ok('nouvel arrêt (arrêt d\'urgence en ligne) : annoncé', a.arret === 3 && a.dernier === PANNE, a);
-  const s = await p.evaluate(() => { const r = {}; G.estop = false; avance(1); G.estop = true; dits.length = 0; coupe = 0; trains.find(o => o.st === 'run').v = 0; G.speed = 8; avance(4); r.x8 = dits.length; G.speed = 0; avance(.5); r.pause = coupe; G.speed = 1; avance(5); r.reprise = dits.length;
-    G.estop = false; avance(1); G.estop = true; trains.find(o => o.st === 'run').v = 0; avance(5); r.encore = dits.length; coupe = 0; act('mute'); r.muet = coupe; return r; });
-  ok('jeu à ×8 : une seule à la fois ; la pause et le bouton Son la coupent', s.x8 === 1 && s.pause === 1 && s.reprise === 1 && s.encore === 2 && s.muet === 1, s);
+  ok('nouvel arrêt (arrêt d\'urgence en ligne) : annoncé', a.arret === 4 && a.dernier === PANNE, a);
+  ok('fin de l\'arrêt : reprise annoncée une fois, au micro et au journal', a.reprise === REPRISE && a.jr === 3, a);
+  const s = await p.evaluate(() => { const r = {}; G.estop = false; avance(4); phrase.onend(); G.estop = true; dits.length = 0; coupe = 0; Object.assign(trains.find(o => o.st === 'run'), { v: 0, s: S_LIFT0 + 5 }); G.speed = 8; avance(4); r.x8 = dits.length; G.speed = 0; avance(.5); r.pause = coupe; G.speed = 1; avance(5); r.reprise = dits.length;
+    G.estop = false; avance(4); phrase.onend(); G.estop = true; Object.assign(trains.find(o => o.st === 'run'), { v: 0, s: S_LIFT0 + 5 }); avance(5); r.encore = dits.length; coupe = 0; act('mute'); r.muet = coupe; return r; });
+  ok('jeu à ×8 : une seule à la fois ; la pause et le bouton Son la coupent', s.x8 === 1 && s.pause === 1 && s.reprise === 1 && s.encore === 3 && s.muet === 1, s);
   const bloque = () => { const o = trains.find(o => o.st === 'station'); o.st = 'run'; o.s = S_LIFT0 + 5; o.v = 0; o.seats[0] = { ci: 1, on: true }; G.liftBroken = true; avance(5); const r = { dits: dits.length, j: journal(), n: sfx.N.annonce }; avance(3); if (sfx.muted()) { act('mute'); avance(5); } r.apres = dits.length; return r; };
   const m = await (await page(true, false)).evaluate(bloque); ok('son coupé : muette, texte au journal, jamais dite en retard', m.dits === 0 && m.j === 1 && m.n === 0 && m.apres === 0, m);
   const v = await (await page(false, true)).evaluate(bloque); ok('sans voix française : carillon seul et texte au journal', v.dits === 0 && v.n === 1 && v.j === 1, v);
   const w = await navigateur().newPage(); w.on('pageerror', x => erreurs.push(String(x.message))); await w.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(ecrireEau(tmp, { boats: 6 })) + '&mode=sandbox'); await w.waitForFunction(() => window.G && window.t2zSave && typeof LIFTS !== 'undefined');
   await w.evaluate(simule, true); await w.evaluate(outils);
-  const b = await w.evaluate(() => { act('closeHelp'); act('mute'); G.speed = 1; act('estop'); avance(5); const r = { vide: dits.length }; act('estop'); bateaux[0].seats[0] = { ci: 1, on: true }; avance(1); act('estop'); avance(8); r.dits = dits.slice(); return r; });
-  ok('bateaux : arrêt d\'urgence avec passagers à bord', b.vide === 0 && b.dits.length === 1 && b.dits[0] === PANNE, b); fs.rmSync(tmp, { recursive: true, force: true });
+  const b = await w.evaluate(() => { act('closeHelp'); act('mute'); G.speed = 1; act('estop'); avance(5); const r = { vide: dits.length }; act('estop'); bateaux[0].seats[0] = { ci: 1, on: true }; avance(1); act('estop'); avance(8); r.dits = dits.slice(); phrase.onend(); act('estop'); avance(3); r.reprise = dits[1]; return r; });
+  ok('bateaux : arrêt d\'urgence avec passagers à bord', b.vide === 0 && b.dits.length === 1 && b.dits[0] === PANNE && b.reprise === REPRISE, b); fs.rmSync(tmp, { recursive: true, force: true });
 });

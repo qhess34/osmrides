@@ -13,7 +13,8 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
       await p.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(site) + '&mode=sandbox'); await p.waitForFunction(() => window.G && window.t2zSave && typeof QUAI !== 'undefined', null, { timeout: 15000 });
       const r = await p.evaluate(() => { act('closeHelp'); act('speed', 0); G.wx.next = 1e6; act('open'); G.crowd = 60; window.requestAnimationFrame = () => 0;
         const r = { titre: $('bGate').textContent, op: OPERATEURS.length }, compte = (nom, f) => { const v = CanvasRenderingContext2D.prototype[nom]; let n = 0; CanvasRenderingContext2D.prototype[nom] = function () { n++; return v.apply(this, arguments); }; f(); CanvasRenderingContext2D.prototype[nom] = v; return n; };
-        r.roues = compte('roundRect', () => TRONCONS.filter(o => o.t === 'frein').forEach(dessinCanal)); r.vantaux = compte('stroke', () => dessinPortillons(QUAI.at, QUAI.gl)); r.portails = compte('createLinearGradient', () => TUNNELS.forEach(dessinTunnel));
+        r.roues = compte('roundRect', () => TRONCONS.filter(o => o.t === 'frein').forEach(dessinCanal)); r.vantaux = compte('stroke', () => dessinPortillons()); r.portails = compte('createLinearGradient', () => TUNNELS.forEach(dessinTunnel));
+        if (QUAI.pg) { const T = travees(), lat = (g, x, z) => (x - g.b.x) * g.b.rx + (z - g.b.z) * g.b.rz; r.trav = T.length; r.ferme = T.every(g => { const q = vantail(g, QUAI.pe, QUAI.pg, 0); return Math.abs(lat(g, q[2], q[3]) - QUAI.pg) < .01; }); r.ouvert = T.every(g => { const q = vantail(g, QUAI.pe, QUAI.pg, 1), l = lat(g, q[2], q[3]); return l < QUAI.pg - .2 && l > QUAI.pe; }); }
         r.types = FREINS.map((f, k) => typeFrein(k)); r.gare = typeGare(); const vus = t => compte('roundRect', () => TRONCONS.filter(o => o.t === t).forEach(dessinCanal)), prevu = L => L.reduce((n, f) => n + Math.floor((aval(f.s0, f.s1) - ROUE.d) / ROUE.pas) + 1, 0);
         if (SITE.water.belt_type) TRONCONS.forEach(o => { if (o.t === 'lift') o.belt = SITE.water.belt_type; }); // le mini-site écrit ses propres tapis
         r.lift = [vus('lift'), prevu(LIFTS)]; r.sta = [vus('station'), prevu([STATION])]; r.barres = compte('stroke', () => TRONCONS.filter(o => o.t === 'frein').forEach(dessinCanal)); r.attendu = FREINS.reduce((n, f) => n + Math.floor((aval(f.s0, f.s1) - ROUE.d) / ROUE.pas) + 1, 0);
@@ -25,7 +26,8 @@ const { pw } = require('./lib.js'), { ecrireEau } = require('./eau.js');
     ok('roues de friction : une rangée par ligne de frein', b.roues === b.attendu && b.roues > 10, b);
     ok('roues : elles tournent quand le frein laisse passer, fixes à l\'arrêt d\'urgence', b.tourne.every(x => x > 0) && b.fixe, b);
     ok('tunnel : couverture et ombre à ses deux entrées', a.portails === 2, a);
-    ok('gare à portillons : vantaux dessinés, aucun opérateur d\'envoi', a.vantaux > 5 && a.op === 0 && a.titre === 'OUVRIR', a);
+    ok('portillons des trains : un par rangée, ouverts vers la voie sans dépasser le bord du quai', a.trav === 3 && a.ferme && a.ouvert, a);
+    ok('gare à portillons : vantaux dessinés, aucun opérateur d\'envoi', a.vantaux > 3 && a.op === 0 && a.titre === 'OUVRIR', a);
     ok('envoi par l\'opérateur : ni portillon ni séparation, un opérateur, bouton Envoyer', b.vantaux === 0 && b.op === 1 && b.titre === 'ENVOYER', b);
     ok('les deux gares transportent des voyageurs', a.riders >= 60 && b.riders >= 60, [a.riders, b.riders]);
     const S = require('../../editor/schema.js'), er = w => { const v = S.validate({ version: 1, site: { water: w } }); return (Array.isArray(v) ? v : v.errors).length; };

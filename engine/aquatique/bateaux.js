@@ -54,7 +54,12 @@ const tapisAmont=()=>!G.estop&&G.convoyeur!==false,tapisAval=()=>ATL?!G.estop&&G
 const gareMarche=()=>tapisAmont()||tapisAval(),dansStation=()=>STATION?bateaux.filter(o=>!absent(o)&&dans((o.s-EAU.len/2+L)%L,STATION.s0,STATION.s1)).length:0;
 const dansCanton=(k,self)=>bateaux.filter(o=>o!==self&&!absent(o)&&(x=>x>.02&&x<=FREINS[k].long)(aval(FREINS[k].hp,o.s))).length,surFrein=k=>bateaux.filter(o=>!absent(o)&&dans(o.s,FREINS[k].s0,FREINS[k].hp)).length;
 // frein commandé par un script : ses capteurs décident seuls, sans compter les bateaux (propriétaire 29/12) ; en Manuel les scripts sont arrêtés, la règle ordinaire revient
-const voieLibre=(k,o)=>scrFrein('F'+(k+1))||dansCanton(k,o)<FREINS[k].adm;
+/* Mode des freins (propriétaire, 29/12 : « switcher entre mode canton ou script ») : SITE.water.departs = 'cantons' (nombre de bateaux admis ; tous les scripts sont arrêtés) ou 'scripts' (les capteurs décident seuls,
+   pour tous les freins : un frein qu'aucun script ne retient laisse passer). Sans réglage : 'scripts' dès qu'un script commande un frein. */
+const departs=()=>(SITE.water||{}).departs||(scrCompile().F.size?'scripts':'cantons');
+let DEPARTS='cantons'; // relu à chaque pas (les scripts se chargent après cette couche)
+const parScripts=()=>DEPARTS==='scripts'&&!scrCoupe();
+const voieLibre=(k,o)=>parScripts()||dansCanton(k,o)<FREINS[k].adm;
 const freinLache=(k,o)=>!G.estop&&(G.lacher[k]||G.freins[k]&&(c=>c!==undefined?c>0:!(G.zs&&G.zs['F'+(k+1)]))((G.zc||{})['F'+(k+1)]))&&voieLibre(k,o);
 const liftMarche=q=>{const k=LIFTS.indexOf(q);return !G.estop&&G.lifts[k]!==false&&!liftScript('Lift'+(k+1));};
 // tronçons nommés de la carte de l'éditeur : gare, freins, lifts (mêmes noms que le pupitre et les scripts)
@@ -127,12 +132,13 @@ function siege(o,i){const f=frameAt((o.s-EAU.len/2+L)%L,mkF()),a=Math.atan2(f.T.
 const tapis=LIFTS.map(()=>0);const rouesFr=FREINS.map(()=>0);let tapisGare=0,tapisGare2=0,courant=0; // phases du dessin (m parcourus par les tapis des montées, celui de la gare et l'eau)
 extension({nom:'aquatique',scripts:{ // scripts (engine/noyau/scripts.js) : lignes de frein F1…n ; la gare se lit seulement
     vehicules:()=>bateaux.filter(o=>!absent(o)).map(o=>({i:o.i,s:o.s,l:EAU.len})),
+    coupes:()=>DEPARTS==='cantons'&&(SITE.water||{}).departs?['freins en mode cantons']:[],
     lifts:()=>LIFTS.map((q,k)=>({id:'Lift'+(k+1),name:'Lift '+(k+1)})),
     zones:()=>(STATION?[{id:'St',name:'Gare',frein:false,dedans:()=>bateaux.filter(o=>!absent(o)&&dans(o.s,STATION.s0,STATION.s1)).map(o=>({i:o.i,arret:o.v<.01}))}]:[]).concat(FREINS.map((f,k)=>({id:'F'+(k+1),name:'Frein '+(k+1),frein:true,moteur:{av:()=>G.freins[k]?'':'Frein '+(k+1)+' serré au pupitre.',stop:()=>''}, // un bateau ne recule pas
      
       dedans:()=>bateaux.filter(o=>!absent(o)&&dans(o.s,f.s0,(f.hp+.02)%L)).sort((a,b)=>aval(a.s,f.s1)-aval(b.s,f.s1)).map(o=>({i:o.i,arret:o.v<.01})),
       libre:()=>!G.freins[k]?'Frein '+(k+1)+' serré au pupitre.':voieLibre(k)||'bateau de devant trop proche du frein '+(k+1)+'.'})))},
-  step(dt){LIFTS.forEach((q,k)=>{if(liftMarche(q))tapis[k]=(tapis[k]+G.vLifts[k]*dt)%1e4;});if(tapisAmont())tapisGare=(tapisGare+G.vGare*dt)%1e4;if(tapisAval())tapisGare2=(tapisGare2+G.vGare*dt)%1e4; // arrêt d'urgence : tapis arrêtés
+  step(dt){DEPARTS=departs();LIFTS.forEach((q,k)=>{if(liftMarche(q))tapis[k]=(tapis[k]+G.vLifts[k]*dt)%1e4;});if(tapisAmont())tapisGare=(tapisGare+G.vGare*dt)%1e4;if(tapisAval())tapisGare2=(tapisGare2+G.vGare*dt)%1e4; // arrêt d'urgence : tapis arrêtés
     FREINS.forEach((f,k)=>{if(freinLache(k))rouesFr[k]=(rouesFr[k]+EAU.current*dt)%1e4;}); // roues, tapis ou planches d'un frein : ils avancent quand le frein laisse passer
     if(EAU.arret&&!G.estop&&bateaux.some(o=>o.v>.01&&!absent(o)&&dansGare(o)!=null))tapisGare=(tapisGare+EAU.station*dt)%1e4; // gare où le bateau s'arrête : la bande n'avance qu'avec lui
     courant=(courant+EAU.current*dt)%1e4;

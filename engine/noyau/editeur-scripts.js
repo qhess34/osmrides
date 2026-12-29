@@ -69,7 +69,7 @@
         l.querySelector('[data-del]').onclick = () => maj(r => { const q = lieu(o(r), ch); q.L.splice(q.i, 1); }); } } }
   const r0 = () => R().liste;
   // état en direct : bloc en cours, raison d'attendre, capteurs allumés
-  function direct() { const B = $('scriptsBox'); if (!B || !B.offsetParent) return; const j = J(), m = $('scEtat'); if (m) m.textContent = !r0().length ? '' : j.auto ? 'Pupitre en Auto : scripts actifs.' : 'Pupitre en Manuel : scripts arrêtés.';
+  function direct() { const B = $('scriptsBox'); if (!B || !B.offsetParent) return; const j = J(), m = $('scEtat'); if (m) m.textContent = !r0().length ? '' : j.coupe ? 'Scripts arrêtés : ' + j.coupe + '.' : 'Scripts actifs (pupitre en Auto).';
     for (const d of B.querySelectorAll('.scc[data-c]')) d.querySelector('.scv').classList.toggle('on', !!j.occ[d.dataset.c]);
     for (const P of B.querySelectorAll('.scp')) { const e = j.etat[P.dataset.s] || {}; for (const D of P.querySelectorAll('.scb')) { const on = D.dataset.ch === e.ch; D.classList.toggle('on', on); D.querySelector(':scope>.scq').textContent = on ? e.q || '' : ''; } } }
   const S0 = () => { const s = X.getSel(); return s && s.t === 'secScripts' && s.c ? R().capteurs.find(c => c.id === s.c) : null; };

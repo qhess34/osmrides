@@ -394,19 +394,9 @@ function drawLip(){const a=BAYS[NCARS-1],b=BAYS[0],P=Object.assign({load:7.9,exi
   const sides=P.exit?[1,-1]:[1];ctx.fillStyle=LK.pf;for(const e of sides)quad(e*PEDGE,e*LIP);
   if(cam.s>4&&LK.prow){ctx.fillStyle=TEX.rows;ctx.globalAlpha=.16;for(const e of sides)quad(e*PEDGE,e*LIP);ctx.globalAlpha=1;}
   ctx.strokeStyle='#e8b93c';lw(.2,.8);ctx.beginPath();for(const e of sides){const l=e*(PEDGE+.06);ctx.moveTo(a.x-a.tx*1+a.rx*l,a.z-a.tz*1+a.rz*l);ctx.lineTo(b.x+b.tx*1+b.rx*l,b.z+b.tz*1+b.rz*l);}ctx.stroke();}
+const PORTILLONS=GUNITS.map(g=>({b:BAYS[g.k],c:g.c,h:g.h})); // travées du dessin commun (engine/voies/portillons.js)
 function drawGates(){ // un portillon par wagon, ou par rangée (SITE.plat.gatesPer:'row', GUNITS) ; ligne des portillons à PGATE du rail, près du bord du quai
-  ctx.strokeStyle=LK.gate||'#4d525a'; // séparateurs de travées, à 90° des portillons : couleur des portillons (GAME.look.gate, propriétaire 23/11)
-  lw(.09,.6);ctx.beginPath();
-  for(let u=0;u<=NGATES;u++){const g=GUNITS[Math.min(u,NGATES-1)],b=BAYS[g.k],e=u<NGATES?g.c+g.h:g.c-g.h,cx=b.x+b.tx*e,cz=b.z+b.tz*e;ctx.moveTo(cx+b.rx*(PGATE-.05),cz+b.rz*(PGATE-.05));ctx.lineTo(cx+b.rx*(PGATE+GDEPTH),cz+b.rz*(PGATE+GDEPTH));}
-  ctx.stroke();
-  // un vantail par portillon, articulé sur le séparateur avant ; il pivote vers le train
-  // Propriétaire (Zeus, 2026-11-17) : les portillons s'ouvrent vers le train sans jamais dépasser le bord du quai. Vantail = largeur du portillon,
-  // au plus le couloir (PGATE-PEDGE-5 cm) ; le reste de la travée est une clôture fixe (largeur de passage ESTIMÉE, non relevée).
-  const a=G.gate*1.45,ca=Math.cos(a),sa=Math.sin(a),GL=g=>Math.min(2*g.h-.3,PGATE-PEDGE-.05);
-  ctx.strokeStyle=LK.gate||'#4d525a';lw(.09,.6);ctx.beginPath(); // clôture fixe de la ligne des portillons : couleur des portillons (GAME.look.gate, issue #45)
-  for(const g of GUNITS){const b=BAYS[g.k],e0=g.c+g.h-.12-GL(g),e1=g.c-g.h+.15;if(e0-e1<.05)continue;ctx.moveTo(b.x+b.tx*e0+b.rx*PGATE,b.z+b.tz*e0+b.rz*PGATE);ctx.lineTo(b.x+b.tx*e1+b.rx*PGATE,b.z+b.tz*e1+b.rz*PGATE);}
-  ctx.stroke();
-  ctx.fillStyle='#2b2e33';for(const g of GUNITS){const b=BAYS[g.k],hx=g.c+g.h-.12,px=b.x+b.tx*hx+b.rx*PGATE,pz=b.z+b.tz*hx+b.rz*PGATE;ctx.fillRect(px-.1,pz-.1,.2,.2);}
+  portillonsFixes(PORTILLONS,PEDGE,PGATE,GDEPTH);
   // postes de validation des lapbars (les opérateurs et les visiteurs du quai : drawStationPeople)
   for(const o of OPS){const [qx,qz]=opPost(o.i);
     ctx.fillStyle='#30353c';ctx.fillRect(qx-.28,qz-.28,.56,.56);
@@ -419,12 +409,7 @@ function drawGates(){ // un portillon par wagon, ou par rangée (SITE.plat.gates
 const PLATK={wait:1,board:1,alight:1},onPlat=k=>PLATK[k.kind]&&(k.kind!=='alight'||STSP.length<3||pipXZ(STSP,k.x,k.z));
 // Vantaux des portillons : dessinés avec les personnes du quai, APRÈS la voie et les trains (sinon le tablier de la voie, plus large que le wagon, les cachait
 // quand ils s'ouvrent vers le train : propriétaire, Zeus, 2026-11-17)
-function drawGateLeaves(){const a=G.gate*1.45,ca=Math.cos(a),sa=Math.sin(a),GL=g=>Math.min(2*g.h-.3,PGATE-PEDGE-.05);
-  const st=G.gate>.5?'#4f9a72':'#a8443a';ctx.strokeStyle=LK.gate||st;lw(.13,.9);ctx.lineCap='round';ctx.beginPath();
-  for(const g of GUNITS){const b=BAYS[g.k],hx=g.c+g.h-.12,len=GL(g),px=b.x+b.tx*hx+b.rx*PGATE,pz=b.z+b.tz*hx+b.rz*PGATE;ctx.moveTo(px,pz);ctx.lineTo(px+(-b.tx*ca-b.rx*sa)*len,pz+(-b.tz*ca-b.rz*sa)*len);}
-  ctx.stroke();ctx.lineCap='butt';
-  if(LK.gate){ctx.fillStyle=st;for(const g of GUNITS){const b=BAYS[g.k],hx=g.c+g.h-.12;ctx.beginPath();ctx.arc(b.x+b.tx*hx+b.rx*PGATE,b.z+b.tz*hx+b.rz*PGATE,Math.max(.08,1.5/cam.s),0,7);ctx.fill();}} // couleur réglée : état lu au voyant du poteau-pivot
-}
+const drawGateLeaves=()=>portillonsVantaux(PORTILLONS,PEDGE,PGATE,G.gate);
 function drawStationPeople(){drawGateLeaves();
   G.plat.forEach((r,i)=>{if(r&&r.on){const p=slotPos(i);person(p[0],p[2],r.ci,r.ph,false);}});(G.platR||[]).forEach((r,j)=>{if(r&&r.on&&BRES[j])person(BRES[j][0],BRES[j][2],r.ci,r.ph,false);}); // réserve de la zone d'attente (issue #24)
   for(const k of G.walkers)if(onPlat(k))person(k.x,k.z,k.ci,k.ph,true);

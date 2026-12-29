@@ -43,7 +43,7 @@ En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les ba
 
 **Entraînement** (propriétaire, 24/12) : le même choix pour chaque lift (`water.belts` {n°: type}), chaque frein (`water.brakes` {n°: type}, sinon `water.brake` pour tous) et la gare (`water.stationBelt`, aussi `'canal'` : aucun entraînement) : `'tapis'` noir, `'planches'` ou `'roues'` (`bande`, `dessin.js`). Sans réglage, `attraction=river_rafting` (bouées, ou grandes barques `boat.look: 'large'` ; `RIVIERE`, `bateaux.js`) : roues en gare et sur tous les freins (propriétaire, 29/12) ; autres bateaux : lifts et gare en marche en tapis, gare à l'arrêt en canal, freins en garnitures le long du canal (`'garnitures'`). Dessin seul, la marche des bateaux ne change pas. Roues : une rangée de roues de friction au milieu du canal, axe en travers du parcours, qui tournent quand le frein laisse passer (`dessinRoues`, `dessin.js`). Diamètre 0,75 m, largeur 0,42 m, une roue tous les 2,4 m (propriétaire, 29/12 : plus écartées) : **estimés**.
 
-**Départs par capteurs** (propriétaire, 29/12) : un frein cité dans un script actif n'obéit plus qu'au script, sans compter les bateaux (`voieLibre`, `bateaux.js` ; `docs/ref/scripts.md`). Micro-test `eau-capteurs`.
+**Mode des freins** (propriétaire, 29/12) : panneau « Bateaux », « Départ des freins » (`water.departs`) : `cantons` (nombre de bateaux admis ; tous les scripts arrêtés) ou `scripts` (tous les freins n'obéissent qu'aux scripts, sans compter les bateaux ; un frein qu'aucun script ne retient laisse passer). Sans réglage : `scripts` dès qu'un script actif commande un frein. En Manuel, règle des cantons (`departs`, `voieLibre`, `bateaux.js` ; `docs/ref/scripts.md`). Micro-test `eau-capteurs`.
 
 « Les freins servent à réguler les cantons, plusieurs bateaux peuvent aller sur une même ligne de frein. » Tronçons `frein` (`water_ride:track=brake_run`, aussi lus `break` et `brake` ; repères `f<k>a` / `f<k>b`), table `FREINS` : `cap` = bateaux qui tiennent sur la ligne ; `adm` = bateaux admis dans le canton (de ce frein au frein suivant ou à la gare), `water.cantons.<n° de frein>`, sinon un par 80 m (**estimé**). Le premier bateau est lâché quand le canton a de la place. Pupitre, par ligne : Auto / Serré, et Lâcher (un seul bateau) ; arrêt d'urgence : tout serré. La règle « avant une descente » s'ajoute toujours. Au départ, les bateaux sont en gare et sur les lignes de frein (pas sur les lifts).
 
@@ -74,6 +74,10 @@ La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, 
 
 - **Aucun `layer` sur le parcours** : hauteurs déduites des descentes, en remontant depuis la gare au sol (`PENTE` = 0,375, **estimée** ; une voie `slide` sans `incline` à côté d'une voie `incline=down` est plate), la montée rattrape le tout. Avec des `layer` : 4 m par niveau.
 - **Tunnels** : voies `tunnel=*` → `OSM.tunnels` ; couverture enherbée en talus, portails de pierre et ombre des entrées (`TUNNELS`, `dessin.js` ; formes **estimées**), couverture effacée au zoom et par « Toits », portails toujours visibles ; sous un rocher ou un bâtiment d'OSM, rien de plus n'est dessiné.
+
+## Portillons du quai
+
+Mêmes portillons que les trains (propriétaire, 29/12) : `engine/voies/portillons.js` dessine et anime les deux ; un vantail par rangée, ouvert vers la voie sans dépasser le bord du quai ; couleur `GAME.look.gate`. Écarts des trains (portillons à 0,8 m du bord, rangs à 0,6 m, ESTIMÉS).
 
 ## Zone d'attente du quai
 

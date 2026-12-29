@@ -47,6 +47,7 @@ Propriétaire, 25/12 ; textes mot pour mot dans `engine/noyau/annonces.js` (`ANN
 |---|---|
 | évacuation | bouton « Évacuer » (`act('evac')`), une fois par évacuation en cours |
 | panne | `passagersBloques()` de la couche vrai pendant 1,5 s : véhicule **occupé et immobile** hors gare, par arrêt d'urgence, panne du lift (train sur le lift) ou défaut des freins (train dans la zone) ; bateaux : arrêt d'urgence seulement (seule panne qui les arrête). Une fois par arrêt, redite toutes les 90 s réelles |
+| reprise (propriétaire, 29/12 ; texte proposé, à valider) | fin d'un arrêt annoncé, plus d'arrêt d'urgence ni de panne : une fois, au micro et au journal ; rien si l'arrêt n'avait pas été annoncé (aucun passager immobilisé) |
 
 - Ne la déclenchent pas : lift arrêté à la main, frein serré au pupitre, défaut de lapbar à quai, attente normale d'un canton.
 - Texte au journal, son activé ou non. Carillon, puis voix française de l'appareil (`speechSynthesis`, de préférence une voix locale), ambiance baissée à 30 %, freins non baissés. Une seule à la fois, la suivante attend.

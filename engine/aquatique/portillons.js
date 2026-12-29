@@ -16,7 +16,7 @@ const refusDepart=()=>{const o=aQuai();return G.estop?'Arrêt d\'urgence enclenc
 function portillons(){if(G.portes){G.portes=false;log(EAU.envoi?'Envoi des visiteurs arrêté.':'Portillons fermés.');return;}const non=refusPortillons();if(non)return log(non,'warn');G.portes=true;aQuai().att=0;log(EAU.envoi?'L\'opérateur envoie les visiteurs au bateau.':'Portillons ouverts.');}
 function departEau(){const non=refusDepart();if(non)return log(non,'warn');const o=aQuai();o.served=true;o.ferme=false;o.tq=0;if(o.seats.some(Boolean))G.stats.disp++;}
 function pasPortillons(dt){
-  G.porteA=clamp(G.porteA+(G.portes?dt:-dt)*1.6,0,1);const o=aQuai();
+  G.porteA=portillonsPas(G.porteA,G.portes||G.mont.length>0&&G.porteA>0,dt);const o=aQuai();
   for(const b of bateaux)if(b.descendu&&dansGare(b)==null){b.descendu=false;b.tq=0;}
   if(!o||G.estop){G.portes=false;return;}
   o.tq=(o.tq||0)+dt;
@@ -31,10 +31,9 @@ function pasPortillons(dt){
   if(!G.portes){if(!plein&&!o.ferme&&pret&&o.tq>=T_SORTIE){G.portes=true;o.att=0;}
     else if((o.seats.some(Boolean)&&(plein||o.ferme||!pret&&o.tq>T_SORTIE+T_ATTENTE*2))||(!G.plat.some(Boolean)&&o.tq>12&&bateaux.some(b=>b!==o&&b.seats.some(Boolean)))){if(!refusDepart())departEau();}} // vide : seulement pour laisser rentrer ceux qui tournent encore
   else{o.att=(o.att||0)+dt;if(plein||(o.att>T_ATTENTE&&o.seats.some(Boolean))){G.portes=false;o.ferme=true;}}}
-// séparations des travées et portillons, un par rangée : ouverts, les vantaux se rabattent le long des séparations
-function dessinPortillons(at,gl){if(EAU.envoi)return;const n=Math.ceil(EAU.seats/EAU.cols),U=Array.from({length:n},(_,r)=>QUAI.place(r*EAU.cols)).sort((a,b)=>a-b),d=n>1?(U[n-1]-U[0])/(n-1):.9,la=gl+.12,fond=gl+.45+(EAU.cols-1)*.55+.2,
-    t=(a,b,c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();};
-  for(let i=0;i<=n;i++){const u=(i<n?U[i]:U[n-1]+d)-d/2;t(at(u,la),at(u,fond),'#4a4338',.12);t(at(u,la),at(u,fond),'#8b7a5f',.06);
-    if(i<n){const a=G.porteA*Math.PI/2,l=d*.86,g=v=>at(u+.06+v*Math.cos(a),la+v*Math.sin(a)),c=at(u,la);t(g(0),g(l),'#2f3336',.2);t(g(.04),g(l-.04),G.portes?'#8fae78':'#c9cdca',.1); // vantail métallique, lisible au-dessus du quai (propriétaire 24/12)
-      ctx.fillStyle='#2f3336';ctx.beginPath();ctx.arc(c[0],c[1],.13,0,7);ctx.fill();}}
-  for(const [a,b] of [[0,U[0]-d/2],[U[n-1]+d/2,QUAI.long]])if(b>a)t(at(a,la),at(b,la),'#5b5143',.1);}
+// travées et portillons, un par rangée : dessin commun avec les trains (engine/voies/portillons.js), vantaux ouverts vers le bateau ; clôture jusqu'aux bouts du quai
+let TRAVEES=null;function travees(){if(TRAVEES)return TRAVEES;const n=Math.ceil(EAU.seats/EAU.cols),U=Array.from({length:n},(_,r)=>QUAI.place(r*EAU.cols)).sort((a,b)=>b-a),h=n>1?(U[0]-U[n-1])/(n-1)/2:.45;
+  return TRAVEES=U.map(u=>{const o=QUAI.at(u,0),q=QUAI.at(u,1),f=frameAt((STATION.s0+u)%L,mkF()),l=Math.hypot(f.T.x,f.T.z)||1;return {u,b:{x:o[0],z:o[1],tx:f.T.x/l,tz:f.T.z/l,rx:q[0]-o[0],rz:q[1]-o[1]},c:0,h};});}
+function dessinPortillons(){if(!QUAI.pg)return;const T=travees(),{pe,pg,at,long}=QUAI,h=T[0].h;portillonsFixes(T,pe,pg,.8+(EAU.cols-1)*.6);
+  ctx.beginPath();for(const [a,b] of [[0,T[T.length-1].u-h],[T[0].u+h,long]])if(b>a){const p=at(a,pg),q=at(b,pg);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);}ctx.strokeStyle=LK.gate||'#4d525a';lw(.09,.6);ctx.stroke();
+  portillonsVantaux(T,pe,pg,G.porteA);}
