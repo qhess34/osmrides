@@ -47,6 +47,7 @@ require('./lib.js').essai('sons', async ({ ouvrir, ok, navigateur, erreurs }) =>
   ok('roulement : plus fort avec la vitesse, plus faible au loin', n[1] > n[0] * 2 && n[2] < n[1] * .5, n);
   ok('averse plus forte que le beau temps', n[4] > n[3] * 2.5, n);
   ok('parcours d\'eau : canal, lift à tapis, lift à planches, descente, clapot, gerbe et cris', ['canal', 'tapis', 'planches', 'torrent', 'clapot'].every(v => w.voix[v]) && w.N.gerbe > 0 && w.N.cri > 0, w.voix);
+  ok('parcours d\'eau : aucun oiseau (propriétaire, 29/12), entendus ailleurs', w.N.oiseau === 0 && r.N.oiseau > 0, [w.N.oiseau, r.N.oiseau]);
   ok('réglage des sons : moins de 0,5 ms par image', t.dts / 480 < .5, t.dts / 480);
   // boucles : aucun saut au raccord, assez longues pour ne pas s'entendre
   const M = new Function(fs.readFileSync(path.join(__dirname, '../../engine/noyau/sons-matieres.js'), 'utf8') + ';return MATIERES_SON')(), B = {};

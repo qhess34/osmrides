@@ -25,8 +25,8 @@ window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => read
   area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site,
   sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, hit: (x, z) => hit([x, z]), quais: () => quaiPolys(),
   openSel: () => openSel(), closeSel: () => closeSel(), attr: tab => attrOpen(tab), onglets: () => onglets().map(t => t.id), bloc: id => blocOuvrir(id),
-  // fenêtre d'un objet, comme après un clic sur la carte (carte centrée dessus) : 'file', 'quai', 'room' ou une sélection {t, id…}
-  objet: s => { const Q = quaiPolys()[0], W = fileWays()[0], r = rooms()[0]; if (s === 'quai' && Q) viser(Q.reduce((a, q) => a + q[0], 0) / Q.length, Q.reduce((a, q) => a + q[1], 0) / Q.length);
+  // fenêtre d'un objet, comme après un clic sur la carte (carte centrée dessus) : 'file', 'quai', 'room' ou une sélection {t, id…}, avec le point à viser
+  objet: (s, x, z) => { if (x !== undefined) viser(x, z); const Q = quaiPolys()[0], W = fileWays()[0], r = rooms()[0]; if (s === 'quai' && Q) viser(Q.reduce((a, q) => a + q[0], 0) / Q.length, Q.reduce((a, q) => a + q[1], 0) / Q.length);
     if (s === 'file' && W) { const q = W.p[Math.floor(W.p.length / 2)]; viser(q[0], q[1]); } if (s === 'room' && r) viser(r.x, r.z);
     sel = s === 'file' ? { t: 'file', w: W && W.id, all: true } : typeof s === 'string' ? { t: s } : s; panel(); openSel(); },
   montre: q => { const el = document.querySelector(q), b = el && el.closest('.bloc');

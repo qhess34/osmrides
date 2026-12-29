@@ -121,14 +121,14 @@ const sfx=(()=>{
 
   /* ── Ambiance : foule, vent et feuillage selon la météo, pluie, oiseaux ── */
   let rafale=0,rafaleBut=0,rafaleT=0,oiseauT=2;
-  function ambiance(dt,L){
+  function ambiance(dt,L,oiseaux){
     const w=G.wx.type,E=ecoute(null);
     L.push({id:'foule',type:'foule',E,n:Math.min(.07,.012+G.queue.length/3000)}); // selon la file
     if((rafaleT-=dt)<=0){rafaleT=rnd(1.5,5);rafaleBut=Math.random();}rafale+=(rafaleBut-rafale)*Math.min(1,dt*.6);
     const force=(w==='storm'?.75:w==='warn'?.5:w==='rain'?.3:.14)*(.45+.9*rafale);
     L.push({id:'vent',type:'vent',E,tau:.5,n:force,f:220+520*force},{id:'feuillage',type:'feuillage',E,tau:.5,n:force*force*.5});
     if(w==='rain'||w==='storm')L.push({id:'pluie',type:'pluie',E,tau:1,n:w==='storm'?.85:.45});
-    if((oiseauT-=dt)<=0){oiseauT=rnd(3,12);
+    if(oiseaux&&(oiseauT-=dt)<=0){oiseauT=rnd(3,12);
       if(w==='clear'){N.oiseau++;const a=Math.random(),nom=a<.4?'moineau':a<.65?'merle':a<.88?'mesange':'ramier',loin=rnd(.25,1),o=sortie({p:rnd(-.8,.8),c:2500+7000*loin},.9);o.g.gain.value=.05*loin;joue(nom,o.g,ac.currentTime,1,vr(1,.04));setTimeout(()=>o.coupe(),6000);}}}
 
   /* ── Rendu d'origine, à ne pas modifier : freins (propriétaire, 25/12), cliquetis du lift à chaîne, lapbars et signal de départ (29/12) ; micro-test « sons » ── */
@@ -190,7 +190,7 @@ const sfx=(()=>{
     bell(){N.depart++;if(vit()){note(880,.12,.6,0);note(1320,.08,.7,.14);}}, // départ : deux notes
     resAir(x,z){N.resAir++;if(vit())air(x,z,vr(.16,.2),.55);}, // sécurités : air relâché 0,5 s avant l'ouverture
     resClose(x,z){N.resClose++;if(vit())cremaillere(x,z);}, // sécurités qui se ferment : cliquetis rapide
-    annonce,
+    annonce,micro:()=>!!micro,
     bouton(){N.bouton++;if(vit())joue('bouton',lieuSon(null,null,.16,.1,.3),ac.currentTime,1);},
     alarm(){N.alarme++;if(vit())signal(lieuSon(null,null,1,.15,2),960,.12,[[960,1.5,1],[2880,4,.6],[4800,5,.3]],[0,1,2,3].map(i=>[i*.3,.17]));}, // avertisseur du pupitre
     thunder(){N.tonnerre++;if(!vit())return;const t=ac.currentTime;if(t-(dernier.eclair||-9)<4)return;dernier.eclair=t;const loin=Math.random(),b=mat[loin<.4?'tonnerre0':'tonnerre1'];if(!b)return; // l'éclair d'abord ; plus il est loin, plus le tonnerre tarde, faible et sourd
@@ -215,6 +215,6 @@ const sfx=(()=>{
       if(on&&L.roue)S.push({id:'liftR',type:'pneus',v:L.v,n:LS.gain,x:L.x,z:L.z});
       if(o.wind>.003)S.push({id:'course',type:'course',n:Math.min(1,o.wind*2.2),f:350+3600*o.wind});
       for(const q of S)q.E=ecoute(q.x,q.z);
-      ambiance(pas,S);regleTout(S);}
+      ambiance(pas,S,o.oiseaux!==false);regleTout(S);}
   };
 })();

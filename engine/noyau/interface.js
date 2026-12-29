@@ -11,6 +11,7 @@ document.head.insertAdjacentHTML('beforeend','<style>:root{--voyant:1}@keyframes
   'button.mv,button.pb.mv:disabled{box-shadow:0 3px 0 #0e0f12,0 0 14px rgba(255,226,160,calc(.75*var(--voyant)))!important}</style>');
 const enCours=()=>{const S=new Set([].concat(...appel('enCours')).filter(Boolean).map($).filter(Boolean));
   if(evacOn())S.add($('bEvac'));
+  for(const [k,id] of ANN_B)if($(id)&&annonceEnCours(k))S.add($(id));
   if(G.job&&!G.job.t)for(const b of document.querySelectorAll('[data-act=job]'))if(b.dataset.arg===G.job.type)S.add(b); // travaux d'un train : bouton du type
   return S;};
 function uiEnCours(){const S=enCours();
@@ -28,7 +29,7 @@ function ui(){
   for(const b of document.querySelectorAll('[data-act=speed]'))b.classList.toggle('on',G.speed===+b.dataset.arg);
   $('bOpen').classList.toggle('lit',G.open);$('bOpen').disabled=!G.open&&G.over;
   if($('bAuto'))$('bAuto').classList.toggle('manu',G.auto===false); // bouton tournant Auto · Manuel, commun à tous les types (style : button.sel de la page du jeu)
-  $('bEvac').disabled=!evacCan();
+  $('bEvac').disabled=!evacCan();for(const [k,id] of ANN_B)if($(id))$(id).disabled=annonceImpossible(k);
   {const ev=evacOn(),bk=[...EVW.bars.keys()];$('lEvac').className='lamp'+(!ev?' off':bk.length?' err':' occ');$('lEvacT').textContent=bk.length?'Évacuation bloquée — barrière n° '+bk.map(k=>k.replace(/^b/,'')).join(', '):'Évacuation en cours';} // issue #41 : voyant d'évacuation (ambre = en cours, rouge clignotant = bloquée par une barrière fermée)
   $('tech').textContent=G.job?G.job.label:'Équipe technique disponible';
   $('techBar').style.width=G.job?(100*(1-G.job.rem/G.job.dur))+'%':'0%';

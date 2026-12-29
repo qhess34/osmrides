@@ -29,12 +29,12 @@ Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exceptio
 | lapbars `resAir`, `resClose` | sécurités du train | **d'origine** : air ; cliquetis | gardé |
 | départ `bell` | train envoyé | **d'origine** : deux notes | gardé |
 | cris `scream` | chaque plongeon (pente et vitesse, `SON_CRI`) ; une voix par passager, 8 au plus, même force partout | 8 voix à formants, montée brusque, voix rauque, chute ; femmes, enfants, hommes, « wouh » | dents de scie, une fois par tour |
-| canal, clapot, coque | parcours d'eau : point du canal le plus proche de la vue ; bateau en marche ; choc de temps en temps | bulles qui montent en s'éteignant | aucun |
+| canal, clapot, coque | parcours d'eau : point du canal le plus proche de la vue ; bateau en marche ; choc de temps en temps | souffle d'eau ondulant, sans bulles (elles s'entendaient comme un gazouillis : propriétaire, 29/12) | aucun |
 | lifts et tapis de gare des bateaux | en marche, selon l'entraînement (`tapis`, `planches`, `roues`) | rouleaux ou lattes, moteur | aucun |
 | descente `torrent`, `gerbe` | bateau en descente ; arrivée dans l'eau, selon la vitesse | eau vive ; choc, paquet d'eau, retombée, gouttes | aucun |
 | foule | longueur de la file | **d'origine** : bruit filtré, non placé | gardé |
 | vent, feuillage | météo, rafales | bruit rose à coupure mobile | seulement caméra sur un train |
-| oiseaux | beau temps, toutes les 3 à 12 s | moineau, merle, mésange, ramier (sifflés) | aucun |
+| oiseaux | beau temps, toutes les 3 à 12 s ; jamais sur un parcours d'eau (propriétaire, 29/12) | moineau, merle, mésange, ramier (sifflés) | aucun |
 | pluie, tonnerre | averse, orage | gouttes ; trait de foudre en segments, plus tardif et plus sourd s'il est loin | bruit aigu ; deux bouffées graves |
 | bouton, alarme | clic sur un bouton `data-act` ; défauts, arrêt d'urgence | deux petits déclics ; avertisseur à 4 coups | aucun ; deux bips carrés |
 | freins | inchangés | inchangés | inchangés |
@@ -46,8 +46,10 @@ Propriétaire, 25/12 ; textes mot pour mot dans `engine/noyau/annonces.js` (`ANN
 | Annonce | Déclencheur |
 |---|---|
 | évacuation | bouton « Évacuer » (`act('evac')`), une fois par évacuation en cours |
-| panne | `passagersBloques()` de la couche vrai pendant 1,5 s : véhicule **occupé et immobile** hors gare, par arrêt d'urgence, panne du lift (train sur le lift) ou défaut des freins (train dans la zone) ; bateaux : arrêt d'urgence seulement (seule panne qui les arrête). Une fois par arrêt, redite toutes les 90 s réelles |
+| panne | `passagersBloques()` de la couche vrai pendant 1,5 s : véhicule **occupé et immobile** hors gare, par arrêt d'urgence, panne du lift (train sur le lift) ou défaut des freins (train dans la zone) ; bateaux : arrêt d'urgence seulement (seule panne qui les arrête), dès qu'il y a des passagers à bord, même si leur bateau dérive encore. Une fois par arrêt, redite toutes les 90 s réelles |
 | reprise (propriétaire, 29/12, texte validé) | fin d'un arrêt annoncé, plus d'arrêt d'urgence ni de panne : une fois, au micro et au journal ; rien si l'arrêt n'avait pas été annoncé (aucun passager immobilisé) |
+
+**À la main** (propriétaire, 29/12) : rangée « Annonces au micro » du pupitre, trois boutons, `act('annonce', clé)` : Interruption, Reprise (impossible pendant un arrêt d'urgence ou une panne), Fermeture (texte d'évacuation). Ils disent seulement le texte, sans arrêter, relancer ni évacuer ; clignotent tant que l'annonce attend ou est dite. Une interruption annoncée à la main pendant une immobilisation remplace l'automatique (pas dite deux fois). Son coupé : journal seulement.
 
 - Ne la déclenchent pas : lift arrêté à la main, frein serré au pupitre, défaut de lapbar à quai, attente normale d'un canton.
 - Texte au journal, son activé ou non. Carillon, puis voix française de l'appareil (`speechSynthesis`, de préférence une voix locale), ambiance baissée à 30 %, freins non baissés. Une seule à la fois, la suivante attend.

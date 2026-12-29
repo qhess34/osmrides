@@ -107,6 +107,7 @@ function act(a,arg){
     G.sat=clamp(G.sat-Math.min(8,(n+nt)*.03),0,100);log('File évacuée : '+n+' visiteurs'+ou+' ressortent par l\'entrée'+(suite||'.'),'warn');}
   else if(a==='roof'){G.roofOff=!G.roofOff;}
   else if(a==='hidest'){G.hideSt=!G.hideSt;} // « Masquer la gare » : bâtiment de gare, toits effaçables et couvertures (tunnels, rochers) masqués, couloirs couverts visibles
+  else if(a==='annonce')annonceMain(arg);
   else if(a==='job')startJob(arg);
   else{for(const e of EXTENSIONS)if(e.actions&&typeof e.actions[a]==='function'){e.actions[a](arg);break;}} // actions du type (pupitre…)
   ui();

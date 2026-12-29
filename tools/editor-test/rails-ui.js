@@ -10,7 +10,7 @@ async function RAILS_UI(id, pn, rdn, ok, R) {
     t = (r.pts.length - 1) * f - k, m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return ed(pn, `ED.toScr(${W(m[0], m[1] - d).join(',')})`); };
   const esc = async () => { await pn.keyboard.press('Escape'); await sleep(80); };
   const m = R.rails.find(r => r.id === R.master), d0 = m.d;
-  { const [x, z] = W(m.pts[m.pts.length >> 1][0], m.pts[m.pts.length >> 1][1] - m.d); await ed(pn, `(ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${x};cam.z=${z};0'),ED.objet({t:'rails',id:'${R.master}'}))`); } // rail choisi, carte centrée dessus
+  { const [x, z] = W(m.pts[m.pts.length >> 1][0], m.pts[m.pts.length >> 1][1] - m.d); await ed(pn, `ED.objet({t:'rails',id:'${R.master}'},${x},${z})`); } // rail choisi, carte centrée dessus
   await sleep(300);
   ok(await ed(pn, `ED.modal()`) && await pn.isVisible('#mSel #bRAdd'), `rails ${id} : rail choisi, fenêtre modale (actions)`); await esc();
   { // passerelle de service d'un rail mobile (GAME.site.yard.catwalks) : écrite, relue par le moteur (CATW.yard), retour à aucune
