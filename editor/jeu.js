@@ -497,8 +497,10 @@
     const el = box.querySelector('#aEl'); if (el) el.onchange = () => { fi.el = el.value.trim(); apercu(); };
     const al = box.querySelector('[data-aal]'); if (al) bindAlertes(al, fi.lid, null);
   }
-  const dire = t => { fi.msg = t; const s = document.querySelector('[data-amsg]'); if (s) s.innerHTML = t; };
+  // une réponse d'OSM ou du serveur arrivée après la fermeture de l'assistant (ou après une nouvelle recherche) est ignorée : chaque fonction garde son fi (moi)
+  const dire = (t, moi = fi) => { if (!fi || fi !== moi) return; fi.msg = t; const s = document.querySelector('[data-amsg]'); if (s) s.innerHTML = t; };
   async function chercher(t) { // nom (Nominatim), objet (relations type=site qui le contiennent), point (relations d'une petite zone autour), numéro (relation directe)
+    const moi = fi, q0 = t, vieux = () => fi !== moi || moi.q !== q0;
     fi.q = t; const ref = osmRef(t); if (!ref) return dire('Donnez au moins trois lettres, un numéro ou une adresse OSM.');
     if (ref.type === 'relation') return chargerRel(ref.id);
     dire('Recherche…');
@@ -507,25 +509,25 @@
       if (ref.pt) L = ImportOSM.siteRelations(await getJson(J.api, '/api/0.6/map.json?bbox=' + around(ref.pt, .002).join(','))).filter(r => r.coaster);
       else { const objs = ref.q ? await nominatim(ref.q) : [ref], seen = new Set();
         for (const o of objs.slice(0, 5)) for (const id of await parents(o)) if (!seen.has(id)) { seen.add(id); const r = (await getJson(J.api, '/api/0.6/relation/' + id + '.json')).elements[0]; if (r && r.tags && r.tags.type === 'site') L.push({ id, name: r.tags.name }); } }
-      fi.res = L; fi.msg = ''; drawAssist();
-    } catch (e) { dire(quoiFaire(e)); }
+      if (vieux()) return; fi.res = L; fi.msg = ''; drawAssist();
+    } catch (e) { if (!vieux()) dire(quoiFaire(e)); }
   }
   async function chargerRel(rel) { // étape 2 : relation téléchargée avec sa zone, fiche déduite, aperçu, alertes
-    fi.rel = rel; fi.token = null; fi.file = null; dire('Téléchargement de l\'attraction OSM ' + rel + '…');
-    try { const R = await analyser(rel, dire); fi.R = R; fi.nom = R.nom; fi.step = 2; fi.hl = null; fi.msg = '';
+    const moi = fi, vieux = () => fi !== moi || moi.rel !== rel; fi.rel = rel; fi.token = null; fi.file = null; dire('Téléchargement de l\'attraction OSM ' + rel + '…');
+    try { const R = await analyser(rel, t => { if (!vieux()) dire(t); }); if (vieux()) return; fi.R = R; fi.nom = R.nom; fi.step = 2; fi.hl = null; fi.msg = '';
       if (R.T && R.T.kind) { fi.kind = R.T.kind; fi.kindLu = R.T.lu; } else { fi.kind = fi.kind && !fi.kindLu ? fi.kind : null; fi.kindLu = null; }
       if (!fi.el) { const pris = new Set(J.lieux.flatMap(L => L.els.map(e => e.id))), b = slug(R.nom) || 'r' + rel; let el = b, k = 2; while (pris.has(el) || S.EL_RES.includes(el)) el = b + '-' + (k++); fi.el = el; }
       ED().assistR = { al: R.al, T: R.T, spec: R.D && R.D.spec, err: R.err && R.err.message };
       drawAssist(); if (!R.err) await apercu();
-    } catch (e) { dire(quoiFaire(e)); }
+    } catch (e) { if (!vieux()) dire(quoiFaire(e)); }
   }
   async function apercu() { // fiche proposée (réponses aux questions) : aperçu du serveur (jeton d'écriture), comme avant
-    const D = fi.R.D; fi.token = null;
+    const moi = fi, D = fi.R.D; fi.token = null;
     if (!S.EL_ID.test(fi.el || '') || S.EL_RES.includes(fi.el)) { dire('<span class="err">Identifiant invalide (a-z, 0-9, -) : corrigez-le dans Détails.</span>'); return drawAssist(); }
     let sp = D.spec; for (const q of D.questions || []) { const n = fi.ans[q.id] || 0; if (n > 0) sp = ImportOSM.withAnswers(sp, q.choices[n].answers); }
     sp = Object.assign({}, sp, { site_rel: +D.site.id }, D.site.name ? { site_name: D.site.name } : {}); fi.spec = sp;
     let r; try { r = await post('/api/import/' + fi.lid + '/' + fi.el + '/fiche-apercu?nouveau=1', { elements: fi.R.els, spec: sp }); } catch (e) { r = { error: e.message }; }
-    ED().ficheView = { spec: sp, view: r };
+    if (fi !== moi) return; ED().ficheView = { spec: sp, view: r };
     if (r.error) { fi.msg = errLine(r.error); return drawAssist(); }
     fi.token = r.token; fi.file = r.file; fi.msg = r.warnings.length ? '<span class="warn">' + r.warnings.map(esc).join('<br>') + '</span>' : ''; drawAssist();
   }
@@ -553,16 +555,16 @@
     trace(g2, ap.width, ap.height, L2, 8, cadre);
   }
   async function ajouter() { // fiche et données (aperçu du serveur), configuration générée, menu du jeu, alertes mémorisées
-    const lid = fi.lid, el = fi.el; dire('Ajout en cours…');
+    const moi = fi, lid = fi.lid, el = fi.el; dire('Ajout en cours…');
     try {
-      const w = await post('/api/import/' + lid + '/' + el + '/fiche-ecrire?nouveau=1', { token: fi.token }); ED().ficheWritten = w;
+      const w = await post('/api/import/' + lid + '/' + el + '/fiche-ecrire?nouveau=1', { token: moi.token }); ED().ficheWritten = w;
       if (!w.written) throw new Error(w.error || 'rien écrit');
-      await put('/api/alertes/' + lid, { el, liste: fi.R.al.map(strip) });
-      for (const [cle, motif] of Object.entries(fi.ign)) await put('/api/alertes/' + lid, { el, ignorer: { cle, motif } });
-      const r = await creer(lid, el, fi.kind, fi.kindLu); ED().cree = r;
+      await put('/api/alertes/' + lid, { el, liste: moi.R.al.map(strip) });
+      for (const [cle, motif] of Object.entries(moi.ign)) await put('/api/alertes/' + lid, { el, ignorer: { cle, motif } });
+      const r = await creer(lid, el, moi.kind, moi.kindLu); ED().cree = r; if (fi !== moi) return render();
       if (!r.menu) { fi = null; return render(); } // message du menu (refus expliqué) affiché sur le lieu ; l'attraction reste « Hors du jeu »
       fi.fait = true; fi.msg = ''; render();
-    } catch (e) { ED().cree = { error: e.message }; dire(errLine(e)); }
+    } catch (e) { ED().cree = { error: e.message }; dire(errLine(e), moi); }
   }
 
   // ── nouveau lieu : type, nom, identifiant, emplacement (objet OSM du lieu : identifiant, adresse ou nom ; ou point #map=…) ; le serveur crée lieux/<type>/<lieu>/lieu.js (registre vide) ──
