@@ -79,7 +79,7 @@ extension({nom:'aquatique',
       const m=q==='amont'?G.convoyeur:G.convoyeur2;log('Tapis '+(q==='amont'?'amont':'devant le local')+(m?' en marche.':' arrêté.'));},
     liftEau(k){k=+k;if(!LIFTS[k])return;G.lifts[k]=!G.lifts[k];log('Lift '+(k+1)+(G.lifts[k]?' en marche.':' arrêté.'));},
     freinEau(k){k=+k;if(!FREINS[k])return;G.freins[k]=!G.freins[k];G.lacher[k]=false;log('Frein '+(k+1)+(G.freins[k]?' en automatique.':' serré.'));},
-    lacherEau(k){k=+k;if(!FREINS[k])return;if(!surFrein(k))return log('Aucun bateau sur le frein '+(k+1)+'.','warn');G.lacher[k]=true;log('Frein '+(k+1)+(dansCanton(k)<FREINS[k].adm?' : bateau lâché.':' : le bateau partira dès que le canton sera libre.'));},
+    lacherEau(k){k=+k;if(!FREINS[k])return;if(!surFrein(k))return log('Aucun bateau sur le frein '+(k+1)+'.','warn');G.lacher[k]=true;log('Frein '+(k+1)+(voieLibre(k)?' : bateau lâché.':' : le bateau partira dès que celui de devant sera assez loin.'));},
     vitesseEau(a){const [k,s]=String(a).split(':'),g=k==='g',[lo,hi,pas]=g?VT.gare:VT.lift,v=g?G.vGare:G.vLifts[+k];if(v==null)return; // a = <lift ou g>:<+ ou ->
       const n=Math.round(clamp(v+(s==='-'?-pas:pas),lo,hi)*100)/100;if(g)G.vGare=n;else G.vLifts[+k]=n;},
     estop(){G.estop=!G.estop;if(G.estop)sfx.alarm();log(G.estop?'⛔ Arrêt d\'urgence : '+(EAU.arret?'lift coupé, freins serrés, départs interdits.':'tapis et convoyeur de gare coupés.'):'Arrêt d\'urgence réarmé.',G.estop?'bad':'good');}},
