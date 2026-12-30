@@ -22,9 +22,16 @@ const SURF={footA:p=>{ctx.fillStyle=TEX.sand;ctx.fill(p);},lawn:p=>{ctx.fillStyl
     aire:p=>{ctx.fillStyle=p.sc||TEX.asph;ctx.fill(p);if(p.att)drawAtt(ctx,p);if(p.ed){ctx.strokeStyle='rgba(40,32,20,.55)';lw(.12,.8);ctx.stroke(p);}},
     water:p=>{ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;ctx.stroke(p);ctx.fill(p);},canal:p=>{ctx.strokeStyle=TEX.water;ctx.lineWidth=5;ctx.stroke(p);},
   pier:p=>{ctx.fillStyle='#9a7b55';ctx.fill(p);},road:p=>{horsPieton(()=>roadEdge(p));roadFill(p);},
-  foot:p=>{const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap='round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;
+  foot:p=>{if(p.pal)return palier(p);const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap='round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;
     horsPieton(()=>ctx.stroke(p));ctx.strokeStyle=footFill(p);ctx.lineWidth=w;ctx.stroke(p);},
   hedge:p=>{ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;ctx.stroke(p);}};
+// Palier : allée de rang > 0 sans `width` OSM, au bout d'un escalier (propriétaire 30/12, Pégase Express : « pourquoi y a encore des chemins en terre et larges en étage ? ») : largeur de l'escalier
+// le plus large qui y arrive (PAL_MIN à EXIT_STW, ESTIMÉ), bouts carrés, rive de béton sombre ; jamais la largeur, les bouts ronds ni la bordure de sable d'une allée extérieure.
+const PAL_MIN=1;
+function palier(p){ctx.save();ctx.lineCap='square';ctx.lineJoin='miter';ctx.strokeStyle='#6d6a64';ctx.lineWidth=p.fw+.16;ctx.stroke(p);ctx.strokeStyle=footFill(p);ctx.lineWidth=p.fw;ctx.stroke(p);ctx.restore();}
+for(const p of LY.foot){if(!(p.rk>0)||!p.id||p.cl)continue;const a=QWAYS.find(o=>o.id===p.id);if(!a||a.t&&a.t.width||(OSM.widths||[]).some(o=>o[2]===p.id))continue;
+  const E=STAIRS.filter(o=>o.p.length>1&&[o.p[0],o.p[o.p.length-1]].some(e=>dPl(e[0],e[1],a.p)<.3));if(!E.length)continue;
+  p.pal=1;p.fw=clamp(Math.max(...E.map(o=>o.w||0)),PAL_MIN,EXIT_STW);a.hw=p.fw/2+.08;}
 const UPS=(()=>{const U=[],dn=P=>{const o=[];
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
   for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};

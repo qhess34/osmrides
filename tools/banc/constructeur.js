@@ -24,6 +24,7 @@
                   chemins w97 touchant son bord est vers (44 ; -22) et w98 touchant son bord sud vers (20 ; -40) (derrière la route : inaccessible)
      barriereFile barrière OSM barrier=fence (w160, material wood ou la valeur donnée) à 1 m de l'axe de la file, de (-19 ; 9) à (-13 ; 9) : elle remplace le garde-corps du moteur là où elle passe (osmFile)
      fileCroise   file en équerres qui franchit la voie de la gare (axe x = 0, sans niveau) à z = 14 : (16 ; 21) -> (16 ; 14) -> (-9 ; 14) -> (-9 ; 9) -> (-6 ; 6) ; son tronçon z = 14 est le way w162, layer = valeur de l'option (0 ou 1) ; une allée w163 sans niveau (x = 8, z 8 à 20) le croise sans nœud commun
+     paliers      allée w180, escalier w181 (width 1,4), paliers de niveau 1 w182 (sans width) et w183 (width 1), et le même tracé en allée de SITE.paths
      fileEtage    chemin highway=footway w162 layer 1 (surface asphalt, width 1) sur l'axe de la file ((-20 ; 8) -> (-12 ; 8)), compose la file (OSM.src.paths.queue) et OSM.attrs rôle queue ; 'sansAttr' : même chemin absent de OSM.attrs ; 'horsFile' : loin de la file ((-20 ; 40) -> (-12 ; 40)), hors de sa topologie
      fileBoucle   deuxième chemin de file (-20 ; 8) -> (-20 ; 0) -> (-12 ; 0) -> (-12 ; 8) : une fourche, boucle de 24 m et raccourci de 8 m
      accesPoint   accès réduit à l'entrée de la file (attraction créée par l'éditeur), sur une zone piétonne highway=pedestrian (z > 21)
@@ -146,6 +147,11 @@ function construire(opt) {
   if (o.tranchee) { OSM.feats.push({ k: 'man_made=excavation', n: null, c: 1, p: rect(18, 24, 30, 32), id: 'w3', v: 1, t: { man_made: 'excavation', level: '-2', material: 'concrete' } }); OSM.levels = [[120, 150, -1]]; }
   if (o.structure) for (const [i, lv] of [-1, 1].entries()) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(-3 + i * 6, 12 + i * 6, 3 + i * 6, 18 + i * 6), id: 'w' + (4 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: String(lv) } });
   if (o.structureNiveaux) { [[12, 30, 20, 34], [10, 0, 18, 6], [12, -39, 20, -33]].forEach((r, i) => OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(...r), id: 'w' + (31 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: '1' } })); OSM.levels = [[66, 92, 2], [178, 195, 1]]; } // lift s ~66-93 (x 6-34), retour sur D s ~175-196
+  if (o.paliers) { // allée au sol, escalier, palier de niveau 1 sans width, puis palier avec width : le même tracé est aussi une allée de SITE.paths
+    OSM.feats.push({ id: 'w180', v: 1, k: 'highway=footway', c: 0, p: [[-30, 40], [-24, 40]], t: { highway: 'footway' } },
+      { id: 'w182', v: 1, k: 'highway=footway', c: 0, p: [[-20, 40], [-14, 40]], lv: 1, t: { highway: 'footway', surface: 'concrete', layer: '1' } },
+      { id: 'w183', v: 1, k: 'highway=footway', c: 0, p: [[-14, 40], [-14, 46]], lv: 1, t: { highway: 'footway', surface: 'concrete', layer: '1', width: '1' } });
+    OSM.stairs = [{ p: [[-24, 40], [-20, 40]], up: 1, w: 1.4, id: 'w181', v: 1, t: { layer: '1' } }]; }
   if (o.sortieCourte) { OSM.stairs = [{ p: [[7.9, -8], [8.3, -1]], up: 0, id: 'w80', v: 1 }]; }
   if (o.parties) { const rond = (id, cx, cz, t) => { const P = []; for (let i = 0; i <= 12; i++) { const a = Math.PI * 2 * (i % 12) / 12; P.push([arrondi(cx + .3 * Math.cos(a)), arrondi(cz + .3 * Math.sin(a))]); } OSM.feats.push({ k: 'building:part=yes', n: null, c: 1, p: P, id, v: 1, t: Object.assign({ 'building:part': 'yes', height: '5' }, t) }); };
     rond('w141', -5.2, -10, {}); rond('w142', 5.2, -10, { 'building:material': 'steel' }); rond('w143', -5.2, -2, { colour: 'white', material: 'wood' });
@@ -297,7 +303,7 @@ function construire(opt) {
     plat: { load: 5, exit: 3, back: .5, front: 1.5 },
     booth: [4.5, -2, 0], boothLabel: [7, -4], beacon: [4.8, -4],
     queue: { entry0: queue[0], link: o.accesPoint ? undefined : o.fileCroise != null ? [[16, 24]] : [[-28, 24]], ways: o.fileBoucle ? [queue, [[-20, 8], [-20, 0], [-12, 0], [-12, 8]]] : [queue], parts: [{ pts: queue }] },
-    paths: o.sortieCourte ? [[[6.5, -8], [7.9, -8], [8.3, -1], [12, 0]]] : o.garageChemin ? [OSM.paths.gar1, [[16, -14], [5, 8]]] : [], approach: [{ w: 1, pts: o.accesPoint ? [queue[0]] : prom }],
+    paths: o.paliers ? [[[-30, 40], [-24, 40], [-20, 40], [-14, 40], [-14, 46]]] : o.sortieCourte ? [[[6.5, -8], [7.9, -8], [8.3, -1], [12, 0]]] : o.garageChemin ? [OSM.paths.gar1, [[16, -14], [5, 8]]] : [], approach: [{ w: 1, pts: o.accesPoint ? [queue[0]] : prom }],
     board: { via: [queue[queue.length - 1]], walk: 3.5 },
     exit: { door: sortie[0], path: sortie },
     jobsites: { liftFix: [20, 38], chainRev: [20, 38], trackRev: [44, -8], brakeFix: [20, -42], brakeRev: [20, -42], trainRev: [-12, -10], rearm: [8, -6] },

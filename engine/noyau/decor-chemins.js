@@ -121,7 +121,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
       pf:1});} // plateforme OSM (plancher plein, pas une charpente ajourée) : même ordre vertical que les structures (strAbove), dessinée par drawPlancher ; railway=platform (quais) traité à part
     else if(k==='man_made=excavation'){if(c)LY.exc.push({p,lv:lvOf(f),m:tagOf(f,'material')});} // tranchée (issue #68) : drawExc
     else if(k==='highway=footway'||k==='highway=pedestrian'||k==='highway=steps'){
-      if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br&&!(p.rk>0&&QIDS.has(f.id))){
+      if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br&&!((p.rk>0||f.cv)&&QIDS.has(f.id))){
         addFoot(c?[p]:cutStairs(f.p).map(q=>mkPath(q)),c?[f.p]:cutStairs(f.p),p.rk,f);
         way(f,fwOf(f)/2+.3);} // escaliers (drawSteps) et passerelles (drawBridge) dessinés à part // f.in : chemin fondu dans une zone piétonne (non dessiné, les promeneurs le suivent encore) // allée : surface et width de SES tags (footFill, fwOf)
       else if(QIDS.has(f.id))way(f,.6); // chemin de la file dessiné par la file seule (couvert, au-dessus du sol) : cliquable
@@ -149,9 +149,13 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     const X=SITE.exit&&SITE.exit.path,J=JSON.stringify(X),w=X&&X.length>1&&!cheminsSite().some(p=>JSON.stringify(p)===J)&&PW.find(o=>JSON.stringify(o.p)===J);
     if(w&&!QWAYS.some(a=>a.id===w.id)&&!QIDS.has(w.id)){const cs=cutStairs(w.p);addFoot(cs.map(q=>mkPath(q)),cs,rangOf(lvOf(w)),w);way(w,fwOf(w)/2+.3);}
   }
+  // tracé de plusieurs ways OSM (sortie…) : ses parties en étage (way de rang > 0) et ses escaliers sont déjà dessinées à leur rang d'après leurs tags, jamais une seconde fois en allée de sable au sol (propriétaire 30/12, Pégase Express)
+  const ETAGE=QWAYS.filter(a=>a.rk>0).map(a=>a.p).concat((OSM.stairs||[]).map(o=>o.p),OSM.feats.filter(f=>f.k==='highway=steps').map(f=>f.p)),horsEtage=P=>{const o=[];let r=[P[0]];
+    for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];if(ETAGE.some(E=>[a,b,[(a[0]+b[0])/2,(a[1]+b[1])/2]].every(q=>dPl(q[0],q[1],E)<.15))){if(r.length>1)o.push(r);r=[b];}else r.push(b);}
+    if(r.length>1)o.push(r);return o;};
   for(const p of cheminsSite()){const w=PW.find(o=>o.p===p)||PW.find(o=>JSON.stringify(o.p)===JSON.stringify(p)),
     f=w&&!QWAYS.some(a=>a.id===w.id)?w:null; // allée de la configuration : tracé d'un way OSM (OSM.paths) -> ses tags
-    {const cs=cutStairs(p);addFoot(cs.map(q=>mkPath(q)),cs,f?rangOf(lvOf(f)):0,f);}if(f)way(f,fwOf(f)/2+.3);stroll(p);}          // allées ajoutées par la configuration
+    {const cs=cutStairs(p).flatMap(q=>f?[q]:horsEtage(q));addFoot(cs.map(q=>mkPath(q)),cs,f?rangOf(lvOf(f)):0,f);}if(f)way(f,fwOf(f)/2+.3);stroll(p);}          // allées ajoutées par la configuration
   for(const f of PW)if(QIDS.has(f.id)&&!QWAYS.some(a=>a.id===f.id))way(f,.6); // chemin de la file hors OSM.feats : dessiné par la file, cliquable
   for(const b of SITE.buildings||[])addBld(b.p,Object.assign({col:'#8a8f96',un:vrai('sousVoie',b.p)},b)); // bâtiments ajoutés par la configuration
   LY.bld.sort((a,b)=>a.r-b.r); // toits entre eux : ordre vertical commun (layer / level), sinon l'ordre de la liste OSM (propriétaire 23/12, Menhir Express : toits layer=5 sur un toit layer=4)
