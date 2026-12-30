@@ -3,7 +3,7 @@
    Avec un local (atelier.js), le bateau sélectionné est celui à sortir : plus personne n'y monte. Sans local, la sélection montre le bateau et son état ; elle ne change rien au service.
    La caméra peut suivre un bateau (boutons de la carte, case du pupitre) ; un clic sur le bateau le sélectionne sans déplacer la carte. */
 G.atelier={sel:-1}; // numéro du bateau sélectionné, -1 : aucun (nom gardé pour les parties enregistrées)
-const choisi=o=>G.atelier.sel===o.i,lieuBateau=o=>o.at?poseAtelier(o):frameAt((o.s-EAU.len/2+L)%L,mkF()).p; // point {x, z} de son milieu, sur l'eau, au treuil ou au local
+const choisi=o=>G.atelier.sel===o.i,lieuBateau=o=>o.at?poseAtelier(o):poseBateau(o); // point {x, z} de son milieu, sur l'eau, au treuil ou au local
 // où est le bateau, lu dans la simulation ; c : 'gare', 'arret' (immobile ailleurs) ou 'marche', pour la couleur de sa case
 function etatBateau(o){const c=(o.s-EAU.len/2+L)%L,q=secAt(c),arret=o.v<.01,f=FREINS.findIndex(f=>dans(o.s,f.s0,(f.hp+.02)%L)),r=(t,k)=>({t,c:k||(arret?'arret':'marche')});
   if(q&&q===STATION)return r(EAU.arret&&aQuai()===o?'à quai':'en gare','gare');

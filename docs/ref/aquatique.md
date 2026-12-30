@@ -11,6 +11,8 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 | `dessin.js` | canal, tapis et planches, glissière, écume, bateaux, voyageurs assis, gerbes, ombres |
 | `portillons.js` | gare à l'arrêt : arrêt du bateau, portillons, départ, séparations des rangées |
 | `quai.js` | quai, portillons, places d'attente, embarquement, débarquement, départs, évacuation |
+| `plateau.js`, `plateau-quai.js` | gare à plateau tournant : disque, rotation, place des bouées ; descente et montée des voyageurs portés par lui |
+| `bouee.js` | bouées (boudin, laçage, bord de couleur, rotation libre), remous, petites vagues, poutre de guidage |
 | `pupitre.js` | pupitre commun : boutons utiles gardés, ceux des trains masqués |
 
 ## Données
@@ -40,6 +42,20 @@ En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les ba
 
 **Envoi par l'opérateur** (propriétaire, 24/12) : `water.station: 'operateur'` (éditeur : « Gare », « bateau à l'arrêt, envoi par l'opérateur »). Mêmes étapes, sans portillon ni séparation : un opérateur au bord du quai fait signe de monter ; boutons Envoyer / Arrêter et Départ. Code : `EAU.envoi`, `portillons.js`. Micro-test `eau-operateur`.
 
+### Gare à plateau tournant (propriétaire, 30/12, Romus et Rapidus)
+
+« La station est un plateau rotatif qui entraîne les bouées, le chargement se fait en mouvement lent (comme Menhir). » Aucun réglage : la gare prend ce mode si `OSM.polys.plateau` existe, disque lu dans OSM (`man_made=pier` fermé et rond, membre de la relation, dont la voie `station` suit le bord ; `polys()`, `import.js`).
+
+- Le disque tourne dans le sens de l'eau et entraîne les bouées à **sa vitesse angulaire** (`vPlateau`), posées contre son bord (`poseBateau`, raccord sur 3 m). Vitesse au bord `G.vGare`, départ `water.stationSpeed`, bornée de 0,1 à 0,8 m/s (**estimé**).
+- **Moyeu fixe** au centre, là où finissent file et sortie (rayon **estimé** : elles y tiennent avec une allée). L'attente se fait à son bord ; les voyageurs montent et descendent en marche, placés dans le repère du plateau (`versPlateau`, `G.mont`). Montée refusée s'il ne reste pas le temps de finir avant le bout de la gare.
+- File et sortie passent au-dessus ou au-dessous du plateau selon leur `layer` OSM (`rangQuaiSous`, `quai.js`) : un escalier `layer=1` passe au-dessus, visiteurs compris.
+- Pupitre : « Plateau » Marche / Arrêt et vitesse, arrêt d'urgence, Auto / Manuel comme une gare en marche. Son : celui du tapis. Éditeur, onglet « Gare » : la vitesse seule.
+- Sans descente ni frein, les bouées sont réparties sur tout le parcours au départ, à intervalles de temps égaux. Micro-test `eau-plateau`.
+
+### Bouées (propriétaire, 30/12, d'après sa photo)
+
+`boat.shape: 'bouee'` : boudin noir strié, laçage clair, bord de couleur variable d'une bouée à l'autre (`BORDS`), numéro, dossiers noirs en couronne, passagers face au centre. Elles tournent librement dans l'eau (`o.ang`). Teintes et formes **estimées**. `water.guide: 'bois'` (éditeur, onglet « Canal ») : poutre de bois dans les virages, place **estimée**. Petites vagues masquées de loin. Les grandes barques ne changent pas.
+
 ## Freins et cantons (propriétaire, 24/12)
 
 **Entraînement** (propriétaire, 24/12) : le même choix pour chaque lift (`water.belts` {n°: type}), chaque frein (`water.brakes` {n°: type}, sinon `water.brake` pour tous) et la gare (`water.stationBelt`, aussi `'canal'` : aucun entraînement) : `'tapis'` noir, `'planches'` ou `'roues'` (`bande`, `dessin.js`). Sans réglage, `attraction=river_rafting` (bouées, ou grandes barques `boat.look: 'large'` ; `RIVIERE`, `bateaux.js`) : roues en gare et sur tous les freins (propriétaire, 29/12) ; autres bateaux : lifts et gare en marche en tapis, gare à l'arrêt en canal, freins en garnitures le long du canal (`'garnitures'`). Dessin seul, la marche des bateaux ne change pas. Roues : une rangée de roues de friction au milieu du canal, axe en travers du parcours, qui tournent quand le frein laisse passer (`dessinRoues`, `dessin.js`). Diamètre 0,75 m, largeur 0,42 m, une roue tous les 2,4 m (propriétaire, 29/12 : plus écartées) : **estimés**.
@@ -59,7 +75,7 @@ Bateaux, canal et gare sont des **onglets de la fenêtre « Attraction »** (29/
 
 ## Sauvegarde et aide
 
-La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, les voyageurs qui montent et l'état de chaque lift. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. À la reprise, les bateaux qui se chevauchent (partie enregistrée ainsi, longueur des bateaux changée, local déplacé) sont espacés vers l'amont, jamais dans une descente (`espacer`, `repriseAtelier`) ; un bateau en cours de remise dont la place est prise retourne au local. Micro-test `eau-reprise`. L'aide, le voyant « Lifts » et le bilan parlent de bateaux.
+La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, les voyageurs qui montent et l'état de chaque lift. Elle est ignorée si le parcours, le nombre de bateaux ou de places change. À la reprise, les bateaux qui se chevauchent (partie enregistrée ainsi, longueur des bateaux changée, local déplacé) sont espacés vers l'amont, jamais dans une descente (`espacer`, `repriseAtelier`) ; un bateau en cours de remise dont la place est prise retourne au local. Une vitesse changée dans l'éditeur depuis l'enregistrement remplace celle de la partie (`d.eau.vit`). Micro-test `eau-reprise`. L'aide, le voyant « Lifts » et le bilan parlent de bateaux.
 
 ## Liste et sélection des bateaux (`selection.js`, propriétaire 29/12)
 
@@ -84,7 +100,7 @@ Tous les parcours d'eau, avec ou sans local : une case par bateau au pupitre (44
 ## Hauteurs et tunnels
 
 - **Comme les montagnes russes** (propriétaire 29/12) : « Hauteurs du circuit » règle `GAME.profile` et « Envoyer vers OSM » renvoie `ele` (`editeur/circuit.md`, `editeur/osm.md`). Import : `ele` des nœuds de voie donne la hauteur exacte à ces nœuds, référence = médiane des nœuds de la gare ; entre deux nœuds relevés, l'écart avec l'estimation est réparti selon la distance (ESTIMÉ). Sans `ele`, estimation ci-dessous. Lecture commune : `lusEle`, `solEle`, `noeudsVoie` (`editor/import/circuit.js`).
-- **Aucun `layer` sur le parcours** : hauteurs déduites des descentes, en remontant depuis la gare au sol (`PENTE` = 0,375, **estimée** ; une voie `slide` sans `incline` à côté d'une voie `incline=down` est plate), la montée rattrape le tout. Avec des `layer` : 4 m par niveau.
+- **Aucun `layer` sur le parcours** : hauteurs déduites des descentes, en remontant depuis la gare au sol (`PENTE` = 0,375, **estimée** ; une voie `slide` sans `incline` à côté d'une voie `incline=down` est plate), la montée rattrape le tout. Rivière sans aucune descente étiquetée : l'eau descend régulièrement de la gare au pied du lift, qui remonte tout (`PENTE_LIFT` = 0,15, **estimée**). Avec des `layer` : 4 m par niveau.
 - **Tunnels** : voies `tunnel=*` → `OSM.tunnels` ; couverture enherbée en talus, portails de pierre et ombre des entrées (`TUNNELS`, `dessin.js` ; formes **estimées**), couverture effacée au zoom et par « Toits », portails toujours visibles ; sous un rocher ou un bâtiment d'OSM, rien de plus n'est dessiné.
 
 ## Portillons du quai

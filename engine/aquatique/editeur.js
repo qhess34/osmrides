@@ -30,7 +30,8 @@
      id = F1… (frein), Lift1… ou atelier. */
   const ONGLET = { bateau: 'bateaux', canal: 'canal', St: 'gare' };
   const ligne = (l, c) => '<div class="fld"><span>' + l + '</span>' + c + '</div>', DEF = 'défaut du moteur (estimé)', champ = f => C().champ(Object.assign({ orig: DEF }, f));
-  const nombres = (g, eau) => NB.filter(q => q[4] === g).map(([k, l, st, u, , e]) => champ({ p: ['water', ...k.split('.')], l, t: st === 1 ? 'int' : 'num', st, u, v: eau[e], lim: S.EAU[k.split('.').pop()] })).join('');
+  const plateau = () => X.E('!!PLATEAU'); // gare à plateau tournant, lue dans OSM
+  const nombres = (g, eau) => NB.filter(q => q[4] === g).map(([k, l, st, u, , e]) => champ({ p: ['water', ...k.split('.')], l: k === 'stationSpeed' && plateau() ? 'Vitesse du plateau (au bord)' : l, t: st === 1 ? 'int' : 'num', st, u, v: eau[e], lim: k === 'stationSpeed' && plateau() ? [.1, .8] : S.EAU[k.split('.').pop()] })).join('');
   // liste ; libre : écrite par lier(), pas telle quelle
   const choix = (id, chemin, l, v, o, libre, orig = DEF) => champ({ id, p: ['water', ...chemin], l, t: 'enum', o, v, libre, orig });
   const OUVRE = '<div class="row"><button id="eauScripts">Scripts et capteurs</button></div>';
@@ -39,7 +40,8 @@
       choix('eauDep', ['departs'], 'Départ de tous les freins', dep, [['cantons', 'par cantons (nombre de bateaux)'], ['scripts', 'par scripts et capteurs']]) + '<p class="note">' + (dep === 'cantons' ? 'Un frein laisse partir un bateau s\'il y a de la place jusqu\'au frein suivant. Tous les scripts sont arrêtés.' :
         (sc ? '' : '<b>Aucun script ne commande ce frein : il laisse passer tous les bateaux.</b> ') + 'Vos scripts activent et désactivent les freins, pupitre en Auto. En Manuel, la règle des cantons revient.') + '</p>' + OUVRE; }
   const liftHTML = i => { const [b, v] = X.E("[SECT.filter(q=>q.t==='lift')[" + i + "].belt||'tapis',VL0[" + i + ']]'); return choix('eauM', ['belts', i], 'Entraînement', b, ENTR) + champ({ id: 'eauV', p: ['water', 'beltSpeeds', i], l: 'Vitesse', t: 'num', st: .1, u: ' m/s', v, lim: S.EAU.belt }) + OUVRE; };
-  function gareHTML() { const eau = X.E('EAU'), buche = eau.shape === 'buche', tg = X.E('typeGare()');
+  function gareHTML() { if (plateau()) return '<p class="note">Plateau tournant lu dans OSM (disque au bord de la gare) : il entraîne les bouées, on monte et on descend en marche. Son diamètre se corrige dans OSM.</p>' + nombres('g', X.E('EAU'));
+    const eau = X.E('EAU'), buche = eau.shape === 'buche', tg = X.E('typeGare()');
     return (buche ? choix('eauGare', ['station'], 'Fonctionnement', eau.arret ? eau.envoi ? 'operateur' : 'arret' : 'marche', [['marche', 'tapis en marche, envoi par l\'opérateur'], ['arret', 'bateau à l\'arrêt, portillons'], ['operateur', 'bateau à l\'arrêt, envoi par l\'opérateur']]) : '') +
       choix('eauTG', ['stationBelt'], 'Entraînement', tg, (tg === 'canal' || eau.arret || !buche ? [['canal', 'eau du canal']] : []).concat(ENTR), true) + nombres('g', eau) + '<div class="row"><button id="eauQuai">Quai et zone d\'attente</button></div>' +
       (buche && !eau.arret && !atDe() ? '<div class="row"><button id="atAdd">Ajouter un local de maintenance et son treuil</button></div><p class="note">Sans local, les bateaux ne s\'usent pas et ne se révisent pas.</p>' : ''); }
@@ -51,7 +53,7 @@
     return '<p class="note">Réglages communs à tous les bateaux.</p>' + nombres('n', eau) + champ({ id: 'eauType', p: ['water', 'boat'], l: 'Type de bateau', t: 'enum', v: propre ? 'propre' : buche ? eau.look || 'barque' : 'bouee', o: (propre ? [['propre', 'propre au jeu']] : []).concat(TYPES_B), libre: true, orig: 'bateau du jeu' }) +
       (eau.look === 'large' ? C().couleur(['water', 'boat', 'col'], 'Couleur de la coque', eau.col || '#b5532e') : '') + nombres('b', eau) + (eau.cols > 1 ? nombres('f', eau) : '') +
       (buche && !(eau.cols > 1) ? choix('eauRangs', ['boat', 'rows'], 'Places', rg, LG, true, 'places du jeu') : '') + (z ? '<div class="row"><button id="eauSous">Régler dessous : ' + z.name + '</button></div>' : ''); }
-  const canalHTML = () => nombres('c', X.E('EAU')) + '<p class="note">Montées, descentes, freins et gare se corrigent dans OSM. Hauteurs : bouton « Hauteurs du circuit ». Valeurs estimées tant qu\'elles ne sont pas réglées.</p>';
+  const canalHTML = () => nombres('c', X.E('EAU')) + (X.E('EAU.shape') === 'bouee' ? choix('eauGuide', ['guide'], 'Guide dans les virages', X.E('GUIDE') ? 'bois' : 'aucun', [['aucun', 'aucun'], ['bois', 'poutre ronde en bois']]) : '') + '<p class="note">Montées, descentes, freins et gare se corrigent dans OSM. Hauteurs : bouton « Hauteurs du circuit ». Valeurs estimées tant qu\'elles ne sont pas réglées.</p>';
   let ZN = null, CN = null; // zones nommées et tracé du canal, relus à chaque panel()
   const zones = () => ZN || (ZN = JSON.parse(X.E('JSON.stringify(tronconsNommes())'))), zoneDe = id => zones().find(z => z.id === id);
   const canal = () => CN || (CN = JSON.parse(X.E('JSON.stringify(Array.from({length:Math.ceil(L)+1},(_,i)=>{const p=frameAt(Math.min(i,L-.01),mkF()).p;return [p.x,p.z];}))')));

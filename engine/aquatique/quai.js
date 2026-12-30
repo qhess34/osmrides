@@ -9,7 +9,7 @@ const PRIX_EAU=5,V_MONTE=1.6; // € par voyageur ; m/s d'un voyageur qui rejoin
 Object.assign(G,{auto:true,estop:false,plat:new Array(EAU.seats).fill(null),mont:[],platT:0,signeD:0,signeM:0}); // mont : voyageurs en train de monter ; signes : durée restante du geste des opérateurs
 // rang d'attente de la place i dans sa travée (0 : devant le portillon)
 const profQuai=(i,cote)=>{const c=i%EAU.cols,f=frameAt(STATION.s0,mkF()),y=-f.R.x*f.T.z+f.R.z*f.T.x;return (cote||QUAI.cote)*y>0?c:EAU.cols-1-c;};
-const QUAI=EAU.quai&&STATION&&SITE.board&&SITE.board.via&&SITE.board.via.length&&SITE.exit?(()=>{
+const QUAI=EAU.quai&&STATION&&SITE.board&&SITE.board.via&&SITE.board.via.length&&SITE.exit?PLATEAU?quaiPlateau():(()=>{
   const long=aval(STATION.s0,STATION.s1),sD=long*.3,sM=long*.65,V=SITE.board.via,q=V[V.length-1],f=frameAt(STATION.s0+sM,mkF()),LS=f.R.x*(q[0]-f.p.x)+f.R.z*(q[1]-f.p.z)<0?-1:1,
     g=mkF(),at=(u,la)=>{frameAt(STATION.s0+u,g);const l=Math.hypot(g.R.x,g.R.z)||1;return [g.p.x+g.R.x/l*LS*la,g.p.z+g.R.z/l*LS*la];}, // u : m depuis l'entrée de gare ; la : vers la file
     n=EAU.seats,gl=EAU.channel/2+.75,place=i=>sM+(i-(n-1)/2)*.6;
@@ -20,6 +20,7 @@ const QUAI=EAU.quai&&STATION&&SITE.board&&SITE.board.via&&SITE.board.via.length&
   // la place la plus loin de l'arrivée d'abord : personne ne passe au travers d'un autre (l'allée est derrière les places)
   return {long,sD,sM,at,gl,cote:LS,place,entree,allee:gl+1.3,ordre:Array.from({length:n},(_,i)=>i).sort((a,b)=>Math.abs(place(b)-entree)-Math.abs(place(a)-entree))};})():null;
 const P3q=(p)=>[p[0],0,p[1]];
+const alleeQuai=(a,b)=>(QUAI.trajet?QUAI.trajet(a,b):[QUAI.at(a,QUAI.allee),QUAI.at(b,QUAI.allee)]).map(P3q); // trajet dans l'allée, de l'abscisse a à b
 // quai à portillons : mêmes écarts que sur les trains (bord du quai pe, portillons à 0,8 m, premier rang à 0,4 m, rangs à 0,6 m ; ESTIMÉS)
 const placeQuai=i=>QUAI.pg?P3q(QUAI.at(QUAI.place(i),QUAI.pg+.4+profQuai(i)*.6)):EAU.arret?P3q(QUAI.at(QUAI.place(i),QUAI.gl+.45+profQuai(i)*.55)):P3q(QUAI.at(QUAI.place(i),QUAI.gl+.45));
 const dansGare=o=>{if(o.at)return null;const u=aval(STATION.s0,(o.s-EAU.len/2+L)%L);return u<=QUAI.long?u:null;}; // abscisse du milieu du bateau dans la gare
@@ -40,16 +41,16 @@ const aMonter=()=>{let b=null,m=1e9;for(const o of bateaux){const u=dansGare(o);
   if(vide?u>=1&&rejoint(u):e<2.5&&o.seats.some(s=>!s)){const v=e+(vide?0:1e3);if(v<m){m=v;b=o;}}}return b;};
 function ordre(quoi){if(!QUAI||!gareMarche())return;const o=quoi==='descente'?aDescendre():aMonter();
   if(!o){log(quoi==='descente'?'Aucun bateau à faire descendre pour le moment.':'Aucun bateau à faire monter pour le moment.','warn');return;}
-  if(quoi==='descente'){descendre(o);o.descendu=true;}else if(G.plat.some(r=>r&&r.on)){appeler(o);o.monte=true;}else log('Personne n\'attend au bord du quai.','warn');}
+  if(quoi==='descente'){if(!PLATEAU)descendre(o);o.descendu=true;}else if(G.plat.some(r=>r&&r.on)){if(PLATEAU)G.plB=o.i;else appeler(o);o.monte=true;}else log('Personne n\'attend au bord du quai.','warn');}
 /* Zone d'attente éditée (GAME.boardAreas ; propriétaire, 29/12) : même polygone que sur les trains (engine/noyau/attente.js). Les places des portillons (ou du bord du quai) restent en face des sièges ; derrière l'allée qui les
    dessert, la zone se remplit de places de réserve BRES, au pas RES_EAU. Un arrivant de la file entre dans la réserve, puis le plus ancien avance à une place libérée. Sans polygone, ou sans place dedans : rien ne change. */
 const RES_EAU=2.4; // m entre deux visiteurs de la zone : comme sur les trains (propriétaire : visiteurs espacés)
 // contours des deux quais, cliquables dans l'éditeur (mêmes planchers que dessin('gare'))
-function contoursQuai(){if(!QUAI)return [];const w=EAU.channel/2+.27,U=[];for(let u=0;u<QUAI.long;u+=2)U.push(u);U.push(QUAI.long);
+function contoursQuai(){if(!QUAI||PLATEAU)return [];const w=EAU.channel/2+.27,U=[];for(let u=0;u<QUAI.long;u+=2)U.push(u);U.push(QUAI.long);
   return [[w,QUAI.allee+.5],[-w,-QUAI.gl-.9]].map(([a,b])=>U.map(u=>QUAI.at(u,a)).concat(U.slice().reverse().map(u=>QUAI.at(u,b))));}
-function boardArea(){if(BAREA)return BAREA;if(!QUAI)return []; // contour de départ de l'éditeur : travées et allée
+function boardArea(){if(PLATEAU)return [];if(BAREA)return BAREA;if(!QUAI)return []; // contour de départ de l'éditeur : travées et allée
   const U=G.plat.map((r,i)=>QUAI.place(i)),a=Math.min(...U)-.9,b=Math.max(...U)+.9,l0=QUAI.pg?QUAI.pg+.05:QUAI.gl+.15,l1=QUAI.allee+.5;return [[a,l0],[b,l0],[b,l1],[a,l1]].map(q=>QUAI.at(q[0],q[1]).map(v=>+v.toFixed(2)));}
-function reBoard(){if(!QUAI)return;lireZoneAttente();if(!BAREA)return;
+function reBoard(){if(!QUAI||PLATEAU)return;lireZoneAttente();if(!BAREA)return;
   const P=BAREA.map(q=>[lonP([q[0],0,q[1]]),latP([q[0],0,q[1]])]),x0=Math.min(...P.map(q=>q[0])),x1=Math.max(...P.map(q=>q[0])),y1=Math.max(...P.map(q=>q[1])),n=Math.floor((x1-x0-2*BA_IN)/RES_EAU),e=BVIA.e||[1e9,1e9];
   for(let la=QUAI.allee+.6;la<=y1&&BRES.length<BR_MAX;la+=RES_EAU)for(let k=0;k<=n;k++){const p=atP((x0+x1)/2+(k-n/2)*RES_EAU,la);if(inA(p[0],p[2],BA_IN)&&Math.hypot(p[0]-e[0],p[2]-e[1])>=.8)BRES.push(p);} // entrée de la zone laissée libre
   if(BVIA.e)triReserve(BRES,BVIA.e);else BRES=[];}
@@ -69,9 +70,9 @@ function pasQuai(dt){
   if(G.platT<=0&&fr&&fr.r<.4&&BRES.length)entreZone(fr);
   else if(G.platT<=0&&fr&&fr.r<.4){const i=QUAI.ordre.find(i=>!G.plat[i]);
     if(i!=null){removeVisitor(fr);const r=G.plat[i]={ci:fr.ci,ph:fr.ph,on:false};G.platT=.4;
-      walker([[fr.x,0,fr.z],...SITE.board.via.map(P3q),P3q(QUAI.at(QUAI.entree,QUAI.allee)),P3q(QUAI.at(QUAI.place(i),QUAI.allee)),placeQuai(i)],r.ci,()=>{r.on=true;},3,0,'wait');
+      walker([[fr.x,0,fr.z],...SITE.board.via.map(P3q),...alleeQuai(QUAI.entree,QUAI.place(i)),placeQuai(i)],r.ci,()=>{r.on=true;},3,0,'wait');
       G.walkers[G.walkers.length-1].place=i;}}
-  if(EAU.arret)pasPortillons(dt);else for(const o of bateaux){const u=dansGare(o);
+  if(PLATEAU){pasPlateau(dt);return;}if(EAU.arret)pasPortillons(dt);else for(const o of bateaux){const u=dansGare(o);
     if(u==null){if(o.monte){G.stats.disp++;o.monte=false;}o.descendu=false;continue;}
     if(!tapisDe(o))continue; // tapis arrêté : ni descente ni montée
     if(!G.auto)continue; // manuel : sans ordre, les passagers font un tour de plus et le bateau repart vide
@@ -85,18 +86,20 @@ function pasQuai(dt){
     if(d<=pas+.05){o.seats[m.i]={ci:m.ci,on:true};G.mont.splice(k,1);}else{m.x+=dx/d*pas;m.z+=dz/d*pas;m.a=Math.atan2(dz,dx);}}
 }
 // opérateurs : un à la descente (côté sortie), un à la montée (côté file), au bord de l'eau ; bras tendu pendant le signe
-const OPERATEURS=QUAI&&EAU.envoi?[{u:QUAI.place(0)+.95,la:EAU.channel/2+.55,signe:()=>G.portes?1:G.signeM}]:QUAI&&!EAU.arret?[{u:QUAI.sD+EAU.len/2+.6,la:-(EAU.channel/2+.55),signe:()=>G.signeD},{u:QUAI.place(EAU.seats-1)+.9,la:EAU.channel/2+.55,signe:()=>G.signeM}]:[];
+const OPERATEURS=QUAI&&EAU.envoi?[{u:QUAI.place(0)+.95,la:EAU.channel/2+.55,signe:()=>G.portes?1:G.signeM}]:QUAI&&PLATEAU?[{u:QUAI.place(0)-2.4,la:PLATEAU.rb-PLATEAU.rs,signe:()=>G.signeD},{u:QUAI.place(EAU.seats-1)+1.9,la:PLATEAU.rb-PLATEAU.rs,signe:()=>G.signeM}]:QUAI&&!EAU.arret?[{u:QUAI.sD+EAU.len/2+.6,la:-(EAU.channel/2+.55),signe:()=>G.signeD},{u:QUAI.place(EAU.seats-1)+.9,la:EAU.channel/2+.55,signe:()=>G.signeM}]:[];
 extension({nom:'aquatique',
-  embarquement:QUAI?(()=>{const f=frameAt(STATION.s0+QUAI.long/2,mkF()),t=Math.hypot(f.T.x,f.T.z)||1,r=(Math.hypot(f.R.x,f.R.z)||1)*QUAI.cote;return {repere:{x:f.p.x,z:f.p.z,tx:f.T.x/t,tz:f.T.z/t,rx:f.R.x/r,rz:f.R.z/r},ligneOk:(x,z)=>latP([x,0,z])>=QUAI.allee-.35};})():null,
+  embarquement:QUAI?(()=>{const f=frameAt(STATION.s0+QUAI.long/2,mkF()),t=Math.hypot(f.T.x,f.T.z)||1,r=(Math.hypot(f.R.x,f.R.z)||1)*QUAI.cote;return {repere:{x:f.p.x,z:f.p.z,tx:f.T.x/t,tz:f.T.z/t,rx:f.R.x/r,rz:f.R.z/r},ligneOk:(x,z)=>PLATEAU?Math.hypot(x-PLATEAU.x,z-PLATEAU.z)<PLATEAU.rs-.4:latP([x,0,z])>=QUAI.allee-.35};})():null,
   // débit possible (passagers par heure, ESTIMÉ) : un bateau plein après l'autre sur le tapis de la gare, ou au pied du lift le plus lent
   debitPossible:()=>EAU.arret?EAU.seats*3600/cyclePossible():EAU.seats*3600*Math.min(EAU.station,...VL0)/(EAU.len+EAU.gap),
   step:pasQuai,
   // rang de la gare si la ligne pts passe sur l'un des deux planchers, sinon null (ordre vertical commun)
-  rangQuaiSous(pts){if(!QUAI)return null;for(let u=0;u<=QUAI.long;u+=1)for(let la=-QUAI.gl-.9;la<=QUAI.allee+.5;la+=.6){const p=QUAI.at(u,la);if(dPl(p[0],p[1],pts)<.5)return rangEau(STATION.s0+QUAI.long/2);}return null;},
+  // plateau tournant : un accès de niveau OSM supérieur (escalier layer=1) passe au-dessus de lui, avec ses visiteurs
+  rangQuaiSous(pts){if(PLATEAU){const d=dPl(PLATEAU.x,PLATEAU.z,pts);return d<PLATEAU.r&&pts.some(p=>Math.hypot(p[0]-PLATEAU.x,p[1]-PLATEAU.z)>PLATEAU.rm)?rangEau(STATION.s0):null;}
+    if(!QUAI)return null;for(let u=0;u<=QUAI.long;u+=1)for(let la=-QUAI.gl-.9;la<=QUAI.allee+.5;la+=.6){const p=QUAI.at(u,la);if(dPl(p[0],p[1],pts)<.5)return rangEau(STATION.s0+QUAI.long/2);}return null;},
   actions:{auto(){G.auto=!G.auto;log(EAU.arret?(G.auto?'Opérateurs en automatique : '+(EAU.envoi?'envoi des visiteurs':'portillons')+' et départs.':'Opérateurs à vos ordres : '+(EAU.envoi?'Envoi':'Portillons')+' et Départ au pupitre.'):G.auto?'Opérateurs en automatique : ils font descendre et monter seuls.':'Opérateurs à vos ordres : Descente et Montée au pupitre.');},
     gates(){EAU.arret?portillons():ordre('descente');},depart(){EAU.arret?departEau():ordre('montee');},
     tapisGare(){const m=!(G.convoyeur||ATL&&G.convoyeur2);if(m&&verrouTreuil())return log('Un bateau est au treuil : le tapis devant le local reste arrêté.','warn'); // commande centrale : les deux parties
-      G.convoyeur=G.convoyeur2=m;log('Tapis de la gare '+(m?'en marche.':'arrêté.'));},
+      G.convoyeur=G.convoyeur2=m;log((PLATEAU?'Plateau tournant ':'Tapis de la gare ')+(m?'en marche.':'arrêté.'));},
     tapisPartie(q){if(!ATL)return;if(q==='amont')G.convoyeur=!G.convoyeur;else{if(!G.convoyeur2&&verrouTreuil())return log('Un bateau est au treuil : le tapis devant le local reste arrêté.','warn');G.convoyeur2=!G.convoyeur2;}
       const m=q==='amont'?G.convoyeur:G.convoyeur2;log('Tapis '+(q==='amont'?'amont':'devant le local')+(m?' en marche.':' arrêté.'));},
     liftEau(k){k=+k;if(!LIFTS[k])return;G.lifts[k]=!G.lifts[k];log('Lift '+(k+1)+(G.lifts[k]?' en marche.':' arrêté.'));},
@@ -104,14 +107,15 @@ extension({nom:'aquatique',
     lacherEau(k){k=+k;if(!FREINS[k])return;if(!surFrein(k))return log('Aucun bateau sur le frein '+(k+1)+'.','warn');G.lacher[k]=true;log('Frein '+(k+1)+(voieLibre(k)?' : bateau lâché.':' : le bateau partira dès que celui de devant sera assez loin.'));},
     vitesseEau(a){const [k,s]=String(a).split(':'),g=k==='g',[lo,hi,pas]=g?VT.gare:VT.lift,v=g?G.vGare:G.vLifts[+k];if(v==null)return; // a = <lift ou g>:<+ ou ->
       const n=Math.round(clamp(v+(s==='-'?-pas:pas),lo,hi)*100)/100;if(g)G.vGare=n;else G.vLifts[+k]=n;},
-    estop(){G.estop=!G.estop;if(G.estop)sfx.alarm();log(G.estop?'⛔ Arrêt d\'urgence : '+(EAU.arret?'lift coupé, freins serrés, départs interdits.':'tapis et convoyeur de gare coupés.'):'Arrêt d\'urgence réarmé.',G.estop?'bad':'good');}},
+    estop(){G.estop=!G.estop;if(G.estop)sfx.alarm();log(G.estop?'⛔ Arrêt d\'urgence : '+(EAU.arret?'lift coupé, freins serrés, départs interdits.':PLATEAU?'lift et plateau tournant arrêtés.':'tapis et convoyeur de gare coupés.'):'Arrêt d\'urgence réarmé.',G.estop?'bad':'good');}},
   // partie sauvegardée : bateaux, voyageurs, places d'attente, visiteurs qui gagnent une place ; G.mont (voyageurs qui montent) fait partie de G
   sauvegarde:{horsEtat:['plat'],
     signature:n=>[n.segs,n.loops,n.long,'eau',L.toFixed(1),bateaux.length,EAU.seats,SECT.map(q=>q.t+':'+q.s0+':'+q.s1).join(',')],
-    capture(d,R){d.eau={plat:G.plat.map(r=>r?[r.ci,R(r.ph,1),r.on?1:0]:0),
+    capture(d,R){d.eau={vit:[EAU.station,...VL0],plat:G.plat.map(r=>r?[r.ci,R(r.ph,1),r.on?1:0]:0),
       b:bateaux.map(o=>[R(o.s,3),R(o.v,3),R(o.dwell,2),+o.served,+o.wet,+!!o.splashed,+o.descendu,+o.monte,o.tours,R(o.ang,3),o.seats.map(s=>s?[s.ci,+s.on]:0),[R(o.wear||0,1),+!!o.hs,o.at?[o.at.e,R(o.at.d,2),R(o.at.t,1),o.at.k,R(o.at.rev,1),R(o.at.s,2)]:0],R(o.tq||0,1)])};},
     marcheur(k,o){if(k.place!=null)o.place=k.place;if(k.res!=null)o.res=k.res;},
     restaure(d){const e=d.eau;if(!Array.isArray(d.g.lifts)||d.g.lifts.length!==LIFTS.length)G.lifts=LIFTS.map(()=>true);if(d.g.convoyeur==null)G.convoyeur=true;if(!Array.isArray(d.g.freins)||d.g.freins.length!==FREINS.length){G.freins=FREINS.map(()=>true);G.lacher=FREINS.map(()=>false);}if(!Array.isArray(d.g.vLifts)||d.g.vLifts.length!==LIFTS.length)G.vLifts=VL0.slice();if(!(d.g.vGare>0))G.vGare=EAU.station; // partie d'avant ces commandes : en marche
+      if(e.vit){if(e.vit[0]!==EAU.station)G.vGare=EAU.station;VL0.forEach((v,k)=>{if(e.vit[k+1]!==v)G.vLifts[k]=v;});} // vitesse changée dans l'éditeur depuis la sauvegarde : c'est elle qui compte
       if(!d.g.atelier)G.atelier={sel:-1};if(d.g.convoyeur2==null)G.convoyeur2=G.convoyeur;
       G.plat=e.plat.map(a=>a?{ci:a[0],ph:a[1],on:!!a[2]}:null);
       // visiteur dont le trajet vers sa place a été perdu (partie rouverte deux fois avant la 0.28.0) : il est à sa place, jamais une place bloquée
@@ -126,16 +130,16 @@ extension({nom:'aquatique',
   passagersBloques:()=>G.estop&&bateaux.some(o=>!absent(o)&&o.seats.some(Boolean)&&!(EAU.arret&&o.v<.05&&STATION&&dans(o.s,STATION.s0,STATION.s1))), // bateau arrêté à quai (gare à portillons) : on peut en descendre
   aEvacuer:()=>G.plat.some(Boolean)||(G.platR||[]).some(Boolean),
   evacuer(){let n=0;if(!QUAI)return {n};
-    G.plat.forEach((r,i)=>{if(!r)return;n++;walker([placeQuai(i),P3q(QUAI.at(QUAI.place(i),QUAI.allee)),P3q(QUAI.at(QUAI.entree,QUAI.allee)),
+    G.plat.forEach((r,i)=>{if(!r)return;n++;walker([placeQuai(i),...alleeQuai(QUAI.place(i),QUAI.entree),
       ...SITE.board.via.slice().reverse().map(P3q)].concat(queueTail()),r.ci,null,3,0,'evac');G.plat[i]=null;});
     (G.platR||[]).forEach((r,j)=>{if(!r||!BRES[j])return;n++;const p=BRES[j];walker([p,...routeA([p[0],p[2]],BVIA.e).map(P3q),...BVIA.pre.slice().reverse()].concat(queueTail()),r.ci,null,3,0,'evac');G.platR[j]=null;});
     G.walkers=G.walkers.filter(k=>k.kind!=='wait');return {n,ou:' (file et quai)'};},
-  videLieu(){G.plat.fill(null);G.platR=[];G.mont=[];for(const o of bateaux)o.seats.fill(null);},
+  videLieu(){G.plat.fill(null);G.platR=[];G.mont=[];G.plB=-1;for(const o of bateaux)o.seats.fill(null);},
   dessin(e){if(!QUAI)return;const {at,gl,long,allee}=QUAI,w=EAU.channel/2+.27,
       bande=(a,b,c)=>{ctx.beginPath();for(let u=0;u<=long+.01;u+=1){const p=at(u,a);u?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);}for(let u=long;u>=-.01;u-=1){const p=at(u,b);ctx.lineTo(p[0],p[1]);}
         ctx.closePath();ctx.fillStyle=c;ctx.fill();};
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-    if(e==='gare'){ // planchers des deux quais, au niveau de la gare, et passage depuis le bout de la file
+    if(e==='gare'){if(PLATEAU){ctx.restore();return;} // planchers des deux quais, au niveau de la gare, et passage depuis le bout de la file
       const Q=SEG_OUT.P,acces=BAREA&&BVIA.e?[Q[Q.length-1],...BVIA.pre.map(p=>[p[0],p[2]]),BVIA.e]:[Q[Q.length-1],at(QUAI.entree,allee)];ctx.lineCap='butt';ctx.strokeStyle='#aaa598'; // bout droit contre le sol de la file
       ctx.lineWidth=1.6;ctx.beginPath();
       acces.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();
