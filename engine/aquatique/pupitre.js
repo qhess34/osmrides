@@ -36,6 +36,7 @@ function uiAtelier(){const T=auTreuil(),r=enRevision(),n=bateaux.filter(o=>!o.at
   for(const [id,q] of [['bAtS','sortir'],['bAtR','remettre']]){const non=refusTreuil(q);$(id).classList.toggle('lit',!non);$(id).title=non||(q==='sortir'?'Treuil : sortir le bateau sélectionné':'Treuil : remettre un bateau révisé sur le tapis');}
   $('nAt').textContent=auLocal().length+' / '+(ATL.places+1);
   $('atTxt').textContent=(T?'Treuil : bateau '+(T.i+1)+(T.at.e==='sort'?' en sortie.':T.at.e==='mut'?' déplacé dans le local.':' vers le tapis.'):s&&s.at?'Bateau '+(s.i+1)+' sélectionné : '+etatLocal(s)+'.':s?'Bateau '+(s.i+1)+' sélectionné. '+(refusTreuil('sortir')||'Prêt à sortir.'):'Cliquez sur un bateau pour le sélectionner.')+(r&&r!==s?' Réparation du bateau '+(r.i+1)+' : '+Math.ceil(r.at.rev)+' s.':'')+(p?' '+p+(p>1?' révisés à remettre.':' révisé à remettre.'):'')+(n?' '+n+' à réviser.':'');
+  uiUsure('atB',s?s.wear:null,s&&(s.hs?'hors service':aRevoir(s)?'à réviser':'bon état'));
   for(const o of bateaux){const et=o.at?etatLocal(o):o.hs?'hors service':aRevoir(o)?'à réviser':'bon état';
     uiCase('atB',o.i,'Bateau '+(o.i+1)+' : '+et+', usure '+Math.round(o.wear)+' %',o.hs?'var(--bad)':o.wear>=ENTRETIEN.revoir?'var(--warn)':'var(--ok)',cible(o),!!o.at);}}
 // aide et voyants : les textes communs parlent de trains

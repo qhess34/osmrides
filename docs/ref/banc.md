@@ -155,5 +155,5 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `toit-plat` | toit plat ou sans `roof:shape` : bords de la même teinte que le milieu, aucun relief | propriétaire 30/12 |
 | `chemin-interieur` | allée non redessinée dans une zone piétonne ; en intérieur, ni liseré ni bouts ronds, rien sur le quai | propriétaire 30/12 |
 | `camera-suivi` | caméra qui suit un train ou un bateau (boutons, bouton unique au-delà de 8, case du pupitre) ; bateau en réparation cliquable au local | propriétaire 29 et 30/12 |
-| `trains-liste` | pupitre : une case par train (couleur = état, pâle au garage), clic = la caméra le suit et son état s'affiche ; annonces dans leur section | propriétaire 29/12 |
+| `trains-liste` | pupitre : une case par train (couleur = état, pâle au garage), clic = la caméra le suit ; état, usure, « Réviser » et « Réarmer lapbars » du train choisi sous les cases, gardés quand la carte bouge ; plus de carte par train ; annonces dans leur section | propriétaire 29/12, 30/12 |
 | `annonces` | annonces au micro (voix simulée) : textes exacts, évacuation une fois, panne seulement avec des passagers immobilisés, rappel à 90 s, reprise, une seule à la fois à ×8, coupées par la pause et le bouton Son, sans voix française, bateaux ; boutons du pupitre | propriétaire 25/12, 29/12 |

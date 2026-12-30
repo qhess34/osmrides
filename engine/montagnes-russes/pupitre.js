@@ -1,6 +1,5 @@
 'use strict';
-/* ══════════ PUPITRE PAR ZONES, CARTES DES TRAINS, VOYANTS ══════════ */
-function bar(id,v){$(id).style.width=v+'%';$(id).style.background=v<50?'var(--ok)':v<80?'var(--warn)':'var(--bad)';$(id+'T').textContent='Usure '+Math.round(v)+' %';}
+/* ══════════ PUPITRE PAR ZONES, CASES DES TRAINS, VOYANTS ══════════ */
 function trainStatus(t){
   const n=count(t);
   if(t.st==='garage'){const ln=LANES[t.lane]||{dev:0,name:'Garage'},w=t.lane<0||onCar(t)?'Sur le chariot de '+DEVL:t.g-TLEN>=ln.dev-.01?(LANES.length>1?'Voie '+(t.lane+1)+' — '+ln.name:ln.name):t.g>(LBK?YD.a-TLEN:YD.a)?'Sur '+DEVL:'Tronçon de liaison';
@@ -21,14 +20,10 @@ function trainStatus(t){
   return 'Entrée en gare';
 }
 const lamp=(id,st)=>{$(id).className='lamp'+(st===2?' err':st===1?' occ':'');};
-$('trains').innerHTML=trains.map(t=>`<div class="card">
-  <div class="name"><span class="dot" style="background:${t.col}"></span>${t.name}</div>
-  <div class="st" id="tSt${t.i}"></div>
-  <div class="bar"><i id="tW${t.i}"></i><span id="tW${t.i}T"></span></div>
-  <div class="row">
-    <button id="tR${t.i}" data-act="revise" data-arg="${t.i}">Réviser (600 €)</button>
-    <button id="tA${t.i}" data-act="rearm" data-arg="${t.i}">Réarmer lapbars</button>
-  </div></div>`).join('');
+// Tout ce qui concerne un train passe par sa case au pupitre (propriétaire, 30/12) : plus de carte par train à droite. trSel : train choisi, gardé quand la carte bouge
+if($('trains'))$('trains').closest('section').style.display='none';
+let trSel=-1;
+function choisirTrain(i){if(!trains[i])return;const suivi=cam.follow===i,les2=suivi&&trSel===i;trSel=les2?-1:i;if(les2||!suivi)suivre(i);} // case : choisi et suivi par la caméra ; de nouveau : ni l'un ni l'autre
 const posLigne=(k,r,B)=>`<div class="dsec"><span>${r.name}</span></div><div class="deskrow"><div class="ctl" style="flex:2"><div class="pair">${B.map((b,p)=>`<button class="pb sq sm blue" id="${k}${r.i}_${p}" data-act="${k}" data-arg="${r.i}:${p}" title="${b[1]}">${b[0]}</button>`).join('')}</div><div class="plate">${r.name}<br><span id="${k}S${r.i}"></span></div></div></div>`;
 const posEtat=(k,r,s,o,noms)=>{noms.forEach((_,p)=>{const b=$(k+r.i+'_'+p);if(b)b.classList.toggle('lit',s.pos===s.to&&s.pos===p);});const e=$(k+'S'+r.i);if(e)e.textContent=s.pos!==s.to?'En mouvement vers « '+noms[s.to]+' »':'« '+noms[s.pos]+' »'+(o?' — verrouillé':'');}; // boutons de position : rails mobiles et aiguillages du circuit
 const mvLignes=()=>MVR.filter(r=>r.pos.length>1).map(r=>posLigne('mv',r,r.pos.map((q,p)=>[r.abr[p],`${r.name} : « ${q.name} »${Math.abs(q.d)<RTOL?', sur le circuit':', circuit coupé'}`]))).join('')
@@ -53,8 +48,9 @@ const mvLignes=()=>MVR.filter(r=>r.pos.length>1).map(r=>posLigne('mv',r,r.pos.ma
     +`<div id="mvDesk" style="display:contents">${mvLignes()}</div>`
     +`<div class="dsec"${NOGAR?' hidden':''}><span>Garage</span></div><div class="deskrow"${NOGAR?' hidden':''}><div class="ctl" style="flex:2"><div class="pair" id="yPos"></div><div class="plate"><span id="yName"></span><br><span id="yState"></span></div></div></div>`
     +ZONES.filter(Z=>Z.sec==='gar').map(lrow).join('')
-    // une case par train, comme les bateaux (propriétaire, 29/12) : couleur = état, pâle au garage ; clic = la caméra suit ce train et son état s'affiche, second clic = elle ne le suit plus
-    +'<div class="dsec"><span>Trains</span></div>'+casesVehicules(trains.length,'trB','trTxt','trainSel');}
+    // une case par train, comme les bateaux (propriétaire, 29/12) : couleur = état, pâle au garage ; clic = la caméra suit ce train ; son état, son usure et ses boutons s'affichent dessous ; second clic = plus rien
+    +'<div class="dsec"><span>Trains</span></div>'+casesVehicules(trains.length,'trB','trTxt','trainSel',
+      '<div class="row" id="trAct" style="display:none"><button id="tR" data-act="revise">Réviser (600 €)</button><button id="tA" data-act="rearm">Réarmer lapbars</button></div>');}
 const yATitre=p=>`${RAN} (rail du circuit) : ${RAP?'« '+RA_NM[p]+' »'+(p?', aucune voie en face':', sur le circuit'):p?'retiré vers l\'extérieur':'sur le circuit'}`;
 const yBoutons=()=>{$('yPos').innerHTML=POS_ORDER.map(p=>`<button class="pb sq sm blue" id="y${posId(p)}" data-act="pos" data-arg="${p}" title="${DEVN} : ${(POSN[p]&&POSN[p]!==posId(p)?'« '+POSN[p]+' », ':'')+(p===PG?'position G, rail de garage sur le circuit':p>=PX0?'position sans voie en face':p?'position voie '+p+' ('+LANES[p-1].name+')':'position P, circuit')}">${posId(p)}</button>`).join('');};yBoutons();
 $('yName').textContent=DEVN;
@@ -94,14 +90,13 @@ extension({nom:'montagnes-russes',
   lamp('lBrake',G.brakeFault?2:inZ('brake')?1:0);
   $('opNote').textContent=G.wx.type==='storm'?(G.estop?'ORAGE : arrêt d\'urgence enclenché ; désenclenchez-le une fois l\'orage terminé.':'ORAGE : aucun départ autorisé.'):G.wx.over>0?(G.estop?'Orage terminé : désenclenchez l\'arrêt d\'urgence pour reprendre.':'Orage terminé : exploitation normale.'):G.wx.type==='warn'?'Orage imminent : passez en manuel ou enclenchez l\'arrêt d\'urgence.'
     :active===0?'Aucun train en service : sortez un train du garage.':G.estop?'ARRÊT D\'URGENCE enclenché.':trains.some(o=>o.st==='station'&&o.phase==='check')?'Vérification des lapbars par les opérateurs : '+OPS.filter(o=>o.ok).length+'/2 validé.':G.resOpen&&trains.some(o=>o.st==='station')?'Sécurités ouvertes : fermez les portillons puis verrouillez-les pour le départ.':G.bypass?'BY-PASS lapbars actif : départ sans vérification.':ZONES.some(Z=>Z.auto&&zK(Z.id))?(q=>q.join(', ')+' serré'+(q.length>1?'s':'')+' (MANU) : trains retenus.')(ZONES.filter(Z=>Z.auto&&zK(Z.id)).map(Z=>Z.name)):G.liftOff?'Lift à l\'arrêt (commande du pupitre).':G.auto&&G.gatesOpen&&trains.some(o=>o.st==='station'&&o.depReq)?'Train prêt : fermez les portillons.':devOff()&&!(TRAV&&inLine())?(devMoving()?DEVN+' en mouvement vers '+posName(G.dev.to)+'.':DEVN+' sur '+posName(G.dev.pos)+' : '+(TRAV?'rail du circuit hors ligne, trains retenus avant le pont.':YZ==='St'?(versGarage()?'Départ vers le garage (train vide).':'départs bloqués.'):'trains retenus '+zSur(HOLD_Z)+'.')):!G.open?(G.queue.length||G.plat.some(r=>r)?'Entrée fermée — '+(G.queue.filter(v=>v.mode==='q').length+G.plat.filter(r=>r).length)+' visiteurs restent à embarquer.':'Entrée fermée — file vide.'):(G.auto?'Mode auto':'Mode manuel')+' — exploitation normale.';
-  for(const t of trains){
-    $('tSt'+t.i).textContent=trainStatus(t)+(tZone(t)?' · zone '+zName(tZone(t)):'');
-    bar('tW'+t.i,t.wear);$('tW'+t.i+'T').textContent+=' — '+etatTrain(t);
-    $('tR'+t.i).disabled=!!enRev()||t.st!=='garage'||!!t.mv;
-    $('tA'+t.i).disabled=!!G.job||t.fault!=='lapbars';
-  }
-  {const s=trains[cam.follow],lieu=t=>trainStatus(t)+(tZone(t)?', '+zName(tZone(t)):'');
-    $('trTxt').textContent=s?s.name+' : '+lieu(s)+'. État : '+etatTrain(s)+', usure '+Math.round(s.wear)+' %.':'Cliquez sur un train pour le suivre et voir son état. Pâle : au garage.';
+  {if(cam.follow>=0&&trains[cam.follow])trSel=cam.follow; // suivi par un bouton de la carte ou le synoptique : choisi aussi
+    const s=trains[trSel],lieu=t=>trainStatus(t)+(tZone(t)?', '+zName(tZone(t)):''),aVoir=trains.filter(t=>t.fault||t.hs||t.wear>=RISQUES.train.revoir&&!(t.rev>0));
+    $('trTxt').textContent=s?s.name+' : '+lieu(s)+'.':'Cliquez sur un train pour le suivre, voir son état, le réviser ou réarmer ses lapbars. Pâle : au garage.'+(aVoir.length?' À voir : '+aVoir.map(t=>t.name+' ('+(t.fault==='lapbars'?'défaut lapbars':t.fault||t.hs?'hors service':'usure '+Math.round(t.wear)+' %')+')').join(', ')+'.':'');
+    uiUsure('trB',s?s.wear:null,s&&etatTrain(s));$('trAct').style.display=s?'':'none';
+    if(s){for(const id of ['tR','tA'])$(id).dataset.arg=s.i;
+      const o=enRev(),non=o?(o===s?'Révision en cours':'L\'équipe du garage révise déjà '+o.name):s.st!=='garage'?'Envoyez d\'abord ce train au garage':s.mv?'Train en mouvement':'';$('tR').disabled=!!non;$('tR').title=non||'Réviser ce train au garage';
+      $('tA').disabled=!!G.job||s.fault!=='lapbars';$('tA').title=s.fault!=='lapbars'?'Aucun défaut de lapbar sur ce train':G.job?'L\'équipe technique est occupée':'Réarmer les lapbars de ce train';}
     for(const t of trains)uiCase('trB',t.i,t.name+' : '+lieu(t)+', '+etatTrain(t)+', usure '+Math.round(t.wear)+' %',t.hs||t.fault?'var(--bad)':t.wear>=RISQUES.train.revoir?'var(--warn)':'var(--ok)',t===s,t.st==='garage');}
   for(const Z of ZONES){const z=Z.id,ts=zT(z),mv=ts.some(t=>t.st==='garage'?t.mv:t.v>0),err=(z==='Lift'&&(G.liftBroken||G.estop))||((z===ZF||z===ZP)&&G.brakeFault);
     $('lz'+z).className='zl'+(err?' err':mv?' mv':ts.length?' occ':''); // voyant de zone : vert = train en mouvement, orange = occupée, rouge = défaut
@@ -131,8 +126,8 @@ extension({nom:'montagnes-russes',
     for(const r of MVR)if(mvMoving(r))R.push('mv'+r.i+'_'+mvSt(r).to);for(const r of AIG)if(agMoving(r))R.push('ag'+r.i+'_'+agSt(r).to);
     LANES.forEach((_,j)=>{if(trains.some(t=>t.st==='garage'&&t.mv&&t.lane===j))R.push('zL'+(j+1)+'_d');}); // train envoyé, du premier au dernier mètre
     for(const Z of ZONES)if(Z.drive&&(!Z.auto||G.zm[Z.id])&&zT(Z.id).some(t=>t.st==='run'&&(t.fdrive||t.bgo||t.entering||t.toPre)))R.push('z'+Z.id+'_f'); // AVANCER, zone en MANU
-    for(const t of trains)if(t.rev>0)R.push('tR'+t.i);
-    if(G.job&&G.job.type==='rearm'&&G.job.t)R.push('tA'+G.job.t.i);
+    for(const t of trains)if(t.rev>0)R.push('trB'+t.i,t.i===trSel&&'tR');
+    if(G.job&&G.job.type==='rearm'&&G.job.t)R.push('trB'+G.job.t.i,G.job.t.i===trSel&&'tA');
     return R;},
   hud:()=>' · Quai '+G.plat.filter(r=>r).length+'/'+SEATS, // barre du plein écran
   boutonsCamera:()=>boutonsSuivi(trains.map(t=>'T'+(t.i+1)),'un train')
