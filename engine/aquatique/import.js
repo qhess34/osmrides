@@ -6,6 +6,7 @@
    existe, sinon ESTIMÉES d'après layer, incline et les montées et descentes étiquetées (PAR_COUCHE m par couche). */
 (function (I) {
   const PAR_COUCHE = 4, BOSSE = .25; // BOSSE : montée d'une bosse, en part de la hauteur de sa descente (ESTIMÉE)
+  const PENTE_LIFT = .15; // rivière sans aucune descente étiquetée : pente du lift, qui rattrape tout ce que l'eau a descendu (ESTIMÉE ; 5 m pour un lift de 35 m)
   const PENTE = .375; // sans aucun layer sur le parcours : pente moyenne d'une descente (ESTIMÉE ; donne 11 m pour une attraction dont la hauteur publiée est 11 m)
   const ROLE = { station: 'station', lift_hill: 'm', wheeled: 'd', slide: 'd', brake_run: 'f', break: 'f', brake: 'f' };
 
@@ -49,6 +50,11 @@
       const plate = i => T[i].incline !== 'down' && [i - 1, i + 1].some(j => role(j) === 'd' && T[(j + n) % n].incline === 'down');
       for (let i = n - 1; i >= 0; i--) { H[i] = h; if (role(i) === 'd' && !plate(i)) h += PENTE * long(chaine[i]); else if (role(i) === 'm') { let j = i, l = 0; while (j > 0 && role(j - 1) === 'm') j--; for (let k = j; k <= i; k++) l += long(chaine[k]);
         let u = 0; for (let k = j; k <= i; k++) { u += long(chaine[k]); H[k] = h * u / l; } h = 0; i = j; } } }
+    // rivière : un lift, aucune descente étiquetée : l'eau descend régulièrement (ESTIMÉ) de la gare jusqu'au pied du lift, qui remonte tout ; layer négatif = passages, pas des hauteurs
+    if (!T.some((t, i) => role(i) === 'd') && !T.some(t => +t.layer > 0) && ids.filter((m, i) => role(i) === 'm' && role(i - 1) !== 'm').length === 1) {
+      const lift = ids.findIndex((m, i) => role(i) === 'm' && role(i - 1) !== 'm'); let fin = lift, l = 0; while (role(fin) === 'm') l += long(chaine[fin++ % n]);
+      const D = PENTE_LIFT * l, eau = ids.map((m, i) => i).filter(i => role(i) !== 'm' && role(i) !== 'station'), tot = eau.reduce((s, i) => s + long(chaine[i]), 0); let h = 0;
+      for (let k = 0; k < n; k++) { const i = (fin + k) % n; if (eau.includes(i)) h -= D * long(chaine[i]) / tot; else if (role(i) === 'm') h += D * long(chaine[i]) / l; H[i] = Math.abs(h) < 1e-9 ? 0 : h; } }
     for (let i = 0; i < n; i++) if (H[i] === null) { let j = i; while (H[j % n] === null && j < i + n) j++;
       const h0 = H[(i + n - 1) % n] || 0, L = []; for (let k = i; k <= j; k++) L.push(long(chaine[k % n]));
       const B = role(i) === 'd' && bosses(h0, H[j % n], L, L.map((l, k) => T[(i + k) % n].incline === 'up'));
@@ -93,6 +99,18 @@
     return { chain_ways: ids, raw, cps, cpsOut: cps, tunnels, inversions: [], elements: [], stations: [], ele_out: EC ? ELE.map(q => [I.pyRound(S[iN[dN.indexOf(q[0])]], 1), I.pyRound(q[1] - g0, 2)]) : [], levels, track_nodes: I.noeudsVoie(noeuds, k => S[iN[k]], new Set(chaine[0]), NODE, NTAG), tun_ways: [], mv_ways: [] };
   }
 
+  // Gare à plateau tournant : disque membre de la relation (man_made=pier fermé, rond à 5 % près) dont la gare suit le bord à moins de 4 m : polys.plateau. Bâtiment de la gare, si aucun ne contient la voie :
+  // le plus petit bâtiment membre entièrement sur le disque. Sans disque : null, gare ordinaire.
+  function polys({ WAY, MW, start, nd, pxz, area }) {
+    const ferme = id => { const w = WAY.get(id); return w && w.nd.length > 3 && w.nd[0] === w.nd[w.nd.length - 1] ? nd(id).slice(0, -1).map(pxz) : null; }, G = nd(start).map(pxz);
+    for (const id of MW) { const w = WAY.get(id), P = w && w.t.man_made === 'pier' && ferme(id); if (!P || P.length < 8) continue;
+      const c = I.cercle(P), d = q => Math.hypot(q[0] - c.x, q[1] - c.z); if (!P.every(q => Math.abs(d(q) - c.r) < .05 * c.r) || !G.every(q => d(q) > c.r && d(q) < c.r + 4)) continue;
+      const B = MW.filter(m => WAY.get(m) && WAY.get(m).t.building && ferme(m) && ferme(m).every(q => d(q) < c.r)).sort((a, b) => area(ferme(a)) - area(ferme(b)))[0];
+      return { polys: Object.assign({ plateau: +id }, B ? { station: +B } : {}), notes: ['plateau tournant de la gare : w' + id + ' (rayon ' + c.r.toFixed(1) + ' m)'].concat(B ? ['bâtiment de la gare, sur le plateau : w' + B] : []) }; }
+    return null; }
+  // centre et rayon moyens d'un contour rond (même calcul que engine/aquatique/plateau.js)
+  I.cercle = P => { let x = 0, z = 0, a = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length], k = p[0] * q[1] - q[0] * p[1]; a += k; x += (p[0] + q[0]) * k; z += (p[1] + q[1]) * k; }); x /= 3 * a; z /= 3 * a; return { x, z, r: P.reduce((s, p) => s + Math.hypot(p[0] - x, p[1] - z), 0) / P.length }; };
+
   const svg = d => '<g fill="none" stroke="#8b929c" stroke-width="4">' + d + '</g>';
   const creation = {
     famille: 'parcours d\'eau', titre: 'Type de bateaux',
@@ -122,5 +140,5 @@
   };
 
   I.types = I.types || [];
-  I.types.push({ id: 'aquatique', famille: 'parcours d\'eau', voie: t => t.water_ride === 'track', gare: t => t['water_ride:track'] === 'station', tag: 'water_ride=track', circuit, creation });
+  I.types.push({ id: 'aquatique', famille: 'parcours d\'eau', voie: t => t.water_ride === 'track', gare: t => t['water_ride:track'] === 'station', tag: 'water_ride=track', circuit, polys, creation });
 })(typeof module === 'object' && module.exports ? require('../../editor/import/socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));

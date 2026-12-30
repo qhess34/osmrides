@@ -24,7 +24,7 @@ const SURF={footA:p=>{ctx.fillStyle=TEX.sand;ctx.fill(p);},lawn:p=>{ctx.fillStyl
   pier:p=>{ctx.fillStyle='#9a7b55';ctx.fill(p);},road:p=>{horsPieton(()=>roadEdge(p));roadFill(p);},
   foot:p=>{if(p.quai&&!solRegle(p))return;const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap=p.int?'butt':'round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;
     if(!p.int)horsPieton(()=>ctx.stroke(p));ctx.strokeStyle=footFill(p);ctx.lineWidth=w;ctx.stroke(p);},
-  hedge:p=>{ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;ctx.stroke(p);}};
+  hedge:p=>drawHaie(p)};
 /* Allée en intérieur (propriétaire 30/12, OzIris, sortie : « j'ai encore un chemin de terre en intérieur ») : tout son tracé est dans un bâtiment OSM qui a un sol (b.fl) ou sur le sol du quai (rangQuaiSous du type). Elle garde sa surface, sans liseré
    de terre ni bouts ronds (p.int). Posée sur le quai sans passer au-dessus d'une voie, c'est le sol du quai (p.quai) : rien à dessiner, sauf une matière choisie dans l'éditeur (solRegle). */
 const enInterieur=P=>{if(P.length<2)return false;const B=LY.bld.filter(b=>b.fl&&!b.canopy);

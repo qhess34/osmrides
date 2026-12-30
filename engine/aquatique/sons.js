@@ -2,7 +2,7 @@
 /* ══════════ SONS DES PARCOURS D'EAU, rendus par le mélangeur engine/noyau/sons.js (docs/ref/sons.md) ══════════
    Eau du canal (au point le plus proche du centre de la vue), lifts et tapis de gare selon leur entraînement, bateaux (clapot, coque contre le bord), descentes et cris.
    La gerbe est lancée par bateaux.js, avec le dessin. Volumes et seuils ESTIMÉS. */
-const SON_TAPIS={planches:'planches',roues:'pneus',tapis:'tapis'};
+const SON_TAPIS={planches:'planches',roues:'pneus',tapis:'tapis',plateau:'tapis'};
 const sonEau=(()=>{const P=[],f=mkF();for(let s=0;s<L;s+=3){const q=secAt(s);if(q&&(q.t==='lift'||q.t==='drop'))continue;frameAt(s,f);P.push([f.p.x,f.p.z]);}return P;})();
 const sonMilieu=q=>{const f=frameAt((q.s0+aval(q.s0,q.s1)/2)%L,mkF());return {x:f.p.x,z:f.p.z};},sonLifts=LIFTS.map(sonMilieu),sonGare=STATION?sonMilieu(STATION):null;
 const sonDescente=bateaux.map(()=>true); // déjà crié pour la descente en cours (vrai au chargement)

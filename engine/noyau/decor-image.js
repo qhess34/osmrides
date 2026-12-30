@@ -53,7 +53,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   horsPieton(()=>{ctx.strokeStyle='#a89a78';for(const[w,p,e,h]of footGroups())if(!e.int){ctx.lineWidth=w+.6;ctx.stroke(solRegle(e)?p:h);}});
   {const T=(w,p,e)=>{ctx.strokeStyle=footFill(e);ctx.lineWidth=w;if(e.int)ctx.lineCap='butt';ctx.stroke(p);ctx.lineCap='round';},F=footGroups(); // e.int : allée en intérieur (decor-ordre.js)
     horsPieton(()=>{for(const[w,,e,h]of F)if(!solRegle(e))T(w,h,e);});for(const[w,p,e]of F)if(solRegle(e))T(w,p,e);} // hors des zones piétonnes (horsZones, decor-file.js), sauf matière choisie dans l'éditeur
-  ctx.strokeStyle='#2f5a2c';ctx.lineWidth=1.3;for(const p of LY.hedge)if(!p.up)ctx.stroke(p);
+  for(const p of LY.hedge)if(!p.up)drawHaie(p); // textures.js
   for(const r of [...new Set(UPR.concat(SOLR,FLR))].sort((a,b)=>a-b)){drawFloors(r);drawSolB(r);
     for(const u of UPS)if(u.r===r&&!u.it)SURF[u.c](u.e);} // surfaces au sol de rang > 0 : au-dessus de celles de rang inférieur (ordre vertical commun)
   // file d'attente (allée réelle, barrières des deux côtés)

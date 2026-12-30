@@ -15,6 +15,7 @@
           else if (k === 'belt_type') { if (!SURF.includes(v)) E.push('site.water.belt_type : ' + SURF.join(' | ')); }
           else if (k === 'belts') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !SURF.includes(x))) E.push('site.water.belts : {numéro de montée: ' + SURF.join(' | ') + '}'); }
           else if (k === 'station') { if (!GARES.includes(v)) E.push('site.water.station : ' + GARES.join(' | ')); }
+          else if (k === 'guide') { if (!['aucun', 'bois'].includes(v)) E.push('site.water.guide : aucun | bois'); }
           else if (k === 'departs') { if (!['cantons', 'scripts'].includes(v)) E.push('site.water.departs : cantons | scripts'); }
           else if (k === 'brake') { if (!FREINS.includes(v)) E.push('site.water.brake : ' + FREINS.join(' | ')); }
           else if (k === 'brakes') { if (!objet(v) || Object.entries(v).some(([n, x]) => !/^\d{1,2}$/.test(n) || !FREINS.includes(x))) E.push('site.water.brakes : {numéro de frein: ' + FREINS.join(' | ') + '}'); }

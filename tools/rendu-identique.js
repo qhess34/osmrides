@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /* Preuve qu'un changement ne change rien à l'écran : les quatre attractions sont dessinées avec le moteur de référence et avec celui d'ici (aléa, horloge et images figés), puis comparées au pixel.
-     git worktree add /tmp/ref HEAD && NODE_PATH=$(npm root -g) node tools/rendu-identique.js /tmp/ref/engine [--parcs=../osmrides_parks]
+     git worktree add /tmp/ref HEAD && NODE_PATH=$(npm root -g) node tools/rendu-identique.js /tmp/ref/engine [--parcs=../osmrides_parks] [--attractions=menhir-express,zeus]
    Les attractions voisines (engine/noyau/voisines.js), chargées en différé, sont ôtées du catalogue pour que la comparaison ne dépende pas du moment de la capture.
    Une ligne par attraction ; code 1 si une image diffère ou si une page est en erreur. */
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
@@ -41,7 +41,7 @@ async function images(b, el, moteur) {
 
 (async () => {
   const b = await chromium.launch(); let fail = 0;
-  for (const el of ['zeus', 'goudurix', 'oziris', 'hourra']) {
+  for (const el of ((args.find(a => a.startsWith('--attractions=')) || '').slice(14) || 'zeus,goudurix,oziris,hourra').split(',')) {
     const a = await images(b, el, REF), n = await images(b, el, path.join(LIB, 'engine'));
     const diff = a.vues.filter((v, i) => !n.vues[i] || n.vues[i][1] !== v[1]).map(v => v[0]), err = [...a.erreurs, ...n.erreurs];
     if (new Set(a.vues.map(v => v[1])).size < 4) err.push('images suspectes : presque toutes pareilles');
