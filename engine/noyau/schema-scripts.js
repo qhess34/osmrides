@@ -25,12 +25,14 @@
       const cond = (q, p) => { if (!obj(q)) { E.push(p + ' : condition attendue'); return; }
         if (q.t === 'capteur') { cles(q, ['t', 'c', 'e'], p, E); capt(q.c, p + '.c'); if (!['occupe', 'libre'].includes(q.e)) E.push(p + '.e : occupe ou libre'); }
         else if (q.t === 'zone') { cles(q, ['t', 'z', 'e'], p, E); zone(q.z, p + '.z'); if (!['occupe', 'libre', 'arret'].includes(q.e)) E.push(p + '.e : occupe, libre ou arret'); }
-        else if (q.t === 'rail') { cles(q, ['t', 'r', 'p'], p, E); rail(q, p); } else E.push(p + '.t : capteur, zone ou rail'); };
+        else if (q.t === 'rail') { cles(q, ['t', 'r', 'p'], p, E); rail(q, p); }
+        else if (q.t === 'degage') { cles(q, ['t', 'r'], p, E); if (!ref(q.r)) E.push(p + '.r : aiguillage attendu'); } else E.push(p + '.t : capteur, zone, rail ou degage'); };
       const blocs = (B, p, d, n) => { if (!Array.isArray(B)) { E.push(p + ' : liste de blocs attendue'); return; } if (d > NL.prof) { E.push(p + ' : ' + NL.prof + ' niveaux de « si » au plus'); return; }
         B.forEach((b, i) => { const q = p + '.' + i; if (++n.v > NL.blocs) { if (n.v === NL.blocs + 1) E.push(p + ' : ' + NL.blocs + ' blocs au plus par script'); return; }
           if (!obj(b)) { E.push(q + ' : bloc attendu'); return; }
           if (b.b === 'rail') { cles(b, ['b', 'r', 'p'], q, E); rail(b, q); }
           else if (b.b === 'frein') { cles(b, ['b', 'z', 'e'], q, E); zone(b.z, q + '.z'); if (!['serre', 'lache', 'un'].includes(b.e)) E.push(q + '.e : serre, lache ou un'); }
+          else if (b.b === 'repart') { cles(b, ['b', 'z'], q, E); zone(b.z, q + '.z'); }
           else if (b.b === 'lift') { cles(b, ['b', 'l', 'e'], q, E); if (!ref(b.l)) E.push(q + '.l : lift attendu'); if (!['arret', 'marche'].includes(b.e)) E.push(q + '.e : arret ou marche'); }
           else if (b.b === 'moteur') { cles(b, ['b', 'z', 'e', 's'], q, E); zone(b.z, q + '.z'); if (!['av', 'ar', 'stop'].includes(b.e)) E.push(q + '.e : av, ar ou stop'); if (!S.num(b.s, NL.s[0], NL.s[1])) E.push(q + '.s : de ' + NL.s[0] + ' à ' + NL.s[1] + ' s'); }
           else if (b.b === 'attends') { cles(b, ['b', 's'], q, E); if (!S.num(b.s, NL.s[0], NL.s[1])) E.push(q + '.s : de ' + NL.s[0] + ' à ' + NL.s[1] + ' s'); }

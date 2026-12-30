@@ -34,6 +34,9 @@ const BTRIM=BLK.map((_,i)=>{const Z=ZONES.find(o=>o.id==='B'+(i+1));return Z&&Z.
    - stop : arrêt obligatoire en AUTO (le train s'arrête au frein même si le canton suivant est libre) ; - hold : temps d'arrêt (s) avant la relance, seulement avec stop.
    Sans ces clés rien ne change. BLAUNCH, BSTOP, BHOLD : par frein de bloc. */
 const BZONE=i=>ZONES.find(o=>o.id==='B'+(i+1))||{};
+/* Impasse (engine/voies/rebroussements.js) : BREB[i] = aiguillage de l'impasse où s'arrête la zone i, sinon undefined. BFIN[i] : abscisse de la tête quand la queue a quitté les roues de la zone
+   (dans une impasse, comptée sur le retour). CFIN(i) : fin du canton qui mène à la zone i (impasse : jusqu'à ce que le train reparti ait dégagé l'aiguillage). */
+const BREB=BLK.map((_,i)=>REBZ['B'+(i+1)]),BFIN=BLK.map((b,i)=>BREB[i]?2*BREB[i].r-BZ0[i]+TLEN:b+TLEN),CFIN=i=>BREB[i]?BREB[i].fin:BLK[i];
 const BLAUNCH=BLK.map((_,i)=>+BZONE(i).launch||0),BSTOP=BLK.map((_,i)=>!!BZONE(i).stop),BHOLD=BLK.map((_,i)=>Math.max(0,+BZONE(i).hold||0));
 /* Roues de propulsion des freins de bloc (BDRV[i]) : en MANU, un train arrêté au frein n'en repart qu'au bouton AVANCER (#zB<k>_f, freins relâchés, canton suivant libre),
    poussé jusqu'à VPROP puis rendu à la gravité quand sa queue a passé le frein ; sans roues (drive:false), le relâchement suffit. En AUTO : inchangé. VPROP = PH.vmin, ESTIMÉ. */

@@ -58,14 +58,19 @@ function holdStop(){const Y=SITE.yard||{},P=(SITE_BASE.yard||Y).post;if(Y.device
 const D_DROP=(()=>{if(TAG.lift1==null)return null;const a=TAG.lift1;for(let s=a;s<=a+150&&s<L-6;s+=.5)if(hAt(s)-hAt(s+5)>=1)return +(s-a).toFixed(1);return null;})(); // première descente : première pente soutenue après le haut du lift (>= 1 m perdu sur 5 m, 0,2 de pente : seuil ESTIMÉ)
 const S_ST=stationStop(),S_LIFT0=TAG.lift0,S_LIFT1=TAG.lift1,S_REL=S_LIFT1+TLEN*.75,S_BRK=TAG.brk,S_HOLD=holdStop(),S_DROP=S_LIFT1+(SITE.dropAfter!=null?SITE.dropAfter:D_DROP!=null?D_DROP:14);
 
+/* Autres lifts du circuit (repères l<k>a / l<k>b, k = 2, 3… : tronçons lift_hill séparés du premier) : même type, même vitesse et même commande au pupitre que le premier ; script : « Lift<k> ».
+   Le train y est tiré de l'entrée de sa tête (a) jusqu'à ce que les trois quarts du train aient passé le haut (b), comme sur le premier. */
+const LIFTX=Object.keys(TAG).filter(k=>/^l\d+a$/.test(k)).map(k=>({id:'Lift'+k.slice(1,-1),n:+k.slice(1,-1),a:TAG[k],b:TAG[k.slice(0,-1)+'b']})).filter(o=>o.b>o.a).sort((p,q)=>p.a-q.a),liftX=s=>LIFTX.find(o=>s>=o.a&&s<o.b+TLEN*.75);
 /* Faisabilité du profil (osmrides#53 lot 2, éditeur) : le train part du haut du lift (S_REL, à la vitesse du lift LIFT.v) et suit la gravité jusqu'au début de la première zone de freinage,
    avec l'accélération de exploitation.js (pente, roulement, traînée ; usure 30, ESTIMÉE), sans le plancher de vitesse PH.vmin. Rend la vitesse la plus basse et son abscisse ;
    « bloque » = le train s'arrêterait (ou ne dépasserait pas PH.vmin) avant la fin : profil infaisable. Estimation, hors freins de bloc et trim. null sans lift. */
 function faisabilite(){if(S_LIFT1==null)return null;const end=typeof BZ0!=='undefined'&&BZ0.length?BZ0[0]:S_BRK!=null?S_BRK:L-4,ds=.25;let e=LIFT.v*LIFT.v/2,vm=LIFT.v,sm=S_REL;
-  for(let s=S_REL;s<end;s+=ds){const v=Math.sqrt(Math.max(0,2*e)),a=-9.81*(hAt(s)-hAt(s-TLEN))/TLEN-(PH.roll+30*.0003)-PH.drag*v*v;e+=a*ds;if(e<0)e=0;const w=Math.sqrt(2*e);if(w<vm){vm=w;sm=s;}}
+  for(let s=S_REL;s<end;s+=ds){const v=Math.sqrt(Math.max(0,2*e)),a=-9.81*(hAt(s)-hAt(s-TLEN))/TLEN-(PH.roll+30*.0003)-PH.drag*v*v;e+=a*ds;if(e<0)e=0;if(liftX(s))e=Math.max(e,LIFT.v*LIFT.v/2);const w=Math.sqrt(2*e);if(w<vm){vm=w;sm=s;}}
   return {vMin:+vm.toFixed(2),s:+sm.toFixed(1),sOrig:+(sm*PROF.L0/L).toFixed(1),bloque:vm<PH.vmin,vmin:PH.vmin,fin:+end.toFixed(1)};}
 // Repères lus dans OSM par l'import (editor/import-osm.js) (roller_coaster:track), zones de freinage dans l'ordre de marche : blkN / bzN = arrêt / début des zones suivies d'un canton,
 // brk / fin = début / fin de la dernière zone avant la gare (ou avant le rail du pont) ; tr0/tr1 = rail de transfert (pont transbordeur) ; pre0/pre1 = zone entre le pont et la gare.
+// Impasse (REBS, engine/voies/trace.js) : le train s'arrête REB_BUT m avant le butoir (ESTIMÉ), quel que soit le bout de la zone de freinage dans OSM.
+const REB_BUT=.6;for(const k in TAG)if(/^blk\d+$/.test(k)){const q=REBS.find(o=>TAG[k]>o.a&&TAG[k]<=o.r+.3);if(q)TAG[k]=Math.min(TAG[k],q.r-REB_BUT);}
 const BLK=Object.keys(TAG).filter(k=>/^blk\d+$/.test(k)).map(k=>TAG[k]).sort((a,b)=>a-b); // freins de bloc en parcours
 const BZ0=BLK.map(b=>{const k=Object.keys(TAG).find(q=>/^blk\d+$/.test(q)&&TAG[q]===b),a=TAG['bz'+k.slice(3)];return a!=null&&a<b?a:b-9;}); // début de chaque zone de frein de bloc (OSM, sinon 9 m avant l'arrêt)
 // courbure signée (virage à droite > 0) : sert au balancement des bobs dans la gouttière
@@ -91,6 +96,7 @@ if(YZ==='pont'&&!(M&&YD.device==='traverser'&&YD.single&&(YD.lanes||[]).length))
 if(!M&&YZ!=='St'&&!(k&&+k[1]>=1&&+k[1]<=BLK.length+(PSB?2:1)))throw new Error('SITE.yard.at : zone d\'attente inconnue « '+YD.at+' » (St, B1…B'+(BLK.length+(PSB?2:1))+', ou les alias station / brake)');
 if(YD.device==='traverser'&&(YD.lanes||[]).length&&YZ!==ZF&&!M)throw new Error('SITE.yard : pont transbordeur droit seulement sur la zone de freinage qui précède le pont (at:\'brake\')');
   const fr=(id,s,o)=>Object.assign({id,s,dit:'le frein '+id.slice(1)},o);
+  if(S_LIFT1!=null)VOIES.retenue={s:S_LIFT1-4,tient:t=>!!t.wait}; // haut du lift : retient un train (updateRun), en plus des zones d'attente
   Object.assign(VOIES,{long:TLEN,hauteur:ST_Y,raccord:M?'RB':YZ,pont:M?{a:M.s[0],b:M.s[1]}:null,
     attentes:[{id:'St',s:S_ST,dit:'la gare',conseil:' (passez au besoin un frein en MANU, serré, pour retenir l\'autre train).'}]
       .concat(BLK.map((b,i)=>fr('B'+(i+1),b,{bloc:true})),(M?[{id:'RB',s:M.s[1]-.6,dit:'le rail du pont',conseil:'.'}]:[]),[fr(ZF,S_HOLD)],PSB?[fr(ZP,S_PSB)]:[])});})();

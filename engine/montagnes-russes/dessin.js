@@ -91,13 +91,13 @@ function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
   const el=f=>f.y-ST_Y,ii=s=>Math.round(s/DS);
   const OSMW=OSM.feats.filter(f=>(f.br||f.k==='highway=steps')&&!f.c).map(f=>f.p).concat(STAIRS.filter(o=>!(o.qs&&o.qs.length)).map(o=>o.p));
   // pénalité d'un point posé à (x,z), hauteur y, s = abscisse de la zone (autres voies, file, gare)
-  const pen=(x,z,y,s,r,pit)=>{let p=0;for(let j=0;j<N;j+=2){const q=TR[j].p,ds=Math.abs(((j*DS-s)%L+L*1.5)%L-L/2);if(ds<14)continue;const d=Math.hypot(q.x-x,q.z-z);if(d<half(j*DS)+r)p+=Math.abs(q.y-y)<7?3:.4;}
+  const pen=(x,z,y,s,r,pit)=>{let p=0;for(let j=0;j<N;j+=2){const q=TR[j].p,ds=Math.abs(((j*DS-s)%L+L*1.5)%L-L/2);if(ds<14||REBS.length&&redite(j*DS))continue;const d=Math.hypot(q.x-x,q.z-z);if(d<half(j*DS)+r)p+=Math.abs(q.y-y)<7?3:.4;}
     for(const q of QWS)if(Math.abs(q.x-x)+Math.abs(q.z-z)<q.w/2+r+1&&Math.hypot(q.x-x,q.z-z)<q.w/2+r)p+=3;
     if(STSP.length>2&&pipXZ(STSP,x,z))p+=5;if(inSweep(x,z,r,pit))p+=5;return p;};
   /* Appareil de voie (issue lot 14, 2026-11-17) : aucune passerelle sur le tronçon porté par l'appareil mobile (rail A / rail B d'un pont droit, tronçon mobile
      d'un aiguillage ou d'une table, SW_A → SW_B) — une passerelle fixe ne suivrait pas le rail qui glisse, et le personnel n'est pas posé sur un chariot ;
      aucune passerelle au sol dans l'espace balayé (fosse et dalle du pont droit, couloir de coulissement de l'aiguillage). La zone garde le plus long tronçon fixe. */
-  const DA=SW_A-.6,DB=SW_B+.6,onDev=s=>!NOGAR&&(((s-DA)%L)+L)%L<=DB-DA||MVR.some(r=>dnS(r.a-.6,s)<=r.len+1.2); // rails mobiles du circuit aussi (rails-mobiles.js) // espace balayé : SWP / inSweep (plus haut, partagés avec les poteaux)
+  const DA=SW_A-.6,DB=SW_B+.6,onDev=s=>!NOGAR&&(((s-DA)%L)+L)%L<=DB-DA||MVR.some(r=>dnS(r.a-.6,s)<=r.len+1.2)||AIG.some(r=>r.br.some(b=>s>=b[0]-.6&&s<=b[1]+.6))||redite(s); // rails mobiles du circuit aussi (rails-mobiles.js) // espace balayé : SWP / inSweep (plus haut, partagés avec les poteaux)
   const at=(f,sd,d)=>[f.x+f.nx*sd*d,f.z+f.nz*sd*d],md=s=>FL?0:half(s)+W/2,ed=s=>FL?FW/2:half(s)+W; // axe et bord extérieur du plancher / de la passerelle
   const zones=C===false||WOODY?[]:[{id:'Lift',a:S_LIFT0,b:S_LIFT1,lift:1}].concat(BLK.map((b,i)=>({id:'B'+(i+1),a:Math.min(BZ0[i],b-TLEN),b:b+.5})),
     TAG.brk!=null?[{id:ZF,a:S_BRK,b:S_HOLD+.5}]:[],PSB?[{id:ZP,a:Math.min(PSB_A,S_PSB-TLEN),b:S_PSB+.5}]:[]);
@@ -514,10 +514,10 @@ extension({nom:'montagnes-russes',
   dessin(e,D){const s=D.s,vis=D.vis,dry=D.dry;
     // sol sous la charpente en bois : celui d'OSM, herbe comprise (propriétaire 23/12 ; avant : bande de terre battue ajoutée, absente d'OSM)
     if(e==='ombres'||e==='ombresSurToit'){ // ombres de la voie, des trains et des passerelles de service, au sol ou sur le toit d'un bâtiment survolé
-      const omb=o=>{ctx.lineWidth=DECKW;ctx.stroke(o.sh);if(s>2.4){lw(BOB?.35:INV?.45:STL?.3:.2,.6);ctx.stroke(o.shb);}},fixe=o=>!o.sw&&!o.rb&&!o.lk; // tronçons fixes : ni portés par un appareil de voie, ni masqués par lui
+      const omb=o=>{ctx.lineWidth=DECKW;ctx.stroke(o.sh);if(s>2.4){lw(BOB?.35:INV?.45:STL?.3:.2,.6);ctx.stroke(o.shb);}},fixe=o=>!o.sw&&!o.rb&&!o.lk&&!o.ag; // tronçons fixes : ni portés par un appareil de voie, ni masqués par lui
       const fg=e==='ombres'&&!figeDirect;if(fg){const st=ctx.strokeStyle;figee('ombresVoie',Math.round(dry*256)+','+(s>2.4)+','+FIGE_GEN,(X0,X1,Z0,Z1)=>{ctx.strokeStyle=st;for(const o of chunks)if(fixe(o)&&o.x0<X1&&o.x1>X0&&o.z0<Z1&&o.z1>Z0)omb(o);});} // ombre au sol des tronçons fixes : couche figée (engine/noyau/decor-*.js figee ; même teinte : l'ordre des ombres ne change rien)
       for(const o of chunks)if(!(fg&&fixe(o))&&vis(o.x0,o.x1,o.z0,o.z1)&&!devHide(o)){const k=swPush(o);omb(o);if(k)ctx.restore();}
-      for(const t of trains)for(let k=0;k<NCARS;k++)if(!inTun(((t.s-(k+.5)*CAR)%L+L)%L))drawCar(t,k,true);
+      for(const t of trains)for(let k=0;k<NCARS;k++)if(!inTun(((carS(t,k))%L+L)%L))drawCar(t,k,true);
       if(CATW.walks.length||CATW.towers.length||CATW.yard.length){if(e==='ombresSurToit')catwalkShadows();else{ctx.save();ctx.fillStyle=ctx.strokeStyle=`rgba(12,28,14,${.26*dry})`;catwalkShadows();ctx.restore();}}} // passerelles de service (aucune sur Zeus : rien ne change)
     else if(e==='gare'){drawStationFloor(s);} // garage, sol de la gare et des quais
     else if(e==='portillons')drawGates();
@@ -527,14 +527,14 @@ extension({nom:'montagnes-russes',
   brakeState(dt);
   const hI=s=>chunkH[Math.floor((((s%L)+L)%L)/DS)%N],rI=s=>chunkR[Math.floor((((s%L)+L)%L)/DS)%N];
   for(const t of trains){const ex=t.st==='run'&&zoneOf(t.s)==='course'&&t.v>9;t.arms=lerp(t.arms,ex?1:0,Math.min(1,dt*4));
-    const cs=t.st==='run'?t.s:t.st==='station'?S_ST:null;
+    const cs=t.st==='run'?t.s:t.st==='station'?S_ST:null,D=cs!==null?sens(cs):1; // D : sens du wagon sur la voie (rebroussement)
     for(let k=0;k<NCARS;k++){let h=INV?ST_Y-1.5:ST_Y+.05,r=RK_YD; // r : rang de tri du wagon = celui des tronçons qu'il recouvre (plusieurs : rp), voies hors circuit : RK_YD // garage : au niveau des voies ; coaster inversé (issue #16, OzIris) : wagon suspendu SOUS la poutre des voies et du rail du pont, comme sur le circuit
-      let rp=null;if(cs!==null){const sc=cs-(k+.5)*CAR,U=[-.5,-.4,-.3,-.2,-.1,0,.1,.2,.3,.4,.5].map(u=>u*CAR),rs=U.map(u=>rI(sc+u)),r0=Math.min(...rs),hs=U.filter((u,i)=>rs[i]===r0).map(u=>hI(sc+u)),up=t.st==='run'&&frameAt(sc,_cf).U.y<0;
+      let rp=null;if(cs!==null){const sc=t.st==='run'?carS(t,k):cs-(k+.5)*CAR,U=[-.5,-.4,-.3,-.2,-.1,0,.1,.2,.3,.4,.5].map(u=>u*CAR),rs=U.map(u=>rI(sc+D*u)),r0=Math.min(...rs),hs=U.filter((u,i)=>rs[i]===r0).map(u=>hI(sc+D*u)),up=t.st==='run'&&frameAt(sc,_cf).U.y<0;
         // le wagon est dessiné APRÈS tous les tronçons qu'il recouvre (le plus haut des trois + 5 cm) : jamais recouvert par sa propre voie, ses freins, sa chaîne ;
         // suspendu (coaster inversé) : AVANT sa voie ; tête en bas (looping, vrille) : après, avec ses rails redessinés par-dessus (drawCar)
         h=inTun(((sc%L)+L)%L)?-99:INV&&!up?Math.min(...hs)-1.5:Math.max(...hs)+.05;
         // à cheval sur deux rangs (layer OSM) : entier au rang le plus bas, puis la seule partie posée sur la voie de rang supérieur redessinée à ce rang (propriétaire 24/12, Vol d'Icare : wagon arrêté à demi sous la file)
-        r=r0;for(const q of new Set(rs))if(q>r0){const I=U.map((u,i)=>i).filter(i=>rs[i]===q),hq=I.map(i=>hI(sc+U[i])),bord=(i,j)=>{if(!(j in U))return j<0?-9:9;let a=U[i],b=U[j];for(let n=0;n<8;n++){const m=(a+b)/2;rI(sc+m)===q?a=m:b=m;}return a;};
+        r=r0;for(const q of new Set(rs))if(q>r0){const I=U.map((u,i)=>i).filter(i=>rs[i]===q),hq=I.map(i=>hI(sc+D*U[i])),bord=(i,j)=>{if(!(j in U))return j<0?-9:9;let a=U[i],b=U[j];for(let n=0;n<8;n++){const m=(a+b)/2;rI(sc+D*m)===q?a=m:b=m;}return a;};
           (rp=rp||[]).push({h:h===-99?h:INV&&!up?Math.min(...hq)-1.5:Math.max(...hq)+.05,r:q,t,k,part:[bord(I[0],I[0]-1),bord(I[I.length-1],I[I.length-1]+1)]});}}
       items.push({h,r,t,k});if(rp)items.push(...rp);}}
   for(const u of TUN)items.push({h:u.h,r:u.r,tun:u});
