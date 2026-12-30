@@ -26,7 +26,7 @@
      fileCroise   file en équerres qui franchit la voie de la gare (axe x = 0, sans niveau) à z = 14 : (16 ; 21) -> (16 ; 14) -> (-9 ; 14) -> (-9 ; 9) -> (-6 ; 6) ; son tronçon z = 14 est le way w162, layer = valeur de l'option (0 ou 1) ; une allée w163 sans niveau (x = 8, z 8 à 20) le croise sans nœud commun
      fileAuBord   la file finit en (-1,1 ; 0), entre la voie et les portillons (nœud entrance d'OSM au bord du quai)
      fileEtages   file sur deux étages superposés : w190 (niveau 0), escalier w191 sans layer, w192 (niveau 1) qui repasse au-dessus de w190
-     paliers      allée w180, escalier w181 (width 1,4), paliers de niveau 1 w182 (sans width) et w183 (width 1), et le même tracé en allée de SITE.paths
+     paliers      allée w180, escalier w181 (width 1,4), paliers de niveau 1 w182 (sans width ; un nombre > 1 : sa width) et w183 (width 1), et le même tracé en allée de SITE.paths
      fileEtage    chemin highway=footway w162 layer 1 (surface asphalt, width 1) sur l'axe de la file ((-20 ; 8) -> (-12 ; 8)), compose la file (OSM.src.paths.queue) et OSM.attrs rôle queue ; 'sansAttr' : même chemin absent de OSM.attrs ; 'horsFile' : loin de la file ((-20 ; 40) -> (-12 ; 40)), hors de sa topologie
      fileBoucle   deuxième chemin de file (-20 ; 8) -> (-20 ; 0) -> (-12 ; 0) -> (-12 ; 8) : une fourche, boucle de 24 m et raccourci de 8 m
      accesPoint   accès réduit à l'entrée de la file (attraction créée par l'éditeur), sur une zone piétonne highway=pedestrian (z > 21)
@@ -165,7 +165,7 @@ function construire(opt) {
   if (o.structureNiveaux) { [[12, 30, 20, 34], [10, 0, 18, 6], [12, -39, 20, -33]].forEach((r, i) => OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(...r), id: 'w' + (31 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: '1' } })); OSM.levels = [[66, 92, 2], [178, 195, 1]]; } // lift s ~66-93 (x 6-34), retour sur D s ~175-196
   if (o.paliers) { // allée au sol, escalier, palier de niveau 1 sans width, puis palier avec width : le même tracé est aussi une allée de SITE.paths
     OSM.feats.push({ id: 'w180', v: 1, k: 'highway=footway', c: 0, p: [[-30, 40], [-24, 40]], t: { highway: 'footway' } },
-      { id: 'w182', v: 1, k: 'highway=footway', c: 0, p: [[-20, 40], [-14, 40]], lv: 1, t: { highway: 'footway', surface: 'concrete', layer: '1' } },
+      { id: 'w182', v: 1, k: 'highway=footway', c: 0, p: [[-20, 40], [-14, 40]], lv: 1, t: Object.assign({ highway: 'footway', surface: 'concrete', layer: '1' }, o.paliers > 1 ? { width: String(o.paliers) } : {}) },
       { id: 'w183', v: 1, k: 'highway=footway', c: 0, p: [[-14, 40], [-14, 46]], lv: 1, t: { highway: 'footway', surface: 'concrete', layer: '1', width: '1' } });
     OSM.stairs = [{ p: [[-24, 40], [-20, 40]], up: 1, w: 1.4, id: 'w181', v: 1, t: { layer: '1' } }]; }
   if (o.sortieCourte) { OSM.stairs = [{ p: [[7.9, -8], [8.3, -1]], up: 0, id: 'w80', v: 1 }]; }

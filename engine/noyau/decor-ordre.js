@@ -31,7 +31,7 @@ const enInterieur=P=>{if(P.length<2)return false;const B=LY.bld.filter(b=>b.fl&&
   for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/.5));
     for(let k=0;k<=n;k++){const x=a[0]+(c[0]-a[0])*k/n,z=a[1]+(c[1]-a[1])*k/n;if(!B.some(b=>pipXZ(b.pts,x,z))&&fournit('rangQuaiSous',null,[[x,z],[x+.01,z]])==null)return false;}}return true;};
 for(const p of LY.foot)p.int=enInterieur(p.pts||[]);
-// Palier : allée de rang > 0 sans `width` OSM, au bout d'un escalier (propriétaire 30/12, Pégase Express : « pourquoi y a encore des chemins en terre et larges en étage ? ») : largeur de l'escalier
+// Palier : allée de rang > 0 au bout d'un escalier (propriétaire 30/12, Pégase Express : « pourquoi y a encore des chemins en terre et larges en étage ? ») : sa `width` OSM, sinon largeur de l'escalier
 // le plus large qui y arrive (PAL_MIN à EXIT_STW, ESTIMÉ), bouts carrés, rive de béton sombre ; jamais la largeur, les bouts ronds ni la bordure de sable d'une allée extérieure.
 const PAL_MIN=1;
 // Rive et garde-corps comme ceux des escaliers, ouverts où un escalier ou une autre allée arrive ; l'escalier s'arrête au bord du palier (propriétaire 30/12 : « l'escalier de sortie et la plateforme sont pas beaux »).
@@ -53,9 +53,9 @@ function palierGeom(p,E){const h=p.fw/2,P=p.pts.map(q=>[q[0],q[1]]),n=P.length;
   const X=E.map(o=>[(STEPD.find(q=>q.o===o)||{P:o.p}).P,(o.w||1.5)/2]).concat(LY.foot.filter(f=>f.id&&f.id!==p.id&&f.rk>0&&f.pts&&f.pts.length>1&&[p.pts[0],p.pts[n-1]].some(q=>dPl(q[0],q[1],f.pts)<.3)).map(f=>[f.pts,(f.fw||FOOT_W)/2]));
   let on=false;for(let i=0;i<C.length;i++){const a=C[i],b=C[(i+1)%C.length],m=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.05));
     for(let k=0;k<=m;k++){const x=a[0]+(b[0]-a[0])*k/m,z=a[1]+(b[1]-a[1])*k/m,v=!X.some(q=>dansBande(x,z,q[0],q[1]-.02));if(v)on?p.gc.lineTo(x,z):p.gc.moveTo(x,z);on=v;}}}
-for(const p of LY.foot){if(!(p.rk>0)||!p.id||p.cl)continue;const a=QWAYS.find(o=>o.id===p.id);if(!a||a.t&&a.t.width||(OSM.widths||[]).some(o=>o[2]===p.id))continue;
+for(const p of LY.foot){if(!(p.rk>0)||!p.id||p.cl)continue;const a=QWAYS.find(o=>o.id===p.id);if(!a)continue;const lu=(OSM.widths||[]).find(o=>o[2]===p.id),lg=lu?+lu[0]:parseFloat(a.t&&a.t.width)||0; // lg : largeur OSM du palier, gardée telle quelle
   const E=STAIRS.filter(o=>o.p.length>1&&[o.p[0],o.p[o.p.length-1]].some(e=>dPl(e[0],e[1],a.p)<.3));if(!E.length)continue;
-  p.pal=E;p.fw=clamp(Math.max(...E.map(o=>o.w||0)),PAL_MIN,EXIT_STW);a.hw=p.fw/2+.08;}
+  p.pal=E;p.fw=lg||clamp(Math.max(...E.map(o=>o.w||0)),PAL_MIN,EXIT_STW);a.hw=p.fw/2+.08;}
 for(const p of LY.foot)if(p.pal){palierGeom(p,p.pal);p.pal=1;}
 const UPS=(()=>{const U=[],dn=P=>{const o=[];
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
