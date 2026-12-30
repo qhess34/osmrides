@@ -23,4 +23,9 @@ require('./lib.js').essai('pont-avant-lift', async ({ ouvrir, ok }) => {
   const v = await p2.evaluate(() => { const go = s => { for (let i = 0; i < s * 20; i++) step(.05); }; act('auto'); act('zone', 'RB:m'); act('zone', 'RB:k'); act('depart'); go(20); act('pos', '1'); go(15);
     return { g: trains[1].st, st: trains[0].st, v: trains[0].v, dev: G.dev.pos, log: /occupée/.test($('log').textContent) }; });
   ok('voie pleine : le pont ne bouge pas, refus expliqué', v.g === 'garage' && v.st === 'run' && v.v === 0 && v.dev === 0 && v.log, v); await p2.close();
+  // bout du rail un peu au-delà du pied du lift (même nœud OSM, écart d'arrondi ; Pégase Express, 30/12) : ramené au pied du lift, le jeu démarre
+  const p3 = await ouvrir({}); const z0 = await p3.evaluate(() => { const f = mkF(); frameAt(S_LIFT0 + .6, f); const a = [f.p.x, f.p.z]; frameAt(S_LIFT0 - 7, f); return [f.p.x, f.p.z, a[0], a[1]]; }); await p3.close();
+  const p4 = await ouvrir({ movs: [z0], trains: 1, yard: { at: 'pont', device: 'traverser', single: true, side: -1, laneGap: 0, lanes: [{ name: 'Voie 1', d: 3, len: 7, cap: 1 }] } });
+  const r = await p4.evaluate(() => typeof R1 === 'number' && typeof LANES !== 'undefined' ? { n: LANES.length, ecart: +(R1 - S_LIFT0).toFixed(2) } : null).catch(e => String(e));
+  ok('rail dépassant le pied du lift de 0,6 m : ramené au pied du lift', r && r.n === 1 && Math.abs(r.ecart) < .1, r); await p4.close();
 });

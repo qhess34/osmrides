@@ -59,7 +59,7 @@
     if (!keys.length || M.length !== 1) return null;
     const m = M[0], at = tag => { let s = 0; for (let i = 0; i < C.length; i++) { if (i) s += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]); if (C[i].slice(4).includes(tag)) return s; } return null; };
     const st = at('st1'), lift = at('lift0'), p0 = m.p[0], p1 = m.p[m.p.length - 1], n = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
-    if (st == null || lift == null || m.s[0] < st - .5 || m.s[1] > lift + .5) return null;
+    if (st == null || lift == null || m.s[0] < st - .5 || m.s[1] > lift + 1) return null; // rail et lift partagent un nœud OSM : 1 m couvre l'écart des abscisses estimées (Pégase Express : 0,7 m)
     const tx = (p1[0] - p0[0]) / n, tz = (p1[1] - p0[1]) / n, u = q => (q[0] - p1[0]) * tx + (q[1] - p1[1]) * tz, v = q => -(q[0] - p1[0]) * tz + (q[1] - p1[1]) * tx;
     const lanes = keys.map(k => { const pts = P[k], us = pts.map(u), vm = pts.reduce((a, q) => a + v(q), 0) / pts.length;
       return { u0: Math.min(...us), u1: Math.max(...us), v: vm }; });
