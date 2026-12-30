@@ -91,7 +91,8 @@ if(PSB&&PSB_A<S_HOLD+1)throw new Error('Repères pre0/pre1 : pas de place entre 
 // pont transbordeur ENTRE LA GARE ET LE LIFT (yard.at:'pont', osmrides#74) : le rail mobile OSM du circuit (OSM.movs) porte le train ; c'est une zone de freinage 'RB' avant le lift
 // (freins serrés au pupitre : le train s'y arrête, le pont l'emporte). Point d'arrêt à 0,6 m (ESTIMÉ) du bout du rail.
 const f=mkF(),sDe=q=>{let b=0,d=1e9;for(let s=S_ST-1;s<=S_LIFT0+1;s+=.05){frameAt(s,f);const e=Math.hypot(f.p.x-q[0],f.p.z-q[1]);if(e<d){d=e;b=s;}}return d<1.5?b:null;}; // bouts du way projetés sur le circuit du moteur
-const M=YZ==='pont'&&(OSM.movs||[]).map(m=>({s:[sDe(m.p[0]),sDe(m.p[m.p.length-1])]})).find(m=>m.s[0]!=null&&m.s[1]!=null&&m.s[0]>=S_ST-.3&&m.s[1]>m.s[0]+1&&m.s[1]<=S_LIFT0+.3);
+// le bout du rail et le pied du lift sont le même nœud d'OSM : un écart d'arrondi de moins de 1 m est ramené au pied du lift (Pégase Express : 0,4 m)
+const M=YZ==='pont'&&(OSM.movs||[]).map(m=>{const a=sDe(m.p[0]),b=sDe(m.p[m.p.length-1]);return {s:[a,b!=null&&b>S_LIFT0&&b<S_LIFT0+1?S_LIFT0:b]};}).find(m=>m.s[0]!=null&&m.s[1]!=null&&m.s[0]>=S_ST-.3&&m.s[1]>m.s[0]+1&&m.s[1]<=S_LIFT0+.3);
 if(YZ==='pont'&&!(M&&YD.device==='traverser'&&YD.single&&(YD.lanes||[]).length))throw new Error('SITE.yard.at « pont » : il faut un pont à rail unique, des voies et un rail moving OSM entre la gare et le lift');
 if(!M&&YZ!=='St'&&!(k&&+k[1]>=1&&+k[1]<=BLK.length+(PSB?2:1)))throw new Error('SITE.yard.at : zone d\'attente inconnue « '+YD.at+' » (St, B1…B'+(BLK.length+(PSB?2:1))+', ou les alias station / brake)');
 if(YD.device==='traverser'&&(YD.lanes||[]).length&&YZ!==ZF&&!M)throw new Error('SITE.yard : pont transbordeur droit seulement sur la zone de freinage qui précède le pont (at:\'brake\')');
