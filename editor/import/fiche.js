@@ -220,7 +220,10 @@
       if (!('building' in w.t) || w.nd.length < 4 || w.nd[0] !== w.nd[w.nd.length - 1] || w.nd.some(r => !NODE.has(r))) continue; const P = w.nd.map(pxz);
       if (inside(mid, P)) { const a = area(P), toit = w.t.building === 'roof'; if (!st || (toit === st[2] ? a < st[1] : st[2])) st = [id, a, toit]; } }
     if (st) { spec.polys = { station: Number(st[0]) };
-      notes.push('bâtiment de la gare : w' + st[0]); } else todo.push('aucun bâtiment ne contient la gare : fiche sans polys.station');
+      notes.push('bâtiment de la gare : w' + st[0]); }
+    const PT = TY.polys ? TY.polys({ WAY, MW, start, nd, pxz, area }) : null; // contours propres au type (plateau tournant d'un parcours d'eau), lus dans OSM
+    if (PT) { spec.polys = Object.assign({}, PT.polys, spec.polys); notes.push(...PT.notes); }
+    if (!(spec.polys || {}).station) todo.push('aucun bâtiment ne contient la gare : fiche sans polys.station');
     // chemins : composantes de tronçons highway membres (files, sorties, autres) — deduceQueues
     const Q = deduceQueues({ MW, WAY, NTAG, nd, pxz }), paths = Q.paths, warnings = Q.warnings, questions = Q.questions;
     notes.push(...Q.notes); todo.push(...Q.todo);
@@ -228,7 +231,7 @@
     if (Q.queue_paths.length) spec.queue_paths = Q.queue_paths;
     const Y = TY.id ? { questions: [], yard: null } : I.deduceYard({ WAY, NTAG, MW, track, nd, pxz, spec, paths, notes, todo }); if (Object.keys(paths).length) spec.paths = paths;
     const TP = trainPaths(paths); if (TP.length) spec.train_paths = TP; // voies de train, séparées des chemins piétons (file : queue_paths ; le reste de paths : allées, sortie) // garage et aiguillage (avant la zone : ils y entrent)
-    const all = []; for (const m of track.concat(...Object.values(paths).map(v => [].concat(v).map(String))).concat(spec.polys ? [String(spec.polys.station)] :
+    const all = []; for (const m of track.concat(...Object.values(paths).map(v => [].concat(v).map(String))).concat((spec.polys || {}).station ? [String(spec.polys.station)] :
       [])) for (const i of nd(m)) all.push(pxz(i));
     const M = 80, xs = all.map(q => q[0]), zs = all.map(q => q[1]);
     spec.bbox = [Math.floor(Math.min(...xs) - M), Math.ceil(Math.max(...xs) + M), Math.floor(Math.min(...zs) - M), Math.ceil(Math.max(...zs) + M)];

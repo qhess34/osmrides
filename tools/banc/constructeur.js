@@ -56,6 +56,7 @@
                   une allée w72 layer 2 et une allée w73 sans niveau (loin de la voie) ; voies voisines OSM.others : une layer 1 en travers du lift, une sans niveau en travers du retour (OSM.othersLv [1, null])
      matieres     [tags…] un bâtiment w900… par objet de tags roof:* (matières vues du ciel, textures.js)
      eauArbres    un plan d'eau et trois arbres isolés au sud du circuit
+     haies        une haie droite est-ouest, une haie en L et une haie fermée au sud du circuit
      cheminZone   deux zones piétonnes qui se chevauchent, traversées par une allée et une voie de service
      faitages     toits à faîtages d'OSM (roof:ridge=yes) : en travers, en L, en T, croupe, en Y sans roof:shape, plat
      toitsRang    [a, b] petit toit bleu w181 (layer a, premier de la liste) dans l'emprise d'un grand toit rouge w182 (layer b)
@@ -280,6 +281,10 @@ function construire(opt) {
       [rect(92, 60, 102, 70), null, [[[97, 65], [92, 60]], [[97, 65], [102, 60]], [[97, 65], [97, 70]]]], [rect(108, 60, 124, 70), 'flat', [[[108, 65], [124, 65]]]]];
     T.forEach(([p, sh, L], i) => { OSM.feats.push({ k: 'building=yes', n: null, c: 1, p, id: 'w' + (970 + i), v: 1, t: Object.assign({ building: 'yes', height: '6' }, sh ? { 'roof:shape': sh } : {}) });
       L.forEach((q, j) => OSM.feats.push({ k: 'roof:ridge=yes', n: null, c: 0, p: q, id: 'w' + (980 + i * 3 + j), v: 1 })); }); }
+  if (o.haies) { // haies vues du ciel (textures.js)
+    const H = (id, p, c) => OSM.feats.push({ k: 'barrier=hedge', n: null, c: c ? 1 : 0, p, id, v: 1 });
+    H('w190', [[40, 90], [60, 90]]); H('w191', [[70, 85], [80, 85], [80, 95]]); H('w192', [[90, 85], [100, 85], [100, 95], [90, 95], [90, 85]], true);
+  }
   if (o.eauArbres) { // plan d'eau de 40 x 40 m et trois arbres isolés, dont deux voisins (eau et arbres vus du ciel, textures.js)
     OSM.feats.push({ k: 'natural=water', n: null, c: 1, p: rect(40, 70, 80, 110), id: 'w950', v: 1, t: { natural: 'water' } });
     OSM.trees = (OSM.trees || []).concat([[100, 90], [120, 90], [122, 91.5]]); }

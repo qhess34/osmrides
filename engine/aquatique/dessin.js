@@ -50,7 +50,7 @@ function dessinCanal(o){
   const W=EAU.channel,gare=o.t==='station'&&/^(tapis|planches)$/.test(typeGare()),lift=o.t==='lift'||gare,kf=o.t==='frein'?FREINS.findIndex(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)):-1,phG=ATL&&surAval({s:(o.s0+o.s1)/2})?tapisGare2:tapisGare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées et grandes barques : roues (typeGare)
   ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
   for(const q of o.sup){barre(q.x,q.z,q.rx,q.rz,q.e+.2,.42,'#4d4a44');barre(q.x,q.z,q.rx,q.rz,q.e+.14,.26,'#8a857a');} // traverses des supports
-  trait(o.P,W+.5,lift?'#6c675c':'#8c8779'); // murets de la goulotte
+  trait(o.P,W+.5,lift?'#6c675c':EAU.shape==='bouee'?'#a19d91':'#8c8779'); // murets de la goulotte
   if(lift){
     if(gare)bande(o,typeGare(),phG);else bande(o,o.belt,tapis[o.k],LIFTS[o.k]);
     if(gare&&ATL&&Math.abs(o.s0-ATL.coupe)<.01){const p=o.P[0];barre(p.x,p.z,p.rx,p.rz,W*.47,.22,'#8f938f');} // plaque de jonction
@@ -63,7 +63,7 @@ function dessinCanal(o){
     for(const c of [-.26,0,.24])trait(o.P,.08,'rgba(230,238,238,.6)',c*W);ctx.setLineDash([]);
   }else{trait(o.P,W,TEX.water); // même eau que les plans d'eau (propriétaire 24/12)
     ctx.setLineDash([.7,2.3]);ctx.lineDashOffset=-((courant+o.s0)%3);
-    for(const c of [-.22,.27])trait(o.P,.07,'rgba(196,214,214,.42)',c*W);ctx.setLineDash([]);
+    if(EAU.shape!=='bouee')for(const c of [-.22,.27])trait(o.P,.07,'rgba(196,214,214,.42)',c*W);ctx.setLineDash([]);if(EAU.shape==='bouee')vagues(o);poutreGuide(o);
     if(kf>=0&&typeFrein(kf)==='roues')dessinRoues(o,FREINS[kf],rouesFr[kf]);else if(o.t==='station'&&typeGare()==='roues')dessinRoues(o,STATION,phG);
     else if(o.t==='frein'){for(const c of [-1,1]){trait(o.P,.2,'#3b3d3e',c*W*.43);trait(o.P,.07,'#8d8f8c',c*W*.43);} // ligne de frein : garnitures le long des murets, butée au bout (formes ESTIMÉES)
       const f=FREINS.find(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)),k=FREINS.indexOf(f);if(f&&f.hp>=o.s0&&f.hp<o.s1){const g=frameAt((f.hp+.2)%L,mkF()),l=Math.hypot(g.R.x,g.R.z)||1;barre(g.p.x,g.p.z,g.R.x/l,g.R.z/l,W*.42,.2,freinLache(k)?'#59786a':'#8e4a3a');}}
@@ -71,7 +71,7 @@ function dessinCanal(o){
       const d=DROPS.find(d=>dans((o.s0+o.s1)/2,d.s1,(d.s1+EAU.splash)%L)),f=mkF();
       for(let s=o.s0;s<o.s1;s+=.45){const k=1-aval(d.s1,s)/EAU.splash;frameAt(s,f);
         const u=Math.sin(s*37.7+courant*.9)*W*.36;ctx.fillStyle=`rgba(226,234,232,${.45*Math.max(0,k)})`;ctx.beginPath();ctx.arc(f.p.x+f.R.x*u,f.p.z+f.R.z*u,.16+.22*k,0,7);ctx.fill();}}}
-  for(const c of [-1,1])trait(o.P,.1,'#b4ae9c',c*(W/2+.2)); // arête claire des murets
+  for(const c of [-1,1])trait(o.P,EAU.shape==='bouee'?.16:.1,EAU.shape==='bouee'?'#c6c1b3':'#b4ae9c',c*(W/2+.2)); // arête claire des murets
   ctx.restore();}
 // modèles de coque des bûches (SITE.water.boat.look, éditeur « Bateaux ») ; repère du bateau : x vers l'avant, mètres. menhir : pierre claire couchée sur un radeau de rondins, d'après une photo du propriétaire (23/12)
 const COQUES={menhir:function(ctx,b){
@@ -106,12 +106,9 @@ tronc(ctx,b){const l=b.len/2,w=b.width/2,dos=(b.len*.72)/b.seats;
   ctx.fillStyle='#6d5238';if(b.separations.length)for(const x of b.separations)ctx.fillRect(x-.07,-w*.5,.14,w);else for(let i=0;i<b.seats;i++)ctx.fillRect(b.siege(i)[0]-dos*.42,-w*.5,.1,w); // dossiers
 }};
 function coque(o,part){
-  const c=(o.s-EAU.len/2+L)%L,f=frameAt(c,mkF()),l=EAU.len/2,w=EAU.width/2,at=o.at?poseAtelier(o):null;
-  ctx.save();if(at){ctx.translate(at.x,at.z);ctx.rotate(at.a);}else{ctx.translate(f.p.x,f.p.z);ctx.rotate(Math.atan2(f.T.z,f.T.x)+(part?0:o.ang));};if(part){ctx.beginPath();ctx.rect(part[0],-9,part[1]-part[0],18);ctx.clip();if(!at)ctx.rotate(o.ang);}ctx.lineWidth=.08;
-  if(EAU.shape==='bouee'){ // bouée ronde : boudin noir, plancher, sièges en couronne
-    const disque=(r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();};
-    disque(w,'#26282a');disque(w*.93,'#3a3c3e');disque(w*.72,'#77725f');disque(w*.3,'#55514a');
-    for(let i=0;i<EAU.seats;i++){const a=i*6.283/EAU.seats;ctx.fillStyle='#4a5a66';ctx.fillRect(Math.cos(a)*w*.54-.17,Math.sin(a)*w*.54-.17,.34,.34);}}
+  const c=(o.s-EAU.len/2+L)%L,l=EAU.len/2,w=EAU.width/2,at=o.at?poseAtelier(o):null,f=at||poseBateau(o);
+  ctx.save();ctx.translate(f.x,f.z);if(EAU.shape==='bouee'&&!at&&!part){const q=secAt(c);ctx.save();ctx.rotate(f.a);remousBouee(o,q&&q.t==='lift');ctx.restore();}ctx.rotate(f.a+(at||part?0:o.ang));;if(part){ctx.beginPath();ctx.rect(part[0],-9,part[1]-part[0],18);ctx.clip();if(!at)ctx.rotate(o.ang);}ctx.lineWidth=.08;
+  if(EAU.shape==='bouee')dessinBouee(o,f.a+(at?0:o.ang)); // bouee.js
   else if(EAU.look!=='barque'&&(COQUES[EAU.look]||SITE.draw&&SITE.draw.bateau))(COQUES[EAU.look]||SITE.draw.bateau)(ctx,{len:EAU.len,width:EAU.width,seats:EAU.seats,cols:EAU.cols,col:EAU.col,siege:siegeLocal,separations:RANGS?RANGS.sep:[]}); // coque propre au jeu, dans le repère du bateau (x vers l'avant)
   else{ // barque allongée : étrave arrondie, intérieur creux, un banc par place
     const forme=(a,b)=>{ctx.beginPath();ctx.moveTo(-a,-b);ctx.lineTo(a*.55,-b);ctx.quadraticCurveTo(a,-b*.75,a,0);ctx.quadraticCurveTo(a,b*.75,a*.55,b);ctx.lineTo(-a,b);ctx.closePath();};
@@ -122,7 +119,7 @@ function coque(o,part){
   if(EAU.shape!=='bouee'&&o.v>.5&&(secAt(c)||{}).t!=='lift'){ctx.strokeStyle=`rgba(214,230,230,${Math.min(.55,o.v*.09)})`;ctx.lineWidth=.14;
     for(const k of [-1,1]){ctx.beginPath();ctx.moveTo(l*.7,k*w);ctx.lineTo(-l-o.v*.25,k*(w+.35));ctx.stroke();}} // sillage
     for(let i=0;i<o.seats.length;i++){const v=o.seats[i];if(!v||!v.on)continue;const [x,y]=siegeLocal(i); // voyageurs assis : épaules et tête
-    ctx.fillStyle=PAL[v.ci];ctx.beginPath();ctx.ellipse(x,y,.15,.26,0,0,7);ctx.fill();ctx.fillStyle='#3a2a1e';ctx.beginPath();ctx.arc(x,y,.11,0,7);ctx.fill();}
+    ctx.fillStyle=PAL[v.ci];ctx.beginPath();ctx.ellipse(x,y,.15,.26,EAU.shape==='bouee'?Math.atan2(y,x):0,0,7);ctx.fill();ctx.fillStyle='#3a2a1e';ctx.beginPath();ctx.arc(x,y,.11,0,7);ctx.fill();}
   ctx.restore();}
 /* Tunnels de la voie d'eau (OSM tunnel=*, OSM.tunnels) : couverture de terre enherbée et portails de pierre, au-dessus du canal et des bateaux, effacée au zoom comme les toits. Sous un rocher ou un bâtiment
    d'OSM, la couverture est ce rocher ou ce bâtiment : rien n'est dessiné en plus. */

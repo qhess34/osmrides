@@ -30,14 +30,23 @@ const OSMW=(OSM.widths||[]).map(([w,P])=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
   for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}return {w,P,x0:x0-.5,x1:x1+.5,z0:z0-.5,z1:z1+.5};});
 // Allées groupées par largeur de sable (calcul paresseux au premier dessin, osmWAt étant défini après le remplissage de LY.foot ; mis en cache) : [[largeur, Path2D réunie]].
 let FOOT_G=null;
+/* Allée dans une zone piétonne (propriétaire 30/12, OzIris ; déjà la règle de l'import, f.in, quand 80 % des sommets y sont) : la zone est le sol, l'allée n'y est pas redessinée, même d'une autre surface ;
+   seules ses parties hors des zones le sont (axe coupé tous les 0,25 m, puis dessin limité par horsPieton). Une matière choisie dans l'éditeur (solRegle) la montre entière. Les promeneurs la suivent toujours. */
+const ZPIET=LY.footA.filter(a=>!(a.rk>0)).map(a=>({a,P:a.pts||[],b:(a.pts||[]).reduce((q,p)=>[Math.min(q[0],p[0]),Math.max(q[1],p[0]),Math.min(q[2],p[1]),Math.max(q[3],p[1])],[1e9,-1e9,1e9,-1e9]),h:((OSM.feats.find(f=>f.p===a.pts)||{}).h)||[]}));
+const enZonePietonne=(x,z)=>ZPIET.some(o=>x>=o.b[0]&&x<=o.b[1]&&z>=o.b[2]&&z<=o.b[3]&&pipXZ(o.P,x,z)&&!o.h.some(H=>pipXZ(H,x,z)));
+function horsZones(P){if(!ZPIET.length)return [P];const out=[];let run=[],n=0;const fin=()=>{if(run.length>1)out.push(run);run=[];};
+  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],m=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.25));
+    for(let k=i>1?1:0;k<=m;k++){const q=k===m?b:[a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m];if(enZonePietonne(q[0],q[1])){n++;fin();}else run.push(q);}}
+  fin();return n?out:[P];}
 const footW=P=>{let w=0;if(OSMW.length)for(const r of P||[]){const v=osmWAt(r[0],r[1]);if(v)w=w?Math.min(w,v):v;}
   return w?+(w+FOOT_MARGE).toFixed(2):FOOT_W;}; // largeur dessinée d'une allée
 const footGroups=()=>{if(FOOT_G)return FOOT_G;const g=new Map;
-  LY.foot.forEach((p,i)=>{if(p.up)return;const w=p.fw||footW(LY.footP[i]),k=w+'|'+(p.id||'')+'|'+(p.sf||''),t=QJ.trim.get(i);if(!g.has(k))g.set(k,[w,new Path2D,p]);
-  g.get(k)[1].addPath(t?mkPath(t):p);}); /* t : bout coupé au bord de la file (juncCalc) */
-  return FOOT_G=[...g.values()];}; // allées restées dans la passe au sol (p.up : UPS) : [largeur, tracé, allée (sol : footFill)]
+  LY.foot.forEach((p,i)=>{if(p.up)return;const w=p.fw||footW(LY.footP[i]),k=w+'|'+(p.id||'')+'|'+(p.sf||'')+(p.int?'|i':''),t=QJ.trim.get(i);if(!g.has(k))g.set(k,[w,new Path2D,p,new Path2D]);
+  g.get(k)[1].addPath(t?mkPath(t):p);const H=horsZones(t||LY.footP[i]);for(const q of H)g.get(k)[3].addPath(H.length===1&&q===(t||LY.footP[i])&&!t?p:mkPath(q));}); /* t : bout coupé au bord de la file (juncCalc) */
+  return FOOT_G=[...g.values()];}; // allées restées dans la passe au sol (p.up : UPS) : [largeur, tracé entier, allée (sol : footFill), tracé hors des zones piétonnes]
 // sol d'une allée : correction de l'éditeur ou texture de SA surface OSM (GAME.look.ways[id], OSML.ways : LK.qw), sinon teinte de sa surface (SURF_OSM), sinon sable (origine du moteur, sans surface)
-const footFill=p=>(p&&p.id&&LK.qw[p.id])||(p&&p.sf?solOf(p.sf)||TEX.asph:TEX.sand);
+const footFill=p=>(p&&p.id&&LK.qw[p.id])||(p&&p.sf?solOf(p.sf)||TEX.asph:p&&p.int?TEX.stone:TEX.sand); // sans surface, en intérieur : béton
+const solRegle=p=>{const w=p&&p.id&&GM.look&&GM.look.ways&&GM.look.ways[p.id];return !!(w&&(w.tex||w.col));}; // matière choisie dans l'éditeur (GAME.look.ways), pas celle lue dans OSM
 const osmWAt=(x,z)=>{let w=0;for(const o of OSMW)if(x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<.35)w=w?Math.min(w,o.w):o.w;return w;};
 function stairWidths(S){
   for(const o of STAIRS){const on=S.filter(q=>q.x>o.x0&&q.x<o.x1&&q.z>o.z0&&q.z<o.z1&&dPl(q.x,q.z,o.p)<.3),qw=on.length?Math.min(...on.map(q=>q.w)):0;
