@@ -100,16 +100,24 @@
   }
 
   // Gare à plateau tournant : disque membre de la relation (man_made=pier fermé, rond à 5 % près) dont la gare suit le bord à moins de 4 m : polys.plateau. Bâtiment de la gare, si aucun ne contient la voie :
-  // le plus petit bâtiment membre entièrement sur le disque. Sans disque : null, gare ordinaire.
+  // le plus petit bâtiment membre entièrement sur le disque. Sans disque : null, gare ordinaire. Étiquettes (propriétaire, 30/12) : conveying=forward|backward (sens du tracé du contour), contrôlé d'après celui
+  // de l'eau, qui commande ; conveying=no : disque fixe, gare ordinaire. Centre fixe : second man_made=pier fermé et rond, membre, de même centre, sans conveying : polys.moyeu (absent : rayon ESTIMÉ, plateau.js).
   function polys({ WAY, MW, start, nd, pxz, area }) {
     const ferme = id => { const w = WAY.get(id); return w && w.nd.length > 3 && w.nd[0] === w.nd[w.nd.length - 1] ? nd(id).slice(0, -1).map(pxz) : null; }, G = nd(start).map(pxz);
-    for (const id of MW) { const w = WAY.get(id), P = w && w.t.man_made === 'pier' && ferme(id); if (!P || P.length < 8) continue;
-      const c = I.cercle(P), d = q => Math.hypot(q[0] - c.x, q[1] - c.z); if (!P.every(q => Math.abs(d(q) - c.r) < .05 * c.r) || !G.every(q => d(q) > c.r && d(q) < c.r + 4)) continue;
+    const rond = id => { const w = WAY.get(id), P = w && w.t.man_made === 'pier' && ferme(id); if (!P || P.length < 8) return null; const c = I.cercle(P); return P.every(q => Math.abs(Math.hypot(q[0] - c.x, q[1] - c.z) - c.r) < .05 * c.r) ? c : null; };
+    const bouge = id => { const v = WAY.get(id).t.conveying; return v && v !== 'no' ? v : null; };
+    for (const id of MW) { const c = WAY.get(id) && WAY.get(id).t.conveying !== 'no' ? rond(id) : null, d = q => Math.hypot(q[0] - c.x, q[1] - c.z); if (!c || !G.every(q => d(q) > c.r && d(q) < c.r + 4)) continue;
       const B = MW.filter(m => WAY.get(m) && WAY.get(m).t.building && ferme(m) && ferme(m).every(q => d(q) < c.r)).sort((a, b) => area(ferme(a)) - area(ferme(b)))[0];
-      return { polys: Object.assign({ plateau: +id }, B ? { station: +B } : {}), notes: ['plateau tournant de la gare : w' + id + ' (rayon ' + c.r.toFixed(1) + ' m)'].concat(B ? ['bâtiment de la gare, sur le plateau : w' + B] : []) }; }
+      const M = MW.find(m => { const k = m !== id && WAY.get(m) && !bouge(m) ? rond(m) : null; return k && d([k.x, k.z]) < .5 && k.r < c.r - 1; }), notes = ['plateau tournant de la gare : w' + id + ' (rayon ' + c.r.toFixed(1) + ' m)'], todo = [];
+      if (B) notes.push('bâtiment de la gare, sur le plateau : w' + B);
+      if (M) notes.push('centre fixe du plateau : w' + M + ' (rayon ' + rond(M).r.toFixed(1) + ' m)'); else todo.push('centre fixe du plateau absent d\'OSM (man_made=pier rond, membre de la relation) : rayon estimé');
+      let eau = 0; for (let i = 1; i < G.length; i++) eau += (G[i - 1][0] - c.x) * (G[i][1] - c.z) - (G[i][0] - c.x) * (G[i - 1][1] - c.z); // sens de l'eau autour du centre
+      const v = bouge(id), bon = eau * c.a > 0 ? 'forward' : 'backward';
+      if (!v || v === 'yes') todo.push('sens du plateau absent d\'OSM : conveying=' + bon + ' sur w' + id); else if (v !== bon && v !== 'reversible') todo.push('conveying=' + v + ' sur w' + id + ' contraire au sens de l\'eau (attendu : ' + bon + ') : le plateau suit l\'eau');
+      return { polys: Object.assign({ plateau: +id }, M ? { moyeu: +M } : {}, B ? { station: +B } : {}), notes, todo }; }
     return null; }
-  // centre et rayon moyens d'un contour rond (même calcul que engine/aquatique/plateau.js)
-  I.cercle = P => { let x = 0, z = 0, a = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length], k = p[0] * q[1] - q[0] * p[1]; a += k; x += (p[0] + q[0]) * k; z += (p[1] + q[1]) * k; }); x /= 3 * a; z /= 3 * a; return { x, z, r: P.reduce((s, p) => s + Math.hypot(p[0] - x, p[1] - z), 0) / P.length }; };
+  // centre, rayon moyen et aire signée (a > 0 : sens des aiguilles d'une montre) d'un contour rond (même calcul que engine/aquatique/plateau.js)
+  I.cercle = P => { let x = 0, z = 0, a = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length], k = p[0] * q[1] - q[0] * p[1]; a += k; x += (p[0] + q[0]) * k; z += (p[1] + q[1]) * k; }); x /= 3 * a; z /= 3 * a; return { x, z, a, r: P.reduce((s, p) => s + Math.hypot(p[0] - x, p[1] - z), 0) / P.length }; };
 
   const svg = d => '<g fill="none" stroke="#8b929c" stroke-width="4">' + d + '</g>';
   const creation = {
