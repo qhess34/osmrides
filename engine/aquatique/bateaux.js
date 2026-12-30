@@ -101,13 +101,14 @@ function pasBateau(o,dt){
   if(STATION&&q!==STATION&&!tapisAmont()){const x=aval(o.s,STATION.s0);if(x<8)lim=Math.min(lim,x);} // de même à l'entrée de la gare arrêtée
   let fr=-1;FREINS.forEach((f,k)=>{let x=aval(o.s,f.hp);if(x>L-.02)x=0;if(x<8){if(freinLache(k,o))fr=k;else lim=Math.min(lim,x);}});
   if(ARRET!=null&&(!EAU.quai||EAU.arret)&&!o.served){const x=aval(o.s,ARRET);if(x<6)lim=Math.min(lim,x);}
-  for(const p of bateaux){if(p===o||absent(p))continue;const x=aval(o.s,(p.s-EAU.len-EAU.gap+L)%L);if(x<L/2)lim=Math.min(lim,x);else if(aval(o.s,p.s)<EAU.len+EAU.gap)lim=0;}
+  for(const p of bateaux){if(p===o||absent(p))continue;const n=besoin(o,p),x=aval(o.s,(p.s-n+L)%L);if(x<L/2)lim=Math.min(lim,x);else if(aval(o.s,p.s)<n)lim=0;}
   if(o.dwell>0){o.dwell-=dt;o.v=0;if(o.dwell<=0){o.dwell=0;o.served=true;}return;}
   if(!(q&&q.t==='drop')&&lim<8)o.v=Math.min(o.v,Math.sqrt(2*EAU.brake*Math.max(0,lim)));
-  const d=Math.min(o.v*dt,lim);if(d<o.v*dt&&lim<.02)o.v=0;
+  const pas=o.v*dt/echelle(o),d=Math.min(pas,lim);if(d<pas&&lim<.02)o.v=0;
   const av=o.s;o.s=(o.s+d)%L;if(fr>=0&&d>0&&(x=>x>L/2&&x<L-.02)(aval(o.s,FREINS[fr].hp))&&G.lacher[fr])G.lacher[fr]=false;if(o.s<av){o.tours++;useBateau(o);}
   if(ARRET!=null&&(!EAU.quai||EAU.arret)){if(!o.served&&aval(o.s,ARRET)<.05){o.v=0;if(!EAU.arret)o.dwell=EAU.dwell;}
     else if(o.served&&!dans(o.s,STATION.s0,STATION.s1))o.served=false;}
+  derive(o,dt); // bassins (bassin.js)
   if(EAU.shape==='bouee')tourneBouee(o,dt,q); // les bouées tournent sur elles-mêmes (bouee.js)
 }
 /* Partie reprise (quai.js, restaure) : deux bateaux ne se chevauchent jamais. Une partie peut arriver empilée (enregistrée ainsi, bateaux rallongés ou local déplacé depuis). Le bateau de devant reste, ceux qui le
@@ -115,8 +116,8 @@ function pasBateau(o,dt){
 function espacer(){
   const P=bateaux.filter(o=>!absent(o)),devant=o=>Math.min(L,...P.filter(q=>q!==o).map(q=>aval(o.s,q.s)||(q.i>o.i?L:0))); // eau libre devant o ; au même point : le premier numéro est derrière
   for(const o of P)if(!(o.s>=0&&o.s<L))o.s=aval(0,o.s||0);
-  if(P.length<2)return;const tete=P.reduce((a,o)=>devant(o)>devant(a)?o:a),recul=o=>o===tete?-1:aval(o.s,tete.s);let u=0; // u : recul depuis le bateau de tête
-  for(const o of P.sort((a,b)=>recul(a)-recul(b)).slice(1)){const x=aval(o.s,tete.s);if(x>=u+EAU.len-.05){u=x;continue;}
+  if(P.length<2)return;const tete=P.reduce((a,o)=>devant(o)>devant(a)?o:a),recul=o=>o===tete?-1:aval(o.s,tete.s);let u=0,av=tete; // u : recul depuis le bateau de tête
+  for(const o of P.sort((a,b)=>recul(a)-recul(b)).slice(1)){const x=aval(o.s,tete.s);if(x>=u+besoin(o,av)-EAU.gap-.05){u=x;av=o;continue;}av=o;
     u+=EAU.len+EAU.gap;for(const d of DROPS){const y=aval(d.hp,(tete.s-u+2*L)%L);if(y>.01&&y<=aval(d.hp,d.fin))u+=y;}
     o.s=(tete.s-u+2*L)%L;o.v=0;o.wet=o.splashed=false;o.at=null;}} // bateau encore sous le treuil : décroché
 // place i dans le repère du bateau (x vers l'avant), puis dans le monde
