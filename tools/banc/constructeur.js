@@ -15,6 +15,7 @@
      allees       deux allées highway=footway, l'une avec width 1 (OSM.widths), l'autre sans
      garageChemin  voie de garage (x 5, z 8 à 24) déclarée aussi comme chemin : OSM.paths.gar1 et SITE.paths (tracé de la voie) ; plus une allée SITE.paths (16 ; -14) -> (5 ; 8) qui touche le bout de la voie (jamais empruntée : propriétaire 04/12)
      largeurs     chemins v2 : file en deux ways w201, w202 sans width ; allées w203 (width 1.5), w204 (est_width 2), w205 (rien) ; path w206, escalier w207 (largeur d'un voisin : 1.2), passerelle w208
+     teintes      sols : allées w221 (surface asphalt), w222 (gravel, sans texture du jeu), w223 (sans surface), w225 (surface inconnue), route service w224 (asphalt), escalier w226 (gravel)
      sortieCourte  allée SITE.paths dont un tronçon de 1,4 m aboutit au palier d'un escalier (OSM.stairs, porte de sortie à moins de 4 m : palier à ce bout) ; le court tronçon reste dessiné
      parties      parties de bâtiment building:part (implique `toit`) : sous le toit de gare w1, poteaux ronds de 13 sommets (diamètre 0,6 m, height 5) w141 sans tag (bois ESTIMÉ, x -5,2 z -10), w142 building:material=steel (x 5,2 z -10), w143 colour=white + material=wood (x -5,2 z -2) ; hors bâtiment : w144 rect x 60-66 z 0-4 height 4 min_height 3 layer 1, w147 rect x 70-74 z 0-4 sans tag ; w148 colonne irrégulière (13 sommets à 0,1 m, 1,07 m) x -5,2 z -6 ; w145 qui coïncide avec le bâtiment w146 (x 80-86 z 0-6)
      aires        quatre aires area:highway=* (w80 service asphalt, w81 service gravel, w82 parking sans surface, w83 service sand layer 1 hors de toute voie) une partie de bâtiment building:part (w84, non dessinée) et un tube de jeu playground=tunnel_tube bambou level 3 (w85, x -20 à -14, z 74 à 80), x -40 à -10, z 60 à 70
@@ -214,6 +215,9 @@ function construire(opt) {
     A('w203', 'footway', [[-40, 40], [-20, 40]]); A('w204', 'footway', [[-40, 46], [-20, 46]]); A('w205', 'footway', [[-40, 52], [-20, 52]]); A('w206', 'path', [[-40, 58], [-20, 58]]); A('w208', 'footway', [[-40, 70], [-30, 70]], { br: 1 });
     OSM.widths = [[1.5, [[-40, 40], [-20, 40]], 'w203', 2]]; OSM.estWidths = [[2, [[-40, 46], [-20, 46]], 'w204', 2]];
     OSM.stairs = [{ p: [[-40, 64], [-30, 64]], up: 1, w: 1.2, id: 'w207', v: 2 }]; }
+  if (o.teintes) { for (const [i, hw, s] of [[221, 'footway', 'asphalt'], [222, 'footway', 'gravel'], [223, 'footway'], [224, 'service', 'asphalt'], [225, 'footway', 'xyz']])
+    OSM.feats.push({ k: 'highway=' + hw, n: null, c: 0, p: [[-40, 40 + (i - 221) * 6], [-20, 40 + (i - 221) * 6]], id: 'w' + i, v: 1, t: Object.assign({ highway: hw }, s ? { surface: s } : {}) });
+    OSM.stairs = [{ p: [[-40, 76], [-30, 76]], up: 1, w: 2, id: 'w226', v: 1, t: { surface: 'gravel' } }]; }
   if (o.acces) { // allées de 60 m : sans tag, access=private, sans tag dans une zone access=private (pas de promenade), access=permissive et access=no (promenade : propriétaire 04/12)
     const al = (z, id, t) => OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[-90, z], [-30, z]], id, v: 1, t: Object.assign({ highway: 'footway' }, t) });
     al(60, 'w90', {}); al(70, 'w91', { access: 'private' }); al(80, 'w92', {}); al(90, 'w97', { access: 'permissive' }); al(96, 'w98', { access: 'no' });

@@ -91,6 +91,16 @@ module.exports = async function modales(T) {
     const Es = (await ed(p, `ED.E('escOsm()')`))[0]; ok(Es && Es.id === 'w123' && Es.t.surface === 'wood', 'escalier : lu dans OSM (surface=wood)');
     if (Es) { const q = at(Es.p, .5); await clic(q[0], q[1]); const s = await sel(), k = '#selBox select[data-l="ways.w123.tex"]';
       ok(s && s.t === 'file' && s.w === 'w123' && await modal() && /^Escalier w123$/.test(await titre()) && /platelage bois \(OSM\)/.test(await p.textContent('#selBox')), 'escalier : clic = fenêtre « Escalier w123 », matière d\'OSM affichée');
+      // matière et teinte (propriétaire 30/12 : « clarifier les couleurs des chemins vs textures ») : deux champs, teintes sans nom de matière et toutes différentes, ce qui est dessiné, teinte seule envoyée seule
+      const sol = () => p.$eval('#selBox [data-sol]', e => e.textContent), kc = '#selBox select[data-l="ways.w123.col"]', lib = await p.$$eval(kc + ' option', o => o.map(e => e.textContent)), box = await p.textContent('#selBox');
+      ok(/Matière/.test(box) && /Teinte/.test(box) && !/Texture|Couleur/.test(box) && lib[0] === 'celle de la matière' && new Set(lib).size === lib.length && !lib.some(t => /béton|asphalte|sable|pavé|bois|pierre|platelage|ardoise/i.test(t)), 'sol : champs « Matière » et « Teinte », ' + (lib.length - 1) + ' teintes sans nom de matière');
+      ok(await sol() === 'Dessiné : platelage bois (OSM), teinte de la matière.', 'sol : ce qui est dessiné et son origine : ' + await sol());
+      await p.selectOption(kc, '#3c5a78'); await sleep(250);
+      const SD = require(path.join(LIB, 'editor/schema.js')), dt = SD.osmDiff(await ed(p, 'ED.draft()'), [], { stairs: await ed(p, `ED.E('escOsm()')`) }).filter(x => x.id === 'w123').map(x => x.key + '=' + x.to).join();
+      ok(await sol() === 'Dessiné : platelage bois (OSM), teinte bleu sourd (modifiée).' && await ed(p, `ED.E('LK.qw.w123===floorTex("deck","#3c5a78",0,false)')`) && await p.$eval('#selBox .ech i', e => getComputedStyle(e).backgroundColor) === 'rgb(60, 90, 120)' && dt === 'colour=#3c5a78',
+        'sol : teinte seule = matière d\'OSM gardée, échantillon, seul écart ' + dt);
+      if (process.env.CAPTURE) await p.locator('#selBox').screenshot({ path: process.env.CAPTURE, type: 'jpeg', quality: 70 });
+      await p.click('#selBox [data-lrev="ways.w123.col"]'); await sleep(250);
       await p.selectOption(k, 'pavers'); await sleep(250);
       ok(await ed(p, `ED.E('GM.look.ways.w123.tex==="pavers"&&solEsc(STAIRS.find(o=>o.id==="w123"))===floorTex("pavers",FLOOR_DEF.pavers,0,false)')`) && await modal() && await vivant(), 'escalier : pavés appliqués à chaud, fenêtre gardée');
       const D = await ed(p, 'ED.draft()'), SC = require(path.join(LIB, 'editor/schema.js')), dif = SC.osmDiff(D, [], { stairs: await ed(p, `ED.E('escOsm()')`) }).filter(x => x.role === 'stair');

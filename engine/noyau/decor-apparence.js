@@ -59,26 +59,50 @@ const OSML=(()=>{const A=typeof OSM!=='undefined'&&Array.isArray(OSM.attrs)?OSM.
     if(w.tex||w.col)(o.ways=o.ways||{})[a.id]=w;} // surface / colour de CHAQUE allée et chemin de file, lus dans SES tags (issue #45) ; routes (LY.road) : teinte par type et surface (voieStyle), corrigées seulement par GAME
   for(const a of STAIRS)if(a.id&&!a.gen){const w={},t=texOf(tagOf(a,'surface')),c=colOf(tagOf(a,'colour'));if(t)w.tex=t;if(c)w.col=c;if(w.tex||w.col)(o.ways=o.ways||{})[a.id]=w;} // escaliers : mêmes tags
   return o;})();
+// surface (tag) de chaque sol réglable : chemins et escaliers ; SOL_FILE : surface connue dominante (longueur) des chemins de la file
+const SOL_TAG=new Map(QWAYS.concat(STAIRS.filter(a=>a.id&&!a.gen)).map(a=>[a.id,tagOf(a,'surface')])),
+  SOL_FILE=(()=>{const n={};for(const a of QWAYS)if(a.q&&surfOf(a.t.surface))n[a.t.surface]=(n[a.t.surface]||0)+(a.l||1);return Object.keys(n).sort((x,y)=>n[y]-n[x])[0]||null;})();
+// matière et teinte réglées -> {tex, col, nu} ; teinte sans matière : celle de la surface OSM, texturée si le jeu en a la texture, sinon aplat (nu) ; surface absente ou inconnue : béton (ESTIMÉ)
+const solTeint=(tex,col,s)=>{const e=!tex&&col?surfOf(s):null;return e?e.tex?{tex:e.tex,col}:{col,nu:1}:{tex,col};};
 const escFile=id=>STAIRS.some(o=>o.id===id&&o.qs&&o.qs.length); // escalier de la file
 function mkLook(L){const q=L.queue&&typeof L.queue==='object'?L.queue:{},p=L.plat&&typeof L.plat==='object'?L.plat:{};
-  const qt=FLOOR_DEF[q.tex]?q.tex:null,qc=hexC(q.col),pt=FLOOR_DEF[p.tex]?p.tex:null,pc=hexC(p.col);
-  const qw={};for(const id in L.ways||{}){const w=L.ways[id]||{},t=FLOOR_DEF[w.tex]?w.tex:null,c=hexC(w.col);
-    qw[id]=t||c?floorTex(t||'concrete',c||FLOOR_DEF[t||'concrete'],0,false):
-    TEX.stone;} // sol par chemin OSM : texture / couleur déjà fusionnées avec les réglages globaux (look) ; ni l'une ni l'autre : béton d'origine
-  return {qw,q:qt||qc?floorTex(qt||'concrete',qc||FLOOR_DEF[qt||'concrete'],0,false):TEX.stone,
+  const pt=FLOOR_DEF[p.tex]?p.tex:null,pc=hexC(p.col);
+  const sol=w=>{const t=FLOOR_DEF[w.tex]?w.tex:null,c=hexC(w.col);return c&&w.nu?c:t||c?floorTex(t||'concrete',c||FLOOR_DEF[t||'concrete'],0,false):TEX.stone;};
+  const qw={};for(const id in L.ways||{})qw[id]=sol(L.ways[id]||{}); // sol par chemin OSM : texture / couleur déjà fusionnées avec les réglages globaux (look) ; ni l'une ni l'autre : béton d'origine
+  return {qw,q:sol(q),
     pf:pt?floorTex(pt,pc||FLOOR_DEF[pt],PLAT_ROT,true):pc||PLAT_COL,prow:!pt,rail:RAILM[L.rail]||RAILM.metal,gate:hexC(L.gate),roof:hexC(L.roof)};}
 let LKs=null,LK=null;
-function look(){const G_=GM.look&&typeof GM.look==='object'&&!Array.isArray(GM.look)?GM.look:{},
+const lookGame=()=>GM.look&&typeof GM.look==='object'&&!Array.isArray(GM.look)?GM.look:{};
+const regleWay=(G_,id)=>G_.ways&&typeof G_.ways==='object'&&!Array.isArray(G_.ways)&&G_.ways[id]||{};
+const regleFile=(G_,id)=>(QIDS.has(id)||escFile(id))&&G_.queue||{}; // réglage global de la file : seulement ses chemins
+function look(){const G_=lookGame(),
   L=Object.assign({},OSML,G_,{queue:Object.assign({},OSML.queue,G_.queue),plat:Object.assign({},OSML.plat,G_.plat)});
   if(L.queue.tex==='concrete'&&!L.queue.col&&!(G_.queue&&G_.queue.tex))delete L.queue.tex; // béton lu dans OSM = origine du moteur (TEX.stone)
+  L.queue=solTeint(L.queue.tex,L.queue.col,SOL_FILE);
   // Sol par chemin de file (GAME.look.ways[id] = {tex, col}) : priorité GAME du chemin > GAME des allées > OSM du chemin (surface / colour) > OSM dominant > origine du moteur
   const gw=G_.ways&&typeof G_.ways==='object'&&!Array.isArray(G_.ways)?G_.ways:{},ow=OSML.ways||{};L.ways={};
   for(const id of new Set(Object.keys(ow).concat(Object.keys(gw)))){
-    const o=ow[id]||{},g=gw[id]||{},gq=(QIDS.has(id)||escFile(id))&&G_.queue||{}; // réglage global de la file : seulement ses chemins
+    const o=ow[id]||{},g=regleWay(G_,id),gq=regleFile(G_,id);
     const tex=g.tex||gq.tex||o.tex,col=g.col||gq.col||o.col,fromGame=!!(g.tex||gq.tex);
-    if(!tex&&!col)continue;L.ways[id]=tex==='concrete'&&!col&&!fromGame?{}:{tex,col};} // béton lu dans OSM : origine du moteur
+    if(!tex&&!col)continue;L.ways[id]=tex==='concrete'&&!col&&!fromGame?{}:solTeint(tex,col,SOL_TAG.get(id));} // béton lu dans OSM : origine du moteur
   const k=JSON.stringify(L);if(k!==LKs){LKs=k;LK=mkLook(L);FIGE_GEN++;}return LK;}
 look();
+/* Sol réellement dessiné, pour l'éditeur (propriétaire 30/12) ; id : chemin ou escalier, 'queue' (sol commun de la file), 'plat' (quai) ; sans : comme si l'objet n'avait pas de réglage propre (« Origine »).
+   {m : matière (clé de FLOOR_DEF, 'lisse' béton lissé du quai, 'voie' sol du type de voie, 'neutre' surface inconnue, null = aplat de la surface s), s : surface OSM, src, c : teinte réglée ou null, csrc,
+   h : couleur moyenne (échantillon)} ; src, csrc : 'editeur' | 'osm' | 'file' (réglage ou valeur commune de la file) | 'moteur' (ESTIMÉ). */
+function solEtat(id,sans){const G_=lookGame(),commun=id==='queue'||id==='plat',o=(commun?OSML[id]:(OSML.ways||{})[id])||{},g=sans?{}:(commun?G_[id]:regleWay(G_,id))||{},f=commun?{}:regleFile(G_,id),
+    pris=k=>g[k]?[g[k],g[k]===o[k]?'osm':'editeur']:f[k]?[f[k],f[k]===o[k]?'osm':'file']:o[k]?[o[k],'osm']:[null,null],
+    s=(id==='queue'?SOL_FILE:SOL_TAG.get(id))||null,e=surfOf(s);
+  let [m,src]=pris('tex'),[c,csrc]=pris('col'),h=null;
+  const fin=()=>({m,s,src,c,csrc,h:c||h||(m==='concrete'&&src!=='editeur'?'#c4c0b6':FLOOR_DEF[m])||e&&e.c||SURF_DEF}); // #c4c0b6 : TEX.stone
+  if(m)return fin();
+  if(id==='plat'){m='lisse';src='moteur';h=PLAT_COL;return fin();}
+  if(c&&e){m=e.tex||null;src='osm';return fin();}
+  if(c||id==='queue'){m='concrete';src='moteur';return fin();} // teinte sans surface connue
+  if(QIDS.has(id)||escFile(id)&&!s){const q=solEtat('queue');return Object.assign(q,{s,src:q.src==='moteur'?'moteur':'file',csrc:q.c?'file':null});} // sol commun de la file
+  const v=LY.road.find(p=>p.id===id);if(v&&!s){m='voie';src='moteur';h=typeof v.vc==='string'?v.vc:FLOOR_DEF.asphalt;return fin();}
+  if(s){if(e){m=e.tex||null;src='osm';}else{m='neutre';src='moteur';}return fin();}
+  const p=LY.foot.find(p=>p.id===id)||STAIRS.find(a=>a.id===id)||{};m=p.int?'concrete':'sand';src='moteur';h=p.int?null:'#ccbea0';return fin();} // TEX.sand
 // Garde-corps de file (propriétaire, 23/11, issue #45) : même dessin que le vantail de la barrière d'entrée de file (leaf) : barre large à main courante claire, ombre portée
 // décalée, poteaux carrés (tous les ≈ 1,2 m, PP) ; matériau de GAME.look.rail (largeurs ESTIMÉES, pas relevées). mn : largeur minimale (px), sh : ombre portée.
 function railDraw(P,PP,mn,sh,m0){const m=m0||LK.rail;

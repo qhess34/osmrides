@@ -18,9 +18,10 @@ function pickWay(p, t) { try { return E('cheminA(' + p[0] + ',' + p[1] + ',' + t
 /* Fenêtres « Allée de file » et « Quai » (propriétaire 08/12 : « passer le max d'éléments du menu de droite en modales ») : clic sur une allée de la file ou sur le quai = fenêtre modale commune ;
    réglages par listes bornées (aucune valeur à saisir : textures du moteur, teintes sourdes), « Origine » par ligne, appliqués à chaud (le moteur relit GAME.look à chaque image).
    Toit de la gare : plus réglé ici, lu dans OSM (roof:colour, roof:material ; un GAME.look.roof déjà écrit reste lu par le moteur). */
-const COLN = { '#bdb8ad': 'béton', '#6f7175': 'asphalte', '#c6b48f': 'sable', '#8f8577': 'pavés', '#8a6c4c': 'bois', '#c4c0b6': 'béton clair', '#7a5c40': 'brun',
-  '#b8b2a6': 'pierre claire', '#a39d92': 'gris chaud', '#5f6166': 'gris foncé', '#4d525a': 'ardoise', '#3c5a78': 'bleu sourd', '#4f6b4a': 'vert sourd',
-  '#8a3b32': 'rouge sourd', '#6e5a3a': 'ocre sombre' };
+// teintes : des noms de couleurs seulement, jamais de matière, tous différents (propriétaire 30/12 : « clarifier les couleurs des chemins vs textures ») ; les valeurs déjà enregistrées restent reconnues
+const COLN = { '#c4c0b6': 'gris très clair', '#bdb8ad': 'gris clair chaud', '#b8b2a6': 'gris beige', '#a39d92': 'gris chaud', '#6f7175': 'gris moyen', '#5f6166': 'gris foncé', '#4d525a': 'gris bleu foncé',
+  '#c6b48f': 'beige', '#8f8577': 'gris brun', '#8a6c4c': 'brun clair', '#7a5c40': 'brun', '#6b4a32': 'brun foncé', '#6e5a3a': 'ocre sombre', '#3c5a78': 'bleu sourd', '#2c4f8c': 'bleu soutenu',
+  '#4f6b4a': 'vert sourd', '#8a3b32': 'rouge sourd', '#9a2d28': 'rouge soutenu', '#cfd3da': 'gris bleu clair', '#7a7f87': 'gris bleu', '#f2c14e': 'jaune' };
 const palette = () => { const o = Object.assign({}, COLN); for (const c of (S.TPAL || [])) if (!o[c[1]]) o[c[1]] = c[0].toLowerCase(); return o; };
 const badgeL = (g, o) => g != null ? (o != null && g === o ? '<span class="tag t-osm">OSM</span>' : '<span class="tag t-mod">modifié</span>') :
   o != null ? '<span class="tag t-osm">OSM</span>' : '';
@@ -28,12 +29,23 @@ const fldL = (key, label, ctl, orig, mod, g, o) => `<div class="fld${mod ? ' mod
   o)}</span>${ctl}<span class="orig">origine : ${esc(orig)}</span><button data-lrev="${key}" ${mod ? '' :
   'disabled'} title="Revenir à la valeur d'origine (OSM si elle existe)">Origine</button></div>`;
 const texSel = (key, cur, first) => `<select data-l="${key}"><option value=""${cur ? '' :
-  ' selected'}>${first}</option>${S.LOOK.tex.map(t => `<option value="${t}"${t === cur ? ' selected' : ''}>${TEXN[t]}</option>`).join('')}</select>`;
-const colSel = (key, cur, first) => { const P = palette();
-  return `<select data-l="${key}"><option value=""${cur ? '' :
+  ' selected'}>${esc(first)}</option>${S.LOOK.tex.map(t => `<option value="${t}"${t === cur ? ' selected' : ''}>${TEXN[t]}</option>`).join('')}</select>`;
+const colSel = (key, cur, first, h) => { const P = palette(); // h : couleur dessinée, montrée à côté de la liste
+  return `<span class="ech"><i ${h ? `style="background:${esc(h)}"` : 'hidden'}></i><select data-l="${key}"><option value=""${cur ? '' :
   ' selected'}>${esc(first)}</option>${Object.keys(P).map(c => `<option value="${c}"${c === cur ? ' selected' : ''}>${esc(P[c])}</option>`).join('')}${cur && !P[cur] ?
-  `<option value="${esc(cur)}" selected>autre ${esc(cur)}</option>` : ''}</select>`; };
-const txL = (o, def) => o.tex ? TEXN[o.tex] + ' (OSM)' : def, clL = (o, def) => o.col ? o.col + ' (OSM)' : def;
+  `<option value="${esc(cur)}" selected>autre ${esc(cur)}</option>` : ''}</select></span>`; };
+/* Sol d'un chemin, d'un escalier, de toute la file ou du quai : même code. « Matière » (surface) d'abord, « Teinte » (colour) facultative, puis ce qui est réellement dessiné et d'où cela vient
+   (moteur : solEtat, engine/noyau/decor-apparence.js). */
+const solEtat = (id, sans) => E('solEtat(' + JSON.stringify(id) + ',' + !!sans + ')'), SOL_SRC = { osm: ' (OSM)', editeur: ' (modifiée)', file: ' (commune à la file)' };
+const matNom = e => (e.m === 'lisse' ? 'béton lissé' : e.m === 'voie' ? 'sol habituel de ce type de voie' : e.m === 'neutre' ? 'gris neutre' : e.m ? TEXN[e.m] : 'surface=' + e.s)
+  + (SOL_SRC[e.src] || (e.m === 'neutre' ? ' (ESTIMÉ : surface=' + e.s + ' inconnue)' : e.s ? ' (ESTIMÉ)' : ' (ESTIMÉ sans surface)'));
+const teinteNom = e => e.c ? (palette()[e.c.toLowerCase()] || e.c) + (SOL_SRC[e.csrc] || '') : null;
+const solTxt = e => matNom(e) + ', ' + (e.c ? 'teinte ' + teinteNom(e) : 'teinte de la matière');
+// cle : chemin dans GAME.look ; id : objet du moteur ; g : réglage {tex, col} ; o : valeurs d'OSM ; x : « Tous » {mt, mc : réglé, dt, dc : valeurs différentes, txt : ce qui est dessiné}
+function solHTML(cle, id, g, o, x) { x = x || { mt: !!g.tex, mc: !!g.col }; const e = solEtat(id), e0 = solEtat(id, true), mat = matNom(e0), tei = teinteNom(e0) || 'celle de la matière';
+  return fldL(cle + '.tex', 'Matière', texSel(cle + '.tex', g.tex, x.dt ? 'valeurs différentes' : mat), mat, x.mt, g.tex, o.tex)
+    + fldL(cle + '.col', 'Teinte', colSel(cle + '.col', g.col, x.dc ? 'valeurs différentes' : tei, x.dt || x.dc ? null : e.h), tei, x.mc, g.col, o.col)
+    + `<p class="note" data-sol="${esc(id)}">Dessiné : ${esc(x.txt || solTxt(e))}.</p>`; }
 // chemin (sel.w : chemin OSM cliqué, n'importe lequel ; sel.all : tous les chemins de la file) : ses tags lus dans OSM, son sol corrigé ; chemin de la file : aussi garde-corps et barrières de file
 function fileHTML(s) {
   const L = GM().look || {}, O = E('OSML') || {}, w0 = qways().find(a => a.id === s.w), WS = fileWays(), all = s.all || !w0, q = L.queue || {}, oq = O.queue || {},
@@ -47,18 +59,14 @@ function fileHTML(s) {
     const vAll = k => { const v = WS.map(a => ((L.ways || {})[a.id] || {})[k] || (a.esc ? q[k] : undefined)); // escalier sans réglage propre : celui de la file
       return WS.length && v.every(x => x === v[0]) && v[0] ? v[0] : (WS.length && v.some(x => x) ? undefined : q[k]); },
       at = vAll('tex'), ac = vAll('col'), mt = !!q.tex || WS.some(a => ((L.ways || {})[a.id] || {}).tex), mc = !!q.col || WS.some(a => ((L.ways || {})[a.id] || {}).col);
-    h.push(fldL('ways.*.tex', 'Texture', texSel('ways.*.tex', at, at === undefined && mt ? 'valeurs différentes' : txL(oq, 'béton (origine)')), txL(oq, 'béton clair'),
-      mt, at, oq.tex));
-    h.push(fldL('ways.*.col', 'Couleur', colSel('ways.*.col', ac, ac === undefined && mc ? 'valeurs différentes' : clL(oq, 'couleur de la texture')),
-      clL(oq, 'béton clair #c4c0b6'), mc, ac, oq.col));
+    const D = [...new Set(WS.map(a => solTxt(solEtat(a.id))))];
+    h.push(solHTML('ways.*', 'queue', { tex: at, col: ac }, oq, { mt, mc, dt: at === undefined && mt, dc: ac === undefined && mc, txt: D.length > 1 ? 'sols différents d\'un chemin à l\'autre' : D[0] }));
     h.push(`<p class="note">${WS.length ? 'Appliqué aux ' + WS.length + ' chemins et escaliers de la file, au prolongement de l\'entrée et aux raccords du quai.' :
       'Prolongement de l\'entrée et raccords du quai.'}</p>`); }
   else { const w = (L.ways || {})[w0.id] || {}, o = ow[w0.id] || {};
-    const d0 = w0.q ? 'comme les allées' : t0.surface ? 'teinte de surface=' + t0.surface : 'sable (sans surface)';
-    h.push(fldL('ways.' + w0.id + '.tex', 'Texture', texSel('ways.' + w0.id + '.tex', w.tex, txL(o, d0)), txL(o, d0), !!w.tex, w.tex, o.tex));
-    h.push(fldL('ways.' + w0.id + '.col', 'Couleur', colSel('ways.' + w0.id + '.col', w.col, clL(o, d0)), clL(o, d0), !!w.col, w.col, o.col));
+    h.push(solHTML('ways.' + w0.id, w0.id, w, o));
     h.push(`<p class="note">${w0.esc ? 'Cet escalier' : 'Ce chemin'} seulement${w0.q || w0.esc ? ' ; renvoyé vers OSM sur ce way (surface, colour)' :
-      ' ; réglage du jeu (matière et couleur ne sont renvoyées vers OSM que pour les chemins de la file)'}.</p>`);
+      ' ; réglage du jeu (matière et teinte ne sont renvoyées vers OSM que pour les chemins de la file)'}.</p>`);
     if (!w0.q) return h.join(''); }
   const rdef = O.rail || 'metal';
   h.push('<div class="note"><b>Garde-corps et barrières de file</b></div>',
@@ -69,13 +77,11 @@ function fileHTML(s) {
 }
 // quai : sol, portillons, zone d'attente et travées (leurs fenêtres)
 function quaiHTML() {
-  const L = GM().look || {}, O = E('OSML') || {}, p = L.plat || {}, op = O.plat || {}, pc0 = E('PLAT_COL'), h = [];
+  const L = GM().look || {}, O = E('OSML') || {}, p = L.plat || {}, op = O.plat || {}, h = [];
   h.push(`<div><b>Quai</b> ${areaEd() ? '<span class="tag t-ovr">zone d\'attente éditée</span>' : ''}</div>`, '<div class="note"><b>Sol des quais</b></div>');
-  h.push(fldL('plat.tex', 'Texture', texSel('plat.tex', p.tex, txL(op, 'béton lissé (origine)')), txL(op, 'béton lissé'), !!p.tex, p.tex, op.tex));
-  h.push(fldL('plat.col', 'Couleur', colSel('plat.col', p.col, clL(op, 'origine')), clL(op, pc0 + (E('SITE.platCol') ? ' (SITE.platCol)' : ' (défaut)')), !!p.col, p.col,
-    op.col));
+  h.push(solHTML('plat', 'plat', p, op));
   h.push('<div class="note"><b>Portillons du quai</b></div>',
-    fldL('gate', 'Couleur', colSel('gate', L.gate, 'vert ouvert / rouge fermé'), 'vert ouvert / rouge fermé', !!L.gate, L.gate, null));
+    fldL('gate', 'Teinte', colSel('gate', L.gate, 'vert ouvert / rouge fermé', L.gate), 'vert ouvert / rouge fermé', !!L.gate, L.gate, null));
   h.push(`<div class="note"><b>Zone d'attente du quai</b> : ${areaEd() ? 'éditée, ' + GM().boardAreas[0].pts.length + ' sommets' :
     'calculée (tirets jaunes)'}. Les visiteurs y attendent derrière les portillons ; elle se règle sur la carte (sommets à glisser).</div>`);
   h.push(`<div class="row"><button id="bQArea">Zone d'attente du quai</button>${secOf('depth') ? '<button id="bQDepth">Travées d\'attente</button>' : ''}<button id="bQAreaAuto" ${areaEd() ? '' :
