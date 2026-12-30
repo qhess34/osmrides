@@ -26,7 +26,7 @@
      fileCroise   file en équerres qui franchit la voie de la gare (axe x = 0, sans niveau) à z = 14 : (16 ; 21) -> (16 ; 14) -> (-9 ; 14) -> (-9 ; 9) -> (-6 ; 6) ; son tronçon z = 14 est le way w162, layer = valeur de l'option (0 ou 1) ; une allée w163 sans niveau (x = 8, z 8 à 20) le croise sans nœud commun
      fileAuBord   la file finit en (-1,1 ; 0), entre la voie et les portillons (nœud entrance d'OSM au bord du quai)
      fileEtages   file sur deux étages superposés : w190 (niveau 0), escalier w191 sans layer, w192 (niveau 1) qui repasse au-dessus de w190
-     paliers      allée w180, escalier w181 (width 1,4), paliers de niveau 1 w182 (sans width) et w183 (width 1), et le même tracé en allée de SITE.paths
+     paliers      allée w180, escalier w181 (width 1,4), paliers de niveau 1 w182 (sans width ; un nombre > 1 : sa width) et w183 (width 1), et le même tracé en allée de SITE.paths
      fileEtage    chemin highway=footway w162 layer 1 (surface asphalt, width 1) sur l'axe de la file ((-20 ; 8) -> (-12 ; 8)), compose la file (OSM.src.paths.queue) et OSM.attrs rôle queue ; 'sansAttr' : même chemin absent de OSM.attrs ; 'horsFile' : loin de la file ((-20 ; 40) -> (-12 ; 40)), hors de sa topologie
      fileBoucle   deuxième chemin de file (-20 ; 8) -> (-20 ; 0) -> (-12 ; 0) -> (-12 ; 8) : une fourche, boucle de 24 m et raccourci de 8 m
      accesPoint   accès réduit à l'entrée de la file (attraction créée par l'éditeur), sur une zone piétonne highway=pedestrian (z > 21)
@@ -61,6 +61,8 @@
      faitages     toits à faîtages d'OSM (roof:ridge=yes) : en travers, en L, en T, croupe, en Y sans roof:shape, plat
      toitsRang    [a, b] petit toit bleu w181 (layer a, premier de la liste) dans l'emprise d'un grand toit rouge w182 (layer b)
      abri         {tags} abri amenity=shelter w190 au-dessus de la file (x -22..-10, z 4..12) avec ces tags, w191 collé à la gare (sans tag, x -6..6, z 3..7), w192 ligne ouverte amenity=shelter (z 60)
+     escalierQuai n  escalier de sortie w197 (4 m) d'une porte, posé sur le quai de débarquement ; layer n, null : sans layer
+     abriSousVoie n  abri w195 (x 12-20, z 30-34) sous le lift, au-dessus d'un chemin couvert w196 ; layer n, null : sans layer
      abriBati     avec abri : w190 et w191 sont des building=yes
      abriVoisin   avec abri : auvent w193 (x -16..-4, z 4..12) qui recouvre la moitié est de w190
      rangsSansTags  même géométrie que rangs, sans aucun niveau (ni OSM.levels, ni layer, ni OSM.othersLv) : rendu d'avant
@@ -81,6 +83,7 @@
                   (haut 6, rang 0, tourné de 30°), d3 sur le lift (haut 1, rang 1)
      decorsBat    (avec decors implicite) décors images posés sur cinq bâtiments building=yes de 2 m (x 10 m d'écart, z -70) : e1 rang 1 (au-dessus), e2 haut 5 (au-dessus à rang égal), e3 haut 0 (dessous), e4 haut 2 (égal : dessous, ordre d'avant), e5 rang 1 sur un bâtiment layer 2 (dessous)
      wagons       nombre de wagons par train (défaut 4), trains : nombre de trains (défaut 2)
+     ecartement   écartement des rails (m), SITE.track.gauge ; ecartementOsm : le même, lu dans OSM (OSM.gauge)
      wagon        objet fusionné dans SITE.car (ex. {seats: 4, rows: 2}) ; sorte : SITE.kind imposé (ex. 'bob') ; lift : SITE.lift ({type: 'chain'|'tyre', v})
      jeu          objet écrit en `const GAME` dans site.js (données de l'éditeur : GAME.site.trains…), absent = aucun GAME ; fusionné avec decors
      lieu         objet écrit en `const LIEU` dans site.js (réglages du lieu, comme lieu.js : objectifs, postes, origines ; SITE.id = 'banc'), absent = aucun LIEU */
@@ -154,10 +157,15 @@ function construire(opt) {
   if (o.quai) OSM.feats.push({ k: 'railway=platform', n: null, c: 1, p: rect(-4, o.quaiCourt ? -9 : -16, 3, 2), id: 'w2', v: 1, t: { railway: 'platform', level: '1' } });
   if (o.tranchee) { OSM.feats.push({ k: 'man_made=excavation', n: null, c: 1, p: rect(18, 24, 30, 32), id: 'w3', v: 1, t: { man_made: 'excavation', level: '-2', material: 'concrete' } }); OSM.levels = [[120, 150, -1]]; }
   if (o.structure) for (const [i, lv] of [-1, 1].entries()) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(-3 + i * 6, 12 + i * 6, 3 + i * 6, 18 + i * 6), id: 'w' + (4 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: String(lv) } });
+  if (o.ecartementOsm) OSM.gauge = o.ecartementOsm;
+  if (o.escalierQuai !== undefined) { const t = { highway: 'steps' }; if (o.escalierQuai != null) t.layer = String(o.escalierQuai); OSM.doors.push([2.2, -5, 'exit', null, 'n197', 1]);
+    OSM.stairs = (OSM.stairs || []).concat([{ p: [[2.2, -5], [2.2, -1]], up: 1, id: 'w197', v: 1, t }]); }
+  if (o.abriSousVoie !== undefined) { const t = { building: 'yes', amenity: 'shelter' }; if (o.abriSousVoie != null) t.layer = String(o.abriSousVoie); OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(12, 30, 20, 34), id: 'w195', v: 1, t },
+    { k: 'highway=footway', n: null, c: 0, cv: 1, p: [[13, 32], [19, 32]], id: 'w196', v: 1, t: { highway: 'footway', tunnel: 'yes' } }); }
   if (o.structureNiveaux) { [[12, 30, 20, 34], [10, 0, 18, 6], [12, -39, 20, -33]].forEach((r, i) => OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(...r), id: 'w' + (31 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: '1' } })); OSM.levels = [[66, 92, 2], [178, 195, 1]]; } // lift s ~66-93 (x 6-34), retour sur D s ~175-196
   if (o.paliers) { // allée au sol, escalier, palier de niveau 1 sans width, puis palier avec width : le même tracé est aussi une allée de SITE.paths
     OSM.feats.push({ id: 'w180', v: 1, k: 'highway=footway', c: 0, p: [[-30, 40], [-24, 40]], t: { highway: 'footway' } },
-      { id: 'w182', v: 1, k: 'highway=footway', c: 0, p: [[-20, 40], [-14, 40]], lv: 1, t: { highway: 'footway', surface: 'concrete', layer: '1' } },
+      { id: 'w182', v: 1, k: 'highway=footway', c: 0, p: [[-20, 40], [-14, 40]], lv: 1, t: Object.assign({ highway: 'footway', surface: 'concrete', layer: '1' }, o.paliers > 1 ? { width: String(o.paliers) } : {}) },
       { id: 'w183', v: 1, k: 'highway=footway', c: 0, p: [[-14, 40], [-14, 46]], lv: 1, t: { highway: 'footway', surface: 'concrete', layer: '1', width: '1' } });
     OSM.stairs = [{ p: [[-24, 40], [-20, 40]], up: 1, w: 1.4, id: 'w181', v: 1, t: { layer: '1' } }]; }
   if (o.sortieCourte) { OSM.stairs = [{ p: [[7.9, -8], [8.3, -1]], up: 0, id: 'w80', v: 1 }]; }
@@ -307,7 +315,7 @@ function construire(opt) {
     OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(100, -40, 130, -19.5), id: 'w80', v: 1, t: { building: 'yes', height: '8', 'roof:shape': 'gabled' } });
     if (o.salle !== 'sansCtl') OSM.ctl = [{ x: 112, z: -20, angle: 0, w: 4, d: 2, name: 'Salle de contrôle', id: 'w81', v: 1 }]; }
   const site = {
-    id: 'banc', title: 'Banc d\'essai', kind: o.sorte || (o.inverse ? 'inverted' : o.bois ? 'wood' : 'steel'), trackName: 'Voie', goal: 100,
+    id: 'banc', title: 'Banc d\'essai', kind: o.sorte || (o.inverse ? 'inverted' : o.bois ? 'wood' : 'steel'), trackName: 'Voie', goal: 100, ...(o.ecartement ? { track: { gauge: o.ecartement } } : {}),
     car: Object.assign({ len: 1.5, n: o.wagons, seats: 2 }, o.bois ? { w: 1.4 } : {}, o.wagon || {}),
     ...(o.lift ? { lift: o.lift } : {}),
     trains: Array.from({ length: o.trains }, (_, i) => ({ name: 'Train ' + (i + 1), col: '#3a5a8a', col2: '#d0d4da', wear: 20 })),

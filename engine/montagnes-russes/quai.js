@@ -22,7 +22,7 @@ if(QUAI_OSM){const Q=QUAI_OSM,ray=(x,z,dx,dz)=>{let t=1e9;for(let i=0,j=Q.length
 // le quai suit : PEDGE = demi-largeur du wagon + rebord + 8 cm. BOB_RIM = 0,10 m, ESTIMÉ (épaisseur du rebord de la gouttière de gare, non mesurée).
 const BOB_RIM=.1;
 const PLT0=SITE.plat||{};
-const PEDGE=(SITE.plat&&SITE.plat.edge)||+((SITE.car.w||1.24)/2+(SITE.kind==='wood'?.2:SITE.kind==='steel'?.12:SITE.kind==='bob'?BOB_RIM:0)+.08).toFixed(2);
+const PEDGE=(SITE.plat&&SITE.plat.edge)||+(CAR_W/2+(SITE.kind==='wood'?.2:SITE.kind==='steel'?.12:SITE.kind==='bob'?BOB_RIM:0)+.08).toFixed(2);
 const PGATE=+(PEDGE+((SITE.plat&&SITE.plat.gateGap)||.8)).toFixed(2),POPL=(PEDGE+PGATE)/2;
 // Portillons : un par wagon (défaut) ou un par rangée de places (SITE.plat.gatesPer:'row', Goudurix, propriétaire, lot 6) ; deux visiteurs par portillon pour des rangées de 2.
 // GUNITS[u] = {k : wagon, w : rangée, c : centre le long du wagon (m, vers l'avant), h : demi-longueur} ; seatUnit(i) = {u : portillon, j : rang dans sa file d'attente}.
@@ -204,12 +204,17 @@ function fileAuCouloir(){const p=QS.parts[QS.parts.length-1],P=p&&p.pts;if(!P||P
   for(const v of V)if(v!==E&&Math.hypot(v[0]-E[0],v[1]-E[1])<.05){v[0]=q[0];v[1]=q[1];}E[0]=q[0];E[1]=q[1];}
 // Escaliers arrêtés au bord du quai (propriétaire, Trace du Hourra, 2026-11-16, lot 5, générique) : la partie d'un escalier OSM posée sur un quai (embarquement ou
 // débarquement, PLT) d'un escalier OSM qui mène à une porte (accès au quai) est retirée — l'escalier s'arrête au bord du quai, sans empiéter sur la zone d'embarquement ; un escalier entièrement sur le quai devient du plancher.
+const ESC_BORD=.3; // m, ESTIMÉ
+// niveaux lus directement dans les données : les rangs communs (rangOf, rkAt) ne sont pas encore chargés ici
+const nivBrut=t=>t?+(t.layer!=null?t.layer:t.level)||0:0,nivGareOSM=()=>((OSM.levels||[]).find(l=>S_ST>=l[0]&&S_ST<l[1])||[0,0,0])[2];
 function stairsOffPlatform(){if(!BAYS.length)return;const b0=BAYS[0];
   const onQuai=(x,z)=>{const u=(x-b0.x)*b0.tx+(z-b0.z)*b0.tz;if(u>PLT.front||u<-(NCARS-.5)*CAR-PLT.back)return false;const b=BAYS[clamp(Math.round(-u/CAR),0,NCARS-1)],l=(x-b.x)*b.rx+(z-b.z)*b.rz;return (l>PEDGE&&l<PLT.load)||(PLT.exit&&l<-PEDGE&&l>-PLT.exit);};
   for(let i=STAIRS.length-1;i>=0;i--){const o=STAIRS[i];if(o.gen||o.app)continue;const P=o.p,smp=[];
     if(!(OSM.doors||[]).some(d=>[P[0],P[P.length-1]].some(q=>Math.hypot(d[0]-q[0],d[1]-q[1])<.6)))continue; // escalier qui mène à une porte de la gare (accès au quai)
     for(let j=1;j<P.length;j++){const a=P[j-1],c=P[j],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/.1));for(let k=j>1?1:0;k<=n;k++){const q=[a[0]+(c[0]-a[0])*k/n,a[1]+(c[1]-a[1])*k/n];q.on=onQuai(q[0],q[1]);q.v=k===n||k===0;smp.push(q);}}
     if(!smp.some(q=>q.on))continue;
+    if(nivBrut(o.t)>nivGareOSM()){ // escalier d'un niveau OSM au-dessus du quai (sortie de Pégase Express, propriétaire 30/12) : posé sur le quai, gardé en entier ; sa largeur estimée s'arrête à ESC_BORD du bord du quai
+      const m=Math.min(...smp.filter(q=>q.on).map(q=>Math.abs((q[0]-BAYS[0].x)*b0.rx+(q[1]-BAYS[0].z)*b0.rz)));if(!(o.t&&o.t.width))o.wMax=Math.max(.8,2*(m-PEDGE-ESC_BORD));continue;}
     let best=null,run=[];const fl=()=>{if(run.length>1&&(!best||run.length>best.length))best=run;run=[];};for(const q of smp){if(q.on)fl();else run.push(q);}fl();
     if(!best||best.length<6){STAIRS.splice(i,1);continue;}
     const R=[best[0]].concat(best.slice(1,-1).filter(q=>q.v),[best[best.length-1]]).map(q=>[q[0],q[1]]);

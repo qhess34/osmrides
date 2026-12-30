@@ -1,6 +1,8 @@
 'use strict';
 /* ══════════ TRAINS, ZONES DU CIRCUIT (repères OSM de la voie, engine/voies/trace.js) ══════════ */
 const BOB=SITE.kind==='bob',INV=SITE.kind==='inverted',STL=SITE.kind==='steel',PH_DEF={roll:.098,drag:.0006,vmin:3},PH=Object.assign({},PH_DEF,SITE.phys);
+// Écartement des rails d'une voie acier (m) : réglage SITE.track.gauge, sinon tag OSM gauge de la voie (OSM.gauge), sinon 1,24 (ESTIMÉ). Largeur du wagon sans réglage car.w : écartement connu + 20 cm (ESTIMÉ), sinon 1,24.
+const GAUGE_LU=+(SITE.track&&SITE.track.gauge)||+OSM.gauge||0,STL_GAUGE=GAUGE_LU||1.24,CAR_W=SITE.car.w||(STL&&GAUGE_LU?+(GAUGE_LU+.2).toFixed(2):1.24);
 const ST_Y=OSM.cps[0][1],CAR=SITE.car.len,NCARS=SITE.car.n,TLEN=CAR*NCARS,CSEATS=SITE.car.seats||2,SEATS=NCARS*CSEATS;
 // Place r (0…CSEATS-1) d'un wagon : [décalage le long du wagon, décalage latéral]. Côte à côte par rangées de 2, ou l'un derrière l'autre (car.inline).
 // car.abreast : nombre de places côte à côte par rangée (défaut 2 ; ex. 4 pour un wagon de coaster inversé, une seule rangée).

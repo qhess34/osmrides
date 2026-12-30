@@ -57,7 +57,7 @@ function drawTunnel(t){
   ctx.restore();
 }
 const _cf=mkF();
-const CW=SITE.car.w||1.24,INL=S_INL; // places en ligne (car.cols = 1 ou ancien car.inline, train.js)
+const CW=CAR_W,INL=S_INL; // places en ligne (car.cols = 1 ou ancien car.inline, train.js)
 // Lapbars par rangée ou par groupe de rangées (RES_PER 'row' | 'group', train.js) : une barre par groupe, mêmes pour chaque wagon ; x = place la plus en avant du groupe, xb = la plus en arrière,
 // y0…y1 = étendue latérale (éditeur : aperçu du wagon, ED.E('RES_BARS')).
 const RES_BARS=RES_PER==='row'||RES_PER==='group'?Array.from({length:RES_N},(_,b)=>{const o={x:-1e9,xb:1e9,y0:1e9,y1:-1e9,seats:[]};
@@ -87,7 +87,7 @@ function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
      (tours) inchangés, posés au-delà du bord du plancher. SITE.catwalks.floor:false : passerelle latérale comme les autres kinds. */
   const FL=INV&&cf.floor!==false,FW=cf.floorW||CW+.6,HANG=3,WW=FL?FW:W;
   const fr=i=>{i=((i%N)+N)%N;const f=TR[i],g=TR[(i+1)%N],l=Math.hypot(f.R.x,f.R.z)||1,tl=Math.hypot(g.p.x-f.p.x,g.p.z-f.p.z)||1;return {i,s:i*DS,x:f.p.x,y:f.p.y,z:f.p.z,nx:f.R.x/l,nz:f.R.z/l,tx:(g.p.x-f.p.x)/tl,tz:(g.p.z-f.p.z)/tl};};
-  const half=s=>(BOB?DECKW/2*TRF(s):INV?Math.max(DECKW/2,CW/2):STL?.75:DECKW/2)+.15; // bord de la voie (ou du train suspendu) + 15 cm
+  const half=s=>(BOB?DECKW/2*TRF(s):INV?Math.max(DECKW/2,CW/2):DECKW/2)+.15; // bord de la voie (ou du train suspendu) + 15 cm
   const el=f=>f.y-ST_Y,ii=s=>Math.round(s/DS);
   const OSMW=OSM.feats.filter(f=>(f.br||f.k==='highway=steps')&&!f.c).map(f=>f.p).concat(STAIRS.filter(o=>!(o.qs&&o.qs.length)).map(o=>o.p));
   // pénalité d'un point posé à (x,z), hauteur y, s = abscisse de la zone (autres voies, file, gare)

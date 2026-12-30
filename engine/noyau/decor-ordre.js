@@ -31,13 +31,32 @@ const enInterieur=P=>{if(P.length<2)return false;const B=LY.bld.filter(b=>b.fl&&
   for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/.5));
     for(let k=0;k<=n;k++){const x=a[0]+(c[0]-a[0])*k/n,z=a[1]+(c[1]-a[1])*k/n;if(!B.some(b=>pipXZ(b.pts,x,z))&&fournit('rangQuaiSous',null,[[x,z],[x+.01,z]])==null)return false;}}return true;};
 for(const p of LY.foot)p.int=enInterieur(p.pts||[]);
-// Palier : allée de rang > 0 sans `width` OSM, au bout d'un escalier (propriétaire 30/12, Pégase Express : « pourquoi y a encore des chemins en terre et larges en étage ? ») : largeur de l'escalier
+// Palier : allée de rang > 0 au bout d'un escalier (propriétaire 30/12, Pégase Express : « pourquoi y a encore des chemins en terre et larges en étage ? ») : sa `width` OSM, sinon largeur de l'escalier
 // le plus large qui y arrive (PAL_MIN à EXIT_STW, ESTIMÉ), bouts carrés, rive de béton sombre ; jamais la largeur, les bouts ronds ni la bordure de sable d'une allée extérieure.
 const PAL_MIN=1;
-function palier(p){ctx.save();ctx.lineCap='square';ctx.lineJoin='miter';ctx.strokeStyle='#6d6a64';ctx.lineWidth=p.fw+.16;ctx.stroke(p);ctx.strokeStyle=footFill(p);ctx.lineWidth=p.fw;ctx.stroke(p);ctx.restore();}
-for(const p of LY.foot){if(!(p.rk>0)||!p.id||p.cl)continue;const a=QWAYS.find(o=>o.id===p.id);if(!a||a.t&&a.t.width||(OSM.widths||[]).some(o=>o[2]===p.id))continue;
+// Rive et garde-corps comme ceux des escaliers, ouverts où un escalier ou une autre allée arrive ; l'escalier s'arrête au bord du palier (propriétaire 30/12 : « l'escalier de sortie et la plateforme sont pas beaux »).
+function palier(p){ctx.save();ctx.translate(PAL_OMBRE,PAL_OMBRE);ctx.fillStyle='rgba(12,14,18,.22)';ctx.fill(p.dalle);ctx.translate(-PAL_OMBRE,-PAL_OMBRE);
+  ctx.fillStyle=footFill(p);ctx.fill(p.dalle);ctx.lineCap='butt';ctx.lineJoin='miter';ctx.strokeStyle='rgba(60,56,48,.3)';lw(.05,.4);ctx.stroke(p.dalle);
+  ctx.strokeStyle='#3f434a';lw(.09,.7);ctx.stroke(p.gc);ctx.restore();}
+// dans la bande de demi-largeur d le long de P, bouts coupés droit
+const dansBande=(x,z,P,d)=>P.some((b,i)=>{const a=P[i-1];if(!a)return false;const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l;return u>-.1&&u<l+.1&&Math.abs((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/l<d;});
+const PAL_OMBRE=.16; // m, ESTIMÉ
+function palierGeom(p,E){const h=p.fw/2,P=p.pts.map(q=>[q[0],q[1]]),n=P.length;
+  // direction du palier à un bout (0 : début, 1 : fin), vers l'extérieur
+  const dir=k=>{const a=P[k?n-1:0],b=P[k?n-2:1],l=Math.hypot(a[0]-b[0],a[1]-b[1])||1;return [(a[0]-b[0])/l,(a[1]-b[1])/l];},D=[dir(0),dir(1)],plus=[0,0];
+  for(const o of E)for(const f of [0,1]){const S=o.p,e=S[f?S.length-1:0],g=S[f?S.length-2:1],k=[0,1].find(k=>Math.hypot(P[k?n-1:0][0]-e[0],P[k?n-1:0][1]-e[1])<.3);if(k==null)continue;
+    const l=Math.hypot(g[0]-e[0],g[1]-e[1])||1,c=Math.abs((g[0]-e[0])*D[k][0]+(g[1]-e[1])*D[k][1])/l;if(c>.7)continue; // dans le prolongement : bout à bout
+    plus[k]=Math.max(plus[k],(o.w||1.5)/2); // en travers : le palier va jusqu'au flanc de l'escalier, l'escalier s'arrête à son bord
+    const d=STEPD.find(q=>q.o===o),t=Math.min(l*.8,h);if(!d||f===o.top&&LANDC.some(q=>q.o===o))continue;const R=d.P.slice(),i=f?R.length-1:0;R[i]=[e[0]+(g[0]-e[0])/l*t,e[1]+(g[1]-e[1])/l*t];Object.assign(d,marches(o,R));}
+  P[0]=[P[0][0]+D[0][0]*plus[0],P[0][1]+D[0][1]*plus[0]];P[n-1]=[P[n-1][0]+D[1][0]*plus[1],P[n-1][1]+D[1][1]*plus[1]];
+  const C=offL(P,h).concat(offL(P,-h).reverse());p.dalle=mkPath(C,true);p.gc=new Path2D;
+  const X=E.map(o=>[(STEPD.find(q=>q.o===o)||{P:o.p}).P,(o.w||1.5)/2]).concat(LY.foot.filter(f=>f.id&&f.id!==p.id&&f.rk>0&&f.pts&&f.pts.length>1&&[p.pts[0],p.pts[n-1]].some(q=>dPl(q[0],q[1],f.pts)<.3)).map(f=>[f.pts,(f.fw||FOOT_W)/2]));
+  let on=false;for(let i=0;i<C.length;i++){const a=C[i],b=C[(i+1)%C.length],m=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.05));
+    for(let k=0;k<=m;k++){const x=a[0]+(b[0]-a[0])*k/m,z=a[1]+(b[1]-a[1])*k/m,v=!X.some(q=>dansBande(x,z,q[0],q[1]-.02));if(v)on?p.gc.lineTo(x,z):p.gc.moveTo(x,z);on=v;}}}
+for(const p of LY.foot){if(!(p.rk>0)||!p.id||p.cl)continue;const a=QWAYS.find(o=>o.id===p.id);if(!a)continue;const lu=(OSM.widths||[]).find(o=>o[2]===p.id),lg=lu?+lu[0]:parseFloat(a.t&&a.t.width)||0; // lg : largeur OSM du palier, gardée telle quelle
   const E=STAIRS.filter(o=>o.p.length>1&&[o.p[0],o.p[o.p.length-1]].some(e=>dPl(e[0],e[1],a.p)<.3));if(!E.length)continue;
-  p.pal=1;p.fw=clamp(Math.max(...E.map(o=>o.w||0)),PAL_MIN,EXIT_STW);a.hw=p.fw/2+.08;}
+  p.pal=E;p.fw=lg||clamp(Math.max(...E.map(o=>o.w||0)),PAL_MIN,EXIT_STW);a.hw=p.fw/2+.08;}
+for(const p of LY.foot)if(p.pal){palierGeom(p,p.pal);p.pal=1;}
 const UPS=(()=>{const U=[],dn=P=>{const o=[];
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
   for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};

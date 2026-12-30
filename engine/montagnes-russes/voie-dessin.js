@@ -9,6 +9,7 @@ const TRO=Object.assign({lo:[150,156,164],hi:[198,204,210],edge:'#4a4f57',deck:'
 const TKC_DEF=STL?{spine:'#a88a2e',rail:'#c9a83c',support:'#8c3a2b'}:{spine:'#4a5d72',rail:'#2e3640',support:'#8c8577'},TKC=Object.assign({},TKC_DEF,SITE.track),SUPW=2.3,WOODY=!BOB&&!INV&&!STL;
 // Gabarit réel d'une montagne russe en bois (propriétaire 1/12, valeurs réelles, pas ESTIMÉES) : travée 3 m, lit des rails (traverses) 1,4 m, écartement des rails 1 m.
 // Tout ce qui en dépend (traverses, rails, garde-corps, ombre, voies de garage et pont transbordeur, qui passent par strip) le dérive ; steel, inverted et bob ont leurs constantes propres.
+// Acier : écartement des rails tubulaires STL_GAUGE (train.js) ; bord de voie à 13 cm des rails (propriétaire 30/12, Pégase Express : 800 mm).
 const WOOD_GAUGE=1.0,WOOD_BED=1.4,WOOD_DECK=3.0;
 // tronçons du circuit en tunnel (OSM.tunnels, tunnels ESTIMÉS de SITE.tunnels). Tunnel sous un rocher (propriétaire, Trace du Hourra, 2026-11-16, lot 4 : les deux niveaux
 // de voie passent DANS le rocher) : prolongé jusqu'aux bords du rocher (le tronçon OSM tagué tunnel peut être plus court que la traversée), portails au bord de la roche.
@@ -43,19 +44,20 @@ const TLIST=(function(){const CF=SITE.tunnels||[],cfO=CF.filter(c=>!c.s&&!c.poly
   for(const p of P)L.push({r:rockExt(p.r),cf:Object.assign({dflt:p.dflt||(p.lay>0?'roof':'ground')},p.cf,CF.find(c=>c.poly===p.id)),poly:p.poly,mat:p.mat,ids:p.ids,nm:[0,0]});
   return L;})();
 const TUNS=TLIST.map(t=>t.r),inTunS=s=>TUNS.some(t=>s>=t[0]-1&&s<=t[1]+1);
-const chunkH=new Float32Array(N+1),chunkR=new Float32Array(N+1),chunks=[],wid=h=>BOB?1.5:INV?SUPW:h>ST_Y+.6?1.6+h*.2:1.85,DECKW=BOB?2.3:INV?1.05:STL?1.5:WOOD_DECK;
+const chunkH=new Float32Array(N+1),chunkR=new Float32Array(N+1),chunks=[],wid=h=>BOB?1.5:INV?SUPW:h>ST_Y+.6?1.6+h*.2:1.85,DECKW=BOB?2.3:INV?1.05:STL?+(STL_GAUGE+.26).toFixed(2):WOOD_DECK;
 // Bâtiment survolé par la voie (propriétaire, issue #14 : Au Dolmen Gourmand sous le lift de la Trace du Hourra) : quand la voie passe au-dessus de son emprise
 // plus haut que lui partout (hauteur OSM `height`, sinon `building:levels` × 3 m, f.bh de editor/import-osm.js ; sinon 7 m ESTIMÉ, 4 m un auvent, 12 m un hôtel),
 // il est dessiné SOUS la voie, ses supports, les passerelles de service et les trains (drawWorld), l'ombre de la voie et des trains tombe sur son toit et les
 // poteaux qui tombent dans son emprise sont posés sur le toit (raccourcis : supports moins écartés, ombre depuis le toit). Sinon l'ordre est inchangé.
-// La gare, les toits effaçables (SITE.fade) et les bâtiments qui couvrent un chemin couvert gardent leur comportement.
+// La gare et les toits effaçables (SITE.fade) gardent leur comportement ; de même un bâtiment qui couvre un chemin couvert, sauf si OSM lui donne un niveau inférieur à celui de la voie (abri sur la file
+// de Pégase Express, propriétaire 30/12 : « y a un bug de layer là »).
 const ROOFB=(()=>{ // BLD_H : engine/noyau/carte.js
   const near=(m,q)=>q&&Math.hypot(m[0]-q[0],m[1]-q[1])<q[2],cv=(OSM.feats||[]).filter(f=>f.cv).map(f=>f.p),clr=INV?3.2:.4,hw=DECKW/2;
-  const cand=(OSM.feats||[]).filter(f=>aBati(f)&&f.c&&f.p.length>3).map(f=>({p:f.p,h:BLD_H(f.k,f),r:rangOf(lvOf(f))})).concat((SITE.buildings||[]).map(b=>({p:b.p,h:b.h||7,r:0})));
-  return cand.filter(b=>{const m=[0,0];for(const q of b.p){m[0]+=q[0]/b.p.length;m[1]+=q[1]/b.p.length;}if(near(m,SITE.stationAt)||(SITE.fade||[]).some(q=>near(m,q))||cv.some(P=>P.some(q=>pipXZ(b.p,q[0],q[1]))))return false;
+  const cand=(OSM.feats||[]).filter(f=>aBati(f)&&f.c&&f.p.length>3).map(f=>({p:f.p,h:BLD_H(f.k,f),r:rangOf(lvOf(f)),lu:lvOf(f)!=null})).concat((SITE.buildings||[]).map(b=>({p:b.p,h:b.h||7,r:0})));
+  return cand.filter(b=>{const m=[0,0];for(const q of b.p){m[0]+=q[0]/b.p.length;m[1]+=q[1]/b.p.length;}if(near(m,SITE.stationAt)||(SITE.fade||[]).some(q=>near(m,q)))return false;const cvb=cv.some(P=>P.some(q=>pipXZ(b.p,q[0],q[1])));if(cvb&&!b.lu)return false;
     let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of b.p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}b.bb=[x0,x1,z0,z1];
     let hit=0;for(let i=0;i<N;i++){const f=TR[i],q=f.p;if(q.x<x0-hw||q.x>x1+hw||q.z<z0-hw||q.z>z1+hw)continue;
-      for(const e of [-hw,0,hw])if(pipXZ(b.p,q.x+f.R.x*e,q.z+f.R.z*e)){const rt=rkAt(i*DS);if(rt<b.r||rt===b.r&&q.y<b.h+clr)return false;hit=1;}} // ordre vertical commun : rang de la voie (OSM.levels) contre rang du bâtiment (layer / level), la hauteur ne départage qu'à rang égal
+      for(const e of [-hw,0,hw])if(pipXZ(b.p,q.x+f.R.x*e,q.z+f.R.z*e)){const rt=rkAt(i*DS);if(rt<b.r||rt===b.r&&(cvb||q.y<b.h+clr))return false;hit=1;}} // ordre vertical commun : rang de la voie (OSM.levels) contre rang du bâtiment (layer / level), la hauteur ne départage qu'à rang égal
     return hit;});})(),roofH=(x,z)=>{for(const b of ROOFB)if(x>b.bb[0]&&x<b.bb[1]&&z>b.bb[2]&&z<b.bb[3]&&pipXZ(b.p,x,z))return b.h;return 0;};
 // Gouttière étroite d'un bob (propriétaire, issue #6, générique kind:'bob') : là où la voie n'est pas inclinée — gare (st0 → st1 et toute la longueur des quais), lift (lift0 → lift1),
 // zones de freinage (freins de bloc : patins BZ0 → point d'arrêt et train arrêté derrière ; ZF S_BRK → S_HOLD ; ZP ; rail du pont droit R0 → R1)
@@ -109,7 +111,7 @@ function strip(sm){
       const w=(INV?SUPW:BOB?1.25:wid(q.y)*.7)+.15;o.rp=o.rp||new Path2D;o.str.moveTo(q.x-q.nx*w,q.z-q.nz*w);o.str.lineTo(q.x+q.nx*w,q.z+q.nz*w);
       for(const e of [-1,1])o.rp.rect(q.x+q.nx*w*e-.22,q.z+q.nz*w*e-.22,.44,.44);}
     if(WOODY&&q.i%2===1){o.ties.moveTo(q.x-q.nx*WOOD_BED/2,q.z-q.nz*WOOD_BED/2);o.ties.lineTo(q.x+q.nx*WOOD_BED/2,q.z+q.nz*WOOD_BED/2);}
-    if(STL){if(q.i%3===0){o.ties.moveTo(q.x-q.nx*.62,q.z-q.nz*.62);o.ties.lineTo(q.x+q.nx*.62,q.z+q.nz*.62);} // entretoises entre les deux rails tubulaires
+    if(STL){if(q.i%3===0){const g=STL_GAUGE/2;o.ties.moveTo(q.x-q.nx*g,q.z-q.nz*g);o.ties.lineTo(q.x+q.nx*g,q.z+q.nz*g);} // entretoises entre les deux rails tubulaires
       if(i<n-1&&q.i%10===0&&!sm.dev&&yg(q)>1.5&&poleFree(q.x,q.z,q.y,q.i*DS)){const sp=.55+Math.min(yg(q),40)*.07,gb=SB(q); // support en A : deux jambes qui s'écartent vers le sol, traverse à mi-hauteur
         for(const e of [-1,1]){const bx=q.x+q.nx*sp*e,bz=q.z+q.nz*sp*e;o.str.moveTo(q.x+q.nx*.45*e,q.z+q.nz*.45*e);o.str.lineTo(bx,bz);o.shb.moveTo(bx+gb*SHX,bz+gb*SHZ);o.shb.lineTo(bx+q.y*SHX,bz+q.y*SHZ);}
         o.hand.moveTo(q.x-q.nx*sp*.7,q.z-q.nz*sp*.7);o.hand.lineTo(q.x+q.nx*sp*.7,q.z+q.nz*sp*.7);}}
@@ -126,7 +128,7 @@ function strip(sm){
       o.lay=[poly(DECKW/2),poly(1),poly(.45)];for(const e of [-1,1])sm.forEach((q,i)=>{const k=1.02*e*f[i],x=q.x+q.nx*k,z=q.z+q.nz*k;i?o.rail.lineTo(x,z):o.rail.moveTo(x,z);});}
     else{side(o.rail,-1.02);side(o.rail,1.02);}} // bords de la gouttière
   else if(INV){side(o.rail,-.5);side(o.rail,.5);} // rails de roulement de part et d'autre de la poutre caisson
-  else if(STL){side(o.rail,-.62);side(o.rail,.62);} // deux rails tubulaires
+  else if(STL){side(o.rail,-STL_GAUGE/2);side(o.rail,STL_GAUGE/2);} // deux rails tubulaires
   else{side(o.rail,-WOOD_GAUGE/2);side(o.rail,WOOD_GAUGE/2);side(o.hand,-DECKW/2,0,1);side(o.hand,DECKW/2,0,1);side(o.str,-1,wid,1);side(o.str,1,wid,1);} // bois : garde-corps et longerons interrompus dans la gare et sur les quais (NORAIL, issue #23)
   o.h=hs/n;o.inv=uy/n<0;const k=clamp(o.h/30,0,1); // o.inv : tronçon tête en bas (la poutre passe au-dessus des rails)o.col=BOB?`rgb(${lerp(TRO.lo[0],TRO.hi[0],k)|0},${lerp(TRO.lo[1],TRO.hi[1],k)|0},${lerp(TRO.lo[2],TRO.hi[2],k)|0})`:`rgb(${lerp(172,198,k)|0},${lerp(146,170,k)|0},${lerp(104,124,k)|0})`;
   return o;
