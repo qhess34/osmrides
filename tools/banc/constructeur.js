@@ -83,6 +83,7 @@
                   (haut 6, rang 0, tourné de 30°), d3 sur le lift (haut 1, rang 1)
      decorsBat    (avec decors implicite) décors images posés sur cinq bâtiments building=yes de 2 m (x 10 m d'écart, z -70) : e1 rang 1 (au-dessus), e2 haut 5 (au-dessus à rang égal), e3 haut 0 (dessous), e4 haut 2 (égal : dessous, ordre d'avant), e5 rang 1 sur un bâtiment layer 2 (dessous)
      wagons       nombre de wagons par train (défaut 4), trains : nombre de trains (défaut 2)
+     ecartement   écartement des rails (m), SITE.track.gauge ; ecartementOsm : le même, lu dans OSM (OSM.gauge)
      wagon        objet fusionné dans SITE.car (ex. {seats: 4, rows: 2}) ; sorte : SITE.kind imposé (ex. 'bob') ; lift : SITE.lift ({type: 'chain'|'tyre', v})
      jeu          objet écrit en `const GAME` dans site.js (données de l'éditeur : GAME.site.trains…), absent = aucun GAME ; fusionné avec decors
      lieu         objet écrit en `const LIEU` dans site.js (réglages du lieu, comme lieu.js : objectifs, postes, origines ; SITE.id = 'banc'), absent = aucun LIEU */
@@ -156,6 +157,7 @@ function construire(opt) {
   if (o.quai) OSM.feats.push({ k: 'railway=platform', n: null, c: 1, p: rect(-4, o.quaiCourt ? -9 : -16, 3, 2), id: 'w2', v: 1, t: { railway: 'platform', level: '1' } });
   if (o.tranchee) { OSM.feats.push({ k: 'man_made=excavation', n: null, c: 1, p: rect(18, 24, 30, 32), id: 'w3', v: 1, t: { man_made: 'excavation', level: '-2', material: 'concrete' } }); OSM.levels = [[120, 150, -1]]; }
   if (o.structure) for (const [i, lv] of [-1, 1].entries()) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(-3 + i * 6, 12 + i * 6, 3 + i * 6, 18 + i * 6), id: 'w' + (4 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: String(lv) } });
+  if (o.ecartementOsm) OSM.gauge = o.ecartementOsm;
   if (o.escalierQuai !== undefined) { const t = { highway: 'steps' }; if (o.escalierQuai != null) t.layer = String(o.escalierQuai); OSM.doors.push([2.2, -5, 'exit', null, 'n197', 1]);
     OSM.stairs = (OSM.stairs || []).concat([{ p: [[2.2, -5], [2.2, -1]], up: 1, id: 'w197', v: 1, t }]); }
   if (o.abriSousVoie !== undefined) { const t = { building: 'yes', amenity: 'shelter' }; if (o.abriSousVoie != null) t.layer = String(o.abriSousVoie); OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(12, 30, 20, 34), id: 'w195', v: 1, t },
@@ -312,7 +314,7 @@ function construire(opt) {
     OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(100, -40, 130, -19.5), id: 'w80', v: 1, t: { building: 'yes', height: '8', 'roof:shape': 'gabled' } });
     if (o.salle !== 'sansCtl') OSM.ctl = [{ x: 112, z: -20, angle: 0, w: 4, d: 2, name: 'Salle de contrôle', id: 'w81', v: 1 }]; }
   const site = {
-    id: 'banc', title: 'Banc d\'essai', kind: o.sorte || (o.inverse ? 'inverted' : o.bois ? 'wood' : 'steel'), trackName: 'Voie', goal: 100,
+    id: 'banc', title: 'Banc d\'essai', kind: o.sorte || (o.inverse ? 'inverted' : o.bois ? 'wood' : 'steel'), trackName: 'Voie', goal: 100, ...(o.ecartement ? { track: { gauge: o.ecartement } } : {}),
     car: Object.assign({ len: 1.5, n: o.wagons, seats: 2 }, o.bois ? { w: 1.4 } : {}, o.wagon || {}),
     ...(o.lift ? { lift: o.lift } : {}),
     trains: Array.from({ length: o.trains }, (_, i) => ({ name: 'Train ' + (i + 1), col: '#3a5a8a', col2: '#d0d4da', wear: 20 })),

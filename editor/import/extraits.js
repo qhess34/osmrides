@@ -49,7 +49,7 @@
     ['tags', 'Attributs de traçabilité OSM (OSM.attrs : rôle, version) hors objets des autres catégories']];
   const catOfFeat = k => /^(building|roof:ridge=)/.test(k) ? 'batiments' :
     /^highway=/.test(k) ? 'chemins' : /^(natural=water|waterway=|water=)/.test(k) ? 'eau' : /^(man_made=|railway=)/.test(k) ? 'structures' : 'decor';
-  const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', trackNodes: 'circuit',
+  const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', trackNodes: 'circuit', gauge: 'circuit',
     levels: 'circuit', yardLv: 'circuit', movs: 'circuit', rebs: 'circuit', others: 'circuit', othersLv: 'circuit', deco: 'circuit',
     polys: 'batiments', ctl: 'batiments', paths: 'chemins', pathTags: 'chemins', stairs: 'chemins', widths: 'chemins', doors: 'chemins', barriers: 'chemins',
       trees: 'decor', pois: 'decor', attrs: 'tags' };

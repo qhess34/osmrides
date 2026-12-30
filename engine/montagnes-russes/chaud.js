@@ -38,7 +38,8 @@ extension({nom:'montagnes-russes',chaud:{
   'site.zones':(a,v)=>reZones(a,v),
   'site.catwalks':()=>{Object.assign(CATW,catwCalc());return true;},
   'site.phys':()=>{for(const k of Object.keys(PH))delete PH[k];Object.assign(PH,PH_DEF,SITE.phys);VPROP=PH.vmin;return true;},
-  'site.track':()=>{for(const k of Object.keys(TKC))delete TKC[k];Object.assign(TKC,TKC_DEF,SITE.track);return true;},
+  'site.track':(a,v)=>{if(((a||{}).gauge||0)!==((v||{}).gauge||0))return false; // écartement : voie à redessiner
+    for(const k of Object.keys(TKC))delete TKC[k];Object.assign(TKC,TKC_DEF,SITE.track);return true;},
   'site.lift':()=>{Object.assign(LIFT,liftCfg());LIFT_V=LIFT.v;return true;}, // type et vitesse du lift (train.js LIFT) : physique, dessin (chaîne ou roues, tronçons déjà construits) et son suivent
   'site.station':(a,v)=>reZones(SITE.zones,SITE.zones), // entraînement de la gare (SITE.station.drive, zones.js zDrv) : même mise à jour que les zones
   'site.lap':()=>true,'site.maxRun':()=>true,

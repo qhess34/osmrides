@@ -23,6 +23,8 @@ ok('nœuds railway=switch gardés (OSM.rebs)', (O.rebs || []).map(q => Number(q.
 ok('deux lifts séparés, quatre zones de freinage', ['lift0', 'lift1', 'l2a', 'l2b', 'blk1', 'blk2', 'blk3', 'brk', 'fin'].every(t => at(t) >= 0) && at('lift1') < at('l2a') && at('l2b') < at('rsa1'), c4.filter(q => q.length > 4).map(q => q.slice(4)));
 ok('chaque nœud de voie une seule fois', !O.trackNodes || new Set(O.trackNodes.map(q => q[1])).size === O.trackNodes.length, O.trackNodes);
 ok('valeur roller_coaster:track inconnue : voie dessinée et signalée', X.warnings.some(t => /inconnu.*w14/.test(t)) || (O.deco || []).some(q => q.id === 'w14'), X.warnings);
+const Xg = I.build(els.map(q => q.type === 'way' && q.id === 1 ? Object.assign({}, q, { tags: Object.assign({}, q.tags, { gauge: '800' }) }) : q), JSON.stringify(D.spec));
+ok('gauge=800 sur la voie : écartement 0,8 m (OSM.gauge) ; sans tag, rien', Number(Xg.res.gauge) === .8 && O.gauge === undefined && /"gauge": ?0\.8/.test(I.text(I.merge(null, Xg, null))), Xg.res.gauge);
 ok('texte écrit puis relu', /rsa1/.test(I.text(I.merge(null, X, null))), null);
 const seul = els.map(q => q.id === bB && q.type === 'node' ? Object.assign({}, q, { tags: {} }) : q); let er = ''; try { const X2 = I.build(seul, JSON.stringify(D.spec)); er = X2.warnings.join(); } catch (e2) { er = e2.message; }
 ok('butoir absent d\'OSM : refus expliqué, rien n\'est inventé', /circuit/.test(er), er);

@@ -266,7 +266,9 @@
     }
     if (ctl.length) res.ctl = ctl;
     if (C) { if (C.elements.length) res.elements = C.elements; if (C.stations.length) res.stations = C.stations; if (C.ele_out.length) res.ele = C.ele_out;
-      if (C.levels.length && !opt.sansNouveaux) res.levels = C.levels; if (!opt.sansNouveaux) res.trackNodes = C.track_nodes; }
+      if (C.levels.length && !opt.sansNouveaux) res.levels = C.levels; if (!opt.sansNouveaux) res.trackNodes = C.track_nodes;
+      // gauge (mm) d'un tronçon du circuit : écartement des rails (OSM.gauge, m) ; première valeur lisible, dans l'ordre du circuit
+      const G = C.chain_ways.map(m => /^\d{3,4}$/.test(tags(WAY.get(m)).gauge || '') ? +tags(WAY.get(m)).gauge / 1000 : 0).find(v => v >= .5 && v <= 2); if (G && !opt.sansNouveaux) res.gauge = G; }
     // OSM.attrs (D12) : valeurs par défaut des réglages de l'éditeur, renvoyables vers OSM
     const NCOL = { black: '#000000', white: '#ffffff', gray: '#808080', grey: '#808080', red: '#ff0000', maroon: '#800000', brown: '#a52a2a', orange: '#ffa500',
       yellow: '#ffff00', green: '#008000', blue: '#0000ff', darkgray: '#a9a9a9', lightgray: '#d3d3d3', silver: '#c0c0c0', beige: '#f5f5dc', tan: '#d2b48c' };

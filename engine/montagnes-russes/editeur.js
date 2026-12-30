@@ -25,7 +25,7 @@
   const SF = { // champs : chemin, libellé, type, défaut si SITE n'en donne pas (ESTIMÉ = valeur du moteur) ; nombres : curseurs bornés à pas fixe (aucune valeur à saisir)
     car: [{ p: ['car', 'len'], l: 'Longueur d\'un wagon', t: 'num', st: .05, d: null, u: ' m' }, { p: ['car', 'n'], l: 'Wagons par train', t: 'int', d: null }, { p: ['car', 'seats'], l: 'Places par wagon', t: 'int', d: 2 },
       { p: ['car', 'restraint'], l: 'Sécurités', t: 'enum', o: [['lapbar', 'lapbars'], ['otsr', 'harnais'], ['belt', 'ceintures']], orig: 'défaut du type', dv: () => E('RES_KIND') },
-      { p: ['car', 'w'], l: 'Largeur d\'un wagon', t: 'num', st: .01, d: 1.24, lim: S.SL.w, u: ' m' }, { p: ['car', 'pitch'], l: 'Écart entre deux places en ligne', t: 'num', st: .05, d: null, dv: () => R2(E('Math.abs(seatOff(0)[0]-seatOff(S_COLS)[0])')), lim: S.SL.pitch, u: ' m', orig: 'calculé (places réparties sur la longueur du wagon)' }],
+      { p: ['car', 'w'], l: 'Largeur d\'un wagon', t: 'num', st: .01, d: null, dv: () => E('CAR_W'), lim: S.SL.w, u: ' m' }, { p: ['car', 'pitch'], l: 'Écart entre deux places en ligne', t: 'num', st: .05, d: null, dv: () => R2(E('Math.abs(seatOff(0)[0]-seatOff(S_COLS)[0])')), lim: S.SL.pitch, u: ' m', orig: 'calculé (places réparties sur la longueur du wagon)' }],
     phys: [{ p: ['phys', 'roll'], l: 'Roulement (frottement)', t: 'num', st: .005, d: .098 }, { p: ['phys', 'drag'], l: 'Traînée (air)', t: 'num', st: .0001, d: .0006 }, { p: ['phys', 'vmin'], l: 'Vitesse minimale', t: 'num', st: .5, d: 3, u: ' m/s' }],
   };
   /* Fenêtre « Attraction » à onglets (propriétaire 08/12 et 14/12 : « passer le max d'éléments du menu de droite en modales déclenchées au clic sur la carte ») : ouverte par un clic sur la gare
@@ -120,7 +120,8 @@
   }
   function lookHTML() { // couleurs de la voie (acier, inversé) ou de la gouttière (bobsleigh) ; bois : aucune
     const ov = GM().site || {}, base = SB(), kind = SKIND(), h = [];
-    if (kind === 'inverted' || kind === 'steel') { const K = E('TKC'); h.push('<div class="note"><b>Couleurs de la voie</b></div>', ...[['spine', 'Poutre'], ['rail', 'Rails'], ['support', 'Supports']].map(([f, l]) => colorHTML(['track', f], l, K[f]))); }
+    if (kind === 'inverted' || kind === 'steel') { const K = E('TKC'); h.push('<div class="note"><b>Couleurs de la voie</b></div>', ...[['spine', 'Poutre'], ['rail', 'Rails'], ['support', 'Supports']].map(([f, l]) => colorHTML(['track', f], l, K[f])));
+      if (kind === 'steel') h.push(fieldHTML({ p: ['track', 'gauge'], l: 'Écartement des rails', t: 'num', st: .01, d: null, dv: () => E('STL_GAUGE'), lim: S.SL.gauge, u: ' m', orig: E('OSM.gauge') ? 'OSM (gauge)' : 'défaut du type' })); }
     if (kind === 'bob') { const K = E('TRO'), bt = base.trough || {}; h.push('<div class="note"><b>Gouttière du bobsleigh</b></div>', ...[['lo', 'Fond (bas)', 1], ['hi', 'Fond (haut)', 1], ['edge', 'Bord', 0], ['deck', 'Tablier', 0], ['rim', 'Rebord', 0]].map(([f, l, r]) => colorHTML(['trough', f], l, K[f], r)));
       const sm = pth(ov, ['trough', 'shine']) !== undefined; h.push(`<div class="fld${sm ? ' mod' : ''}"><span>Reflet</span><input data-p="trough.shine" data-t="txt" value="${esc(K.shine)}"><span class="orig">origine : ${esc(bt.shine || 'défaut du type')}</span><button data-rev="trough.shine" ${sm ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div>`); }
     return h.join('');
