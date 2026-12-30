@@ -61,6 +61,7 @@
      faitages     toits à faîtages d'OSM (roof:ridge=yes) : en travers, en L, en T, croupe, en Y sans roof:shape, plat
      toitsRang    [a, b] petit toit bleu w181 (layer a, premier de la liste) dans l'emprise d'un grand toit rouge w182 (layer b)
      abri         {tags} abri amenity=shelter w190 au-dessus de la file (x -22..-10, z 4..12) avec ces tags, w191 collé à la gare (sans tag, x -6..6, z 3..7), w192 ligne ouverte amenity=shelter (z 60)
+     abriSousVoie n  abri w195 (x 12-20, z 30-34) sous le lift, au-dessus d'un chemin couvert w196 ; layer n, null : sans layer
      abriBati     avec abri : w190 et w191 sont des building=yes
      abriVoisin   avec abri : auvent w193 (x -16..-4, z 4..12) qui recouvre la moitié est de w190
      rangsSansTags  même géométrie que rangs, sans aucun niveau (ni OSM.levels, ni layer, ni OSM.othersLv) : rendu d'avant
@@ -154,6 +155,8 @@ function construire(opt) {
   if (o.quai) OSM.feats.push({ k: 'railway=platform', n: null, c: 1, p: rect(-4, o.quaiCourt ? -9 : -16, 3, 2), id: 'w2', v: 1, t: { railway: 'platform', level: '1' } });
   if (o.tranchee) { OSM.feats.push({ k: 'man_made=excavation', n: null, c: 1, p: rect(18, 24, 30, 32), id: 'w3', v: 1, t: { man_made: 'excavation', level: '-2', material: 'concrete' } }); OSM.levels = [[120, 150, -1]]; }
   if (o.structure) for (const [i, lv] of [-1, 1].entries()) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(-3 + i * 6, 12 + i * 6, 3 + i * 6, 18 + i * 6), id: 'w' + (4 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: String(lv) } });
+  if (o.abriSousVoie !== undefined) { const t = { building: 'yes', amenity: 'shelter' }; if (o.abriSousVoie != null) t.layer = String(o.abriSousVoie); OSM.feats.push({ k: 'building=yes', n: null, c: 1, p: rect(12, 30, 20, 34), id: 'w195', v: 1, t },
+    { k: 'highway=footway', n: null, c: 0, cv: 1, p: [[13, 32], [19, 32]], id: 'w196', v: 1, t: { highway: 'footway', tunnel: 'yes' } }); }
   if (o.structureNiveaux) { [[12, 30, 20, 34], [10, 0, 18, 6], [12, -39, 20, -33]].forEach((r, i) => OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(...r), id: 'w' + (31 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: '1' } })); OSM.levels = [[66, 92, 2], [178, 195, 1]]; } // lift s ~66-93 (x 6-34), retour sur D s ~175-196
   if (o.paliers) { // allée au sol, escalier, palier de niveau 1 sans width, puis palier avec width : le même tracé est aussi une allée de SITE.paths
     OSM.feats.push({ id: 'w180', v: 1, k: 'highway=footway', c: 0, p: [[-30, 40], [-24, 40]], t: { highway: 'footway' } },

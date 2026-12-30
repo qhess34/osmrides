@@ -57,7 +57,7 @@ Toute partie OSM fermée est dessinée (`engine/noyau/parties.js`, appelé par `
 Bâtiment survolé par la voie (issue #14, `engine/render.js` `ROOFB`, `drawBld`) : la voie passe au-dessus de toute son emprise plus haut que lui (hauteur OSM `height`, sinon `building:levels` × 3 m, `f.bh` de l'import ; sinon 7 m ESTIMÉ, 4 m auvent, 12 m hôtel) → toit dessiné sous la voie, ses supports, les passerelles et les trains, ombres de la voie / des trains / des passerelles portées sur le toit, poteaux posés sur le toit (raccourcis : `roofH`)
 
 - sinon ordre inchangé
-- gare, toits effaçables (`SITE.fade`) et bâtiments sur chemin couvert exclus.
+- gare, toits effaçables (`SITE.fade`) et bâtiments sur chemin couvert exclus, sauf un bâtiment sur chemin couvert dont le niveau OSM est inférieur à celui de la voie : sous la voie (abri sur la file de Pégase Express, 30/12 ; micro-test `abri-sous-voie`).
 
 ## Tags OSM transportés (`f.t`, issue #68)
 

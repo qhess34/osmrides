@@ -94,6 +94,7 @@ Options du constructeur (toutes fausses par défaut) : `railMobile` (rail mobile
 | `file-etage` | chemin de la file au-dessus du sol (`layer=1`) : pas d'allée de sable par-dessus le sol de la file ; hors de la file, allée de son rang ; option `fileEtage` | propriétaire 15/12 (Vol d'Icare) |
 | `paliers` | palier de rang > 0 sans `width` au bout d'un escalier : largeur de l'escalier, bouts carrés, pas de sable ; un tracé de `SITE.paths` ne redessine pas un étage au sol ; option `paliers` | propriétaire 30/12 (Pégase Express) |
 | `file-superposee` | file sur deux étages superposés (visiteurs d'étages différents), bout de file au bord du quai ramené au couloir d'attente ; options `fileEtages`, `fileAuBord` | 30/12 (Pégase Express) |
+| `abri-sous-voie` | abri sur un chemin couvert, sous la voie selon son `layer` ; option `abriSousVoie` | propriétaire 30/12 (Pégase Express) |
 | `niveaux-affiches` | boutons « Niveau n » : un par niveau présent, affichage seul (partie inchangée), pas de clic sur un objet masqué ; option `fileCroise` | propriétaire 30/12 |
 | `rang-file` | chemin de la file `layer=1` qui croise la voie sans `layer` (option `fileCroise`) : dessiné au-dessus d'elle, prend le clic ; à rang égal, la voie reste au-dessus |
 | `escalier-matiere` | escalier OSM (option `escaliers`) : cliquable comme un chemin, l'objet dessiné au-dessus prend le clic ; matière lue dans `surface`, réglée par `GAME.look.ways`, retour à l'origine ; marches visibles pour chaque matière |

@@ -48,14 +48,15 @@ const chunkH=new Float32Array(N+1),chunkR=new Float32Array(N+1),chunks=[],wid=h=
 // plus haut que lui partout (hauteur OSM `height`, sinon `building:levels` × 3 m, f.bh de editor/import-osm.js ; sinon 7 m ESTIMÉ, 4 m un auvent, 12 m un hôtel),
 // il est dessiné SOUS la voie, ses supports, les passerelles de service et les trains (drawWorld), l'ombre de la voie et des trains tombe sur son toit et les
 // poteaux qui tombent dans son emprise sont posés sur le toit (raccourcis : supports moins écartés, ombre depuis le toit). Sinon l'ordre est inchangé.
-// La gare, les toits effaçables (SITE.fade) et les bâtiments qui couvrent un chemin couvert gardent leur comportement.
+// La gare et les toits effaçables (SITE.fade) gardent leur comportement ; de même un bâtiment qui couvre un chemin couvert, sauf si OSM lui donne un niveau inférieur à celui de la voie (abri sur la file
+// de Pégase Express, propriétaire 30/12 : « y a un bug de layer là »).
 const ROOFB=(()=>{ // BLD_H : engine/noyau/carte.js
   const near=(m,q)=>q&&Math.hypot(m[0]-q[0],m[1]-q[1])<q[2],cv=(OSM.feats||[]).filter(f=>f.cv).map(f=>f.p),clr=INV?3.2:.4,hw=DECKW/2;
-  const cand=(OSM.feats||[]).filter(f=>aBati(f)&&f.c&&f.p.length>3).map(f=>({p:f.p,h:BLD_H(f.k,f),r:rangOf(lvOf(f))})).concat((SITE.buildings||[]).map(b=>({p:b.p,h:b.h||7,r:0})));
-  return cand.filter(b=>{const m=[0,0];for(const q of b.p){m[0]+=q[0]/b.p.length;m[1]+=q[1]/b.p.length;}if(near(m,SITE.stationAt)||(SITE.fade||[]).some(q=>near(m,q))||cv.some(P=>P.some(q=>pipXZ(b.p,q[0],q[1]))))return false;
+  const cand=(OSM.feats||[]).filter(f=>aBati(f)&&f.c&&f.p.length>3).map(f=>({p:f.p,h:BLD_H(f.k,f),r:rangOf(lvOf(f)),lu:lvOf(f)!=null})).concat((SITE.buildings||[]).map(b=>({p:b.p,h:b.h||7,r:0})));
+  return cand.filter(b=>{const m=[0,0];for(const q of b.p){m[0]+=q[0]/b.p.length;m[1]+=q[1]/b.p.length;}if(near(m,SITE.stationAt)||(SITE.fade||[]).some(q=>near(m,q)))return false;const cvb=cv.some(P=>P.some(q=>pipXZ(b.p,q[0],q[1])));if(cvb&&!b.lu)return false;
     let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of b.p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}b.bb=[x0,x1,z0,z1];
     let hit=0;for(let i=0;i<N;i++){const f=TR[i],q=f.p;if(q.x<x0-hw||q.x>x1+hw||q.z<z0-hw||q.z>z1+hw)continue;
-      for(const e of [-hw,0,hw])if(pipXZ(b.p,q.x+f.R.x*e,q.z+f.R.z*e)){const rt=rkAt(i*DS);if(rt<b.r||rt===b.r&&q.y<b.h+clr)return false;hit=1;}} // ordre vertical commun : rang de la voie (OSM.levels) contre rang du bâtiment (layer / level), la hauteur ne départage qu'à rang égal
+      for(const e of [-hw,0,hw])if(pipXZ(b.p,q.x+f.R.x*e,q.z+f.R.z*e)){const rt=rkAt(i*DS);if(rt<b.r||rt===b.r&&(cvb||q.y<b.h+clr))return false;hit=1;}} // ordre vertical commun : rang de la voie (OSM.levels) contre rang du bâtiment (layer / level), la hauteur ne départage qu'à rang égal
     return hit;});})(),roofH=(x,z)=>{for(const b of ROOFB)if(x>b.bb[0]&&x<b.bb[1]&&z>b.bb[2]&&z<b.bb[3]&&pipXZ(b.p,x,z))return b.h;return 0;};
 // Gouttière étroite d'un bob (propriétaire, issue #6, générique kind:'bob') : là où la voie n'est pas inclinée — gare (st0 → st1 et toute la longueur des quais), lift (lift0 → lift1),
 // zones de freinage (freins de bloc : patins BZ0 → point d'arrêt et train arrêté derrière ; ZF S_BRK → S_HOLD ; ZP ; rail du pont droit R0 → R1)
