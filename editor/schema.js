@@ -165,7 +165,7 @@
   const textCat = C => CAT_HEAD + 'const TYPES = ' + JSON.stringify(C.types.map(t => ({ id: t.id, nom: t.nom.trim() })), null, 2) + ';\nconst LIEUX = '
     + JSON.stringify(C.lieux.map(l => ({ type: l.type, id: l.id, nom: l.nom.trim(), ...(l.img ? { img: l.img } : {}), elements: l.elements.map(e => Object.assign({ id: e.id, nom: e.nom.trim() }, e.rel ? { rel: e.rel } : {}, e.resume ? { resume: e.resume.trim() } : {}, e.img ? { img: e.img } : {})) })), null, 2) + ';\n';
   // GAME.look (issue #45, D11) : apparence de la file et des quais ; textures et matériaux générés par le moteur (engine/render.js mkLook).
-  const LOOK = { tex: ['concrete', 'asphalt', 'sand', 'pavers', 'deck'], rail: ['metal', 'wood', 'stone'] };
+  const LOOK = { tex: ['concrete', 'asphalt', 'sand', 'pavers', 'deck'], rail: ['metal', 'wood', 'stone'], w: [0.5, 15] }; // w : largeur d'un chemin ou d'un escalier (m)
   const LIM = { xz: 5000, ang: 720, len: [0.2, 20], size: [0.5, 40], rooms: 1, barriers: 500, areas: 1, pts: [3, 64], qeLen: [0, 30], qeAng: 360, local: 60 }; // qeLen / qeAng : entrée de file (issue #39), longueur en m (même borne que le moteur, QE_MAX) et orientation en degrés // depth (travées) : engine/montagnes-russes/schema.js
 
   const HEX = /^#[0-9a-fA-F]{6}$/, RGBA = /^rgba\(\d{1,3},\d{1,3},\d{1,3},(0|1|0?\.\d{1,3})\)$/;
@@ -191,7 +191,7 @@
       } else if (k === 'look') {
         o.look = {}; const L = g.look;
         for (const f of ['queue', 'plat']) if (L[f]) { const q = {}; if (L[f].col) q.col = String(L[f].col).toLowerCase(); if (L[f].tex) q.tex = L[f].tex; if (Object.keys(q).length) o.look[f] = q; }
-        if (L.ways) { const W = {}; for (const id of Object.keys(L.ways).sort()) { const q = {}; if (L.ways[id].col) q.col = String(L.ways[id].col).toLowerCase(); if (L.ways[id].tex) q.tex = L.ways[id].tex; if (Object.keys(q).length) W[id] = q; } if (Object.keys(W).length) o.look.ways = W; } // sol par chemin de file OSM (issue #45)
+        if (L.ways) { const W = {}; for (const id of Object.keys(L.ways).sort()) { const q = {}; if (L.ways[id].col) q.col = String(L.ways[id].col).toLowerCase(); if (L.ways[id].tex) q.tex = L.ways[id].tex; if (L.ways[id].w) { q.w = r2(L.ways[id].w); if (L.ways[id].est === true) q.est = true; } if (Object.keys(q).length) W[id] = q; } if (Object.keys(W).length) o.look.ways = W; } // sol par chemin de file OSM (issue #45)
         if (L.rail) o.look.rail = L.rail; if (L.gate) o.look.gate = String(L.gate).toLowerCase(); if (L.roof) o.look.roof = String(L.roof).toLowerCase();
       } else if (SECTIONS[k]) o[k] = SECTIONS[k].normalize(g[k]);
       else o[k] = g[k]; // clé inconnue (lot futur) : conservée telle quelle
@@ -318,6 +318,8 @@
             for (const f of Object.keys(q)) {
               if (f === 'col') { if (typeof q.col !== 'string' || !HEX.test(q.col)) E.push('look.ways.' + id + '.col : couleur #rrggbb attendue'); }
               else if (f === 'tex') { if (!LOOK.tex.includes(q.tex)) E.push('look.ways.' + id + '.tex : ' + LOOK.tex.join(' | ') + ' attendu'); }
+              else if (f === 'w') { if (!num(q.w, LOOK.w[0], LOOK.w[1])) E.push('look.ways.' + id + '.w : largeur en m attendue (' + LOOK.w.join(' à ') + ')'); }
+              else if (f === 'est') { if (typeof q.est !== 'boolean' || q.est && !('w' in q)) E.push('look.ways.' + id + '.est : vrai attendu, avec une largeur w'); } // largeur estimée par le moteur, à vérifier
               else E.push('look.ways.' + id + ' : clé inconnue ' + f); } } }
         else if (k === 'gate') { if (typeof v !== 'string' || !HEX.test(v)) E.push('look.gate : couleur #rrggbb attendue'); }
         else if (k === 'roof') { if (typeof v !== 'string' || !HEX.test(v)) E.push('look.roof : couleur #rrggbb attendue'); } // toit du bâtiment de la gare (issue #46)
@@ -364,7 +366,7 @@
   const SF = typeof SURF_OSM !== 'undefined' ? { SURF_OSM, SURF_ENVOI } : typeof require === 'function' ? require('../engine/noyau/surfaces.js') : { SURF_OSM: {}, SURF_ENVOI: {} };
   const SURF_OUT = SF.SURF_ENVOI, SURF_IN = Object.fromEntries(Object.entries(SF.SURF_OSM).filter(([, e]) => e.tex).map(([k, e]) => [k, e.tex]));
   const MAT_IN = { metal: 'metal', steel: 'metal', iron: 'metal', wood: 'wood', stone: 'stone', brick: 'stone', concrete: 'stone' };
-  const OSM_TAGS = { queue: ['surface', 'colour'], plat: ['surface', 'colour'], rail: ['material'], roof: ['roof:colour'], stair: ['surface', 'colour'], tunnel: ['material'], node: ['ele'] }; // clés que l'envoi peut écrire, par rôle
+  const OSM_TAGS = { queue: ['surface', 'colour'], plat: ['surface', 'colour'], rail: ['material'], roof: ['roof:colour'], stair: ['surface', 'colour'], tunnel: ['material'], node: ['ele'], way: ['width', 'est_width'] }; // clés que l'envoi peut écrire, par rôle
   // Matière des tunnels (#74, D12) : valeurs OSM de material connues de la table commune du moteur (ROOF_MAT, engine/noyau/carte.js), libellés français ; GAME.tunnels[<id OSM>] = {material}
   const TUN_MAT = [['concrete', 'béton'], ['stone', 'pierre'], ['brick', 'brique'], ['wood', 'bois'], ['steel', 'acier'], ['metal', 'métal'], ['iron', 'fer'], ['glass', 'verre'], ['plaster', 'enduit']];
   const TUN_ID = /^[wr][1-9]\d{0,14}$/, ELE_TXT = /^-?\d{1,4}(\.\d)?$/;
@@ -388,6 +390,12 @@
     for (const o of (ctx && ctx.stairs) || []) { const w = W[o.id] || {}, g = (o.q && L.queue) || {}, a = { role: 'stair', id: o.id, v: o.v, t: o.t || {} }, tx = w.tex || g.tex, cl = w.col || g.col;
       if (tx && SURF_IN[a.t.surface] !== tx) push(a, 'surface', a.t.surface, SURF_OUT[tx]);
       if (cl && hexOf(a, 'colour') !== cl.toLowerCase()) push(a, 'colour', a.t.colour, cl.toLowerCase()); }
+    // largeurs (ctx.larg = largeursEd() du moteur [{id, v, esc, osm (width lue), est (est_width lue)}]) : saisie ou confirmée -> width ; estimée, pas encore confirmée -> est_width
+    // (wiki OSM : clé des largeurs estimées), jamais si OSM a déjà l'une ou l'autre ; `est` : présentée à part et décochée dans l'interface
+    for (const o of (ctx && ctx.larg) || []) { const g = W[o.id]; if (!g || !g.w || !(o.v >= 1) || g.est && (o.osm || o.est)) continue;
+      const cur = g.est ? 0 : o.osm; if (cur && r2(cur) === r2(g.w)) continue;
+      push({ role: 'way', id: o.id, v: o.v }, g.est ? 'est_width' : 'width', cur ? String(cur) : '', String(r2(g.w)));
+      const it = out[out.length - 1]; if (o.esc) it.esc = 1; if (g.est) it.est = true; }
     // matière des tunnels (#74) : GAME.tunnels[<id>].material sur CE way / cette relation (ctx.tunnels = objets OSM des tunnels dessinés [{id, v, t}]) ; material ou tunnel:material déjà égal : aucun écart
     const GT = (game && game.tunnels) || {};
     for (const o of (ctx && ctx.tunnels) || []) { const g = GT[o.id], t = o.t || {}; if (!g || !g.material) continue;

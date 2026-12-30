@@ -24,10 +24,14 @@ for(const sg of SEGS)sg.P.forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP
 // Escalier hors de la file (sortie, allée) sans width OSM : 2 m (propriétaire, 2026-11-16, lot 5), au plus la passerelle raccordée.
 const EXIT_STW=2;
 // Largeur OSM de la file (propriétaire, 2026-11-16, lot 5) : là où la file suit un chemin OSM qui a une width (OSM.widths, editor/import-osm.js), elle est dessinée
-// à cette largeur, sans adaptation ; un chemin de la même file sans width prend la plus petite width OSM de la file (ESTIMÉ : même ouvrage) ; l'adaptation à la
+// à cette largeur (largeurDe, largeurs.js), sans adaptation ; un chemin de la même file sans width prend la plus petite width OSM de la file (ESTIMÉ : même ouvrage) ; l'adaptation à la
 // densité ne reste que pour une file sans aucune width OSM (allées qui se chevaucheraient).
-const OSMW=(OSM.widths||[]).map(([w,P])=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
-  for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}return {w,P,x0:x0-.5,x1:x1+.5,z0:z0-.5,z1:z1+.5};});
+// Largeurs.js : le réglage de l'éditeur (largeur saisie ou confirmée), sinon est_width d'OSM, tient lieu de width pour SON chemin seulement (lue : width d'OSM seule, qui sert aux autres chemins).
+// Une estimation seulement recopiée dans les réglages ne fixe pas la file : elle reste adaptée à la densité.
+const OSMW=(()=>{const L=(OSM.widths||[]).map(([w,P,id])=>[id?largeurDe({id}).w:w,P,w]),vus=new Set((OSM.widths||[]).map(o=>o[2]));
+  for(const o of (OSM.estWidths||[]).map(([,p,id])=>({id,p})).concat(QWAYS,STAIRS)){if(!o.id||vus.has(o.id))continue;const g=largeurDe(o);if(g.src==='editeur'||g.src==='osm_est'){vus.add(o.id);L.push([g.w,o.p,0]);}}
+  return L;})().map(([w,P,lue])=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+  for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}return {w,lue,P,x0:x0-.5,x1:x1+.5,z0:z0-.5,z1:z1+.5};});
 // Allées groupées par largeur de sable (calcul paresseux au premier dessin, osmWAt étant défini après le remplissage de LY.foot ; mis en cache) : [[largeur, Path2D réunie]].
 let FOOT_G=null;
 /* Allée dans une zone piétonne (propriétaire 30/12, OzIris ; déjà la règle de l'import, f.in, quand 80 % des sommets y sont) : la zone est le sol, l'allée n'y est pas redessinée, même d'une autre surface ;
@@ -47,11 +51,11 @@ const footGroups=()=>{if(FOOT_G)return FOOT_G;const g=new Map;
 // sol d'une allée : correction de l'éditeur ou texture de SA surface OSM (GAME.look.ways[id], OSML.ways : LK.qw), sinon teinte de sa surface (SURF_OSM), sinon sable (origine du moteur, sans surface)
 const footFill=p=>(p&&p.id&&LK.qw[p.id])||(p&&p.sf?solOf(p.sf)||TEX.asph:p&&p.int?TEX.stone:TEX.sand); // sans surface, en intérieur : béton
 const solRegle=p=>{const w=p&&p.id&&GM.look&&GM.look.ways&&GM.look.ways[p.id];return !!(w&&(w.tex||w.col));}; // matière choisie dans l'éditeur (GAME.look.ways), pas celle lue dans OSM
-const osmWAt=(x,z)=>{let w=0;for(const o of OSMW)if(x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<.35)w=w?Math.min(w,o.w):o.w;return w;};
+const osmWAt=(x,z,k='w')=>{let w=0;for(const o of OSMW)if(o[k]&&x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<.35)w=w?Math.min(w,o[k]):o[k];return w;};
 function stairWidths(S){
   for(const o of STAIRS){const on=S.filter(q=>q.x>o.x0&&q.x<o.x1&&q.z>o.z0&&q.z<o.z1&&dPl(q.x,q.z,o.p)<.3),qw=on.length?Math.min(...on.map(q=>q.w)):0;
     const E=[o.p[0],o.p[o.p.length-1]],bw=BRIDGE_DEF.filter(b=>E.some(e=>[b.P[0],b.P[b.P.length-1]].some(q=>Math.hypot(q[0]-e[0],q[1]-e[1])<1.5))).map(b=>b.w);
-    if(o.ow===undefined)o.ow=o.w||0;o.w=qw||o.ow||Math.min(EXIT_STW,...bw);if(o.app)o.w=Math.min(o.w,APPW);if(o.wMax)o.w=Math.min(o.w,o.wMax);o.qs=on;}
+    if(o.ow===undefined)o.ow=o.w||0;{const g=largeurDe(o);o.w=g.src==='editeur'?g.w:qw||g.w||o.ow||Math.min(EXIT_STW,...bw);if(g.src==='editeur')o.wMax=0;}if(o.app)o.w=Math.min(o.w,APPW);if(o.wMax)o.w=Math.min(o.w,o.wMax);o.qs=on;}
   for(const o of STAIRS)for(let i=1;i<o.p.length;i++){const a=o.p[i-1],b=o.p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;
     for(let d=0;d<=l;d+=.3){const x=a[0]+tx*d,z=a[1]+tz*d;
       for(const r of STAIRS){if(r===o||x<r.x0-2||x>r.x1+2||z<r.z0-2||z>r.z1+2)continue;let bd=1e9,bx=0,bz=0;
@@ -78,7 +82,7 @@ const escA=(x,z,t)=>{let b=null;for(const e of STEPD){const o=e.o;if(NIVM.size&&
 const rangDessin=a=>QUP.some(u=>u.ids.has(a.id))||UPS.some(u=>u.it&&u.e.id===a.id)?a.rk:BRIDGES.some(b=>b.id===a.id)?Math.max(a.rk,.5):0;
 // deux allées sous le clic, même rang : celle dont l'axe est le plus près, quelle que soit leur largeur (OzIris : allée en tunnel w1580105925 sous w1580105935)
 const cheminA=(x,z,t)=>{let b=null,bd=1e9,ba=1e9;
-  for(const a of QWAYS){if(nivOff(lvOf(a)))continue;const ax=dPl(x,z,a.p),d=ax-a.hw;if(d<t&&(!b||(d<0&&bd<0?a.rk!==b.rk?a.rk>b.rk:ax<ba:d<bd))){bd=d;ba=ax;b={id:a.id,rk:a.rk,a};}}
+  for(const a of QWAYS.concat(PONTS)){if(nivOff(lvOf(a)))continue;const ax=dPl(x,z,a.p),d=ax-a.hw;if(d<t&&(!b||(d<0&&bd<0?a.rk!==b.rk?a.rk>b.rk:ax<ba:d<bd))){bd=d;ba=ax;b={id:a.id,rk:a.rk,a};}}
   {const e=escA(x,z,t);if(e&&(!b||(e[0]<0&&bd<0?e[3]>=rangDessin(b.a):e[0]<bd)))b={id:e[1],rk:e[2],esc:1};if(b)delete b.a;} // l'escalier est dessiné après les chemins de même rang
   if(b){const v=fournit('rangMaxA',null,x,z,t);b.sur=b.rk>0&&!(v!=null&&v>=b.rk);}return b;};
 /* Sol de la file à son rang (propriétaire 22/12, Vol d'Icare, way 1590758100 layer=1 sur une voie sans layer ; docs/ref/decor.md « Ordre vertical commun ») : tout chemin de la file de rang > 0
@@ -163,8 +167,8 @@ function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY
       if(Math.abs(dx*q.tx+dz*q.tz)/l<.5&&Math.abs(o.tx*q.tx+o.tz*q.tz)>.5&&l<d){d=l;bo=o;}} // en travers de l'allée, et allée voisine à peu près parallèle
     q.w=clamp(d-.25,QW_MIN,QW_MAX);if(bo&&d<3&&bo.k>q.k){q.mid=[(q.x+bo.x)/2,(q.z+bo.z)/2];q.bo=bo;}} // allées collées : barrière de séparation à mi-distance (QRAIL)
   for(let r=0;r<2;r++)for(let i=1;i<S.length-1;i++)if(S[i-1].pi===S[i].pi&&S[i+1].pi===S[i].pi)S[i].w=Math.min(S[i].w,(S[i-1].w+S[i].w+S[i+1].w)/3+.05); // lissage
-  if(OSMW.length){for(const q of S)q.ow=osmWAt(q.x,q.z);const ws=S.filter(q=>q.ow).map(q=>q.ow);
-    if(ws.length){const m=Math.min(...ws);for(const q of S)q.w=q.ow||m;}} // largeur OSM de la file
+  if(OSMW.length){let m=1e9;for(const q of S){q.ow=osmWAt(q.x,q.z);m=Math.min(m,osmWAt(q.x,q.z,'lue')||1e9);}
+    for(const q of S)q.w=q.ow||(m<1e9?m:q.w);} // largeur de chaque chemin de la file (réglage, OSM), sinon la plus petite width OSM de la file
   // File le long des quais et dans les zones piétonnes (propriétaire, OzIris, 2026-11-16, lot 5, générique) : largeur OSM, sinon 1 m (ESTIMÉ, couloir réel inconnu), et barrières
   // de délimitation (main courante sur poteaux) des DEUX côtés (QSIDE), là où aucune bordure de chemin ne la sépare du sol environnant.
   {const SG=SITE.stationPoly||[],PEDP=OSM.feats.filter(f=>f.k==='highway=pedestrian'&&f.c&&f.p.length>3).map(f=>f.p);

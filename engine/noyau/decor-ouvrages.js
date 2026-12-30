@@ -14,6 +14,9 @@ const BRIDGES=BRIDGE_DEF.map(b=>{const on=QWS.filter(q=>dPl(q.x,q.z,b.P)<.3);if(
   const rk=rangOf(lvOf(b.f)),rt=fournit('rangMinSous',null,P,false,
     w/2+2); // rang de la passerelle et de la voie franchie (ordre vertical commun) : le rang décide, la hauteur départage à rang égal
   return {P,id:b.f.id,w,h,rk,deck:mkPath(P),rl:mkPath(offL(P,w/2)),rr:mkPath(offL(P,-w/2)),over:ty>=0&&h>ty||rt!=null&&rk>rt};}); // hauteur : BRIDGE_DEF (engine/queue.js)
+// Passerelle hors de la file : cliquable et réglable en largeur comme un chemin (même forme que QWAYS, à part : son sol est le tablier, sans matière réglable)
+const PONTS=BRIDGES.filter(b=>b.id&&!QWAYS.some(a=>a.id===b.id)).map(b=>{const f=BRIDGE_DEF.find(d=>d.f.id===b.id).f;return {id:b.id,v:f.v,p:b.P,l:+b.P.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-b.P[i][0],q[1]-b.P[i][1]),0).toFixed(1),
+  t:Object.assign({},f.t),k:f.k.slice(8),rk:b.rk,q:false,hw:b.w/2,lg:{w:b.w-.3},pont:1};});
 const COVF=OSM.feats.filter(f=>f.cv).map(f=>f.p);
 // Couloirs couverts (propriétaire, 2026-11-16, lot 4 : jonctions continues) : sol de la même teinte que le chemin extérieur (la file : pierre, à sa largeur dessinée),
 // murs seulement sur les côtés (bouts coupés droit, pas de trait en travers de la jonction), assombrissement progressif sur 1,2 m depuis chaque bout.

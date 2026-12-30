@@ -64,6 +64,7 @@ input[type=range]{accent-color:#8fa4c4}
 #mSel .box{position:absolute;pointer-events:auto;box-shadow:0 8px 28px #000c;background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(460px,calc(100vw - 24px));max-height:86vh;overflow:auto;padding:12px 14px;font-size:14px}
 #mSel .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:grab;touch-action:none;user-select:none}#mSel .hd.drag{cursor:grabbing}#mSel .hd button{cursor:pointer}#mSel h2{flex:1;margin:0;font-size:15px;color:var(--gold)}
 #mSel button{min-height:40px;padding:6px 12px}
+#mSel .fld:not(.large){grid-template-columns:1fr 92px auto}
 #mSel .mvrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 6px;margin:2px 0;border:1px solid transparent;border-radius:8px}#mSel .mvrow.on{border-color:var(--gold)}#mSel .mvrow.surv{border-color:#fff;background:#3a3a24}#mSel .mvrow label{font-size:13px}#mSel .mvrow input{width:150px;min-height:36px}#mSel .mvrow button{padding:6px 10px}#mSel .mvrow .mvq{flex-basis:100%;margin:0 0 0 2px}
 #mSel .row{gap:8px}#mSel .note{font-size:13px}
 #selBox>div:first-child>b:first-child{display:none}
@@ -106,7 +107,7 @@ ul.reconnu{margin:6px 0;padding-left:18px;font-size:12.5px}ul.reconnu li.ok{colo
   <div id="stage"><iframe id="fr" title="Jeu"></iframe><canvas id="ov"></canvas></div>
   <div id="side">
     <section id="secMig" hidden><h2>Migration</h2><p class="note">Pas de salle de contrôle dans <code>game.js</code> : le jeu utilise <code>SITE.booth</code> (écrit à la main). Reprendre cette salle dans l'éditeur ? (<code>SITE</code> reste inchangé.)</p><div class="row"><button id="bMig" class="go">Reprendre la salle</button></div></section>
-    <section id="secAcces"><h2>Réglages</h2><p class="note">Pour régler un objet, cliquez-le sur la carte : gare, frein, lift, rail mobile, train ou bateau, canal, quai, chemin ou escalier, barrière, salle de contrôle. Ici, ce qui n'a pas d'objet sur la carte.</p><div id="accBox" class="row"></div></section>
+    <section id="secAcces"><h2>Réglages</h2><p class="note">Pour régler un objet, cliquez-le sur la carte : gare, frein, lift, rail mobile, train ou bateau, canal, quai, chemin ou escalier, barrière, salle de contrôle. Ici, ce qui n'a pas d'objet sur la carte.</p><div id="accBox" class="row"><button id="bLarg" title="Largeurs lues dans OSM, estimées ou saisies ; enregistrer les estimations">Largeurs des chemins</button></div></section>
     <section id="secAjout"><h2>Ajouter</h2>
       <div id="secAdd"><div class="row"><button id="bAddGate" class="go" title="Cliquer ensuite l'allée sur la carte ; une barrière posée se règle en la cliquant (glisser : déplacer ; poignée A : tourner et allonger ; rond : angle d'ouverture)">Ajouter une barrière</button></div></div>
       <div id="roomBox"></div><div id="ajBox" class="row"></div></section>
@@ -165,6 +166,7 @@ ul.reconnu{margin:6px 0;padding-left:18px;font-size:12.5px}ul.reconnu li.ok{colo
 <script src="ed/dessin.js"></script>
 <script src="ed/rechargement.js"></script>
 <script src="ed/apparence.js"></script>
+<script src="ed/largeurs.js"></script>
 <script src="ed/panneau.js"></script>
 <script src="ed/essai.js"></script>
 <script src="ed/fenetres.js"></script>

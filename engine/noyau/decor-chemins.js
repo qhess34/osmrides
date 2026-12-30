@@ -18,12 +18,13 @@ const QIDS=(()=>{const S=new Set,W=((SITE.queue&&SITE.queue.ways)||[]).filter(Ar
 // sinon (fichiers importés avant OSM.pathTags) les tags copiés par l'import dans OSM.attrs pour ce way (valeurs OSM seulement, jamais le rôle)
 const PW=(()=>{const T=OSM.pathTags||{},A=new Map((Array.isArray(OSM.attrs)?OSM.attrs:[]).filter(a=>a&&a.id&&a.t).map(a=>[a.id,a.t])),o=[];
   for(const k in OSM.paths||{}){const I=pathIds(k),P=OSM.paths[k];
-    if(I.length===1&&Array.isArray(P)&&P.length>1){const t=T[I[0]]||A.get(I[0])||{};o.push({id:I[0],k:'highway='+(t.highway||'footway'),c:0,p:P,t});}}return o;})();
+    if(I.length===1&&Array.isArray(P)&&P.length>1){const t=T[I[0]]||A.get(I[0])||{},r=[].concat(OSM.src.paths[k])[0];o.push({id:I[0],v:Array.isArray(r)?r[1]:r===I[0]?OSM.src.paths[k][1]:undefined,k:'highway='+(t.highway||'footway'),c:0,p:P,t});}}return o;})();
 const QWAYS=[];
-const FOOT_W=3.2; // largeur dessinée d'une allée sans width OSM (LY.foot) : ESTIMÉ
+const FOOT_W=3.2,FOOT_EST=2.8; // FOOT_EST : FOOT_W sans FOOT_MARGE ; largeur dessinée d'une allée sans width OSM (LY.foot) : ESTIMÉ
 const FOOT_MARGE=.4; // ESTIMÉ : l'allée déborde de 0,4 m la width OSM (bordure comprise dans l'ouvrage) ; sans width OSM, FOOT_W
-// largeur dessinée d'une allée OSM : SA width (tag, sinon OSM.widths par identifiant) + FOOT_MARGE (ESTIMÉ), sinon FOOT_W (ESTIMÉ)
-const fwOf=f=>{const w=numOf(f,'width')||(OSM.widths||[]).reduce((v,o)=>v||(o[2]===f.id?o[0]:0),0);return w>0?+(w+FOOT_MARGE).toFixed(2):FOOT_W;};
+// largeur dessinée d'une allée OSM : la sienne (largeurDe, largeurs.js) + FOOT_MARGE (ESTIMÉ), sinon FOOT_W (ESTIMÉ)
+// chemin de la file : une estimation recopiée dans les réglages (largeur de la file, adaptée à la densité) ne change pas le sable dessiné dessous
+const fwOf=f=>{const L=largeurDe(f,FOOT_EST);return +((L.src==='estimee'&&QIDS.has(f.id)?FOOT_EST:L.w)+FOOT_MARGE).toFixed(2);};
 let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
   COVP=new Path2D; // COV/COVP : chemins couverts OSM (passages sous la gare…), redessinés quand le toit s'efface
 (function scenery(){
@@ -40,8 +41,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}return {P,x0:x0-2,x1:x1+2,z0:z0-2,z1:z1+2};});
   const onQ=(x,z)=>QAX.some(o=>x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<1.6);
   // voie qui se confond avec la file ou la sortie (80 % de ses sommets à moins de 1,6 m d'un axe : file, liaison, chemins OSM.paths, trajet de sortie) : non redessinée (le moteur la dessine déjà)
-  const AXP=Object.values(OSM.paths||{}).concat((SITE.exit&&SITE.exit.path&&SITE.exit.path.length>1)?[SITE.exit.path]:[]).filter(P=>P&&P.length>1),
-    OSMWID=new Map((OSM.widths||[]).filter(w=>w[2]).map(w=>[w[2],w[0]])); // width OSM par identifiant (OSM.widths, import OSM)
+  const AXP=Object.values(OSM.paths||{}).concat((SITE.exit&&SITE.exit.path&&SITE.exit.path.length>1)?[SITE.exit.path]:[]).filter(P=>P&&P.length>1);
   const VT=voiesTrain(); // voies de train (garage, rails mobiles, voisines, circuit : base.js) : jamais dessinées comme route ni comme allée (propriétaire 04/12)
   const surLaFile=P=>P.filter(q=>onQ(q[0],q[1])||AXP.some(A=>dPl(q[0],q[1],A)<1.6)||VT.some(A=>dPl(q[0],q[1],A)<1.6)).length>=P.length*.8;
   const stroll=pts=>{let run=[];const flush=()=>{if(run.length>1)stroll0(run);run=[];};
@@ -92,10 +92,10 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     for(const q of [].concat(...appel('pointsAbri')))SHP.push(q);} // quais (couche du type)
   // chemins de la file (QIDS, topologie de l'import) au-dessus du sol (layer / level > 0, file qui monte à la gare par un escalier : propriétaire 15/12) : pas redessinés en allée
   // à leur rang ; ils recouvraient le sol de la file (QWP) en haut de l'escalier. La file les dessine (sol, bordures, garde-corps).
-  const way=(f,hw)=>{if(f.id&&!f.c&&f.p.length>1&&f.k!=='highway=steps'&&
+  const way=(f,hw,lg)=>{if(f.id&&!f.c&&f.p.length>1&&f.k!=='highway=steps'&&
     !(OSM.stairs||[]).some(o=>o.id===f.id))QWAYS.push({id:f.id,p:f.p.map(q=>[q[0],q[1]]),
     l:+f.p.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-f.p[i][0],q[1]-f.p[i][1]),0).toFixed(1),
-    t:Object.assign({},f.t),k:f.k.slice(8),rk:rangOf(lvOf(f)),q:QIDS.has(f.id),hw});}; // chemin cliquable (QWAYS) : dessiné (hw = demi-largeur dessinée) ou de la file
+    t:Object.assign({},f.t),k:f.k.slice(8),rk:rangOf(lvOf(f)),q:QIDS.has(f.id),hw,v:f.v,lg});}; // chemin cliquable (QWAYS) : dessiné (hw = demi-largeur dessinée, lg = {w, src} sa largeur) ou de la file
   OSM.feats.forEach((f,i)=>{
     const k=f.k,c=f.c&&f.p.length>3,CL=c&&!f.h&&/^(building:part|man_made=pier|bridge:support|attraction)/.test(k)?cercleLisse(f.p):null,
       p=CL?mkCercle(CL):mkPath(f.p,c); // petit polygone quasi circulaire (colonne, pilier) : vrai cercle lisse (parties.js)
@@ -123,12 +123,12 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     else if(k==='highway=footway'||k==='highway=pedestrian'||k==='highway=steps'){
       if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br&&!((p.rk>0||f.cv)&&QIDS.has(f.id))){
         addFoot(c?[p]:cutStairs(f.p).map(q=>mkPath(q)),c?[f.p]:cutStairs(f.p),p.rk,f);
-        way(f,fwOf(f)/2+.3);} // escaliers (drawSteps) et passerelles (drawBridge) dessinés à part // f.in : chemin fondu dans une zone piétonne (non dessiné, les promeneurs le suivent encore) // allée : surface et width de SES tags (footFill, fwOf)
+        way(f,fwOf(f)/2+.3,largeurDe(f,FOOT_EST));} // escaliers (drawSteps) et passerelles (drawBridge) dessinés à part // f.in : chemin fondu dans une zone piétonne (non dessiné, les promeneurs le suivent encore) // allée : surface et width de SES tags (footFill, fwOf)
       else if(QIDS.has(f.id))way(f,.6); // chemin de la file dessiné par la file seule (couvert, au-dessus du sol) : cliquable
       if(k==='highway=footway'&&!c&&promenadeOk(f))stroll(f.p);} // promenade par défaut ; interdite par access=private seulement (chemins.js)
-    else if(k.startsWith('highway=')){if(!f.br&&!f.in&&!surLaFile(f.p)){const S=voieStyle(k.slice(8),OSMWID.get(f.id)||numOf(f,'width'),tagOf(f,'surface'));p.vw=S.w;
+    else if(k.startsWith('highway=')){if(!f.br&&!f.in&&!surLaFile(f.p)){const S=voieStyle(k.slice(8),largeurDe(f).w,tagOf(f,'surface'));p.vw=S.w;
       p.vc=S.c;p.vm=S.m;p.id=f.id;LY.road.push(p);
-      way(f,S.w/2);}else if(QIDS.has(f.id))way(f,
+      way(f,S.w/2,S);}else if(QIDS.has(f.id))way(f,
       .6);} // autres highway (path, cycleway, service, track, residential…) : par type (types-osm.js) ; passerelle (f.br) : drawBridge ; ni file ni sortie (déjà des allées)
     else if(k==='barrier=hedge'||k==='natural=tree_row'){p.surf=!!c&&tagOf(f,'area')==='yes';LY.hedge.push(p);} // area=yes : massif plein
     else if(!c&&/^barrier=(fence|handrail|railing|wall)$/.test(k)&&f.p.length>1){const t={p,col:'rgba(110,110,106,.6)',w:.3};LY.trait.push(t);
@@ -147,7 +147,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
   });
   { // trajet de sortie : tracé d'un way OSM absent d'OSM.feats (PW), dessiné d'après ses tags même si SITE.paths ne le liste pas (propriétaire 25/12, Menhir Express) ; réservé à la sortie : aucun promeneur
     const X=SITE.exit&&SITE.exit.path,J=JSON.stringify(X),w=X&&X.length>1&&!cheminsSite().some(p=>JSON.stringify(p)===J)&&PW.find(o=>JSON.stringify(o.p)===J);
-    if(w&&!QWAYS.some(a=>a.id===w.id)&&!QIDS.has(w.id)){const cs=cutStairs(w.p);addFoot(cs.map(q=>mkPath(q)),cs,rangOf(lvOf(w)),w);way(w,fwOf(w)/2+.3);}
+    if(w&&!QWAYS.some(a=>a.id===w.id)&&!QIDS.has(w.id)){const cs=cutStairs(w.p);addFoot(cs.map(q=>mkPath(q)),cs,rangOf(lvOf(w)),w);way(w,fwOf(w)/2+.3,largeurDe(w,FOOT_EST));}
   }
   // tracé de plusieurs ways OSM (sortie…) : ses parties en étage (way de rang > 0) et ses escaliers sont déjà dessinées à leur rang d'après leurs tags, jamais une seconde fois en allée de sable au sol (propriétaire 30/12, Pégase Express)
   const ETAGE=QWAYS.filter(a=>a.rk>0).map(a=>a.p).concat((OSM.stairs||[]).map(o=>o.p),OSM.feats.filter(f=>f.k==='highway=steps').map(f=>f.p)),horsEtage=P=>{const o=[];let r=[P[0]];
@@ -155,7 +155,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     if(r.length>1)o.push(r);return o;};
   for(const p of cheminsSite()){const w=PW.find(o=>o.p===p)||PW.find(o=>JSON.stringify(o.p)===JSON.stringify(p)),
     f=w&&!QWAYS.some(a=>a.id===w.id)?w:null; // allée de la configuration : tracé d'un way OSM (OSM.paths) -> ses tags
-    {const cs=cutStairs(p).flatMap(q=>f?[q]:horsEtage(q));addFoot(cs.map(q=>mkPath(q)),cs,f?rangOf(lvOf(f)):0,f);}if(f)way(f,fwOf(f)/2+.3);stroll(p);}          // allées ajoutées par la configuration
+    {const cs=cutStairs(p).flatMap(q=>f?[q]:horsEtage(q));addFoot(cs.map(q=>mkPath(q)),cs,f?rangOf(lvOf(f)):0,f);}if(f)way(f,fwOf(f)/2+.3,largeurDe(f,FOOT_EST));stroll(p);}          // allées ajoutées par la configuration
   for(const f of PW)if(QIDS.has(f.id)&&!QWAYS.some(a=>a.id===f.id))way(f,.6); // chemin de la file hors OSM.feats : dessiné par la file, cliquable
   for(const b of SITE.buildings||[])addBld(b.p,Object.assign({col:'#8a8f96',un:vrai('sousVoie',b.p)},b)); // bâtiments ajoutés par la configuration
   LY.bld.sort((a,b)=>a.r-b.r); // toits entre eux : ordre vertical commun (layer / level), sinon l'ordre de la liste OSM (propriétaire 23/12, Menhir Express : toits layer=5 sur un toit layer=4)

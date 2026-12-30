@@ -79,7 +79,7 @@ module.exports = async function modales(T) {
     }
     // 4) allée de file : fenêtre (sol de ce chemin, « Tous les chemins », garde-corps)
     if (w0) { const q = at(w0.p, .3); await clic(q[0], q[1]); const s = await sel();
-      ok(s && s.t === 'file' && s.w === w0.id && await modal() && new RegExp('^Chemin ' + w0.id + '$').test(await titre()) && (await p.locator('#selBox input').count()) === 0, 'file : clic sur l\'allée = fenêtre « Chemin ' + w0.id + ' » (aucun champ à saisir)' + (s && s.t === 'file' ? '' : ' ' + JSON.stringify(s)));
+      ok(s && s.t === 'file' && s.w === w0.id && await modal() && new RegExp('^Chemin ' + w0.id + '$').test(await titre()) && (await p.locator('#selBox input').count()) === 1 && (await p.locator(`#selBox input[data-larg="${w0.id}"]`).count()) === 1, 'file : clic sur l\'allée = fenêtre « Chemin ' + w0.id + ' » (seul champ à saisir : sa largeur, propriétaire 30/12)' + (s && s.t === 'file' ? '' : ' ' + JSON.stringify(s)));
       await p.selectOption(`#selBox select[data-l="ways.${w0.id}.tex"]`, 'pavers'); await sleep(250);
       ok(await ed(p, `ED.E('GM.look.ways["${w0.id}"].tex==="pavers"&&LK.qw["${w0.id}"]&&LK.qw["${w0.id}"]!==TEX.stone')`) && await modal(), 'file : sol de ce chemin (pavés) appliqué à chaud, fenêtre gardée');
       await p.click('#selBox [data-lall="1"]'); await sleep(150); await p.selectOption('#selBox select[data-l="ways.*.tex"]', 'deck'); await sleep(250);

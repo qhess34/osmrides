@@ -14,6 +14,7 @@
      attractions  une attraction=* par type de la table (types-osm.js : w130 à w145, grille de 5 par ligne dès z 180, x -40 à 110), des nœuds carrousel (n140), de type inconnu (n141) et roller_coaster (n142) : aucun dessin ; w145 : inconnu_xyz (emprise à liseré) ; w132 : tour de chute height 40
      allees       deux allées highway=footway, l'une avec width 1 (OSM.widths), l'autre sans
      garageChemin  voie de garage (x 5, z 8 à 24) déclarée aussi comme chemin : OSM.paths.gar1 et SITE.paths (tracé de la voie) ; plus une allée SITE.paths (16 ; -14) -> (5 ; 8) qui touche le bout de la voie (jamais empruntée : propriétaire 04/12)
+     largeurs     chemins v2 : file en deux ways w201, w202 sans width ; allées w203 (width 1.5), w204 (est_width 2), w205 (rien) ; path w206, escalier w207 (largeur d'un voisin : 1.2), passerelle w208
      sortieCourte  allée SITE.paths dont un tronçon de 1,4 m aboutit au palier d'un escalier (OSM.stairs, porte de sortie à moins de 4 m : palier à ce bout) ; le court tronçon reste dessiné
      parties      parties de bâtiment building:part (implique `toit`) : sous le toit de gare w1, poteaux ronds de 13 sommets (diamètre 0,6 m, height 5) w141 sans tag (bois ESTIMÉ, x -5,2 z -10), w142 building:material=steel (x 5,2 z -10), w143 colour=white + material=wood (x -5,2 z -2) ; hors bâtiment : w144 rect x 60-66 z 0-4 height 4 min_height 3 layer 1, w147 rect x 70-74 z 0-4 sans tag ; w148 colonne irrégulière (13 sommets à 0,1 m, 1,07 m) x -5,2 z -6 ; w145 qui coïncide avec le bâtiment w146 (x 80-86 z 0-6)
      aires        quatre aires area:highway=* (w80 service asphalt, w81 service gravel, w82 parking sans surface, w83 service sand layer 1 hors de toute voie) une partie de bâtiment building:part (w84, non dessinée) et un tube de jeu playground=tunnel_tube bambou level 3 (w85, x -20 à -14, z 74 à 80), x -40 à -10, z 60 à 70
@@ -208,6 +209,11 @@ function construire(opt) {
   if (o.allees) { const A = [[-40, 40], [-20, 40]], B = [[-40, 46], [-20, 46]]; // deux allées OSM : A avec width 1 (OSM.widths), B sans
     for (const [i, P] of [A, B].entries()) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w' + (60 + i), v: 1, t: { highway: 'footway' } });
     OSM.widths = [[1, A, 'w60']]; } // format de l'import : [width, tracé, identifiant]
+  if (o.largeurs) { const A = (id, hw, p, x) => OSM.feats.push(Object.assign({ k: 'highway=' + hw, n: null, c: 0, p, id, v: 2, t: { highway: hw } }, x));
+    A('w201', 'footway', [[-26, 22], [-24, 14], [-20, 8]]); A('w202', 'footway', [[-20, 8], [-12, 8], [-6, 6]]); OSM.src = { paths: { queue: [['w201', 2], ['w202', 2]] } };
+    A('w203', 'footway', [[-40, 40], [-20, 40]]); A('w204', 'footway', [[-40, 46], [-20, 46]]); A('w205', 'footway', [[-40, 52], [-20, 52]]); A('w206', 'path', [[-40, 58], [-20, 58]]); A('w208', 'footway', [[-40, 70], [-30, 70]], { br: 1 });
+    OSM.widths = [[1.5, [[-40, 40], [-20, 40]], 'w203', 2]]; OSM.estWidths = [[2, [[-40, 46], [-20, 46]], 'w204', 2]];
+    OSM.stairs = [{ p: [[-40, 64], [-30, 64]], up: 1, w: 1.2, id: 'w207', v: 2 }]; }
   if (o.acces) { // allées de 60 m : sans tag, access=private, sans tag dans une zone access=private (pas de promenade), access=permissive et access=no (promenade : propriétaire 04/12)
     const al = (z, id, t) => OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[-90, z], [-30, z]], id, v: 1, t: Object.assign({ highway: 'footway' }, t) });
     al(60, 'w90', {}); al(70, 'w91', { access: 'private' }); al(80, 'w92', {}); al(90, 'w97', { access: 'permissive' }); al(96, 'w98', { access: 'no' });

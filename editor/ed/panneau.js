@@ -22,6 +22,7 @@ function selHTML() {
   }
   if (secOf(sel.t)) return secOf(sel.t).selHTML(X);
   if (sel.t === 'file') return fileHTML(sel);
+  if (sel.t === 'larg') return largsHTML();
   if (sel.t === 'quai') return quaiHTML();
   if (sel.t === 'attr') return attrHTML();
   if (sel.t === 'qe') { const Q = qe();
@@ -88,6 +89,7 @@ function bindSel() {
   const ba = $('bAreaAuto'); if (ba) ba.onclick = revertArea;
   const bq = $('bQeAutoM'); if (bq) bq.onclick = revertQe;
   if (sel && (sel.t === 'file' || sel.t === 'quai')) bindLook($('selBox'));
+  if (sel && (sel.t === 'file' || sel.t === 'larg')) largBind($('selBox'));
   if (sel && sel.t === 'quai') ongletBind('quai', $('selBox'));
   if (sel && sel.t === 'attr') { for (const b of $('selBox').querySelectorAll('[data-atab]')) b.onclick = () => { sel.tab = lastTab = b.dataset.atab; panelLite();
     const f = $('selBox').querySelector('[data-atab="' + sel.tab + '"]'); if (f) f.focus(); };

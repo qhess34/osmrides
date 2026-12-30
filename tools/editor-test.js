@@ -21,7 +21,7 @@ const { LIB, ROOT, BASE, SITES, ONLY, fs, path, gp, ed, drag, sleep, lancer, sta
   C.browser = browser;
   const veut = (...noms) => !ONLY || noms.includes(ONLY);
   try {
-    for (const n of ['base', 'rails', 'import', 'serveur', 'jeu', 'decors', 'freins']) if (veut(n)) fail += await require('./editor-test/' + n + '.js')(C);
+    for (const n of ['base', 'rails', 'import', 'serveur', 'jeu', 'decors', 'freins', 'largeurs']) if (veut(n)) fail += await require('./editor-test/' + n + '.js')(C);
     if (!ONLY || ONLY === 'rechargement') fail += await require('./editor-test-rechargement.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep });
     // ── fenêtre « Attraction » à onglets et panneau allégé (propriétaire 14/12) : --seulement=attraction ; bloc dans tools/editor-test-attraction.js
     if (!ONLY || ONLY === 'attraction') fail += await require('./editor-test-attraction.js')({ browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep });

@@ -23,7 +23,7 @@ function decaleData(O, px, pz) {
     const v = O[k];
     if (v == null || NEUTRE_DATA.includes(k)) o[k] = v;
     else if (k === 'cps') o[k] = v.map(c => { const q = c.slice(); q[0] = X(c[0]); q[2] = Z(c[2]); return q; });
-    else if (k === 'widths') o[k] = v.map(w => { const q = w.slice(); q[1] = pts(w[1]); return q; });
+    else if (k === 'widths' || k === 'estWidths') o[k] = v.map(w => { const q = w.slice(); q[1] = pts(w[1]); return q; });
     else if (k === 'doors' || k === 'barriers' || k === 'trees') o[k] = v.map(pt);
     else if (k === 'pois') o[k] = v.map(w => { const q = w.slice(); q[0] = pt(w[0]); return q; });
     else if (k === 'others') o[k] = v.map(pts);

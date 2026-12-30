@@ -59,13 +59,16 @@ async function eleDem() { // altitude du sol au milieu de la gare (Open-Meteo, s
 }
 function osmList() {
   osmItems = osmBase.concat(eleItems()); $('oEle').innerHTML = eleHTML(); const st = osmSt || {};
-  $('oList').innerHTML = osmItems.length ? osmItems.map((it, i) => it.role === 'node'
+  const ligne = (it, i) => it.role === 'node'
     ? `<label><input type="checkbox" data-oi="${i}" checked> <b>modifier</b> nœud <code>${esc(it.id)} v${it.v}</code> — ele : <code>${esc(it.from ? frv(it.from) :
       '(absent)')}</code> → <code>${esc(frv(it.to))}</code>${it.ref ? ' <span class="note">(référence de la gare)</span>' : ''}</label>`
-    : `<label><input type="checkbox" data-oi="${i}" ${it.type === 'create' ? '' : 'checked'}> <b>${it.type === 'create' ? 'créer' :
-      'modifier'}</b> ${esc(it.role === 'stair' ? 'escalier' : it.role)} ${it.type === 'create' ? '' :
+    : `<label><input type="checkbox" data-oi="${i}" ${it.type === 'create' || it.est ? '' : 'checked'}> <b>${it.type === 'create' ? 'créer' :
+      'modifier'}</b> ${esc(it.role === 'stair' || it.esc ? 'escalier' : it.role === 'way' ? 'chemin' : it.role)} ${it.type === 'create' ? '' :
       '<code>' + esc(it.id) + ' v' + it.v + '</code>'} — ${esc(it.key)} : <code>${esc(it.from || '(absent)')}</code> → <code>${esc(it.to)}</code>${it.type === 'create' ?
-      ' <span class="note">(décoché par défaut)</span>' : ''}</label>`).join('')
+      ' <span class="note">(décoché par défaut)</span>' : ''}</label>`;
+  // largeurs estimées : à part, décochées (OSM demande des données vérifiées), sous la clé est_width
+  const L = osmItems.map(ligne), part = est => L.filter((h, i) => !!osmItems[i].est === est).join('');
+  $('oList').innerHTML = osmItems.length ? part(false) + (osmItems.some(it => it.est) ? '<div id="oEst"><p class="note"><b>Largeurs estimées, non vérifiées</b> : décochées par défaut. OSM demande des données vérifiées : corrigez ou confirmez d\'abord ces largeurs dans la fenêtre du chemin (elles partent alors en <code>width</code>). Cochées ici, elles partent en <code>est_width</code> (largeur estimée).</p>' + part(true) + '</div>' : '')
     : '<p class="note">Aucun écart avec OSM : tous les réglages concernés sont ceux d\'OSM (ou sans équivalent).</p>';
   const upd = () => { $('oSend').disabled = !(st.configured && st.loggedIn && $('oList').querySelector('input:checked')); };
   for (const c of $('oList').querySelectorAll('input')) c.onchange = upd; upd();
@@ -80,11 +83,11 @@ async function showOsm() {
   if (!ready) return;
   $('oSite').textContent = site; $('modalOsm').classList.add('on'); $('oSend').disabled = true; $('oLogin').hidden = true;
   const st = await api('/api/osm/status'), attrs = E('OSM.attrs') || []; osmSt = st;
-  osmBase = S.osmDiff(draft(), attrs, { plats: E(PLATS), tunnels: E(TUNS), stairs: escs() });
+  osmBase = S.osmDiff(draft(), attrs, { plats: E(PLATS), tunnels: E(TUNS), stairs: escs(), larg: largs() });
   let smp = null; try { if (E('Array.isArray(GM.profile)') && window.ED.prof && window.ED.prof.sample) smp = window.ED.prof.sample(); } catch (e) { smp = null; }
   try { eleN = E(ELEN(smp)); } catch (e) { eleN = null; } window.ED.eleNodes = eleN; if (eleMode === 'osm' && !S.eleRef(eleN || [])) eleMode = '';
     if (!eleMode && eleN && S.eleRef(eleN)) eleMode = 'osm';
-  $('oCom').value = $('oCom').value || `Apparence de la file et du quai (${site}) : surface, couleur, matériau, toit`;
+  $('oCom').value = $('oCom').value || `Apparence de la file et du quai (${site}) : surface, couleur, matériau, toit, largeurs`;
   const who = st.user ? ' (connecté : ' + esc(st.user) + ')' : '';
   if (!st.configured) $('oMsg').innerHTML = '<span class="err">Envoi non configuré : créer editor/osm.local.json (identifiant client OAuth2, voir editor/README.md).</span>';
   else $('oMsg').innerHTML = 'Serveur OSM : <code>' + esc(st.api) + '</code>' + (st.loggedIn ? ' — connecté' + who :

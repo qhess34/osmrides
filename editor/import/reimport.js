@@ -79,7 +79,7 @@
       for (const i of a.keys()) if (!b.has(i)) out[cat].changes.push('- ' + label + ' ' + i); };
     byId('stairs', x => x.id, 'chemins', 'escalier'); byId('doors', x => x[x.length - 2], 'chemins', 'entrée');
       byId('barriers', x => x[x.length - 2], 'chemins', 'barrière OSM');
-    byId('widths', x => x[2], 'chemins', 'largeur de chemin'); byId('pois', x => x[x.length - 2], 'decor', 'point nommé');
+    byId('widths', x => x[2], 'chemins', 'largeur de chemin'); byId('estWidths', x => x[2], 'chemins', 'largeur estimée de chemin'); byId('pois', x => x[x.length - 2], 'decor', 'point nommé');
       byId('ctl', x => x.id, 'batiments', 'salle nommée'); byId('deco', x => x.id, 'circuit', 'voie décorative');
     byId('attrs', x => x.role + ' ' + x.id, 'tags', 'attribut');
     for (const k of ['paths', 'polys']) { const a = O[k] || {}, b = N[k] || {};
@@ -104,7 +104,7 @@
       N.yardLv));
     return out;
   }
-  function counts(res) { const c = {}; for (const k of ['cps', 'feats', 'others', 'stairs', 'doors', 'barriers', 'widths', 'trees', 'pois', 'tunnels', 'attrs', 'deco',
+  function counts(res) { const c = {}; for (const k of ['cps', 'feats', 'others', 'stairs', 'doors', 'barriers', 'widths', 'estWidths', 'trees', 'pois', 'tunnels', 'attrs', 'deco',
     'levels']) if (Array.isArray(res[k])) c[k] = res[k].length; c.paths = Object.keys(res.paths || {}).length; c.tags = (res.feats || []).filter(f => f.t).length;
     return c; }
   Object.assign(I, { merge, summary, counts });

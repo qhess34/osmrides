@@ -97,6 +97,13 @@ const nCs = () => LOG.filter(l => l.p === '/api/0.6/changeset/create').length;
       const a = S.osmDiff({ look: { ways: { w702: { tex: 'concrete', col: '#808080' } } } }, attrs, { stairs: st }), c = S.osmDiff({ look: { queue: { tex: 'deck' } } }, [], { stairs: st }), e = S.osmDiff({ look: { queue: { tex: 'pavers' } } }, [], { stairs: st });
       ok(a.length === 2 && a.every(x => x.role === 'stair' && x.id === 'w702' && x.v === 1) && a[0].to === 'concrete' && a[1].to === '#808080', 'escalier : surface et colour proposés sur son way');
       ok(!c.length && e.length === 1 && e[0].id === 'w701' && e[0].from === 'wood' && e[0].to === 'paving_stones', 'escalier de la file : suit le réglage de la file, déjà égal à OSM : aucun écart'); }
+    // 1b ter. largeurs (propriétaire 30/12) : saisie ou confirmée -> width ; estimée -> est_width, à part ; rien si OSM a déjà la valeur
+    { const larg = [{ id: 'w801', v: 4, osm: 0, est: 0 }, { id: 'w802', v: 2, osm: 1.5, est: 0, esc: 1 }, { id: 'w803', v: 1, osm: 0, est: 0 }, { id: 'w804', v: 1, osm: 2, est: 0 }, { id: 'w805', v: 1, osm: 0, est: 2 }, { id: 'w806', osm: 0, est: 0 }, { id: 'w807', v: 3, osm: 1.2, est: 0 }],
+        ways = { w801: { w: 2.25 }, w802: { w: 1.8 }, w803: { w: 2.8, est: true }, w804: { w: 3, est: true }, w805: { w: 3, est: true }, w806: { w: 2 }, w807: { w: 1.2 } }, e = S.osmDiff({ look: { ways } }, [], { larg });
+      ok(e.map(x => [x.id, x.v, x.key, x.from, x.to, !!x.est].join(' ')).join('|') === 'w801 4 width  2.25 false|w802 2 width 1.5 1.8 false|w803 1 est_width  2.8 true' && e.every(x => x.role === 'way'), 'largeurs : width si saisie, est_width si estimée, ni doublon, ni estimation sur une valeur OSM, ni objet sans version');
+      const g = { look: { ways: { w1: { w: 2.804 }, w2: { w: 1, est: true, tex: 'deck' }, w3: { est: false } } } }, val = o => S.validate({ look: { ways: { w1: o } } }, {}).errors.length;
+      ok(JSON.stringify(S.parse(S.text(g)).look.ways) === '{"w1":{"w":2.8},"w2":{"tex":"deck","w":1,"est":true}}', 'largeurs : écrites et relues dans game.js');
+      ok(!val({ w: 2 }) && !val({ w: 2, est: true }) && val({ w: .2 }) && val({ w: 40 }) && val({ w: '2' }) && val({ est: true }) && val({ w: 2, est: 1 }), 'largeurs : bornes et marque « estimée » validées'); }
     // 1c. altitudes de la voie (#74) : référence, écarts, aller-retour avec l'import (profileFromEle)
     { const I = require('../editor/import-osm.js'), NN = 40, R0 = 50, XY = new Map(), NT = new Map(), chain = [];
       for (let k = 0; k < NN; k++) { const a = 2 * Math.PI * k / NN, id = 7000 + k; XY.set(id, [R0 * Math.cos(a), R0 * Math.sin(a)]); chain.push(id); } chain.push(chain[0]);
@@ -161,6 +168,14 @@ const nCs = () => LOG.filter(l => l.p === '/api/0.6/changeset/create').length;
     const up2 = LOG.filter(x => x.p === '/api/0.6/changeset/4242/upload').pop().b;
     ok(r.s === 200 && nCs() === nc0 + 1 && /<node id="501" version="4" changeset="4242" lat="49\.1234567" lon="2\.5432100"><tag k="railway" v="roller_coaster"\/><tag k="ele" v="118\.0"\/><\/node>/.test(up2) && /<node id="502" version="1"[^>]*><tag k="railway" v="roller_coaster"\/><tag k="ele" v="113\.5"\/><\/node>/.test(up2), 'osmChange : nœuds modifiés (position et autres tags gardés, ele posé ou remplacé)');
     ok(/<relation id="600" version="2" changeset="4242"><member type="way" ref="31" role="outer"\/><member type="way" ref="32" role="inner"\/><tag k="type" v="multipolygon"\/><tag k="man_made" v="tunnel"\/><tag k="tunnel:material" v="concrete"\/><tag k="material" v="stone"\/><\/relation>/.test(up2), 'osmChange : relation du tunnel modifiée (membres et tags gardés, material ajouté)');
+    // 5c. largeurs : valeurs contrôlées, est_width refusée si width existe déjà, envoi
+    const lw = (key, to, id) => ({ type: 'modify', role: 'way', id: id || 'w100', v: id ? 3 : 7, key, from: '', to }), env = items => post('/api/osm/send/parc/asterix/zeus', { comment: 'Largeurs', items });
+    { const nc = nCs(), R = []; for (const v of ['0.2', '99', '2,5', '2.555', '2 m', 'narrow', '']) R.push((await env([lw('width', v)])).s, (await env([lw('est_width', v)])).s);
+      R.push((await env([{ ...lw('width', '2'), role: 'queue' }])).s); ok(R.every(s => s === 422) && nCs() === nc, 'largeurs : valeur hors format ou hors bornes, autre rôle : refusés (422)');
+      const w0 = WAYS[101]; WAYS[101] += '<tag k="width" v="2"/>'; r = await env([lw('est_width', '2.8', 'w101')]); ok(r.s === 409 && /width/.test(r.j.conflicts[0].now) && nCs() === nc, 'est_width refusée sur un objet qui a déjà width'); WAYS[101] = w0;
+      versions[101] = 4; r = await env([lw('width', '2', 'w101')]); ok(r.s === 409 && nCs() === nc, 'largeur : version changée, refus 409'); versions[101] = 3;
+      r = await env([lw('width', '1.5'), lw('est_width', '2.8', 'w101')]); const u3 = LOG.filter(x => x.p === '/api/0.6/changeset/4242/upload').pop().b;
+      ok(r.s === 200 && /<way id="100"[^>]*>.*?<tag k="width" v="1\.5"\/><\/way>/.test(u3) && /<way id="101"[^>]*>.*?<tag k="est_width" v="2\.8"\/><\/way>/.test(u3) && u3.includes('<tag k="surface" v="asphalt"/>'), 'largeurs : width et est_width posées, autres tags gardés'); }
     // 6. interface (facultatif)
     if (UI) await ui();
     // 7. le jeton n'est écrit nulle part dans le dépôt
@@ -189,6 +204,21 @@ async function ui() {
   ok((await page.textContent('#oMsg')).includes('non connecté'), 'panneau d\'envoi : non connecté');
   const [pop] = await Promise.all([page.waitForEvent('popup'), page.click('#oLogin')]); await pop.waitForEvent('close', { timeout: 10000 }).catch(() => {});
   await page.waitForFunction(() => document.getElementById('oMsg').textContent.includes('connecté :') || document.getElementById('oMsg').textContent.includes('— connecté'), null, { timeout: 10000 });
+  { // largeurs : action explicite, estimations à part et décochées, confirmation -> width
+    const ed = s => page.evaluate(s), pret = async () => { await page.waitForTimeout(300); await page.waitForFunction(() => window.ED.isReady(), null, { timeout: 60000 }); await page.waitForTimeout(200); };
+    await page.click('#oClose'); const L0 = await ed(`ED.E('largeursEd()')`), e0 = L0.filter(a => a.src === 'moteur'); for (const a of L0) if (a.v) versions[a.id.slice(1)] = a.v;
+    ok(e0.length && !/"est"/.test(await ed('JSON.stringify(ED.draft())')), 'largeurs : ' + e0.length + ' estimées par le moteur, rien d\'écrit sans clic');
+    await page.click('#bLarg'); await page.click('#bLargSt'); await pret();
+    const W = (await ed('ED.draft()')).look.ways; ok(e0.every(a => W[a.id] && W[a.id].est === true && W[a.id].w > 0) && L0.filter(a => a.src === 'osm').every(a => !W[a.id] || W[a.id].w == null), 'largeurs : estimations enregistrées et marquées, valeurs OSM non recopiées');
+    const id = e0.find(a => a.v).id, vise = async () => { const q = await ed(`ED.E('(QWAYS.concat(PONTS,escOsm()).find(a=>a.id==="${id}")).p[0]')`); await ed(`ED.objet({ t: 'file', w: '${id}' }, ${q[0]}, ${q[1]})`); };
+    await vise(); await page.click('[data-largc]'); await pret(); ok(!(await ed('ED.draft()')).look.ways[id].est, 'largeurs : « Confirmer » retire la marque');
+    await page.fill('[data-larg]', '1.7'); await page.press('[data-larg]', 'Tab'); await pret(); ok((await ed('ED.draft()')).look.ways[id].w === 1.7 && await ed(`ED.E('largeursEd().find(a=>a.id==="${id}").src')`) === 'editeur' && await ed('ED.modal()'), 'largeurs : saisie appliquée au jeu, fenêtre gardée');
+    if (SHOT) await page.screenshot({ path: SHOT.replace(/(\.\w+)$/, '-largeur$1'), type: 'jpeg', quality: 70 });
+    await page.keyboard.press('Escape'); await page.click('#bOsm'); await page.waitForSelector('#oEst');
+    const D = await ed('ED.osmItems'), nE = D.filter(x => x.est).length; ok(D.some(x => x.id === id && x.key === 'width' && x.to === '1.7') && nE === e0.filter(a => a.v).length - 1 && await page.locator('#oEst input').count() === nE && await page.locator('#oEst input:checked').count() === 0, 'envoi : largeur saisie en width, ' + nE + ' estimées en est_width, à part et décochées');
+    await page.click('#oClose'); await vise(); await page.click('[data-largo]'); await pret(); ok(!((await ed('ED.draft()')).look.ways[id] || {}).w, 'largeurs : « Origine » retire la largeur');
+    await page.keyboard.press('Escape'); await page.click('#bLarg'); await page.click('#bLargRe'); await pret(); ok(!/"est"/.test(await ed('JSON.stringify(ED.draft())')), 'largeurs : « Retirer » enlève toutes les estimations');
+    await page.keyboard.press('Escape'); await page.click('#bOsm'); await page.waitForSelector('#modalOsm.on'); await page.waitForFunction(() => document.getElementById('oMsg').textContent.includes('— connecté')); }
   const n = await page.locator('#oList input:checked').count(), cre = await page.locator('#oList input:not(:checked)').count(); ok(n >= 4 && cre >= 1, 'liste des écarts à cocher (' + n + ' cochés), polygone(s) du quai décoché(s) par défaut (' + cre + ')');
   await page.evaluate(() => { document.getElementById('oCom').value = 'Sol de la file, du quai et toit de la gare (Zeus), depuis OSMrides'; });
   if (SHOT) { await page.setViewportSize({ width: 600, height: 450 }); await page.screenshot({ path: SHOT, type: 'jpeg', quality: 70 }); await page.setViewportSize({ width: 1280, height: 800 }); }

@@ -105,7 +105,7 @@
     const numTag = (s, m) => pyFloat(String(s ?? '').replace(/,/g, '.').replace(/m/g, '').trim());
     const bheight = t => { for (const [k, m] of [['height', 1], ['building:levels', 3]]) { const f = numTag(t[k]); if (f == null) continue; const v = f * m;
       if (0 < v && v < 200) return pyRound(v, 2); } return null; };
-    const wnum = t => { const v = numTag(t.width); return v != null && 0.3 < v && v < 20 ? v : null; };
+    const wnum = (t, k) => { const v = numTag(t[k || 'width']); return v != null && 0.3 < v && v < 20 ? v : null; }, westim = t => wnum(t, 'est_width');
     const iscov = t => TUNV.includes(t.tunnel) || t.covered === 'yes' || ['yes', 'corridor'].includes(t.indoor) || lay(t) < 0;
     function add(t, pp, closed, holes, src) {
       if ('demolished:building' in t) return; // bâtiment démoli (cadastre) : seul objet écarté exprès (propriétaire 3/12)
@@ -206,12 +206,14 @@
         for (const k of ['surface', 'colour', 'layer', 'level']) if (t[k]) tt[k] = t[k]; if (Object.keys(tt).length) s.t = tt; s.id = 'w' + wid; s.v = BigInt(w.v); steps.push(s);
     }
     p(`escaliers : ${steps.length} ; passerelles : ${feats.filter(f => f.br).length}`);
-    const widths = [];
+    const widths = [], estWidths = []; // estWidths : est_width (largeur estimée) des chemins sans width ; même forme
     for (const [wid, w] of WAY) { const t = tags(w), n_ = nds(w);
       if (t.highway && wnum(t) && n_.length > 1 && n_[0] !== n_[n_.length - 1]) { const pp = n_.map(i => xy(i, 1));
-      if (pp.some(inb)) widths.push([wnum(t), pp, 'w' + wid, BigInt(w.v)]); } }
+      if (pp.some(inb)) widths.push([wnum(t), pp, 'w' + wid, BigInt(w.v)]); }
+      else if (!opt.sansNouveaux && t.highway && westim(t) && n_.length > 1 && n_[0] !== n_[n_.length - 1]) { const pp = n_.map(i => xy(i, 1));
+        if (pp.some(inb)) estWidths.push([westim(t), pp, 'w' + wid, BigInt(w.v)]); } }
     const res = {}; res.cps = C ? C.cpsOut : null;
-    if (widths.length) res.widths = widths; if (steps.length) res.stairs = steps; if (doors.length) res.doors = doors; if (barriers.length) res.barriers = barriers;
+    if (widths.length) res.widths = widths; if (estWidths.length) res.estWidths = estWidths; if (steps.length) res.stairs = steps; if (doors.length) res.doors = doors; if (barriers.length) res.barriers = barriers;
     if (C && C.tunnels.length) res.tunnels = C.tunnels; if (C && C.inversions.length) res.inversions = C.inversions;
     res.feats = feats; res.others = others;
     // niveau OSM des voies voisines (layer sinon level, non nul ; null sans niveau) -> OSM.othersLv, parallèle à OSM.others (ordre vertical commun, docs/ref/decor.md) ; absent si aucune n'en a. Nouveauté du portage JS

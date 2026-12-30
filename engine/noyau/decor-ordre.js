@@ -53,9 +53,9 @@ function palierGeom(p,E){const h=p.fw/2,P=p.pts.map(q=>[q[0],q[1]]),n=P.length;
   const X=E.map(o=>[(STEPD.find(q=>q.o===o)||{P:o.p}).P,(o.w||1.5)/2]).concat(LY.foot.filter(f=>f.id&&f.id!==p.id&&f.rk>0&&f.pts&&f.pts.length>1&&[p.pts[0],p.pts[n-1]].some(q=>dPl(q[0],q[1],f.pts)<.3)).map(f=>[f.pts,(f.fw||FOOT_W)/2]));
   let on=false;for(let i=0;i<C.length;i++){const a=C[i],b=C[(i+1)%C.length],m=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.05));
     for(let k=0;k<=m;k++){const x=a[0]+(b[0]-a[0])*k/m,z=a[1]+(b[1]-a[1])*k/m,v=!X.some(q=>dansBande(x,z,q[0],q[1]-.02));if(v)on?p.gc.lineTo(x,z):p.gc.moveTo(x,z);on=v;}}}
-for(const p of LY.foot){if(!(p.rk>0)||!p.id||p.cl)continue;const a=QWAYS.find(o=>o.id===p.id);if(!a)continue;const lu=(OSM.widths||[]).find(o=>o[2]===p.id),lg=lu?+lu[0]:parseFloat(a.t&&a.t.width)||0; // lg : largeur OSM du palier, gardée telle quelle
+for(const p of LY.foot){if(!(p.rk>0)||!p.id||p.cl)continue;const a=QWAYS.find(o=>o.id===p.id);if(!a)continue;const lg=largeurDe(a).w; // largeur réglée ou lue dans OSM (largeurs.js), gardée telle quelle
   const E=STAIRS.filter(o=>o.p.length>1&&[o.p[0],o.p[o.p.length-1]].some(e=>dPl(e[0],e[1],a.p)<.3));if(!E.length)continue;
-  p.pal=E;p.fw=lg||clamp(Math.max(...E.map(o=>o.w||0)),PAL_MIN,EXIT_STW);a.hw=p.fw/2+.08;}
+  p.pal=E;p.fw=lg||clamp(Math.max(...E.map(o=>o.w||0)),PAL_MIN,EXIT_STW);a.hw=p.fw/2+.08;a.lg={w:p.fw};}
 for(const p of LY.foot)if(p.pal){palierGeom(p,p.pal);p.pal=1;}
 const UPS=(()=>{const U=[],dn=P=>{const o=[];
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));

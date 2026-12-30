@@ -8,7 +8,8 @@
    Clé sans fonction déclarée = reconstruction (jamais d'application partielle silencieuse). */
 const CHAUD={
   version:()=>true,
-  look:()=>true,decors:()=>true,controlRooms:()=>true, // relus à chaque image (decor.js look(), decorList(), ctlRooms())
+  look:(a,v)=>largeursReglees(a)===largeursReglees(v), // relu à chaque image ; une largeur changée (chemins, escaliers, passerelles : posés au chargement) reconstruit le jeu
+  decors:()=>true,controlRooms:()=>true, // relus à chaque image (decor.js look(), decorList(), ctlRooms())
   labels:()=>true, // étiquettes de la carte retirées (propriétaire 15/12) : un ancien GAME.labels est lu et ignoré
   barriers:()=>{reGates();return true;}, // état ouvert / fermé gardé tant que l'état initial ne change pas (reBars)
   boardAreas:()=>typeof reBoard==='function'&&(reBoard(),true),board:()=>typeof reBoard==='function'&&(reBoard(),true),
@@ -21,6 +22,7 @@ const CHAUD={
     if(cam.follow<0&&!cam.g){cam.x=Math.max(VIEW.bounds[0],Math.min(VIEW.bounds[1],cam.x));cam.z=Math.max(VIEW.bounds[2],Math.min(VIEW.bounds[3],cam.z));} // limites réduites : la carte est bridée aussitôt
     return true;},
 };
+const largeursReglees=L=>{const W=L&&L.ways||{};return JSON.stringify(Object.keys(W).sort().filter(i=>W[i]&&W[i].w).map(i=>[i,W[i].w,!!W[i].est]));};
 let GM_VU=JSON.stringify(GM); // GAME tel qu'appliqué au jeu (chargement, puis chaque applyGame réussi)
 function applyGame(nouveau,o){
   FIGE_GEN++; // couches figées du décor (decor.js figee) redessinées à la prochaine image

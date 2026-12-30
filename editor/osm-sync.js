@@ -11,7 +11,9 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const unesc = s => String(s).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&apos;/g, '\'').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
 const HEX = /^#[0-9a-f]{6}$/;
+const LARG = v => /^\d{1,2}(\.\d{1,2})?$/.test(v) && +v >= S.LOOK.w[0] && +v <= S.LOOK.w[1];
 const VAL = { surface: v => Object.values(S.SURF_OUT).includes(v), colour: v => HEX.test(v), 'roof:colour': v => HEX.test(v), material: v => ['metal', 'wood', 'stone'].includes(v),
+  width: v => LARG(v), est_width: v => LARG(v), // m, point décimal, au plus deux décimales
   ele: v => S.ELE_TXT.test(v) && +v > -500 && +v < 9000 }; // altitude (m, 0,1 m) d'un nœud de voie (#74)
 const VALR = { tunnel: { material: v => S.TUN_MAT.some(m => m[0] === v) } }; // valeurs propres à un rôle (matière des tunnels, #74)
 const ID_OK = { tunnel: S.TUN_ID, node: /^n[1-9]\d{0,14}$/ }, ID_W = /^w[1-9]\d*$/; // objets modifiables : ways (tous les rôles), relations (tunnels), nœuds (altitudes de la voie)
@@ -108,6 +110,7 @@ module.exports = function (opts) {
       const w = r.ok ? parseObj(await r.text(), TYPE[m.id[0]]) : null;
       if (!w) conflicts.push({ id: m.id, have: m.v, now: r.status === 410 || r.status === 404 ? 'supprimé' : 'illisible (' + r.status + ')' });
       else if (w.version !== m.v) conflicts.push({ id: m.id, have: m.v, now: w.version });
+      else if (m.set.est_width && w.tags.some(t => t[0] === 'width')) conflicts.push({ id: m.id, have: m.v, now: w.version + ' (width déjà renseignée : une largeur estimée ne s\'y ajoute pas)' });
       else fresh.set(m.id, w);
     }
     if (conflicts.length) return { code: 409, body: { ok: false, error: 'objet modifié dans OSM depuis l\'import', conflicts } };

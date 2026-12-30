@@ -214,7 +214,7 @@ function stairsOffPlatform(){if(!BAYS.length)return;const b0=BAYS[0];
     for(let j=1;j<P.length;j++){const a=P[j-1],c=P[j],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/.1));for(let k=j>1?1:0;k<=n;k++){const q=[a[0]+(c[0]-a[0])*k/n,a[1]+(c[1]-a[1])*k/n];q.on=onQuai(q[0],q[1]);q.v=k===n||k===0;smp.push(q);}}
     if(!smp.some(q=>q.on))continue;
     if(nivBrut(o.t)>nivGareOSM()){ // escalier d'un niveau OSM au-dessus du quai (sortie de Pégase Express, propriétaire 30/12) : posé sur le quai, gardé en entier ; sa largeur estimée s'arrête à ESC_BORD du bord du quai
-      const m=Math.min(...smp.filter(q=>q.on).map(q=>Math.abs((q[0]-BAYS[0].x)*b0.rx+(q[1]-BAYS[0].z)*b0.rz)));if(!(o.t&&o.t.width))o.wMax=Math.max(.8,2*(m-PEDGE-ESC_BORD));continue;}
+      const m=Math.min(...smp.filter(q=>q.on).map(q=>Math.abs((q[0]-BAYS[0].x)*b0.rx+(q[1]-BAYS[0].z)*b0.rz)));if(!(o.t&&o.t.width)&&largeurDe(o).src!=='editeur')o.wMax=Math.max(.8,2*(m-PEDGE-ESC_BORD));continue;}
     let best=null,run=[];const fl=()=>{if(run.length>1&&(!best||run.length>best.length))best=run;run=[];};for(const q of smp){if(q.on)fl();else run.push(q);}fl();
     if(!best||best.length<6){STAIRS.splice(i,1);continue;}
     const R=[best[0]].concat(best.slice(1,-1).filter(q=>q.v),[best[best.length-1]]).map(q=>[q[0],q[1]]);
