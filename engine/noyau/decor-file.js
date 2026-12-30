@@ -76,8 +76,9 @@ const escA=(x,z,t)=>{let b=null;for(const e of STEPD){const o=e.o;if(NIVM.size&&
   const d=Math.max(dPl(x,z,e.P)-e.w/2-.15,hors(e.P[0],e.P[1]),hors(e.P[n],e.P[n-1]));if(d<t&&(!b||d<b[0]))b=[d,o.id,rangOf(lvOf(o)),o.rkU||0];}return b;};
 // rang où un chemin est dessiné : le sien s'il est dans la liste triée (QUP, UPS, passerelle), sinon 0 (passe au sol, avant les escaliers)
 const rangDessin=a=>QUP.some(u=>u.ids.has(a.id))||UPS.some(u=>u.it&&u.e.id===a.id)?a.rk:BRIDGES.some(b=>b.id===a.id)?Math.max(a.rk,.5):0;
-const cheminA=(x,z,t)=>{let b=null,bd=1e9;
-  for(const a of QWAYS){if(nivOff(lvOf(a)))continue;const d=dPl(x,z,a.p)-a.hw;if(d<t&&(!b||(d<0&&bd<0&&a.rk!==b.rk?a.rk>b.rk:d<bd))){bd=d;b={id:a.id,rk:a.rk,a};}}
+// deux allées sous le clic, même rang : celle dont l'axe est le plus près, quelle que soit leur largeur (OzIris : allée en tunnel w1580105925 sous w1580105935)
+const cheminA=(x,z,t)=>{let b=null,bd=1e9,ba=1e9;
+  for(const a of QWAYS){if(nivOff(lvOf(a)))continue;const ax=dPl(x,z,a.p),d=ax-a.hw;if(d<t&&(!b||(d<0&&bd<0?a.rk!==b.rk?a.rk>b.rk:ax<ba:d<bd))){bd=d;ba=ax;b={id:a.id,rk:a.rk,a};}}
   {const e=escA(x,z,t);if(e&&(!b||(e[0]<0&&bd<0?e[3]>=rangDessin(b.a):e[0]<bd)))b={id:e[1],rk:e[2],esc:1};if(b)delete b.a;} // l'escalier est dessiné après les chemins de même rang
   if(b){const v=fournit('rangMaxA',null,x,z,t);b.sur=b.rk>0&&!(v!=null&&v>=b.rk);}return b;};
 /* Sol de la file à son rang (propriétaire 22/12, Vol d'Icare, way 1590758100 layer=1 sur une voie sans layer ; docs/ref/decor.md « Ordre vertical commun ») : tout chemin de la file de rang > 0
