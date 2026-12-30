@@ -151,6 +151,7 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `rails-chaud` | positions des rails mobiles (`yard.rails`, `movs`) ajoutées, déplacées, renommées, supprimées, passerelle : à chaud, même jeu qu'un chargement ; rails séparés : reconstruction demandée | propriétaire 29/12 |
 | `sons` | son du jeu rendu hors ligne (`ecoute.js`, OfflineAudioContext, graine fixe) : freins, lapbars et signal de départ identiques au moteur d'avant (empreinte), roulement selon la vitesse et la distance, lift, cris, parcours d'eau, averse, aucune saturation, silence en pause et son coupé, boucles sans saut, coût par image ; ne juge pas le réalisme (`docs/ref/sons.md`) | propriétaire 25/12 (« les autres sons ne sont pas réalistes ») |
 | `clic-superpose` | deux allées superposées : le clic prend l'axe le plus près à rang égal, sinon celle du dessus | recette 30/12 (OzIris) |
+| `toit-plat` | toit plat ou sans `roof:shape` : bords de la même teinte que le milieu, aucun relief | propriétaire 30/12 |
 | `chemin-interieur` | allée non redessinée dans une zone piétonne ; en intérieur, ni liseré ni bouts ronds, rien sur le quai | propriétaire 30/12 |
 | `camera-suivi` | caméra qui suit un train ou un bateau (boutons, bouton unique au-delà de 8, case du pupitre) ; bateau en réparation cliquable au local | propriétaire 29 et 30/12 |
 | `trains-liste` | pupitre : une case par train (couleur = état, pâle au garage), clic = la caméra le suit et son état s'affiche ; annonces dans leur section | propriétaire 29/12 |

@@ -104,9 +104,16 @@ matiere('planches',8,41,(x,m,r)=>{for(let i=0;i<40;i++){let v=r(0,2);const v0=v;
     x.fillStyle='rgba(14,9,6,.35)';for(const d of [-m,0])x.fillRect(i*.2,v+d,.2,.03);x.fillStyle=k<0?`rgba(18,12,8,${-k*.24})`:`rgba(255,238,212,${k*.14})`;v+=l;}
     x.fillStyle='rgba(14,9,6,.38)';x.fillRect(i*.2,0,.025,m);}
   for(let i=0;i<500;i++){const u=r(0,m),v=r(0,m),l=r(.3,1.2);x.fillStyle=`rgba(20,13,8,${r(.05,.16)})`;neuf(m,u,v,l,(p,q)=>x.fillRect(p,q,.018,l));}});
-// Toit plat : gravillon et étanchéité, lés de 1 m à peine visibles
-matiere('etancheite',8,43,(x,m,r)=>{for(let i=0;i<9000;i++){const u=r(0,m),v=r(0,m),d=r(.02,.06);x.fillStyle=r(0,1)<.5?`rgba(12,12,12,${r(.06,.2)})`:`rgba(255,255,250,${r(.05,.17)})`;neuf(m,u,v,d,(p,q)=>x.fillRect(p,q,d,d));}
-  for(let i=0;i<8;i++){x.fillStyle='rgba(12,12,12,.09)';x.fillRect(i,0,.04,m);x.fillStyle='rgba(255,255,255,.05)';x.fillRect(i+.04,0,.04,m);}});
+// Toit plat (propriétaire 30/12 : « plus réalistes ») : membrane d'étanchéité en lés de 1 m, chacun un peu plus clair ou plus sombre, raccords en bout décalés d'un lé à l'autre, grain fin, traces de flaques sèches (fond sali, bord de dépôt clair). ESTIMÉ, neutre
+matiere('etancheite',32,43,(x,m,r)=>{
+  for(let i=0;i<m;i++){let v=r(0,8);const v0=v;while(v<v0+m-.01){const l=Math.min(v0+m-v<12?99:8,v0+m-v),k=r(-1,1);for(const d of [-m,0]){x.fillStyle=k<0?`rgba(12,13,14,${-k*.028})`:`rgba(255,255,250,${k*.03})`;x.fillRect(i,v+d,1,l);
+      x.fillStyle='rgba(12,13,14,.09)';x.fillRect(i,v+d,1,.045);}v+=l;}}
+  for(let i=0;i<11;i++){const u=r(0,m),v=r(0,m),R=r(1.2,4.2),n=13,A=[];for(let k=0;k<n;k++)A.push(R*r(.7,1.1)); // flaque sèche : contour irrégulier adouci
+    const a=r(.018,.042),e=r(.55,1);neuf(m,u,v,R*1.2,(p,q)=>{const P=A.map((d,k)=>[p+d*Math.cos(k/n*6.283),q+e*d*Math.sin(k/n*6.283)]),mi=k=>{const a=P[k%n],b=P[(k+1)%n];return [(a[0]+b[0])/2,(a[1]+b[1])/2];};
+      x.beginPath();x.moveTo(...mi(0));for(let k=1;k<=n;k++)x.quadraticCurveTo(...P[k%n],...mi(k));x.closePath();x.fillStyle=`rgba(30,27,22,${a})`;x.fill();
+      for(const [w,o] of [[.7,.018],[.3,.025],[.1,.03]]){x.lineWidth=w;x.strokeStyle=`rgba(240,236,222,${o})`;x.stroke();}});}
+  for(let i=0;i<60000;i++){const u=r(0,m),v=r(0,m),d=r(.02,.055);x.fillStyle=r(0,1)<.5?`rgba(12,12,12,${r(.05,.16)})`:`rgba(255,255,250,${r(.04,.13)})`;neuf(m,u,v,d,(p,q)=>x.fillRect(p,q,d,d));}
+  for(let i=0;i<m;i++){x.fillStyle='rgba(12,13,14,.13)';x.fillRect(i,0,.045,m);x.fillStyle='rgba(255,255,250,.05)';x.fillRect(i+.045,0,.07,m);}},1); // recouvrement des lés
 const MAT_TOIT={roof_tiles:'tuiles',tile:'tuiles',tiles:'tuiles',clay_tiles:'tuiles',concrete_tiles:'tuiles',brick:'tuiles',slate:'tuiles',eternit:'tuiles',fibre_cement:'tuiles',wood_shingle:'tuiles',stone:'tuiles',
   metal:'metal',metal_sheet:'metal',tin:'metal',steel:'metal',zinc:'metal',aluminium:'metal',copper:'metal',iron:'metal',wood:'planches',bamboo:'planches'}; // roof:material -> motif ; autre valeur : étanchéité
 // Motif d'un toit : matière OSM ; sans matière, ESTIMÉ d'après la teinte et la forme (rouge et non plat : tuiles ; gris à pans : métal ; sinon étanchéité)
@@ -127,10 +134,9 @@ function dessineToit(b,col,a,jeu){ctx.save();ctx.globalAlpha=a;ctx.lineJoin='rou
   if(!b.toile){const nom=motifToit(b,col),P=b.kt||(b.kt=toitPans(b)),
       dit=b.rcs&&b.rcs.length||b.st&&LK.roof; // couleur donnée par OSM ou réglée : motif et usure plus légers, elle doit rester lisible
     ctx.globalAlpha=b.bd?a*.35:dit?a*.7:a;for(const p of P){ctx.fillStyle=matFill(nom,p.o,p.n,p.m);ctx.fill(p.p);}
-    if(P.length){const q=P[0];ctx.globalAlpha=b.bd?a*.2:dit?a*.35:a*.7;ctx.fillStyle=matFill('usure',q.o,q.n,q.m);ctx.fill(b.p);ctx.globalAlpha=a;}}
+    if(P.length){const q=P[0];ctx.globalAlpha=(b.bd?a*.2:dit?a*.35:a*.7)*(b.rf&&b.rf.pans.length?1:.4);ctx.fillStyle=matFill('usure',q.o,q.n,q.m);ctx.fill(b.p);ctx.globalAlpha=a;}} // usure : coulures dans la pente, presque rien à plat
   if(b.rf&&b.rf.pans.length)drawPans(b.rf,a); // toit à pans lu dans OSM (roof:shape) : prime sur le dessin SITE.draw.stationRoof
-  else if(jeu)jeu(ctx,b,API);
-  else for(const [w,k] of [[1.5,.3],[.7,.55],[.32,1]]){ctx.lineWidth=w*2;ctx.strokeStyle=`rgba(255,255,255,${.17*k})`;ctx.stroke(b.lit);ctx.strokeStyle=`rgba(0,0,0,${.2*k})`;ctx.stroke(b.dark);} // rive éclairée, rive à l'ombre
+  else if(jeu)jeu(ctx,b,API); // toit plat : aucun relief sur les bords (propriétaire 30/12), le contour suffit
   ctx.restore();ctx.globalAlpha=a;ctx.strokeStyle='rgba(38,28,24,.55)';lw(.14,.7);ctx.stroke(b.p);ctx.restore();}
 
 /* ── Eau : fond sombre à nuances douces et rides fines, sans rond visible (TEX.water, carreau de 64 m) ── */
