@@ -65,6 +65,14 @@ module.exports = async function lift(T) {
       let k2 = await ed(p, `ED.chargements()`); await onglet('train'); await p.click('#siteBox [data-plrev="cols"]'); await attend(k2);
       k2 = await ed(p, `ED.chargements()`); await onglet('train'); await p.evaluate(() => { document.querySelector('#siteBox [data-rev="car.seats"]').click(); }); await attend(k2);
       ok(!(await site()).car, 'places : « Origine » retire aussi l\'ancien réglage inline'); }
+    // dimensions du train et de la voie acier (propriétaire 30/12) : longueur du wagon et écartement des rails, onglet « Train » ; Goudurix (acier), rien n'est enregistré
+    if (fs.existsSync(path.join(ROOT, 'lieux', 'parc', 'asterix', 'goudurix.js'))) {
+      await p.goto(BASE + '/editor/?site=parc/asterix/goudurix'); await p.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(500);
+      const regle = async (c, v) => { await onglet('train'); const k = await ed(p, `ED.chargements()`); await p.evaluate(([c, v]) => { const s = document.querySelector(`#siteBox [data-p="${c}"]`); s.value = v; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); }, [c, v]); await attend(k); };
+      const d0 = await ed(p, `ED.E('STL_GAUGE+":"+CAR')`); await regle('track.gauge', '0.8'); await regle('car.len', '1.1');
+      ok(d0.startsWith('1.24:') && (await site()).track.gauge === .8 && (await site()).car.len === 1.1 && await ed(p, `ED.E('STL_GAUGE+":"+CAR')`) === '0.8:1.1', 'train : écartement des rails et longueur du wagon réglés (GAME.site.track.gauge, car.len) et appliqués');
+      for (const c of ['track.gauge', 'car.len']) { await onglet('train'); const k = await ed(p, `ED.chargements()`); await p.evaluate(c => document.querySelector(`#siteBox [data-rev="${c}"]`).click(), c); await attend(k); }
+      ok(!(await site()).track && await ed(p, `ED.E('STL_GAUGE+":"+CAR')`) === d0, 'train : « Origine » rend les deux valeurs de départ'); }
     ok(!errors.length, 'lift : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
     await p.close();
   } catch (e) { ok(false, 'lift : ' + (e && e.message || e)); }
