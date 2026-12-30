@@ -39,6 +39,14 @@ function setFs(on){ // plein écran de la carte : API Fullscreen sur #view, repl
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&fsOn)setFs(false);});
 if(COARSE)$('hint').textContent='Glisser : déplacer · Pincer : zoom';
 function setCam(k){cam.key=k;if(k.startsWith('suivi')){cam.follow=+k.slice(5);cam.g={s:12};}else{cam.follow=-1;const c=CAMS[k];cam.g={x:c.x,z:c.z,s:c.s||fitS()};}}
+/* Suivre un véhicule, commun aux trains et aux bateaux (propriétaire, 29/12). La couche donne suivi(i), le point {x, z} du véhicule, et ses boutons par boutonsSuivi : un par véhicule, ou un seul qui
+   passe au suivant au-delà de SUIVI_MAX. suivre(i) : la caméra le suit ; de nouveau : elle ne le suit plus. */
+const SUIVI_MAX=8;let nSuivis=0;
+const suivre=i=>{if(cam.follow===i){cam.follow=-1;cam.key='';cam.g=null;}else setCam('suivi'+i);};
+function suivant(){for(let k=1;k<=nSuivis;k++){const i=(cam.follow+k)%nSuivis;if(fournit('suivi',null,i))return setCam('suivi'+i);}}
+function boutonsSuivi(noms,un){nSuivis=noms.length;return noms.length>SUIVI_MAX?`<button data-act="suivant" id="bSuivant" data-un="${un}" title="La caméra suit un véhicule, puis le suivant à chaque clic"></button>`
+  :noms.map((n,i)=>`<button data-act="cam" data-arg="suivi${i}">Suivre ${n}</button>`).join('');}
+function uiSuivi(){const b=$('bSuivant');if(b){const on=cam.follow>=0;b.classList.toggle('on',on);b.textContent=on?'Suivi : n° '+(cam.follow+1)+', passer au suivant':'Suivre '+b.dataset.un;}}
 function camBoutons(){$('cams').innerHTML='<button data-act="fs" id="bFs" title="Afficher la carte en plein écran">Plein écran</button>'+Object.entries(CAMS).map(([k,c])=>`<button data-act="cam" data-arg="${k}">${c.label}</button>`).join('')
   +appel('boutonsCamera').join('') // boutons du type (suivre un train, synoptique…)
   +'<button data-act="roof" id="bRoof" title="Retirer ou remettre les toits de la gare, du poste de conduite, du garage et des abris">Toits en place</button>'

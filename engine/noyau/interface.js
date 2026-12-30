@@ -38,7 +38,7 @@ function ui(){
     $('fsHud').textContent=fmtTime(G.time)+' · Débit '+debit()+'/h · File '+G.queue.length+appel('hud').join('')+' · '+Math.round(G.money).toLocaleString('fr-FR')+' €';
     const m=$('log').firstElementChild;$('fsMsg').textContent=m&&m.lastChild?m.firstChild.textContent+' '+m.lastChild.textContent:'';$('fsMsg').className=m?m.className:'';
     $('bDesk').classList.toggle('on',document.body.classList.contains('fsdesk'));}
-  for(const b of document.querySelectorAll('#cams button[data-act=cam]'))b.classList.toggle('on',b.dataset.arg===cam.key);
+  for(const b of document.querySelectorAll('#cams button[data-act=cam]'))b.classList.toggle('on',b.dataset.arg===cam.key);uiSuivi();
   $('bRoof').classList.toggle('on',!!G.roofOff);$('bRoof').textContent=G.roofOff?'Toits retirés':'Toits en place';
   $('bHideSt').classList.toggle('on',!!G.hideSt);$('bHideSt').textContent=G.hideSt?'Gare masquée':'Masquer la gare';
   appel('ui'); // pupitre et voyants du type

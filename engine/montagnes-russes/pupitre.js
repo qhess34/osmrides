@@ -132,7 +132,7 @@ extension({nom:'montagnes-russes',
     if(G.job&&G.job.type==='rearm'&&G.job.t)R.push('tA'+G.job.t.i);
     return R;},
   hud:()=>' · Quai '+G.plat.filter(r=>r).length+'/'+SEATS, // barre du plein écran
-  boutonsCamera:()=>trains.map(t=>`<button data-act="cam" data-arg="suivi${t.i}">Suivre T${t.i+1}</button>`).join('')
+  boutonsCamera:()=>boutonsSuivi(trains.map(t=>'T'+(t.i+1)),'un train')
     +'<button data-act="syn" id="bSyn" title="Afficher ou masquer le synoptique du circuit">Synoptique</button>',
   suivi(i){carFrame(trains[i],0,_cf);return _cf.p;}, // caméra « Suivre T<i> »
   surEcran:(x,y)=>inSynXY(x,y),

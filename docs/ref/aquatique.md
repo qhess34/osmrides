@@ -55,6 +55,7 @@ La couche se déclare à l'import générique (`import.js` : étiquettes, lectur
 Ordre vertical : l'import écrit les niveaux OSM des voies d'eau (`OSM.levels`, `layer` sinon `level`) ; canaux et bateaux prennent leur rang dans l'ordre commun (`docs/ref/decor.md`), si bien qu'une file `layer=1` passe au-dessus d'un canal sans niveau et sous un canal `layer=2`. Une attraction importée avant doit être réimportée pour avoir ses niveaux (sinon 0).
 
 **Réglages par clic sur la carte** (propriétaire, 29/12 : plus de panneau « Bateaux » à droite ; `editeur.js`, `schema.js` : `GAME.site.water`) : un **frein** (entraînement, bateaux admis, départ de tous les freins), un **lift** (entraînement, vitesse), la **gare** (fonctionnement, entraînement, vitesse, accès au quai, ajout du local de maintenance), un **bateau** (réglages communs à tous ; bouton « Régler dessous » si un frein, un lift ou la gare est sous lui), le **canal** ailleurs (courant, largeur d'eau), le **local**. Sélection `{t:'secEau', id}` (`F1`…, `Lift1`…, `St`, `bateau`, `canal`, `atelier`), objet choisi surligné, glisser = déplacer la carte. Le bateau porte : **type de bateau** (barque en bois, tronc d'arbre creusé, menhir, grande barque à rangées de front `large` avec `boat.cols` places par rangée et couleur `boat.col`, bouée ronde : `boat.shape`, `boat.look` ; remplit places et dimensions **estimées** ; coques : `COQUES`, `dessin.js`), nombre, places (réparties ou en deux groupes : `boat.rows`), longueur, largeur, vitesses, largeur d'eau, surface de chaque lift (tapis noir ou à planches).
+Bateaux, canal et gare sont des **onglets de la fenêtre « Attraction »** (29/12, `docs/ref/editeur/fenetres.md`), ouverts par le clic sur l'objet ; frein, lift et local gardent leur fenêtre.
 
 ## Sauvegarde et aide
 
@@ -64,6 +65,8 @@ La partie garde les bateaux (position, vitesse, voyageurs), les places du quai, 
 
 Tous les parcours d'eau, avec ou sans local : une case par bateau au pupitre (44 px au doigt), un clic sur la case ou sur le bateau dans la vue le sélectionne, un second clic retire la sélection. Contour clair autour du bateau, case entourée. `G.atelier.sel` (nom gardé pour les parties enregistrées), `choisi(o)`.
 
+- **Caméra** (29/12, `noyau/carte.js`, la même que pour les trains) : un bouton « Suivre B1 » par bateau, ou au-delà de 8 bateaux un seul bouton « Suivre un bateau » qui passe au suivant à chaque clic. La case du pupitre sélectionne le bateau et le suit ; un second clic arrête les deux. Un clic sur le bateau dans la vue ne déplace pas la carte.
+- **Au local ou au treuil** (30/12) : le bateau se clique aussi, dans la vue comme au pupitre ; le texte dit où il en est (`etatLocal` : en réparation et temps restant, stocké, révisé). Empilés sur une étagère : celui du dessus. Micro-test `camera-suivi`.
 - **Avec un local** : couleur selon l'usure, et plus personne ne monte dans le bateau sélectionné (`cible`), pour le sortir au treuil.
 - **Sans local** : couleur selon l'état lu dans la simulation (`etatBateau` : vert en gare, jaune à l'arrêt ailleurs, gris en marche) ; le texte donne l'état (à quai, frein ou lift et son numéro, descente, canal) et les passagers à bord du bateau sélectionné. Aucun effet sur l'embarquement ni sur la marche. Micro-test `eau-selection`.
 
@@ -96,7 +99,7 @@ Mêmes portillons que les trains (propriétaire, 29/12) : `engine/voies/portillo
 
 ## Pas encore fait
 
-Hauteurs réglables, synoptique et caméras de suivi.
+Synoptique.
 
 ## Essai
 

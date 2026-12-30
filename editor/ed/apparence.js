@@ -79,7 +79,7 @@ function quaiHTML() {
   h.push(`<div class="note"><b>Zone d'attente du quai</b> : ${areaEd() ? 'éditée, ' + GM().boardAreas[0].pts.length + ' sommets' :
     'calculée (tirets jaunes)'}. Les visiteurs y attendent derrière les portillons ; elle se règle sur la carte (sommets à glisser).</div>`);
   h.push(`<div class="row"><button id="bQArea">Zone d'attente du quai</button>${secOf('depth') ? '<button id="bQDepth">Travées d\'attente</button>' : ''}<button id="bQAreaAuto" ${areaEd() ? '' :
-    'disabled'}>Revenir au calcul auto</button>${secOf('freins') ? '<button id="bQGare">Gare (arrêt, profondeurs)</button>' : ''}</div>`);
+    'disabled'}>Revenir au calcul auto</button>${onglets().some(t => t.id === 'gare') ? '<button id="bQGare">Réglages de la gare</button>' : ''}</div>`);
   h.push('<p class="note">Appliqué tout de suite dans le jeu. Portillons de couleur réglée : leur état se lit à l\'angle du vantail et au voyant du poteau. Toit de la gare : lu dans OSM (<code>roof:colour</code>, <code>roof:material</code> du bâtiment), il se corrige dans OSM.</p>');
   h.push(ongletHTML('quai')); // réglages du quai déclarés par les couches (côté du quai d'embarquement, déplacé du panneau le 14/12)
   return h.join('');

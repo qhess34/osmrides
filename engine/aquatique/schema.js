@@ -5,6 +5,7 @@
     const NB = { boats: [1, 40], current: [0.3, 4], belt: [0.3, 4], stationSpeed: [0.1, 1.5], channel: [1, 8] }, B = { len: [1.5, 9], width: [0.8, 4], seats: [1, 40], cols: [1, 6] };
     const SURF = ['tapis', 'planches', 'roues'], FORMES = ['buche', 'bouee'], COQUES = ['barque', 'tronc', 'menhir', 'large'], GARES = ['marche', 'arret', 'operateur'], FREINS = ['garnitures'].concat(SURF),
       rangs = v => Array.isArray(v) && v.length > 0 && v.length <= 6 && v.every(n => Number.isInteger(n) && n >= 1 && n <= 12), objet = v => v && typeof v === 'object' && !Array.isArray(v);
+    S.EAU = Object.assign({}, NB, B); // bornes des curseurs (editeur.js)
     S.sitePart({ keys: ['water'],
       validate(T, E) {
         if (!('water' in T)) return; const w = T.water; if (!objet(w)) { E.push('site.water : objet attendu'); return; }

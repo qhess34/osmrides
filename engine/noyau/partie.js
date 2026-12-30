@@ -94,6 +94,7 @@ function act(a,arg){
   else if(a==='closeHelp'){$('mHelp').classList.add('hidden');sfx.init();}
   else if(a==='mute'){const m=sfx.toggle();$('bMute').classList.toggle('on',!m);$('bMute').title=m?'Son coupé : cliquer pour l\'activer':'Son activé : cliquer pour le couper';}
   else if(a==='cam')setCam(arg);
+  else if(a==='suivant')suivant();
   else if(a==='fs')setFs(!fsOn);
   else if(a==='fsdesk')document.body.classList.toggle('fsdesk');
   else if(a==='tab')setTab(arg);

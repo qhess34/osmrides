@@ -19,39 +19,15 @@
   function tPlaces() { let t = ''; try { const g = E('LANES.reduce((n,l)=>n+l.cap,0)'), z = E('TRAIN_SPOTS.map(p=>zName(p.z))'); t = `Au plus ${tMax()} trains : un par place où un train peut attendre (1 en gare, ${g} au garage${z.length ? ', ' + z.length + ' sur les zones de freinage : ' + z.join(', ') : ''}${E('TRAIN_MAX') > S.SL.trains[1] ? ' ; ' + S.SL.trains[1] + ' au plus dans l\'éditeur' : ''}). Les trains au-delà du garage partent arrêtés sur ces zones.`; } catch (e) { } return esc(t); }
   // aides communes de l'éditeur (editor/ed/) : GAME.site modifié, valeur égale à l'origine = surcharge retirée, objets vides retirés, aperçu rechargé
   const pth = (o, p) => X.pth(o, p), same = (a, b) => X.same(a, b), siteChange = fn => X.siteChange(fn), setSite = (p, v) => X.setSite(p, v), delSite = (s, p) => X.delSite(s, p), prune = M => X.prune(M);
-  const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), rgbHex = a => '#' + a.map(c => ('0' + clamp(Math.round(c), 0, 255).toString(16)).slice(-2)).join('');
+  // champs communs (engine/noyau/editeur-champs.js) ; ici, bornes du schéma et sécurités par défaut du type
+  let CH = null; const C = () => CH || (CH = window.T2ZChamps(() => X)), frn = v => C().frn(v), listeHTML = (...a) => C().liste(...a), colorHTML = (p, l, cur, rgb) => C().couleur(p, l, cur, rgb);
+  const fieldHTML = f => C().champ(Object.assign({ lim: S.SL[f.p[1]] }, f));
   const SF = { // champs : chemin, libellé, type, défaut si SITE n'en donne pas (ESTIMÉ = valeur du moteur) ; nombres : curseurs bornés à pas fixe (aucune valeur à saisir)
     car: [{ p: ['car', 'len'], l: 'Longueur d\'un wagon', t: 'num', st: .05, d: null, u: ' m' }, { p: ['car', 'n'], l: 'Wagons par train', t: 'int', d: null }, { p: ['car', 'seats'], l: 'Places par wagon', t: 'int', d: 2 },
-      { p: ['car', 'restraint'], l: 'Sécurités', t: 'enum', o: [['lapbar', 'lapbars'], ['otsr', 'harnais'], ['belt', 'ceintures']] },
+      { p: ['car', 'restraint'], l: 'Sécurités', t: 'enum', o: [['lapbar', 'lapbars'], ['otsr', 'harnais'], ['belt', 'ceintures']], orig: 'défaut du type', dv: () => E('RES_KIND') },
       { p: ['car', 'w'], l: 'Largeur d\'un wagon', t: 'num', st: .01, d: 1.24, lim: S.SL.w, u: ' m' }, { p: ['car', 'pitch'], l: 'Écart entre deux places en ligne', t: 'num', st: .05, d: null, dv: () => R2(E('Math.abs(seatOff(0)[0]-seatOff(S_COLS)[0])')), lim: S.SL.pitch, u: ' m', orig: 'calculé (places réparties sur la longueur du wagon)' }],
     phys: [{ p: ['phys', 'roll'], l: 'Roulement (frottement)', t: 'num', st: .005, d: .098 }, { p: ['phys', 'drag'], l: 'Traînée (air)', t: 'num', st: .0001, d: .0006 }, { p: ['phys', 'vmin'], l: 'Vitesse minimale', t: 'num', st: .5, d: 3, u: ' m/s' }],
   };
-  const lim = p => { const L = S.SL[p[1]]; return L ? { min: L[0], max: L[1] } : {}; };
-  const frn = v => String(+(+v).toFixed(6)).replace('.', ','); // valeur affichée d'un curseur (virgule décimale)
-  function effRestraint() { return E('RES_KIND'); }
-  function fieldHTML(f, kind) {
-    const p = f.p, key = p.join('.'), ov = pth(GM().site || {}, p), base = pth(SB(), p), mod = ov !== undefined;
-    let eff = mod ? ov : base !== undefined ? base : f.d; if (f.p[1] === 'restraint') eff = ov !== undefined ? ov : base !== undefined ? base : effRestraint();
-    const o = base !== undefined ? base : f.orig != null ? f.orig : (f.d != null ? f.d + ' (défaut du moteur)' : f.p[1] === 'restraint' ? 'défaut du type' : '');
-    const og = `<span class="orig" title="Valeur d'origine de SITE">origine : ${esc(typeof o === 'object' ? JSON.stringify(o) : o)}</span>`, rv = `<button data-rev="${key}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button>`;
-    let ctl;
-    if (f.t === 'num' || f.t === 'int') { // curseur borné à pas fixe (propriétaire : WYSIWYG, aucune valeur à saisir) ; valeur affichée à côté du libellé
-      const L = f.lim ? { min: f.lim[0], max: f.lim[1] } : lim(p), st = f.st || 1, v = eff == null ? (f.dv ? f.dv() : L.min) : eff;
-      return `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>${f.l}</span> : <b data-pv="${key}">${frn(v)}${f.u || ''}</b></div>`
-        + `<input data-p="${key}" data-t="${f.t}" data-u="${f.u || ''}" type="range" min="${L.min}" max="${L.max}" step="${st}" value="${clamp(v, L.min, L.max)}" aria-label="${f.l}" style="width:100%">`
-        + `<div class="row" style="margin-top:2px;align-items:center">${og.replace('class="orig"', 'class="orig" style="flex:1"')}${rv}</div></div>`; }
-    if (f.t === 'enum' || f.t === 'enumn') return listeHTML(f.l, `<select data-p="${key}" data-t="${f.t}">${f.o.map(([v, n]) => `<option value="${v}"${String(v) === String(eff) ? ' selected' : ''}>${n}</option>`).join('')}</select>`, og, rv, mod);
-    if (f.t === 'bool') ctl = `<input data-p="${key}" data-t="bool" type="checkbox"${eff ? ' checked' : ''}>`;
-    else ctl = `<input data-p="${key}" data-t="txt" type="text" maxlength="${S.SL.txt}" value="${esc(eff == null ? '' : eff)}" style="width:100%">`;
-    return `<div class="fld${mod ? ' mod' : ''}"><span>${f.l}</span>${ctl}${og}${rv}</div>`;
-  }
-  // liste de choix : libellé au-dessus, liste sur toute la largeur (libellés longs lisibles), origine et bouton « Origine » dessous (même mise en page que les curseurs)
-  const listeHTML = (l, sel, og, rv, mod) => `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>${l}</span></div>${sel.replace('<select ', '<select style="width:100%;min-height:32px" ')}`
-    + `<div class="row" style="margin-top:2px;align-items:center">${og.replace('class="orig"', 'class="orig" style="flex:1"')}${rv}</div></div>`;
-  function colorHTML(p, l, cur, base, mod, rgb) {
-    const key = p.join('.'), hex = rgb ? rgbHex(cur) : cur;
-    return `<div class="fld${mod ? ' mod' : ''}"><span>${l}</span><input data-p="${key}" data-t="${rgb ? 'rgb' : 'col'}" type="color" value="${hex}"><span class="orig">origine : ${base === undefined ? 'défaut du type' : esc(rgb ? rgbHex(base) : base)}</span><button data-rev="${key}" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div>`;
-  }
   /* Fenêtre « Attraction » à onglets (propriétaire 08/12 et 14/12 : « passer le max d'éléments du menu de droite en modales déclenchées au clic sur la carte ») : ouverte par un clic sur la gare
      (onglet « Gare ») et par le bouton « Attraction » de l'en-tête ou du panneau. Chaque morceau ci-dessous est l'ancien contenu de la section « Attraction » du panneau, déplacé tel quel :
      même stockage (GAME.site), même mise à jour (à chaud, sinon reconstruction discrète). Les onglets sont déclarés par onglets(X) (editor/ed/ les assemble ; le noyau ajoute l'objectif). */
@@ -143,8 +119,8 @@
   }
   function lookHTML() { // couleurs de la voie (acier, inversé) ou de la gouttière (bobsleigh) ; bois : aucune
     const ov = GM().site || {}, base = SB(), kind = SKIND(), h = [];
-    if (kind === 'inverted' || kind === 'steel') { const K = E('TKC'), bt = base.track || {}; h.push('<div class="note"><b>Couleurs de la voie</b></div>', ...[['spine', 'Poutre'], ['rail', 'Rails'], ['support', 'Supports']].map(([f, l]) => colorHTML(['track', f], l, K[f], bt[f], pth(ov, ['track', f]) !== undefined))); }
-    if (kind === 'bob') { const K = E('TRO'), bt = base.trough || {}; h.push('<div class="note"><b>Gouttière du bobsleigh</b></div>', ...[['lo', 'Fond (bas)', 1], ['hi', 'Fond (haut)', 1], ['edge', 'Bord', 0], ['deck', 'Tablier', 0], ['rim', 'Rebord', 0]].map(([f, l, r]) => colorHTML(['trough', f], l, K[f], bt[f], pth(ov, ['trough', f]) !== undefined, r)));
+    if (kind === 'inverted' || kind === 'steel') { const K = E('TKC'); h.push('<div class="note"><b>Couleurs de la voie</b></div>', ...[['spine', 'Poutre'], ['rail', 'Rails'], ['support', 'Supports']].map(([f, l]) => colorHTML(['track', f], l, K[f]))); }
+    if (kind === 'bob') { const K = E('TRO'), bt = base.trough || {}; h.push('<div class="note"><b>Gouttière du bobsleigh</b></div>', ...[['lo', 'Fond (bas)', 1], ['hi', 'Fond (haut)', 1], ['edge', 'Bord', 0], ['deck', 'Tablier', 0], ['rim', 'Rebord', 0]].map(([f, l, r]) => colorHTML(['trough', f], l, K[f], r)));
       const sm = pth(ov, ['trough', 'shine']) !== undefined; h.push(`<div class="fld${sm ? ' mod' : ''}"><span>Reflet</span><input data-p="trough.shine" data-t="txt" value="${esc(K.shine)}"><span class="orig">origine : ${esc(bt.shine || 'défaut du type')}</span><button data-rev="trough.shine" ${sm ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div>`); }
     return h.join('');
   }
@@ -167,14 +143,7 @@
       + '<p class="note">Déduit par le moteur (côté où arrive la file) ; à corriger seulement pour un cas particulier.</p>';
   }
   function bindSite(B) {
-    for (const el of B.querySelectorAll('[data-p]')) {
-      if (el.type === 'range') { const lab = B.querySelector(`[data-pv="${el.dataset.p}"]`); el.addEventListener('input', () => { if (lab) lab.textContent = frn(+el.value) + (el.dataset.u || ''); }); }
-      el.addEventListener('change', () => {
-        const p = el.dataset.p.split('.'), t = el.dataset.t; let v = el.value;
-        if (t === 'bool') v = el.checked; else if (t === 'enumn') v = +v;
-        if (t === 'num' || t === 'int') { if (v === '' || !isFinite(+v)) return; v = t === 'int' ? Math.round(+v) : +(+v).toFixed(6); } else if (t === 'rgb') v = hexRgb(v);
-        setSite(p, v);
-      }); }
+    C().lier(B);
     for (const el of B.querySelectorAll('[data-modele]')) el.addEventListener('change', () => { if (el.value === '') return;
       siteChange(s => { const c = s.car = s.car || {}; for (const f of MOD_F) delete c[f]; Object.assign(c, modele(MODELES[+el.value][1])); }); });
     for (const el of B.querySelectorAll('[data-wagon]')) el.addEventListener('change', () => { if (el.value === 'classique') return setSite(['car', 'look'], el.value);
@@ -184,7 +153,6 @@
         const per = c.restraintPer || E('SITE.car.restraintPer'), g = c.group || E('SITE.car.group'); if (per === 'group' && !(g > 1 && g < r && r % g === 0)) { c.restraintPer = 'seat'; delete c.group; } }); // groupe devenu impossible : une lap bar par place
       siteChange(s => { const c = s.car = s.car || {}; if (v[0] === 'g') { c.restraintPer = 'group'; c.group = +v.slice(1); } else { c.restraintPer = v; delete c.group; } }); });
     for (const el of B.querySelectorAll('[data-plrev]')) el.onclick = () => siteChange(s => { const c = s.car; if (!c) return; if (el.dataset.plrev === 'cols') for (const f of ['cols', 'rows', 'inline', 'abreast']) delete c[f]; else { delete c.restraintPer; delete c.group; } });
-    for (const el of B.querySelectorAll('[data-rev]')) el.onclick = () => { const p = el.dataset.rev.split('.'); siteChange(s => delSite(s, p)); };
     const trains = () => JSON.parse(JSON.stringify(E('SITE.trains')));
     const putTrains = (A, force) => { // couleurs, noms, usure : appliqués à chaud par le moteur (chaud.js) ; nombre de trains ou voie de garage : reconstruction discrète (état et vue gardés)
       const kept = force || (GM().site && GM().site.trains !== undefined); // déjà écrits dans le fichier : gardés même égaux à SITE (retrait = bouton « Origine »)
@@ -198,8 +166,7 @@
     for (const el of B.querySelectorAll('[data-tdel]')) el.onclick = () => { const A = trains(); A.splice(+el.dataset.tdel, 1); putTrains(A); };
     const ba = B.querySelector('#bTAdd'); if (ba) ba.onclick = () => { if (trains().length >= tMax()) { panel(); return; } const A = trains(), l = A[A.length - 1], c = Object.assign({}, l, { name: 'Train ' + (A.length + 1), wear: 30 }); delete c.lane; A.push(c); putTrains(A); };
   }
-  // pièce d'onglet : rendu protégé (clé d'origine absente de SITE : message clair plutôt qu'un onglet vide, osmrides#53)
-  const piece = (id, titre, ordre, si, html) => ({ id, titre, ordre, si, html: () => { try { return html(); } catch (e) { console.error(e); return '<p class="err">Onglet illisible : SITE doit garder ses valeurs d\'origine (kind, car, trains, track ou trough, phys) ; GAME.site ne contient que les modifications. Détail : ' + esc(e.message) + '</p>'; } }, bind: el => bindSite(el) });
+  const piece = (id, titre, ordre, si, html) => ({ id, titre, ordre, si, html, bind: el => bindSite(el) });
   T2ZEditeur.section({ id: 'secSite',
     onglets(x) { X = x; const kind = SKIND();
       return [piece('gen', 'Général', 10, true, genHTML), piece('train', 'Train', 20, true, trainHTML), piece('trains', 'Trains', 30, true, trainsHTML),

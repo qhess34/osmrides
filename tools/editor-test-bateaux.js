@@ -20,15 +20,15 @@ module.exports = async function bateaux(T) {
   const si = lancer({ T2Z_ROOT: TMP });
   try {
     await si.pret;
-    const p = await browser.newPage({ viewport: { width: 1280, height: 800 } }); p.on('pageerror', e => errors.push(String(e.message || e)));
+    const p = await browser.newPage({ viewport: { width: 1280, height: 800 } }); p.on('pageerror', e => errors.push(String(e.stack || e)));
     const pret = () => p.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 });
     await p.goto(BASE + '/editor/?site=parc/asterix/' + el); await pret(); await sleep(500);
     // fenêtre qui porte chaque réglage
     const ID = s => /eauT\b|eauF|eauDep/.test(s) ? 'F1' : /eauM|eauV/.test(s) ? 'Lift1' : /eauGare|eauTG|stationSpeed|atAdd/.test(s) ? 'St' : /current|channel/.test(s) ? 'canal' : /data-at|atSup|atBati/.test(s) ? 'atelier' : 'bateau';
-    const fen = async s => { await p.evaluate(id => ED.objet({ t: 'secEau', id }), ID(s)); await sleep(100); };
+    const fen = async s => { await p.evaluate(id => { const t = { bateau: 'bateaux', canal: 'canal', St: 'gare' }[id]; if (t) ED.attr(t); else ED.objet({ t: 'secEau', id }); }, ID(s)); await sleep(100); };
     const regle = async (sel, v) => { await fen(sel); await p.waitForSelector(sel, { state: 'attached' }); await p.evaluate(([s, v]) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('change')); }, [sel, String(v)]); await sleep(300); await pret(); await sleep(300); };
     ok(await ed(p, "ED.E('EAU.seats===4&&!RANGS&&!EAU.look')"), 'création : 4 places réparties, barque en bois');
-    await regle('[data-eau="boats"]', 30); await regle('#eauType', 'menhir'); await regle('#eauV', 1.2);
+    await regle('[data-p="water.boats"]', 30); await regle('#eauType', 'menhir'); await regle('#eauV', 1.2);
     const w = ((await ed(p, 'ED.draft().site')) || {}).water;
     ok(JSON.stringify(w && [w.boats, w.boat, w.beltSpeeds]) === '[30,{"shape":"buche","look":"menhir","len":4,"width":1.3,"seats":5,"rows":[3,2]},{"0":1.2}]', 'réglages écrits : ' + JSON.stringify(w));
     const e = await ed(p, "ED.E('({n:bateaux.length,seats:EAU.seats,len:EAU.len,look:EAU.look,sep:RANGS&&RANGS.sep.length,v:VL0[0]})')");
@@ -48,7 +48,12 @@ module.exports = async function bateaux(T) {
     await regle('#eauType', 'tronc'); ok(await ed(p, "ED.E('EAU.shape===\"buche\"&&EAU.look===\"tronc\"&&EAU.seats===4&&EAU.len===3.6')"), 'type tronc d\'arbre : 4 places, dimensions du tronc');
     await regle('#eauType', 'large'); await regle('#eauGare', 'arret'); ok(await ed(p, "ED.E('EAU.cols===4&&EAU.seats===20&&EAU.arret&&!ATL&&$(\"bGate\").textContent===\"OUVRIR\"')"), 'type grande barque, gare à portillons : 20 places, 4 de front, pupitre'); ok(!S.validate(await ed(p, 'ED.draft()')).errors.length, 'schéma valide'); await regle('#eauGare', 'operateur'); ok(await ed(p, "ED.E('EAU.arret&&EAU.envoi&&$(\"bGate\").textContent===\"ENVOYER\"')") && !S.validate(await ed(p, 'ED.draft()')).errors.length, 'gare à l\'arrêt, envoi par l\'opérateur'); await regle('#eauTG', 'roues'); await regle('#eauM', 'roues'); ok(await ed(p, "ED.E('typeGare()===\"roues\"&&LIFTS[0].belt===\"roues\"')") && !S.validate(await ed(p, 'ED.draft()')).errors.length, 'gare et lift à roues de friction'); await regle('#eauTG', 'canal'); ok(await ed(p, "ED.E('typeGare()===\"canal\"')"), 'gare de nouveau en canal'); await regle('#eauM', 'tapis'); await regle('#eauGare', 'marche');
     await regle('#eauType', 'bouee'); ok(await ed(p, "ED.E('EAU.shape===\"bouee\"&&EAU.seats===9&&EAU.width===2.4')"), 'type bouée : 9 places, dimensions de la bouée');
-    await clicsObjets(p, ok, [['Lift1', /^Lift 1/, '#eauV'], ['St', /^Gare/, '#eauTG'], ['bateau', /^Bateaux/, '[data-eau="boats"]'], ['canal', /^Canal/, '[data-eau="current"]']]); ok(!(await p.$('#secEau')), 'plus de panneau « Bateaux » à droite');
+    // fenêtre « Attraction » à onglets, comme sur les trains (propriétaire 29/12) : curseurs bornés, retour à l'origine, voisine « Réglages de la gare » du quai
+    ok(await p.evaluate(() => ['gen', 'bateaux', 'canal', 'gare'].every(t => ED.onglets().includes(t))), 'onglets : ' + await p.evaluate(() => ED.onglets().join(', ')));
+    for (const t of ['bateaux', 'canal', 'gare']) { await p.evaluate(t => ED.attr(t), t); await sleep(100); ok(await p.evaluate(() => { const B = document.getElementById('selBox'), R = [...B.querySelectorAll('input[type=range]')]; return R.length > 0 && R.every(r => +r.min < +r.max && r.step > 0) && !B.querySelector('input[type=number],.err'); }), 'onglet ' + t + ' : curseurs bornés, rien à saisir'); }
+    await regle('[data-p="water.current"]', 2.1); ok(await ed(p, "ED.E('EAU.current===2.1')"), 'courant réglé au curseur'); await fen('current'); await p.evaluate(() => document.querySelector('[data-rev="water.current"]').click()); await sleep(300); await pret(); await sleep(300);
+    ok(await ed(p, "ED.E('EAU.current!==2.1')&&!((ED.draft().site||{}).water||{}).current"), 'bouton « Origine » : courant d\'origine');
+    await clicsObjets(p, ok, [['Lift1', /^Lift 1/, '#eauV'], ['St', /^Attraction/, '#eauTG'], ['bateau', /^Attraction/, '[data-p="water.boats"]'], ['canal', /^Attraction/, '[data-p="water.current"]']]); ok(!(await p.$('#secEau')), 'plus de panneau « Bateaux » à droite');
     ok(!errors.length, 'aucune erreur de page ' + errors.slice(0, 3).join(' | ')); await p.close();
   } catch (e) { ok(false, 'bateaux : ' + (e && e.message || e)); }
   finally { if (si.exitCode === null && !si.signalCode) { const w = new Promise(r => si.once('exit', r)); si.kill('SIGTERM'); await w; } fs.rmSync(TMP, { recursive: true, force: true }); }

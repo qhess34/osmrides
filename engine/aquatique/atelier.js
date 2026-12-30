@@ -61,7 +61,7 @@ function refusTreuil(q){if(G.estop)return 'Arrêt d\'urgence enclenché : treuil
   return o.seats.some(Boolean)?'Le bateau '+(o.i+1)+' a des passagers.':'';}
 function treuil(q){if(!ATL)return;const non=refusTreuil(q);if(non)return log(non,'warn');
   if(q==='sortir'){const o=bateaux[G.atelier.sel];o.v=0;o.at={e:'sort',s:(o.s-EAU.len/2+L)%L,d:0,t:ENTRETIEN.accroche,k:placeLocal(),rev:0};G.atelier.sel=-1;log('Bateau '+(o.i+1)+' accroché au treuil.');}
-  else{const o=prets()[0],a=o.at;a.s=placeLibre();o.s=(a.s+EAU.len/2)%L;o.v=0;a.e='remise';a.t=ENTRETIEN.accroche;a.d=finA(a.k);log('Bateau '+(o.i+1)+' quitte le local.');}}
+  else{const o=prets()[0],a=o.at;if(choisi(o))G.atelier.sel=-1; /* sélectionné au local : les visiteurs y montent de nouveau */a.s=placeLibre();o.s=(a.s+EAU.len/2)%L;o.v=0;a.e='remise';a.t=ENTRETIEN.accroche;a.d=finA(a.k);log('Bateau '+(o.i+1)+' quitte le local.');}}
 // fin d'un tour : usure, puis avarie possible ; un bateau hors service fait le tour à vide jusqu'à ce qu'il soit sorti
 function useBateau(o){if(!ATL||G.sandbox)return;const E=ENTRETIEN,av=o.wear;o.wear=Math.min(100,o.wear+E.parTour);
   if(!o.hs&&(o.wear>=100||Math.random()<Math.max(0,(o.wear-E.seuil)/E.plage)*E.p)){o.hs=true;G.stats.avaries=(G.stats.avaries||0)+1;sfx.alarm();log('Bateau '+(o.i+1)+' hors service : il tourne à vide, sortez-le au treuil.','bad');}

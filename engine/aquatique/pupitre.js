@@ -27,15 +27,15 @@ const titreP=t=>`<div class="dsec"><span>${t}</span></div>`;
   if(z)z.insertAdjacentHTML('beforebegin',titreP('Bateaux')+casesVehicules(bateaux.length,'atB','atTxt','bateauSel'));}
 // cases et texte de la liste. Sans local (ni usure ni révision) : la couleur dit où est le bateau, le texte donne l'état et les passagers du bateau sélectionné
 const COUL_BAT={gare:'#7f9c80',arret:'#c0a465',marche:'#8b9ca8'};
-function uiListe(){if(!$('atB'))return;if(ATL)return uiAtelier();const s=bateaux[G.atelier.sel];
-  $('atTxt').textContent=s?'Bateau '+(s.i+1)+' sélectionné : '+etatBateau(s).t+', '+passagers(s)+'.':'Cliquez sur un bateau pour le sélectionner. Vert : en gare ; jaune : à l\'arrêt ; gris : en marche.';
-  for(const o of bateaux){const q=etatBateau(o);uiCase('atB',o.i,'Bateau '+(o.i+1)+' : '+q.t+', '+passagers(o),COUL_BAT[q.c],choisi(o));}}
+function uiListe(){if(!$('atB'))return;if(ATL)return uiAtelier();const s=bateaux[G.atelier.sel]||bateaux[cam.follow]; // sélectionné, sinon suivi par la caméra
+  $('atTxt').textContent=s?'Bateau '+(s.i+1)+(choisi(s)?' sélectionné : ':' suivi : ')+etatBateau(s).t+', '+passagers(s)+'.':'Cliquez sur une case pour suivre ce bateau et voir son état. Vert : en gare ; jaune : à l\'arrêt ; gris : en marche.';
+  for(const o of bateaux){const q=etatBateau(o);uiCase('atB',o.i,'Bateau '+(o.i+1)+' : '+q.t+', '+passagers(o),COUL_BAT[q.c],o===s);}}
 function uiAtelier(){const T=auTreuil(),r=enRevision(),n=bateaux.filter(o=>!o.at&&aRevoir(o)).length,s=bateaux[G.atelier.sel],p=prets().length;
   for(const [id,m] of [['bTapA',tapisAmont()],['bTapB',tapisAval()]]){$(id).classList.toggle('lit',m);$(id).textContent=m?'MARCHE':'ARRÊT';}
   for(const [id,q] of [['bAtS','sortir'],['bAtR','remettre']]){const non=refusTreuil(q);$(id).classList.toggle('lit',!non);$(id).title=non||(q==='sortir'?'Treuil : sortir le bateau sélectionné':'Treuil : remettre un bateau révisé sur le tapis');}
   $('nAt').textContent=auLocal().length+' / '+(ATL.places+1);
-  $('atTxt').textContent=(T?'Treuil : bateau '+(T.i+1)+(T.at.e==='sort'?' en sortie.':T.at.e==='mut'?' déplacé dans le local.':' vers le tapis.'):s?'Bateau '+(s.i+1)+' sélectionné. '+(refusTreuil('sortir')||'Prêt à sortir.'):'Cliquez sur un bateau pour le sélectionner.')+(r?' Réparation du bateau '+(r.i+1)+' : '+Math.ceil(r.at.rev)+' s.':'')+(p?' '+p+(p>1?' révisés à remettre.':' révisé à remettre.'):'')+(n?' '+n+' à réviser.':'');
-  for(const o of bateaux){const et=o.at?o.at.e==='stock'?o.at.k<0&&o.at.rev>0?'en réparation':o.at.rev>0?'stocké, à réviser':'au local, révisé':'au treuil':o.hs?'hors service':aRevoir(o)?'à réviser':'bon état';
+  $('atTxt').textContent=(T?'Treuil : bateau '+(T.i+1)+(T.at.e==='sort'?' en sortie.':T.at.e==='mut'?' déplacé dans le local.':' vers le tapis.'):s&&s.at?'Bateau '+(s.i+1)+' sélectionné : '+etatLocal(s)+'.':s?'Bateau '+(s.i+1)+' sélectionné. '+(refusTreuil('sortir')||'Prêt à sortir.'):'Cliquez sur un bateau pour le sélectionner.')+(r&&r!==s?' Réparation du bateau '+(r.i+1)+' : '+Math.ceil(r.at.rev)+' s.':'')+(p?' '+p+(p>1?' révisés à remettre.':' révisé à remettre.'):'')+(n?' '+n+' à réviser.':'');
+  for(const o of bateaux){const et=o.at?etatLocal(o):o.hs?'hors service':aRevoir(o)?'à réviser':'bon état';
     uiCase('atB',o.i,'Bateau '+(o.i+1)+' : '+et+', usure '+Math.round(o.wear)+' %',o.hs?'var(--bad)':o.wear>=ENTRETIEN.revoir?'var(--warn)':'var(--ok)',cible(o),!!o.at);}}
 // aide et voyants : les textes communs parlent de trains
 {const p=$('mHelp').querySelector('p');if(p)p.textContent=(EAU.arret?'Vous êtes chef d\'attraction. Ouvrez l\'entrée de la file. Le bateau s\'arrête en gare et ses passagers descendent. En automatique, '+(EAU.envoi?'l\'opérateur envoie les visiteurs au bateau et donne le départ. En manuel, c\'est vous : Envoyer, puis Arrêter, puis Départ. ':'les opérateurs ouvrent les portillons, les ferment et donnent le départ. En manuel, c\'est vous : Portillons, puis Départ quand ils sont fermés. ')+

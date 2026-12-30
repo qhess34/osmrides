@@ -43,7 +43,7 @@ function selHTML() {
       ''}<button id="bDelRoom2" class="bad">Supprimer la salle</button></div>`;
 }
 /* Fenêtre « Attraction » à onglets (propriétaire 08/12 et 14/12 : « passer le max d'éléments du menu de droite en modales déclenchées au clic sur la carte ») : ouverte par le bouton
-   « Attraction » de l'en-tête (et du panneau) et par un clic sur la gare (onglet « Gare ») ; contenu = pièces déclarées par les sections des couches (onglets(X) → [{id, titre, ordre, si,
+   « Attraction » de l'en-tête et par un clic sur la gare (onglet « Gare ») ou sur un véhicule, sur les trains comme sur les parcours d'eau ; contenu = pièces déclarées par les sections des couches (onglets(X) → [{id, titre, ordre, si,
    html(), bind(el), hors?}], même id = même onglet, rangées par ordre) ; « hors » : pièce qui n'est pas un onglet, reprise par une autre fenêtre (quai, rail mobile : ongletHTML / ongletBind).
    Chaque pièce garde son stockage (GAME.site) et sa mise à jour (apercu : à chaud, sinon reconstruction discrète). */
 let lastTab = 'gen';
@@ -51,7 +51,10 @@ function pieces(id) { const P = []; for (const d of SECS) if (d.onglets) {
   try { for (const o of d.onglets(X) || []) if (o && o.si !== false && (id ? o.id === id : !o.hors)) P.push(o); } catch (e) { console.error(e); } }
   return P.sort((a, b) => a.ordre - b.ordre); }
 function onglets() { const T = []; for (const p of pieces()) { if (!T.some(t => t.id === p.id)) T.push({ id: p.id, titre: p.titre }); } return T; }
-const ongletHTML = id => pieces(id).map((p, i) => `<div data-piece="${esc(id)}:${i}">${p.html()}</div>`).join('');
+// rendu protégé : une valeur d'origine absente de SITE donne un message clair plutôt qu'un onglet vide (osmrides#53)
+const pieceHTML = p => { try { return p.html(); } catch (e) { console.error(e);
+  return '<p class="err">Onglet illisible : SITE doit garder ses valeurs d\'origine ; GAME.site ne contient que les modifications. Détail : ' + esc(e.message) + '</p>'; } };
+const ongletHTML = id => pieces(id).map((p, i) => `<div data-piece="${esc(id)}:${i}">${pieceHTML(p)}</div>`).join('');
 function ongletBind(id, B) { if (!B) return; pieces(id).forEach((p, i) => { const el = B.querySelector(`[data-piece="${id}:${i}"]`); if (el && p.bind) p.bind(el); }); }
 function attrHTML() { const T = onglets(); if (!T.length) return '<div><b>Attraction</b></div><p class="note">Aucun réglage déclaré par ce type d\'attraction.</p>';
   if (!T.some(t => t.id === sel.tab)) sel.tab = T[0].id;

@@ -1,10 +1,10 @@
 'use strict';
 /* Fenêtres de l'éditeur pour les parcours d'eau, ouvertes en cliquant l'objet sur la carte : GAME.site.water. Les montées et descentes viennent d'OSM ; ici ce qu'OSM ne dit pas. */
 (function () {
-  let X = null; const $ = id => document.getElementById(id);
-  const NB = [['boats', 'Nombre de bateaux', 1, 'n'], ['boat.seats', 'Places par bateau', 1, 'b'], ['boat.len', 'Longueur d\'un bateau (m)', .1, 'b'], ['boat.width', 'Largeur d\'un bateau (m)', .1, 'b'], ['current', 'Vitesse du courant (m/s)', .1, 'c'],
-    ['stationSpeed', 'Vitesse en gare (m/s)', .05, 'St'], ['channel', 'Largeur d\'eau (m)', .1, 'c']];
-  const EN = { boats: 'boats', 'boat.seats': 'seats', 'boat.len': 'len', 'boat.width': 'width', current: 'current', stationSpeed: 'station', channel: 'channel' };
+  let X = null, CH = null; const $ = id => document.getElementById(id), S = window.T2ZSchema, C = () => CH || (CH = window.T2ZChamps(() => X)); // champs communs avec les trains (engine/noyau/editeur-champs.js)
+  // réglages en nombre : chemin dans SITE.water, libellé, pas, unité, onglet, valeur appliquée dans EAU
+  const NB = [['boats', 'Nombre de bateaux', 1, '', 'n', 'boats'], ['boat.seats', 'Places par bateau', 1, '', 'b', 'seats'], ['boat.len', 'Longueur d\'un bateau', .1, ' m', 'b', 'len'], ['boat.width', 'Largeur d\'un bateau', .1, ' m', 'b', 'width'],
+    ['boat.cols', 'Places de front', 1, '', 'f', 'cols'], ['current', 'Vitesse du courant', .1, ' m/s', 'c', 'current'], ['stationSpeed', 'Vitesse en gare', .05, ' m/s', 'g', 'station'], ['channel', 'Largeur d\'eau', .1, ' m', 'c', 'channel']];
   // types de bateau : [clé, libellé, SITE.water.boat] ; choisir un type remplit places et dimensions (ESTIMÉES), réglables ensuite
   const TYPES_B = [['barque', 'bûche : barque en bois', { shape: 'buche', look: 'barque', len: 3.2, width: 1.3, seats: 4, rows: [1] }], ['tronc', 'bûche : tronc d\'arbre creusé', { shape: 'buche', look: 'tronc', len: 3.6, width: 1.3, seats: 4, rows: [1] }], ['menhir', 'bûche : menhir couché sur des rondins', { shape: 'buche', look: 'menhir', len: 4, width: 1.3, seats: 5, rows: [3, 2] }],
     ['large', 'grande barque, rangées de front', { shape: 'buche', look: 'large', len: 5.7, width: 2.5, seats: 20, cols: 4, col: '#b5532e', rows: [1] }], ['bouee', 'bouée ronde', { shape: 'bouee', look: 'barque', len: 2.4, width: 2.4, seats: 9, rows: [1] }]]; // rows [1] : total différent des places = réparties
@@ -25,52 +25,55 @@
   function atHTML(a) { return [['places', 'Places de stockage (étagères)', 1, a.places || AT0.places], ['w', 'Longueur (m)', .1, atW(a)], ['d', 'Profondeur (m)', .1, atD(a)], ['angle', 'Orientation (degrés)', 1, a.angle || 0]].map(([k, l, st, v]) => ligne(l, '<input type="number" step="' + st + '" data-at="' + k + '" value="' + v + '">')).join('') +
     '<div class="row"><button id="atBati">Caler sur le bâtiment OSM</button><button id="atSup">Supprimer</button></div>' + (X.E('!ATL') ? '<p class="note err">Local trop près du tapis ou gare trop courte : il n\'est pas utilisé.</p>' : '') +
     '<p class="note">Glissez le local sur la carte ; un coin change sa taille, le rond son orientation. Deux parties sous la poutre : réparation (un bateau) côté tapis, stockage au fond. Un treuil sur une poutre perpendiculaire au parcours prend le bateau en face, et le tapis de la gare est coupé en deux juste avant (trait bleu). Aucun toit n\'est ajouté : seul un bâtiment d\'OSM peut le couvrir. Durées, usure et prix estimés.</p>'; }
-  /* Chaque objet se règle dans la fenêtre ouverte en le cliquant sur la carte (propriétaire, 29/12 ; plus de panneau « Bateaux » à droite) : sélection {t: 'secEau', id} avec
-     id = F1… (frein), Lift1…, St (gare), bateau, canal ou atelier. Les réglages d'un bateau valent pour tous. */
-  const choix = (id, v, o) => '<select id="' + id + '">' + o.map(([k, n]) => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
-  const ligne = (l, c) => '<div class="fld' + (/^<select/.test(c) ? ' large' : '') + '"><span>' + l + '</span>' + c + '</div>', nombres = (g, eau) => NB.filter(q => q[3] === g).map(([k, l, st]) => ligne(l, '<input type="number" step="' + st + '" data-eau="' + k + '" value="' + eau[EN[k]] + '">')).join('');
+  /* Chaque objet se règle dans la fenêtre ouverte en le cliquant sur la carte (propriétaire, 29/12). Comme sur les trains, ce qui vaut pour toute l'attraction est dans la fenêtre « Attraction » à onglets
+     (editor/ed/panneau.js) : Bateaux, Canal, Gare, ouverts par un clic sur un bateau, le canal ou la gare. Frein, lift et local de maintenance ont leur fenêtre : sélection {t: 'secEau', id} avec
+     id = F1… (frein), Lift1… ou atelier. */
+  const ONGLET = { bateau: 'bateaux', canal: 'canal', St: 'gare' };
+  const ligne = (l, c) => '<div class="fld"><span>' + l + '</span>' + c + '</div>', DEF = 'défaut du moteur (estimé)', champ = f => C().champ(Object.assign({ orig: DEF }, f));
+  const nombres = (g, eau) => NB.filter(q => q[4] === g).map(([k, l, st, u, , e]) => champ({ p: ['water', ...k.split('.')], l, t: st === 1 ? 'int' : 'num', st, u, v: eau[e], lim: S.EAU[k.split('.').pop()] })).join('');
+  // liste ; libre : écrite par lier(), pas telle quelle
+  const choix = (id, chemin, l, v, o, libre, orig = DEF) => champ({ id, p: ['water', ...chemin], l, t: 'enum', o, v, libre, orig });
   const OUVRE = '<div class="row"><button id="eauScripts">Scripts et capteurs</button></div>';
   function freinHTML(k) { const [adm, t, sc] = X.E('[FREINS[' + k + '].adm,typeFrein(' + k + '),scrCompile().F.has("F' + (k + 1) + '")]'), dep = X.E('departs()');
-    return ligne('Entraînement', choix('eauT', t, ENTR.concat([['garnitures', 'garnitures le long du canal']]))) + (dep === 'scripts' ? '' : ligne('Bateaux admis après ce frein', '<input type="number" step="1" min="1" max="9" id="eauF" value="' + adm + '">')) +
-      ligne('Départ de tous les freins', choix('eauDep', dep, [['cantons', 'par cantons (nombre de bateaux)'], ['scripts', 'par scripts et capteurs']])) + '<p class="note">' + (dep === 'cantons' ? 'Un frein laisse partir un bateau s\'il y a de la place jusqu\'au frein suivant. Tous les scripts sont arrêtés.' :
+    return choix('eauT', ['brakes', k], 'Entraînement', t, ENTR.concat([['garnitures', 'garnitures le long du canal']])) + (dep === 'scripts' ? '' : champ({ id: 'eauF', p: ['water', 'cantons', k], l: 'Bateaux admis après ce frein', t: 'int', v: adm, lim: [1, 9], orig: 'calculé (distance jusqu\'au frein suivant)' })) +
+      choix('eauDep', ['departs'], 'Départ de tous les freins', dep, [['cantons', 'par cantons (nombre de bateaux)'], ['scripts', 'par scripts et capteurs']]) + '<p class="note">' + (dep === 'cantons' ? 'Un frein laisse partir un bateau s\'il y a de la place jusqu\'au frein suivant. Tous les scripts sont arrêtés.' :
         (sc ? '' : '<b>Aucun script ne commande ce frein : il laisse passer tous les bateaux.</b> ') + 'Vos scripts activent et désactivent les freins, pupitre en Auto. En Manuel, la règle des cantons revient.') + '</p>' + OUVRE; }
-  const liftHTML = i => { const [b, v] = X.E("[SECT.filter(q=>q.t==='lift')[" + i + "].belt||'tapis',VL0[" + i + ']]'); return ligne('Entraînement', choix('eauM', b, ENTR)) + ligne('Vitesse (m/s)', '<input type="number" step=".1" id="eauV" value="' + v + '">') + OUVRE; };
-  function gareHTML(eau) { const buche = eau.shape === 'buche', tg = X.E('typeGare()');
-    return (buche ? ligne('Fonctionnement', choix('eauGare', eau.arret ? eau.envoi ? 'operateur' : 'arret' : 'marche', [['marche', 'tapis en marche, envoi par l\'opérateur'], ['arret', 'bateau à l\'arrêt, portillons'], ['operateur', 'bateau à l\'arrêt, envoi par l\'opérateur']])) : '') +
-      ligne('Entraînement', choix('eauTG', tg, (tg === 'canal' || eau.arret || !buche ? [['canal', 'eau du canal']] : []).concat(ENTR))) + nombres('St', eau) + '<div class="row"><button id="eauQuai">Quai et zone d\'attente</button></div>' +
+  const liftHTML = i => { const [b, v] = X.E("[SECT.filter(q=>q.t==='lift')[" + i + "].belt||'tapis',VL0[" + i + ']]'); return choix('eauM', ['belts', i], 'Entraînement', b, ENTR) + champ({ id: 'eauV', p: ['water', 'beltSpeeds', i], l: 'Vitesse', t: 'num', st: .1, u: ' m/s', v, lim: S.EAU.belt }) + OUVRE; };
+  function gareHTML() { const eau = X.E('EAU'), buche = eau.shape === 'buche', tg = X.E('typeGare()');
+    return (buche ? choix('eauGare', ['station'], 'Fonctionnement', eau.arret ? eau.envoi ? 'operateur' : 'arret' : 'marche', [['marche', 'tapis en marche, envoi par l\'opérateur'], ['arret', 'bateau à l\'arrêt, portillons'], ['operateur', 'bateau à l\'arrêt, envoi par l\'opérateur']]) : '') +
+      choix('eauTG', ['stationBelt'], 'Entraînement', tg, (tg === 'canal' || eau.arret || !buche ? [['canal', 'eau du canal']] : []).concat(ENTR), true) + nombres('g', eau) + '<div class="row"><button id="eauQuai">Quai et zone d\'attente</button></div>' +
       (buche && !eau.arret && !atDe() ? '<div class="row"><button id="atAdd">Ajouter un local de maintenance et son treuil</button></div><p class="note">Sans local, les bateaux ne s\'usent pas et ne se révisent pas.</p>' : ''); }
-  function bateauHTML(eau, s) { const propre = X.E('!EAU.look&&!!(SITE.draw&&SITE.draw.bateau)'), buche = eau.shape === 'buche';
+  function bateauHTML() { const eau = X.E('EAU'), s = X.getSel() || {}, propre = X.E('!EAU.look&&!!(SITE.draw&&SITE.draw.bateau)'), buche = eau.shape === 'buche';
     // places des bûches : réparties sur la longueur, ou serrées en deux groupes avec une séparation (de l'avant vers l'arrière)
     const n = eau.seats, rg = X.E('RANGS?SITE.water.boat.rows.join("+"):""'), LG = [['', 'réparties']].concat(Array.from({ length: n - 1 }, (x, i) => [(n - 1 - i) + '+' + (i + 1), (n - 1 - i) + ' devant, ' + (i + 1) + ' derrière']));
     if (!LG.some(q => q[0] === rg)) LG.push([rg, rg.split('+').join(' + ')]);
     const z = s.sous && zoneDe(s.sous);
-    return '<p class="note">Réglages communs à tous les bateaux.</p>' + nombres('n', eau) + ligne('Type de bateau', choix('eauType', propre ? 'propre' : buche ? eau.look || 'barque' : 'bouee', (propre ? [['propre', 'propre au jeu']] : []).concat(TYPES_B))) +
-      (eau.look === 'large' ? ligne('Couleur de la coque', '<input type="color" id="eauCol" value="' + (eau.col || '#b5532e') + '">') : '') + nombres('b', eau) + (eau.cols > 1 ? ligne('Places de front', '<input type="number" step="1" data-eau="boat.cols" value="' + eau.cols + '">') : '') +
-      (buche && !(eau.cols > 1) ? ligne('Places', choix('eauRangs', rg, LG)) : '') + (z ? '<div class="row"><button id="eauSous">Régler dessous : ' + z.name + '</button></div>' : ''); }
+    return '<p class="note">Réglages communs à tous les bateaux.</p>' + nombres('n', eau) + champ({ id: 'eauType', p: ['water', 'boat'], l: 'Type de bateau', t: 'enum', v: propre ? 'propre' : buche ? eau.look || 'barque' : 'bouee', o: (propre ? [['propre', 'propre au jeu']] : []).concat(TYPES_B), libre: true, orig: 'bateau du jeu' }) +
+      (eau.look === 'large' ? C().couleur(['water', 'boat', 'col'], 'Couleur de la coque', eau.col || '#b5532e') : '') + nombres('b', eau) + (eau.cols > 1 ? nombres('f', eau) : '') +
+      (buche && !(eau.cols > 1) ? choix('eauRangs', ['boat', 'rows'], 'Places', rg, LG, true, 'places du jeu') : '') + (z ? '<div class="row"><button id="eauSous">Régler dessous : ' + z.name + '</button></div>' : ''); }
+  const canalHTML = () => nombres('c', X.E('EAU')) + '<p class="note">Montées, descentes, freins et gare se corrigent dans OSM. Hauteurs : bouton « Hauteurs du circuit ». Valeurs estimées tant qu\'elles ne sont pas réglées.</p>';
   let ZN = null, CN = null; // zones nommées et tracé du canal, relus à chaque panel()
   const zones = () => ZN || (ZN = JSON.parse(X.E('JSON.stringify(tronconsNommes())'))), zoneDe = id => zones().find(z => z.id === id);
   const canal = () => CN || (CN = JSON.parse(X.E('JSON.stringify(Array.from({length:Math.ceil(L)+1},(_,i)=>{const p=frameAt(Math.min(i,L-.01),mkF()).p;return [p.x,p.z];}))')));
   const coques = () => JSON.parse(X.E('JSON.stringify(bateaux.filter(o=>!absent(o)).map(o=>[0,.25,.5,.75,1].map(k=>{const p=frameAt((o.s-EAU.len*k+L)%L,mkF()).p;return [p.x,p.z];})))'));
   const pres = (Q, p, w) => Q.some((b, i) => { if (!i) return false; const a = Q[i - 1], vx = b[0] - a[0], vz = b[1] - a[1], t = X.clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / (vx * vx + vz * vz || 1e-9), 0, 1); return Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w; });
-  const S0 = () => { const s = X.getSel(); return s && s.t === 'secEau' ? s : null; }, no = id => +id.replace(/\D/g, '') - 1;
-  function selHTML() { const s = S0(), id = s && s.id, eau = X.E('EAU'), z = id && zoneDe(id), a = atDe(), T = (t, h) => '<div><b>' + t + '</b></div>' + h;
-    if (id === 'atelier' && a) return T('Local de maintenance', atHTML(a)); if (id === 'bateau') return T('Bateaux', bateauHTML(eau, s));
-    if (id === 'canal') return T('Canal', nombres('c', eau) + '<p class="note">Montées, descentes, freins et gare se corrigent dans OSM. Valeurs estimées tant qu\'elles ne sont pas réglées.</p>');
-    return !z ? '<span class="err">Objet introuvable.</span>' : T(z.name, id === 'St' ? gareHTML(eau) : id[0] === 'F' ? freinHTML(no(id)) : liftHTML(no(id))); }
-  function selBind(x) { X = x; const s = S0(), B = $('selBox'); if (!s) return; const id = s.id, k = String(no(id || '')), on = (i, f) => { const e = $(i); if (e) e[e.tagName === 'BUTTON' ? 'onclick' : 'onchange'] = f; }, va = v => { X.setSel(v); X.panel(); X.openSel(); };
-    const pose = (p, min) => e => { const v = +e.target.value; if (v > 0 && !(min && v < min)) X.setSite(p, v); else X.panelLite(); };
-    on('eauT', e => X.setSite(['water', 'brakes', k], e.target.value)); on('eauF', e => { const v = Math.round(+e.target.value); if (v > 0) X.setSite(['water', 'cantons', k], v); else X.panelLite(); }); on('eauDep', e => X.setSite(['water', 'departs'], e.target.value));
-    on('eauM', e => X.setSite(['water', 'belts', k], e.target.value)); on('eauV', pose(['water', 'beltSpeeds', k])); on('eauScripts', () => va({ t: 'bloc', b: 'secScripts' }));
-    on('eauGare', e => X.setSite(['water', 'station'], e.target.value)); on('eauQuai', () => va({ t: 'quai' }));
+  // sélection : objet de la carte (secEau) ou onglet qui le règle
+  const S0 = () => { const s = X.getSel(); return s && s.t === 'secEau' ? s : null; }, idVu = () => { const s = X.getSel(), k = s && s.t === 'attr' && Object.keys(ONGLET).find(k => ONGLET[k] === s.tab); return k || (S0() || {}).id; }, no = id => +id.replace(/\D/g, '') - 1;
+  function selHTML() { const s = S0(), id = s && s.id, z = id && zoneDe(id), a = atDe(), T = (t, h) => '<div><b>' + t + '</b></div>' + h;
+    // bateau, canal, gare : le temps d'un appui sur la carte, fenêtre déjà ouverte (tap ouvre ensuite l'onglet)
+    if (id === 'atelier' && a) return T('Local de maintenance', atHTML(a));
+    return !z ? '<span class="err">Objet introuvable.</span>' : T(z.name, id === 'bateau' ? bateauHTML() : id === 'canal' ? canalHTML() : id === 'St' ? gareHTML() : id[0] === 'F' ? freinHTML(no(id)) : liftHTML(no(id))); }
+  function lier(B) { const on = (i, f) => { const e = B.querySelector('#' + i); if (e) e[e.tagName === 'BUTTON' ? 'onclick' : 'onchange'] = f; }, va = v => { X.setSel(v); X.panel(); X.openSel(); }; C().lier(B);
+    on('eauScripts', () => va({ t: 'bloc', b: 'secScripts' })); on('eauQuai', () => va({ t: 'quai' })); on('eauSous', () => va({ t: 'secEau', id: X.getSel().sous }));
     on('eauTG', e => { if (e.target.value === 'canal' && !X.E('RIVIERE')) X.siteChange(o => X.delSite(o, ['water', 'stationBelt'])); else X.setSite(['water', 'stationBelt'], e.target.value); });
-    on('eauType', e => { const T = TYPES_B.find(t => t[0] === e.target.value); if (T) X.siteChange(o => { (o.water = o.water || {}).boat = JSON.parse(JSON.stringify(T[2])); }); }); on('eauCol', e => X.setSite(['water', 'boat', 'col'], e.target.value));
-    on('eauRangs', e => X.setSite(['water', 'boat', 'rows'], e.target.value ? e.target.value.split('+').map(Number) : [1])); on('eauSous', () => va({ t: 'secEau', id: s.sous }));
-    for (const i of B.querySelectorAll('[data-eau]')) i.onchange = pose(['water', ...i.dataset.eau.split('.')]);
+    on('eauType', e => { const T = TYPES_B.find(t => t[0] === e.target.value); if (T) X.siteChange(o => { (o.water = o.water || {}).boat = JSON.parse(JSON.stringify(T[2])); }); });
+    on('eauRangs', e => X.setSite(['water', 'boat', 'rows'], e.target.value ? e.target.value.split('+').map(Number) : [1]));
     on('atAdd', () => { const n = atNeuf(), v = atBati(n) || n; X.setSel({ t: 'secEau', id: 'atelier' }); X.focus(v.x, v.z); atEcrit(v); }); on('atSup', () => { X.closeSel(); X.setSel(null); X.siteChange(o => X.delSite(o, ['water', 'atelier'])); });
     on('atBati', () => { const a = atDe(), v = atBati(a); if (v) atEcrit(Object.assign({}, a, v)); });
     for (const i of B.querySelectorAll('[data-at]')) i.onchange = () => { const v = +i.value; if (isFinite(v) && (v > 0 || i.dataset.at === 'angle')) atEcrit(Object.assign({}, atDe(), { [i.dataset.at]: v })); else X.panelLite(); }; }
   let pan = null;
-  T2ZEditeur.section({ id: 'secEau', panel(x) { X = x; ZN = CN = null; }, selHTML(x) { X = x; return selHTML(); }, selBind,
+  T2ZEditeur.section({ id: 'secEau', panel(x) { X = x; ZN = CN = null; }, selHTML(x) { X = x; return selHTML(); }, selBind(x) { X = x; lier($('selBox')); },
+    onglets(x) { X = x; return [{ id: 'bateaux', titre: 'Bateaux', ordre: 20, si: true, html: bateauHTML, bind: lier }, { id: 'canal', titre: 'Canal', ordre: 50, si: true, html: canalHTML, bind: lier }, { id: 'gare', titre: 'Gare', ordre: 70, si: !!zoneDe('St'), html: gareHTML, bind: lier }]; },
     // bateau, puis frein, lift ou gare, puis le reste du canal (après les chemins et le quai)
     hitBas(p, tol, x) { X = x; const eau = X.E('EAU'), w = Math.max(tol, eau.channel / 2), z = zones().find(z => pres(z.pts, p, w)), rend = (id, m) => ({ t: 'secEau', id, m, p, sous: id === 'bateau' && z ? z.id : undefined });
       return coques().some(Q => pres(Q, p, Math.max(tol * .6, eau.width / 2))) ? rend('bateau', 'z') : z ? rend(z.id, 'z') : pres(canal(), p, w) ? rend('canal', 'gp') : null; },
@@ -82,10 +85,10 @@
       else if (m === 'rot') v.angle = Math.round(((Math.atan2(p[1] - o.z, p[0] - o.x) * 180 / Math.PI - 90 + 540) % 360 - 180) * 10) / 10;
       else { const l = atLoc(o, p); v.w = R2(X.clamp(Math.abs(l[0]) * 2, 4, 40)); v.d = R2(X.clamp(Math.abs(l[1]) * 2, 2, 20)); } }, // coin : autour du milieu
     end(d, x) { X = x; const g = atG; atG = null; pan = null; if (g) atEcrit(g.v); },
-    tap(d, x) { X = x; atG = null; pan = null; },
+    tap(d, x) { X = x; atG = null; pan = null; if (ONGLET[d.id]) X.setSel({ t: 'attr', tab: ONGLET[d.id], sous: d.sous }); }, // clic : l'onglet de la fenêtre « Attraction »
     draw(P, oc, x) { X = x; const sc = X.E('cam').s, W0 = Math.max(3, 1.1 * sc); // freins, lifts et gare nommés (propriétaire, 29/12), même dessin que les zones des trains
-      const s0 = S0(), trait = (L, w, d) => { oc.save(); oc.strokeStyle = '#f2c14e'; oc.lineWidth = w; oc.setLineDash(d || []); oc.beginPath(); L.forEach((q, i) => { const a = P(q[0], q[1]); i ? oc.lineTo(a[0], a[1]) : oc.moveTo(a[0], a[1]); }); oc.stroke(); oc.restore(); };
-      if (s0 && s0.id === 'canal') trait(canal(), 2, [8, 5]); if (s0 && s0.id === 'bateau') for (const Q of coques()) trait(Q, 2.5); if (s0 && zoneDe(s0.id)) trait(zoneDe(s0.id).pts, W0 * .8);
+      const vu = idVu(), trait = (L, w, d) => { oc.save(); oc.strokeStyle = '#f2c14e'; oc.lineWidth = w; oc.setLineDash(d || []); oc.beginPath(); L.forEach((q, i) => { const a = P(q[0], q[1]); i ? oc.lineTo(a[0], a[1]) : oc.moveTo(a[0], a[1]); }); oc.stroke(); oc.restore(); };
+      if (vu === 'canal') trait(canal(), 2, [8, 5]); if (vu === 'bateau') for (const Q of coques()) trait(Q, 2.5); if (vu && zoneDe(vu)) trait(zoneDe(vu).pts, W0 * .8);
       for (const z of zones()) { const Q = z.pts.map(q => P(q[0], q[1])), m = Q[Math.floor(Q.length / 2)]; oc.save(); oc.globalAlpha = .45; oc.strokeStyle = z.id[0] === 'F' ? '#d08a3a' : '#8fa3b8'; oc.lineWidth = W0 * .8; oc.beginPath(); Q.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); oc.globalAlpha = 1;
         if (sc > 2.2) { oc.font = '600 11px system-ui'; oc.lineWidth = 3; oc.strokeStyle = '#0b1120'; oc.strokeText(z.name, m[0] + 8, m[1] - 6); oc.fillStyle = z.id[0] === 'F' ? '#e0a060' : '#c9d6e4'; oc.fillText(z.name, m[0] + 8, m[1] - 6); } oc.restore(); }
       const a = at(); if (!a) return; const s = X.getSel(), on = !!atG || !!(s && s.t === 'secEau' && s.id === 'atelier'), C = COINS.map(c => P(...atPt(a, [c[0] * atW(a) / 2, c[1] * atD(a) / 2])));
