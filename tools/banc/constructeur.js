@@ -24,6 +24,9 @@
                   chemins w97 touchant son bord est vers (44 ; -22) et w98 touchant son bord sud vers (20 ; -40) (derrière la route : inaccessible)
      barriereFile barrière OSM barrier=fence (w160, material wood ou la valeur donnée) à 1 m de l'axe de la file, de (-19 ; 9) à (-13 ; 9) : elle remplace le garde-corps du moteur là où elle passe (osmFile)
      fileCroise   file en équerres qui franchit la voie de la gare (axe x = 0, sans niveau) à z = 14 : (16 ; 21) -> (16 ; 14) -> (-9 ; 14) -> (-9 ; 9) -> (-6 ; 6) ; son tronçon z = 14 est le way w162, layer = valeur de l'option (0 ou 1) ; une allée w163 sans niveau (x = 8, z 8 à 20) le croise sans nœud commun
+     fileAuBord   la file finit en (-1,1 ; 0), entre la voie et les portillons (nœud entrance d'OSM au bord du quai)
+     fileEtages   file sur deux étages superposés : w190 (niveau 0), escalier w191 sans layer, w192 (niveau 1) qui repasse au-dessus de w190
+     paliers      allée w180, escalier w181 (width 1,4), paliers de niveau 1 w182 (sans width) et w183 (width 1), et le même tracé en allée de SITE.paths
      fileEtage    chemin highway=footway w162 layer 1 (surface asphalt, width 1) sur l'axe de la file ((-20 ; 8) -> (-12 ; 8)), compose la file (OSM.src.paths.queue) et OSM.attrs rôle queue ; 'sansAttr' : même chemin absent de OSM.attrs ; 'horsFile' : loin de la file ((-20 ; 40) -> (-12 ; 40)), hors de sa topologie
      fileBoucle   deuxième chemin de file (-20 ; 8) -> (-20 ; 0) -> (-12 ; 0) -> (-12 ; 8) : une fourche, boucle de 24 m et raccourci de 8 m
      accesPoint   accès réduit à l'entrée de la file (attraction créée par l'éditeur), sur une zone piétonne highway=pedestrian (z > 21)
@@ -65,6 +68,8 @@
      batBois      bâtiment en bois plat (05/12, Goudurix w1585388393) : herbe landuse=grass x -70..-20, z 140..170 ; w120 (x -60..-48, z 145..153) {building=yes, level=1, roof:shape=flat, roof:material=wood, roof:colour=white;red}, effaçable (SITE.fade) ; w121 identique à côté (x -44..-32), non effaçable
      remise       trois bâtiments OSM building=yes : w40 sur la voie de garage (x 2-9, z 12-22), w41 sans aucune voie (loin au nord-ouest, x -38 à -30), w42 sur une voie décorative OSM.deco immobile (x -30 à -18) ; w43 : voie décorative hors de tout bâtiment
      railMobile   rail mobile du circuit SANS voie de garage (osmrides#74) : repères tr0 → tr1 (tronçon moving de 8 m sur la descente C ; railMobile:'avant' : entre la gare et le lift, sur A), SITE.yard = {at:'station', device:'switch', lanes:[]} ; positions : option yard ({rails})
+     impasses     circuit à rebroussement : après la descente, impasse A (x 40, butoir z -60), retour à l'envers par z -30 (zone d'attente B2), impasse B (x 10, butoir z -60), puis marche avant vers la zone finale et la gare ;
+                  zones B1 (impasse A), B2, B3 (impasse B) ; second lift sur C (repères l2a, l2b, de 8 à 12 m)
      movs         rails moving d'OSM (OSM.movs, engine/voies/rails-mobiles.js) : liste de [x0, z0, x1, z1] (bouts du way, sur l'axe du circuit), ids w9001, w9002… ; abscisses estimées 0 (le moteur projette)
      (garage)     toujours déclaré (le moteur exige SITE.yard) : aiguillage coulissant et une voie
      railsS       aiguillage à deux groupes de rails (yard.rails, osmrides#72) : tronçon droit du circuit seul (en ligne / retiré) et tronçon en S seul (retiré, attente, voie 1)
@@ -83,7 +88,22 @@ const R = 6, PAS = 2;
 const arrondi = v => Math.round(v * 100) / 100;
 
 // Circuit : A (gare, vers le sud) -> B (lift, vers l'est) -> C (descente, vers le nord) -> D (zone de freinage, vers l'ouest) -> A. Coins arrondis de rayon R.
+// circuit à deux impasses (option impasses) : trajet déplié, chaque impasse écrite à l'aller puis au retour (docs/ref/voie.md « Circuit à rebroussement »)
+function circuitImpasses() {
+  const P = []; const pt = (x, z, h, ...r) => P.push([arrondi(x), arrondi(h), arrondi(z), 0].concat(r));
+  const ligne = (x0, z0, x1, z1, h0, h1) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2)); for (let i = 0; i < n; i++) pt(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, h0 + (h1 - h0) * i / n); };
+  const arc = (cx, cz, r, a0, a1, h) => { const n = Math.max(3, Math.round(Math.abs(a1 - a0) * r / 2)); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n; pt(cx + r * Math.cos(a), cz + r * Math.sin(a), h); } };
+  const rep = n => { P.nom = P.nom || []; P.nom.push([P.length, n]); }, Q = Math.PI / 2;
+  ligne(0, -14, 0, 0, 4, 4); P[0].push('st0'); rep('st1'); ligne(0, 0, 0, 22, 4, 4); arc(10, 22, 10, Math.PI, Q, 4); rep('lift0'); ligne(10, 32, 30, 32, 4, 12); rep('lift1'); arc(30, 22, 10, Q, 0, 12);
+  ligne(40, 22, 40, 10, 12, 8); rep('l2a'); ligne(40, 10, 40, 0, 8, 12); rep('l2b'); ligne(40, 0, 40, -30, 12, 4); ligne(40, -30, 40, -40, 4, 4);
+  const impasse = (k, x, bz) => { rep('rsa' + k); ligne(x, -40, x, bz, 4, 4); rep('bz' + (2 * k - 1)); ligne(x, bz, x, -60, 4, 4); rep('reb' + k); rep('blk' + (2 * k - 1)); ligne(x, -60, x, -40, 4, 4); rep('rsr' + k); };
+  impasse(1, 40, -46); arc(30, -40, 10, 0, Q, 4); rep('bz2'); ligne(30, -30, 21, -30, 4, 4); rep('blk2'); ligne(21, -30, 20, -30, 4, 4); arc(20, -40, 10, Q, Math.PI, 4);
+  impasse(2, 10, -46); for (let i = 0; i < 9; i++) { const t = i / 9, u = 1 - t; pt(10 * (u * u * u + 3 * u * u * t), -40 * u * u * u - 36 * 3 * u * u * t - 34 * 3 * u * t * t - 30 * t * t * t, 4); }
+  ligne(0, -30, 0, -29, 4, 4); rep('brk'); ligne(0, -29, 0, -17, 4, 4); rep('fin'); ligne(0, -17, 0, -14, 4, 4);
+  for (const [i, n] of P.nom) P[i].push(n); delete P.nom; return P;
+}
 function circuit(o) {
+  if (o.impasses) return circuitImpasses();
   const pts = []; // [x, h, z, dévers, repère…]
   const droit = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / PAS)); for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, 0, z0 + (z1 - z0) * i / n, 0]); };
   const arc = (cx, cz, a0, a1) => { const n = Math.max(3, Math.round(Math.abs(a1 - a0) * R / PAS)); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + R * Math.cos(a), 0, cz + R * Math.sin(a), 0]); } };
@@ -120,6 +140,11 @@ function construire(opt) {
   const cps = circuit(o);
   const OSM = { cps, doors: [[-8, 6, 'main', null, 'n1', 3], [4, -8, 'exit', null, 'n2', 3]], barriers: [], tunnels: [], feats: [], others: [], trees: [], pois: [], deco: [], attrs: {} };
   const queue = o.fileCroise != null ? [[16, 21], [16, 14], [-9, 14], [-9, 9], [-6, 6]] : [[-26, 22], [-24, 14], [-20, 8], [-12, 8], [-6, 6]], sortie = [[4, -8], [10, -12], [16, -14]], prom = [[-30, 26], [-26, 22]];
+  if (o.fileAuBord) { queue.push([-6, 0], [-1.1, 0]); OSM.doors[0] = [-1.1, 0, 'main', null, 'n1', 3]; } // la file finit au bord du quai, devant la ligne des portillons
+  if (o.fileEtages) { queue.length = 0; queue.push([-30, 8], [-12, 8], [-12, 12], [-26, 12], [-26, 8.1], [-13, 8.1], [-6, 6]);
+    const w = (id, k, p, lv) => ({ id, v: 1, k: 'highway=' + k, c: 0, p, lv, t: { highway: k, layer: String(lv), width: '1' } });
+    OSM.feats.push(w('w190', 'footway', [[-30, 8], [-12, 8]], 0), w('w192', 'footway', [[-12, 12], [-26, 12], [-26, 8.1], [-13, 8.1], [-6, 6]], 1));
+    OSM.stairs = [{ p: [[-12, 8], [-12, 12]], up: 1, w: 1, id: 'w191', v: 1, t: {} }]; OSM.src = { paths: { queue: [['w190', 1], ['w191', 1], ['w192', 1]] } }; }
   OSM.paths = { queue, prom, xout: sortie };
   if (o.garageChemin) OSM.paths.gar1 = [[5, 8], [5, 16], [5, 24]];
   // bâtiment de gare : polygone de la gare (SITE.stationPoly), lu aussi comme bâtiment OSM quand `toit` est demandé
@@ -130,6 +155,11 @@ function construire(opt) {
   if (o.tranchee) { OSM.feats.push({ k: 'man_made=excavation', n: null, c: 1, p: rect(18, 24, 30, 32), id: 'w3', v: 1, t: { man_made: 'excavation', level: '-2', material: 'concrete' } }); OSM.levels = [[120, 150, -1]]; }
   if (o.structure) for (const [i, lv] of [-1, 1].entries()) OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(-3 + i * 6, 12 + i * 6, 3 + i * 6, 18 + i * 6), id: 'w' + (4 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: String(lv) } });
   if (o.structureNiveaux) { [[12, 30, 20, 34], [10, 0, 18, 6], [12, -39, 20, -33]].forEach((r, i) => OSM.feats.push({ k: 'man_made=structure', n: null, c: 1, p: rect(...r), id: 'w' + (31 + i), v: 1, t: { man_made: 'structure', material: 'steel', level: '1' } })); OSM.levels = [[66, 92, 2], [178, 195, 1]]; } // lift s ~66-93 (x 6-34), retour sur D s ~175-196
+  if (o.paliers) { // allée au sol, escalier, palier de niveau 1 sans width, puis palier avec width : le même tracé est aussi une allée de SITE.paths
+    OSM.feats.push({ id: 'w180', v: 1, k: 'highway=footway', c: 0, p: [[-30, 40], [-24, 40]], t: { highway: 'footway' } },
+      { id: 'w182', v: 1, k: 'highway=footway', c: 0, p: [[-20, 40], [-14, 40]], lv: 1, t: { highway: 'footway', surface: 'concrete', layer: '1' } },
+      { id: 'w183', v: 1, k: 'highway=footway', c: 0, p: [[-14, 40], [-14, 46]], lv: 1, t: { highway: 'footway', surface: 'concrete', layer: '1', width: '1' } });
+    OSM.stairs = [{ p: [[-24, 40], [-20, 40]], up: 1, w: 1.4, id: 'w181', v: 1, t: { layer: '1' } }]; }
   if (o.sortieCourte) { OSM.stairs = [{ p: [[7.9, -8], [8.3, -1]], up: 0, id: 'w80', v: 1 }]; }
   if (o.parties) { const rond = (id, cx, cz, t) => { const P = []; for (let i = 0; i <= 12; i++) { const a = Math.PI * 2 * (i % 12) / 12; P.push([arrondi(cx + .3 * Math.cos(a)), arrondi(cz + .3 * Math.sin(a))]); } OSM.feats.push({ k: 'building:part=yes', n: null, c: 1, p: P, id, v: 1, t: Object.assign({ 'building:part': 'yes', height: '5' }, t) }); };
     rond('w141', -5.2, -10, {}); rond('w142', 5.2, -10, { 'building:material': 'steel' }); rond('w143', -5.2, -2, { colour: 'white', material: 'wood' });
@@ -285,7 +315,7 @@ function construire(opt) {
     plat: { load: 5, exit: 3, back: .5, front: 1.5 },
     booth: [4.5, -2, 0], boothLabel: [7, -4], beacon: [4.8, -4],
     queue: { entry0: queue[0], link: o.accesPoint ? undefined : o.fileCroise != null ? [[16, 24]] : [[-28, 24]], ways: o.fileBoucle ? [queue, [[-20, 8], [-20, 0], [-12, 0], [-12, 8]]] : [queue], parts: [{ pts: queue }] },
-    paths: o.sortieCourte ? [[[6.5, -8], [7.9, -8], [8.3, -1], [12, 0]]] : o.garageChemin ? [OSM.paths.gar1, [[16, -14], [5, 8]]] : [], approach: [{ w: 1, pts: o.accesPoint ? [queue[0]] : prom }],
+    paths: o.paliers ? [[[-30, 40], [-24, 40], [-20, 40], [-14, 40], [-14, 46]]] : o.sortieCourte ? [[[6.5, -8], [7.9, -8], [8.3, -1], [12, 0]]] : o.garageChemin ? [OSM.paths.gar1, [[16, -14], [5, 8]]] : [], approach: [{ w: 1, pts: o.accesPoint ? [queue[0]] : prom }],
     board: { via: [queue[queue.length - 1]], walk: 3.5 },
     exit: { door: sortie[0], path: sortie },
     jobsites: { liftFix: [20, 38], chainRev: [20, 38], trackRev: [44, -8], brakeFix: [20, -42], brakeRev: [20, -42], trainRev: [-12, -10], rearm: [8, -6] },
@@ -306,7 +336,8 @@ function construire(opt) {
     { rails: ['garage'], pos: [{ name: 'Retiré', d: { garage: 3.4 } }, { name: 'Attente', d: { garage: 1.7 } }, { name: 'Voie 1', d: { garage: 0 } }] }] };
   // pont transbordeur (rail mobile qui emporte le train) sur la zone finale, deux voies droites parallèles (d = distance à l'axe du circuit)
   if (o.pont) site.yard = { at: 'brake', device: 'traverser', single: o.pont !== 'deux', railName: 'Rail du pont', side: 1, post: .6, laneGap: .8, move: { v: 1.5, vc: .5, t: 4 }, lanes: [{ name: 'Voie 1', d: 3, len: 9, cap: 1 }, { name: 'Voie 2', d: 7, len: 9, cap: 1 }] };
-  if (o.railMobile) site.yard = { at: 'station', device: 'switch', lanes: [] }; // rail mobile du circuit sans voie de garage (forme d'editor/creation.js)
+  if (o.impasses) OSM.rebs = [{ id: 101 }, { id: 102 }];
+  if (o.railMobile || o.impasses) site.yard = { at: 'station', device: 'switch', lanes: [] }; // rail mobile du circuit sans voie de garage (forme d'editor/creation.js)
   if (o.movs) OSM.movs = o.movs.map((m, k) => ({ id: 'w' + (9001 + k), s: [0, 0], p: [[m[0], m[1]], [m[2], m[3]]] })); // rails moving lus dans OSM (bouts du way)
   if (o.yard) site.yard = Object.assign({}, site.yard, o.yard); // fusion superficielle dans SITE.yard (tests des rails mobiles : retract, rails…)
   if (o.passerellesRails) site.yard.catwalks = o.passerellesRails; // passerelle de service par rail mobile : {circuit|garage: 'left'|'right'|'both'}

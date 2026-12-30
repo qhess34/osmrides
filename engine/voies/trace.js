@@ -16,6 +16,10 @@ function profilLisse(P,Lc){ // P triés par s, courbe périodique de longueur Lc
     const h=X[b]-X[a],t=(s-X[a])/(h||1);if(LN[a])return Y[a]+(Y[b]-Y[a])*t;
     const t2=t*t,t3=t2*t;return (2*t3-3*t2+1)*Y[a]+(t3-2*t2+t)*h*M[a]+(-2*t3+3*t2)*Y[b]+(t3-t2)*h*M[b];};
 }
+/* Rebroussements (circuit à impasses, docs/ref/voie.md) : le trajet est DÉPLIÉ sur une seule abscisse. L'impasse y est présente deux fois, à l'aller puis au retour, de part et d'autre du butoir ;
+   au-delà d'un nombre impair de butoirs, le véhicule roule dans l'autre sens (son dernier wagon devant). Repères de OSM.cps, k = 1, 2… dans l'ordre de marche : rsa<k> pointe de l'aiguillage à
+   l'aller, reb<k> butoir, rsr<k> la même pointe au retour. REBS : [{k, a, r, b}] (abscisses). Sans ces repères : liste vide, tracé d'avant. */
+const REBS=[],REBN=CPS.flatMap(c=>c.slice(4)).filter(t=>/^reb\d+$/.test(t)).map(t=>+t.slice(3)).sort((a,b)=>a-b);
 (function buildTrack(){
   const n=CPS.length,SUB=24; let len=0,prev=null,dense,tg,sAt;
   // dévers (°) déroulé : continu le long du circuit (vrilles : 0 → 720°, loopings : dévers ≈ 180° au sommet, voir editor/import-osm.js « inversions ») ; D = tours complets accumulés sur un tour de circuit
@@ -50,6 +54,7 @@ function profilLisse(P,Lc){ // P triés par s, courbe périodique de longueur Lc
     P.sort((a,b)=>a[0]-b[0]);PROF.pts=P;
     const f=profilLisse(P,len),old=sAt.slice();PROF.h=s=>inFix(s)?h0at(s):f(s);
     for(let i=0;i<n;i++)if(!inFix(old[i]))CPS[i][1]=f(old[i]);
+    for(const k of REBN){const j=CPS.findIndex(c=>c.includes('reb'+k)),b=CPS.findIndex(c=>c.includes('rsr'+k));for(let q=1;q<=b-j;q++)CPS[j+q][1]=CPS[j-q][1];} // impasse : même voie à l'aller et au retour, même hauteur
     spline();PROF.on=true;
     const mp=s=>{if(!isFinite(s))return s;s=Math.max(0,Math.min(old[n-1]+1e-6,s));let a=0,b=n-1;if(s>=old[n-1])return lerp(sAt[n-1],len,(s-old[n-1])/((PROF.L0-old[n-1])||1));while(b-a>1){const m=(a+b)>>1;if(old[m]<=s)a=m;else b=m;}return lerp(sAt[a],sAt[b],(s-old[a])/((old[b]-old[a])||1));};
     for(const t of (OSM.tunnels||[])){t[0]=+mp(t[0]).toFixed(2);t[1]=+mp(t[1]).toFixed(2);}
@@ -61,6 +66,9 @@ function profilLisse(P,Lc){ // P triés par s, courbe périodique de longueur Lc
   PROF.se=sAt.slice();PROF.eff=s=>{const o=PROF.s0,e=PROF.se,m=o.length;s=((s%PROF.L0)+PROF.L0)%PROF.L0;if(s>=o[m-1])return lerp(e[m-1],len,(s-o[m-1])/((PROF.L0-o[m-1])||1));let a=0,b=m-1;while(b-a>1){const k=(a+b)>>1;if(o[k]<=s)a=k;else b=k;}return lerp(e[a],e[b],(s-o[a])/((o[b]-o[a])||1));};
   Object.assign(TAG,tg);
   L=len;N=Math.round(L/.5);DS=L/N;
+  for(const k of REBN)if(TAG['rsa'+k]<TAG['reb'+k]&&TAG['reb'+k]<TAG['rsr'+k])REBS.push({k,a:TAG['rsa'+k],r:TAG['reb'+k],b:TAG['rsr'+k]});
+  if(REBS.length%2)console.warn('Circuit à '+REBS.length+' rebroussement(s) : il en faut un nombre pair pour que le train revienne en gare dans le même sens');
+  const bout=new Set(REBS.map(q=>Math.floor(q.r/DS))); // dernier point avant chaque butoir : la direction n'est pas prise de l'autre côté
   const pts=[]; let j=0;
   for(let i=0;i<N;i++){const s=i*DS;while(dense[j+1].s<s)j++;const a=dense[j],b=dense[j+1],k=(s-a.s)/((b.s-a.s)||1);
     pts.push([0,1,2,3].map(c=>lerp(a.v[c],b.v[c],k)));}
@@ -73,7 +81,7 @@ function profilLisse(P,Lc){ // P triés par s, courbe périodique de longueur Lc
       if(dev<ST_STRAIGHT)for(let i=i0+1;i<i1;i++){const t=(i-i0)/(i1-i0);pts[i][0]=A[0]+t*dx;pts[i][2]=A[2]+t*dz;}}}
   const Y=new V3(0,1,0);
   for(let i=0;i<N;i++){
-    const a=pts[(i-1+N)%N],c=pts[(i+1)%N],p=pts[i];
+    const p=pts[i],a=bout.has(i-1)?p:pts[(i-1+N)%N],c=bout.has(i)?p:pts[(i+1)%N];
     const T=new V3(c[0]-a[0],c[1]-a[1],c[2]-a[2]).normalize();
     const R0=new V3().crossVectors(T,Y).normalize(),U0=new V3().crossVectors(R0,T),b=p[3]*Math.PI/180;
     const U=U0.clone().multiplyScalar(Math.cos(b)).addScaledVector(R0,-Math.sin(b)),R=new V3().crossVectors(T,U);
@@ -83,8 +91,11 @@ function profilLisse(P,Lc){ // P triés par s, courbe périodique de longueur Lc
 const mkF=()=>({p:new V3,T:new V3,U:new V3,R:new V3});
 function frameAt(s,o){
   s=((s%L)+L)%L;const f=s/DS,i=Math.floor(f)%N,k=f-Math.floor(f),a=TR[i],b=TR[(i+1)%N];
+  if(REBS.length&&a.T.dot(b.T)<0){const q=k<.5?a:b;o.p.lerpVectors(a.p,b.p,k);o.T.copy(q.T);o.U.copy(q.U);o.R.copy(q.R);return o;} // au butoir : direction de l'aller, puis du retour
   o.p.lerpVectors(a.p,b.p,k);o.T.lerpVectors(a.T,b.T,k).normalize();o.U.lerpVectors(a.U,b.U,k).normalize();o.R.crossVectors(o.T,o.U);return o;
 }
 function hAt(s){s=((s%L)+L)%L;const f=s/DS,i=Math.floor(f)%N,k=f-Math.floor(f);return lerp(TR[i].p.y,TR[(i+1)%N].p.y,k);}
+// sens(s) : -1 si le véhicule roule à l'envers (nombre impair de butoirs passés), sinon 1 ; jumeau(s) : l'autre abscisse du même point d'une impasse, null ailleurs ; redite(s) : retour d'une impasse (voie déjà dessinée à l'aller)
+const sens=s=>REBS.reduce((n,q)=>s>q.r?-n:n,1),jumeau=s=>{const q=REBS.find(o=>s>o.a&&s<o.b);return q?2*q.r-s:null;},redite=s=>REBS.some(q=>s>q.r&&s<q.b);
 // hauteur de la voie la plus haute à moins de r m d'un tracé P (passerelle qui la franchit, engine/noyau/personnes.js), -1 sans voie
 extension({nom:'voies',hauteurSous(P,r){let ty=-1;for(let i=0;i<N;i+=2){const q=TR[i].p;if(dPl(q.x,q.z,P)<r)ty=Math.max(ty,q.y);}return ty;}});

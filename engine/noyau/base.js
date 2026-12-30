@@ -15,6 +15,7 @@ const GM=(()=>{let g=typeof GAME!=='undefined'&&GAME&&typeof GAME==='object'?GAM
    - fonctions (appel, vrai, fournit) : step(dt), bacASable(), ui(), enCours() (ids des boutons dont l'action temporaire est en cours, interface.js), hud(), bilan(), accueil(), alarme(), passagersBloques() (véhicule occupé immobilisé par une panne ou l'arrêt d'urgence, annonces.js), aEvacuer(), evacuer(), escaliers(), hauteurSous(P, r),
      surVoieDeGarage(P), couvreVoie(P), voiesHorsCircuit(), sousVoie(P), pointsAbri(), presDeLaVoie(x, z, r), degagement(S), horsGardeCorps(x, z), hauteurRocher(P), angleQuai(), rangMinSous(P, ferme, d), rangMaxA(x, z, d), rangQuaiSous(P),
      surQuai(k), dessin(étape, s, dt, dry, vis), objets(items, dt, vis), dessinObjet(o), boutonsCamera(), suivi(i), sons() (rend {sources, lift, wind, oiseaux: false pour les faire taire}, noyau/sons.js update), essieux() (position des essieux d'un véhicule, m), clicEcran(x, y), surEcran(x, y), revisionEnCours(), clicCarte(x, z) (clic sur la carte, m, hors barrière) ;
+   - niveaux affichés (niveaux.js) : niveauxVoie() (niveaux de la voie du type), niveauxA(x, z, d) (niveaux de ses voies à moins de d du point), niveauGare() ;
    - attractions voisines (voisines.js, voisine-cadre.js) : figer() (retire tout ce qui vit), empriseObjet(o) (points au sol d'un objet trié), decorsVoisins(), voisinesPart() ;
    - règles qu'un type fournit à la couche voies : liste en tête de engine/voies/reseau.js. */
 // Abri OSM (amenity=shelter, seul ou avec building=* ; propriétaire 24/12) : un toit ouvert, traité partout comme un auvent building=roof (visiteurs, chemins, carte, décor)
@@ -56,6 +57,7 @@ class V3{
   multiplyScalar(k){this.x*=k;this.y*=k;this.z*=k;return this;}
   normalize(){const l=Math.hypot(this.x,this.y,this.z)||1;return this.multiplyScalar(1/l);}
   lerpVectors(a,b,k){this.x=a.x+(b.x-a.x)*k;this.y=a.y+(b.y-a.y)*k;this.z=a.z+(b.z-a.z)*k;return this;}
+  dot(v){return this.x*v.x+this.y*v.y+this.z*v.z;}
   crossVectors(a,b){const x=a.y*b.z-a.z*b.y,y=a.z*b.x-a.x*b.z,z=a.x*b.y-a.y*b.x;return this.set(x,y,z);}
 }
 const rnd=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,k)=>a+(b-a)*k;

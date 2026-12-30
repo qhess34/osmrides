@@ -50,12 +50,13 @@ function uiSuivi(){const b=$('bSuivant');if(b){const on=cam.follow>=0;b.classLis
 function camBoutons(){$('cams').innerHTML='<button data-act="fs" id="bFs" title="Afficher la carte en plein écran">Plein écran</button>'+Object.entries(CAMS).map(([k,c])=>`<button data-act="cam" data-arg="${k}">${c.label}</button>`).join('')
   +appel('boutonsCamera').join('') // boutons du type (suivre un train, synoptique…)
   +'<button data-act="roof" id="bRoof" title="Retirer ou remettre les toits de la gare, du poste de conduite, du garage et des abris">Toits en place</button>'
-  +'<button data-act="hidest" id="bHideSt" title="Masquer complètement le bâtiment de gare et les couvertures (toits, rochers) pour voir la file dessous">Masquer la gare</button>';}
+  +'<button data-act="hidest" id="bHideSt" title="Masquer complètement le bâtiment de gare et les couvertures (toits, rochers) pour voir la file dessous">Masquer la gare</button>'
+  +(typeof nivBoutons==='function'?nivBoutons():'');} // un bouton par niveau présent (niveaux.js)
 camBoutons(); // boutons de caméra, refaits à chaud quand GAME.site.cams change (engine/noyau/applique.js)
 (function controls(){
   const ptrs=new Map();let pinch=0,moved=0,multi=false;const free=()=>{cam.g=null;cam.follow=-1;cam.key='';};
   const gateAt=e=>{const r=cv.getBoundingClientRect(),wx=cam.x+(e.clientX-r.left-VW/2)/cam.s,wz=cam.z+(e.clientY-r.top-VH/2)/cam.s;let best=-1,bd=Math.max(2.2,(COARSE?26:14)/cam.s);
-    BARS.forEach((g,i)=>{for(const q of [g.h,[(g.h[0]+g.a[0])/2,(g.h[1]+g.a[1])/2],[(g.h[0]+g.b[0])/2,(g.h[1]+g.b[1])/2]]){const d=Math.hypot(q[0]-wx,q[1]-wz);if(d<bd){bd=d;best=i;}}}); // barrières de file (issue #37) : chacune seule
+    BARS.forEach((g,i)=>{if(nivBar(g))return;for(const q of [g.h,[(g.h[0]+g.a[0])/2,(g.h[1]+g.a[1])/2],[(g.h[0]+g.b[0])/2,(g.h[1]+g.b[1])/2]]){const d=Math.hypot(q[0]-wx,q[1]-wz);if(d<bd){bd=d;best=i;}}}); // barrières de file (issue #37) : chacune seule
     return best;};
   const scr=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];}; // point de l'écran (px) ; surEcran / clicEcran : panneau dessiné par le type par-dessus la carte
   cv.addEventListener('click',e=>{appel('clicEcran',...scr(e));});

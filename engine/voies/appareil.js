@@ -73,7 +73,7 @@ function raPos(p){ // rail A escamotable : 0 = sur le circuit, 1 = retiré
 }
 // l'appareil ne bouge que sur commande de l'opérateur ; l'arrêt d'urgence le fige. Vrai quand l'appareil (G.dev) arrive en place.
 function avanceAppareils(dt){
-  avanceRailsMobiles(dt); // rails mobiles du circuit (engine/voies/rails-mobiles.js)
+  avanceRailsMobiles(dt);avanceAiguillages(dt); // rails mobiles et aiguillages du circuit (rails-mobiles.js, rebroussements.js)
   if(raMoving()&&!G.estop){G.ra.k+=dt/(G.ra.d||MV.t);if(G.ra.k>=1){G.ra.k=1;G.ra.pos=G.ra.to;log(RAN+(G.ra.pos?' retiré.':' en place sur le circuit.'));}}
   if(devMoving()&&!G.estop){G.dev.k+=dt/(G.dev.d||MV.t);if(G.dev.k>=1){G.dev.k=1;G.dev.pos=G.dev.to;const nc=G.dev.pos>=PX0&&!SWI;log(DEVN+' en place sur '+posName(G.dev.pos)+(nc?' : aucun véhicule ne passe.':'.'),nc?'warn':undefined);return true;}}
   return false;}

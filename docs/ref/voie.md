@@ -20,6 +20,15 @@ Voie : `OSM.cps` = points `[x, hauteur, z, dévers, repère…]` (dévers en deg
 - **`OSM.movs`** (18/12) : rails `moving` du circuit, `[{id: 'w<id>', s: [s0, s1], p: [[x, z]…]}]` (abscisses estimées, géométrie du way) ; le moteur projette `p` sur le circuit (`engine/voies/rails-mobiles.js`, `docs/ref/garage.md`).
 - **`OSM.yardLv`** (1/12, entier, absent sans niveau) : niveau OSM des voies hors circuit : ways de garage, aiguillage, rails mobiles et maintenance de la fiche (clés `garage`, `switch`, `moving`, `garA`/`garB`, `gar1`…`n`, `gS` ; `layer` sinon `level`, maximum). `niveauVoieSous` échantillonne ces voies (`LANES[*].path`) et l'emprise balayée par les rails mobiles (de `SW_A` à `SW_B`, jusqu'à la voie la plus écartée) sous une structure ; sans `yardLv` : 0 ; anciennes données tolérées. Niveau retenu pour la structure = le plus élevé des niveaux de voie (circuit ou hors circuit) sous son emprise ; règle inchangée (voie > structure : structure sous le rail).
 
+## Circuit à rebroussement (impasses, aiguillages du circuit)
+
+Propriétaire, 30/12 (Pégase Express). Code : `engine/voies/trace.js` (`REBS`), `engine/voies/rebroussements.js` (`AIG`), banc `rebroussement`.
+
+- **Trajet déplié** : une seule abscisse ; l'impasse est écrite deux fois dans `OSM.cps`, à l'aller puis au retour (mêmes points en ordre inverse). Repères `rsa<k>` (pointe de l'aiguillage, aller), `reb<k>` (butoir), `rsr<k>` (pointe, retour). `sens(s)` = -1 quand le train roule à l'envers ; `jumeau(s)` = l'autre abscisse du même point. Il faut un nombre pair d'impasses.
+- **Zone de l'impasse** : une zone suivie d'un canton (`blk` au butoir, ramené à 0,6 m avant : `REB_BUT`, ESTIMÉ). Le train s'y arrête toujours ; au départ, son abscisse passe de l'autre côté du butoir (même place, l'autre bout devant). Un seul train : le canton qui y mène ne se libère que quand le train a dégagé l'aiguillage (`CFIN`).
+- **Aiguillage** : rotatif, même dessin que celui du garage (`tourne`) ; positions « Arrivée » et « Départ », boutons au pupitre, bloc « Rail » des scripts. Verrouillé sous un train ou devant un train en approche. Partie mobile : `OSM.rebs[k].len`, sinon jusqu'à 1,5 m d'écart entre les voies (ESTIMÉ).
+- **Lifts séparés** : `lift0`/`lift1` pour le premier, `l2a`/`l2b`, `l3a`/`l3b`… pour les suivants (`LIFTX`) : même type, même vitesse, même commande au pupitre.
+
 ## Hauteurs réglées (`GAME.profile`)
 
 `GAME.profile` = `[[s, h(, 'lin')], …]` (osmrides#53 lot 2, `engine/voies/trace.js`) : hauteur de la voie au-dessus de la gare (m, négative en tunnel enterré) selon l'abscisse `s` du tracé d'origine ; courbe lisse (cubique monotone, tangente nulle aux sommets, sans dépassement) ou segment droit (`'lin'`) jusqu'au point suivant ; périodique. Absent ou invalide : hauteurs d'`OSM.cps` inchangées, rien ne change.

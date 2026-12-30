@@ -139,12 +139,15 @@ function buildChunks(){
  
   // rails mobiles du circuit (engine/voies/rails-mobiles.js) : tronçon propre, coupé aux bouts EXACTS du way OSM (aucune extension), décalé comme le rail (mvShift)
   const MVI=MVR.map(r=>[Math.round(r.a/DS),Math.round(r.b/DS),r.i]);for(const [a,b] of MVI){cuts.add(((a%N)+N)%N);cuts.add(((b%N)+N)%N);}
+  // impasses et aiguillages du circuit (engine/voies/rebroussements.js) : retour d'une impasse jamais redessiné (tronçon vide), deux branches portées par le cadre
+  const REI=REBS.map(q=>[Math.floor(q.r/DS),Math.round(q.b/DS)]),AGI=AIG.flatMap(r=>r.br.map((b,p)=>[Math.round(b[0]/DS),Math.round(b[1]/DS),r,p]));for(const [a,b] of REI.concat(AGI)){cuts.add(a);cuts.add(b);}
   const cl=[...cuts].sort((a,b)=>a-b);
   for(let c=0;c<cl.length-1;c++){const sm=[];
     for(let i=cl[c];i<=cl[c+1];i++){const f=TR[i%N];sm.push({x:f.p.x,y:f.p.y,z:f.p.z,nx:f.R.x,nz:f.R.z,ux:f.U.x,uz:f.U.z,uy:f.U.y,i});} // R projeté (non normalisé) : vue du dessus, la voie qui pivote (dévers, vrilles, loopings) se resserre, largeur ∝ |cos θ|
     const mi=MVI.find(([a,b])=>{const u=((cl[c]-a)%N+N)%N;return u+(cl[c+1]-cl[c])<=((b-a)%N+N)%N;});
-    sm.trk=1;sm.dev=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB||!!mi;const o=strip(sm);o.h=hAff(cl[c]*DS,cl[c+1]*DS,o.h);o.r=rkAt((cl[c]+cl[c+1])/2*DS);o.sw=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB?1:0;if(mi){o.mv=mi[2];grow(o,Math.max(...MVS[mi[2]].pos.map(q=>Math.abs(q.d)))+3);}chunks.push(o);
-    if(!o.sw&&o.mv==null&&cl[c+1]!==iA&&!MVI.some(m=>((m[0]%N)+N)%N===cl[c+1])){const a=TR[cl[c+1]%N].p,f=TR[(cl[c+1]+1)%N].p;o.deck.lineTo((a.x+f.x)/2,(a.z+f.z)/2);}
+    const ag=AGI.find(q=>cl[c]>=q[0]&&cl[c+1]<=q[1]);
+    sm.trk=1;sm.dev=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB||!!mi||!!ag;const o=strip(sm);if(REI.some(q=>cl[c]>=q[0]&&cl[c+1]<=q[1]))Object.assign(o,{x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,vide:1});if(ag)o.ag=ag;o.h=hAff(cl[c]*DS,cl[c+1]*DS,o.h);o.r=rkAt((cl[c]+cl[c+1])/2*DS);o.nv=lvAt((cl[c]+cl[c+1])/2*DS)||0;o.sw=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB?1:0;if(mi){o.mv=mi[2];grow(o,Math.max(...MVS[mi[2]].pos.map(q=>Math.abs(q.d)))+3);}chunks.push(o);
+    if(!o.sw&&o.mv==null&&!o.vide&&!ag&&!AGI.some(q=>q[0]===cl[c+1])&&!REI.some(q=>q[0]===cl[c+1])&&cl[c+1]!==iA&&!MVI.some(m=>((m[0]%N)+N)%N===cl[c+1])){const a=TR[cl[c+1]%N].p,f=TR[(cl[c+1]+1)%N].p;o.deck.lineTo((a.x+f.x)/2,(a.z+f.z)/2);}
     for(let i=cl[c];i<cl[c+1];i++){chunkH[i]=o.h;chunkR[i]=o.r;}}
   // tronçon en S (mobile) et voie de garage
   if(TRAV){ // pont droit : rail B porté par le chariot (décalé de devC()-GAP), voies droites fixes ; le rail A est le tronçon du circuit (sw)
@@ -165,12 +168,12 @@ function buildChunks(){
     const o=strip(gs);o.deco=1;chunks.push(o);}
   // Chaîne du lift et équipements de freinage : rattachés à leur tronçon (dessinés avec lui), donc toujours SOUS les trains qui y passent et sous les voies plus hautes
   const cOf=new Int32Array(N+1);for(let c=0;c<cl.length-1;c++)for(let i=cl[c];i<cl[c+1];i++)cOf[i]=c;
-  const lc0=Math.round(S_LIFT0/DS),lc1=Math.round((S_LIFT1+3)/DS);
-  for(let c=0;c<cl.length-1;c++){const a=Math.max(cl[c],lc0),b=Math.min(cl[c+1],lc1);if(a>=b)continue;const P=new Path2D;for(let i=a;i<=b;i++){const p=TR[i%N].p;i>a?P.lineTo(p.x,p.z):P.moveTo(p.x,p.z);}chunks[c].ch=P;}
+  for(const [la,lb] of [[S_LIFT0,S_LIFT1]].concat(LIFTX.map(o=>[o.a,o.b]))){const lc0=Math.round(la/DS),lc1=Math.round((lb+3)/DS);
+  for(let c=0;c<cl.length-1;c++){const a=Math.max(cl[c],lc0),b=Math.min(cl[c+1],lc1);if(a>=b)continue;const P=new Path2D;for(let i=a;i<=b;i++){const p=TR[i%N].p;i>a?P.lineTo(p.x,p.z):P.moveTo(p.x,p.z);}chunks[c].ch=P;}}
   // roues de traction du lift (LIFT.type 'tyre', train.js) : une paire de pneus tous les LIFT_ROUE_PAS m (ESTIMÉ) de lift0 à lift1, rattachée à son tronçon ; posées pour tout lift
   // (le type se change à chaud : seul le dessin choisit entre chaîne et roues)
   const LIFT_ROUE_PAS=1.5,lst=Math.max(1,Math.round(LIFT_ROUE_PAS/DS));
-  if(S_LIFT0!=null)for(let i=Math.round((S_LIFT0+.5)/DS);i<Math.round((S_LIFT1-.3)/DS);i+=lst){const ii=((i%N)+N)%N,f=TR[ii],l=Math.hypot(f.R.x,f.R.z)||1,tl=Math.hypot(f.T.x,f.T.z)||1,o=chunks[cOf[ii]];
+  if(S_LIFT0!=null)for(const [la,lb] of [[S_LIFT0,S_LIFT1]].concat(LIFTX.map(o=>[o.a,o.b])))for(let i=Math.round((la+.5)/DS);i<Math.round((lb-.3)/DS);i+=lst){const ii=((i%N)+N)%N,f=TR[ii],l=Math.hypot(f.R.x,f.R.z)||1,tl=Math.hypot(f.T.x,f.T.z)||1,o=chunks[cOf[ii]];
     (o.lw=o.lw||[]).push({x:f.p.x,z:f.p.z,nx:f.R.x/l,nz:f.R.z/l,tx:f.T.x/tl,tz:f.T.z/tl});}
   const zc=id=>ZONES.find(z=>z.id===id)||{};
   // zones de freinage dessinées (gare, freins de bloc ≈ 9 m de patins avant le point d'arrêt (estimé), ZF, rail du circuit du pont droit, ZP) ; moteurs : SITE.zones … drive
@@ -197,11 +200,14 @@ buildChunks();
 function reChunks(){SWP.splice(0,SWP.length,...swpDe());chunks.length=BZ.length=LCH.length=0;buildChunks();}
 const swz=o=>o.sw===1?raC():o.rb?devC()-GAP:o.lk?devC()-OFF[o.lk]:0; // déplacement des tronçons portés par le chariot (circuit, transfert vers la voie lk), le long de (SW0.vx, SW0.vz)
 const rotC=()=>Math.cos(Math.PI*clamp(devC()/(SW_D||1),0,1)); // appareil rotatif : cos θ, θ = 0 sur le circuit, π sur la voie
-const devHide=o=>o.lk&&YD.device==='table'&&o.lk!==devShown()||ROT&&(o.sw===1?rotC()<0:o.lk?rotC()>0:false)||ROT&&o.lk&&o.lk!==devShown();
+const agCos=o=>agC(o.ag[2])*(o.ag[3]?-1:1); // branche portée par un aiguillage rotatif du circuit : 1 en place, -1 dessous
+const devHide=o=>o.ag&&agCos(o)<=0||o.lk&&YD.device==='table'&&o.lk!==devShown()||ROT&&(o.sw===1?rotC()<0:o.lk?rotC()>0:false)||ROT&&o.lk&&o.lk!==devShown();
+// rail qui tourne autour de son axe (point x, z ; v : perpendiculaire à l'axe), vu du dessus : largeur ∝ cos θ = c ; aiguillage rotatif du garage et du circuit
+function tourne(c,x,z,vx,vz){if(c===1)return false;const a=1+(c-1)*vx*vx,b=(c-1)*vx*vz,d=1+(c-1)*vz*vz;ctx.save();ctx.translate(x,z);ctx.transform(a,b,b,d,0,0);ctx.translate(-x,-z);return true;}
 // décalage ou rotation des tronçons portés par l'appareil ; rend true si un ctx.save() a été fait
 function swPush(o){
-  if(ROT){const c=(o.sw===1?rotC():o.lk?-rotC():1);if(c===1)return false;const a=1+(c-1)*SW0.vx*SW0.vx,b=(c-1)*SW0.vx*SW0.vz,d=1+(c-1)*SW0.vz*SW0.vz;
-    ctx.save();ctx.translate(SW0.x,SW0.z);ctx.transform(a,b,b,d,0,0);ctx.translate(-SW0.x,-SW0.z);return true;} // un rail qui tourne autour de son axe vu du dessus : largeur ∝ cos θ
+  if(o.ag){const r=o.ag[2];return tourne(agCos(o),r.x,r.z0,r.vx,r.vz);}
+  if(ROT)return tourne(o.sw===1?rotC():o.lk?-rotC():1,SW0.x,SW0.z,SW0.vx,SW0.vz);
   if(o.mv!=null){const m=mvShift(o.mv);if(m&&(m[0]||m[1])){ctx.save();ctx.translate(m[0],m[1]);return true;}return false;} // rail mobile du circuit
   const k=swz(o);if(k){ctx.save();ctx.translate(SW0.vx*k,SW0.vz*k);return true;}return false;} // pont transbordeur : un seul tronçon de transfert, celui de la voie visée
 
@@ -235,8 +241,11 @@ extension({nom:'montagnes-russes',
     for(const l of LANES)for(const q of l.path||[])if(on(q.x,q.z)){if(m==null||RK_YD<m)m=RK_YD;break;}
     return m;},
   // rang le plus élevé des voies à moins de d + 0,8 m (demi-largeur dessinée d’une voie, ESTIMÉ) du point (x, z), null si aucune : l'objet du dessus prend le clic (cheminA, decor.js)
-  rangMaxA(x,z,d){let m=null;const D=(d+.8)**2,on=q=>(q.x-x)**2+(q.z-z)**2<D;for(let i=0;i<N;i++)if(on(TR[i].p)){const r=rkAt(i*DS);if(m==null||r>m)m=r;}
-    for(const l of LANES)if((l.path||[]).some(on)&&(m==null||RK_YD>m))m=RK_YD;return m;},
+  // niveaux affichés (engine/noyau/niveaux.js) : ceux de la voie, ceux des voies sous un point, celui de la gare
+  niveauxVoie:()=>[...new Set(LVS.map(l=>l[2]).concat(LANES.length?[RK_YD]:[]))],niveauGare:()=>lvAt(S_ST)||0,
+  niveauxA(x,z,d){const S=new Set,D=(d+.8)**2,on=q=>(q.x-x)**2+(q.z-z)**2<D;for(let i=0;i<N;i++)if(on(TR[i].p))S.add(lvAt(i*DS)||0);for(const l of LANES)if((l.path||[]).some(on))S.add(RK_YD);return [...S];},
+  rangMaxA(x,z,d){let m=null;const D=(d+.8)**2,on=q=>(q.x-x)**2+(q.z-z)**2<D;for(let i=0;i<N;i++)if(on(TR[i].p)&&!nivOff(lvAt(i*DS))){const r=rkAt(i*DS);if(m==null||r>m)m=r;}
+    for(const l of LANES)if((l.path||[]).some(on)&&!nivOff(RK_YD)&&(m==null||RK_YD>m))m=RK_YD;return m;},
   // rang de la gare (sa voie) si la ligne pts passe sur le sol de la gare ou d'un quai (drawStationFloor), sinon null (ordre vertical commun, decor.js)
   rangQuaiSous(pts){const SG=SITE.stationPoly||[],L=Object.assign({load:7.9,exit:0},SITE.plat),on=(x,z)=>SG.length>2&&pipXZ(SG,x,z)||BAYS.some(b=>{const dx=x-b.x,dz=z-b.z,l=dx*b.rx+dz*b.rz;return Math.abs(dx*b.tx+dz*b.tz)<CAR/2&&l<L.load&&l>-L.exit;});
     for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.5));for(let k=0;k<=n;k++)if(on(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n))return rkAt(S_ST);}

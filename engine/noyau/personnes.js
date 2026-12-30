@@ -319,7 +319,7 @@ function prevSeg(s,evac){const st=STAGES[s.si-1];if(!st)return null;if(st.seg)re
 // toujours dans l'allée dessinée (0,06 m de marge), seul au milieu si elle est étroite ; ramené vers l'axe à l'approche d'un coude (au plus (distance au sommet - 0,3 m)
 // / tan(angle/2)) et aux deux bouts du tronçon (jonctions, barrière d'entrée : sur l'axe, sans saut) : pas de visiteurs tassés à l'intérieur d'un virage ni de demi-tour en épingle qui revient en arrière. Recalculées après reGates (largeurs dessinées).
 const QSTEP=.25;
-// niveau : layer / level OSM d'une allée souterraine (COVD.ug, COVLV, engine/render.js), sinon 0 ; deux visiteurs de niveaux différents (allée qui passe au-dessus d'un couloir) ne se gênent pas
+// niveau : layer / level OSM d'une allée souterraine (COVD.ug, COVLV, engine/render.js), ou d'un étage superposé à une autre allée de la file (nivEtage, niveaux.js), sinon 0 ; deux visiteurs de niveaux différents (allée qui passe au-dessus d'un couloir) ne se gênent pas
 function segSpots(e){if(!QHW_OK){const o={},UGP=typeof COVD==='undefined'?[]:COV.map((P,i)=>[P,COVLV[i]]).filter((c,i)=>COVD[i].ug);for(const g of SEGS){const V=[];for(let i=1;i<g.P.length-1;i++){const a=g.P[i-1],b=g.P[i],c=g.P[i+1],t=Math.abs(Math.atan2((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]),(b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1])));
       if(t>.05)V.push([g.C[i],Math.tan(Math.min(t,3.1)/2)]);}
     const dir=(P,end)=>{const a=end?P[P.length-2]:P[0],b=end?P[P.length-1]:P[1];return Math.atan2(b[1]-a[1],b[0]-a[0]);},turn=(x,y)=>Math.abs(Math.atan2(Math.sin(y-x),Math.cos(y-x))),
@@ -327,7 +327,7 @@ function segSpots(e){if(!QHW_OK){const o={},UGP=typeof COVD==='undefined'?[]:COV
     for(const [nb,end] of [[cand(STAGES[g.si+1]),1],[cand(STAGES[g.si-1]),0]])for(const h of nb){const t=end?turn(dir(g.P,1),dir(h.P,0)):turn(dir(h.P,1),dir(g.P,0));
       if(t>.05)V.push([end?g.len:0,Math.tan(Math.min(t,3.1)/2)]);}
     const n=Math.ceil(g.len/QSTEP);g.sp=[];for(let k=0;k<=n;k++){const d=Math.min(k*QSTEP,g.len);pathPos(g.P,g.C,d,o,0);let m=clamp(qwAt(o.x,o.z)/2-.33,0,.36);m=Math.min(m,d,g.len-d);for(const v of V)m=Math.min(m,Math.max(0,Math.abs(d-v[0])-.3)/v[1]);
-      const nx=-Math.sin(o.a),nz=Math.cos(o.a);o.tx=nz;o.tz=-nx;g.sp.push([o.x,o.z,nx*m,nz*m,o.a,(UGP.find(c=>onPl(o,c[0],.3))||[0,0])[1]]);}
+      const nx=-Math.sin(o.a),nz=Math.cos(o.a);o.tx=nz;o.tz=-nx;g.sp.push([o.x,o.z,nx*m,nz*m,o.a,(UGP.find(c=>onPl(o,c[0],.3))||[0,typeof nivEtage==='function'?nivEtage(g,d):0])[1]]);}
     // écart à garder derrière celui qui précède : au moins SP, plus là où le chemin se replie (épingle, virage serré) pour que celui-ci, en avançant, ne revienne
     // jamais à moins de QD (quels que soient les côtés) ; g.reach[k] = abscisse minimale du précédent pour un visiteur à la place k
     const S=g.sp,W=Math.round(3/QSTEP),dd=(A,a,B,b)=>Math.hypot(A[0]+A[2]*a-B[0]-B[2]*b,A[1]+A[3]*a-B[1]-B[3]*b);g.reach=[];

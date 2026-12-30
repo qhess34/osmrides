@@ -196,6 +196,12 @@ function stairsOutside(){const SPo=SITE.stationPoly;if(SITE.stairsOut===false||!
     if(dir<0)L.splice(k+1,j-k-1,F);else L.splice(j+1,k-j-1,F);}};
   for(const p of QS.parts){regular(p.pts);regular(p.loop);regular(p.short);}regular(SITE.exit&&SITE.exit.path);for(const p of cheminsSite())regular(p);
 }
+// Bout de file posé dans la zone des portillons (nœud entrance d'OSM au bord du quai, Pégase Express) : ramené le long de son dernier tronçon jusqu'au couloir d'attente (BWALK de l'axe), sinon les
+// visiteurs qui embarquent partiraient de devant les portillons fermés. Même point que SITE.board.via quand il est repris de la file (par référence).
+function fileAuCouloir(){const p=QS.parts[QS.parts.length-1],P=p&&p.pts;if(!P||P.length<2||!BAYS.length)return;const a=BAYS[0],b=BAYS[BAYS.length-1],E=P[P.length-1],A=P[P.length-2],
+    lat=q=>(q[0]-a.x)*a.rx+(q[1]-a.z)*a.rz,al=q=>(q[0]-a.x)*a.tx+(q[1]-a.z)*a.tz,l=lat(E),m=lat(A);
+  if(!(l>0&&l<PGATE)||al(E)>CAR||al(E)<al([b.x,b.z])-CAR||m<=l)return;const t=clamp((Math.min(BWALK,m)-l)/(m-l),0,1),q=[E[0]+(A[0]-E[0])*t,E[1]+(A[1]-E[1])*t],V=SITE.board&&SITE.board.via||[];
+  for(const v of V)if(v!==E&&Math.hypot(v[0]-E[0],v[1]-E[1])<.05){v[0]=q[0];v[1]=q[1];}E[0]=q[0];E[1]=q[1];}
 // Escaliers arrêtés au bord du quai (propriétaire, Trace du Hourra, 2026-11-16, lot 5, générique) : la partie d'un escalier OSM posée sur un quai (embarquement ou
 // débarquement, PLT) d'un escalier OSM qui mène à une porte (accès au quai) est retirée — l'escalier s'arrête au bord du quai, sans empiéter sur la zone d'embarquement ; un escalier entièrement sur le quai devient du plancher.
 function stairsOffPlatform(){if(!BAYS.length)return;const b0=BAYS[0];

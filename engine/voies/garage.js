@@ -155,8 +155,8 @@ function trFrame(t,k,o){ // pont droit : voiture k d'un train sur le chariot ou 
 const HOLD_Z0=TRAV?null:WZ.reduce((h,z)=>{const d=dnS(ANCH,zStop(z));return z!==YZ&&d>(YZ==='St'?VL:0)&&d<dnS(ANCH,SW_A)-.5&&(h===YZ||d>dnS(ANCH,zStop(h)))?z:h;},YZ);const HOLD_Z=HOLD_Z0===YZ&&LBK&&YZ!=='St'?'St':HOLD_Z0,HOLD_S=HOLD_Z?zStop(HOLD_Z):null;
 const devHoldOn=()=>!!HOLD_Z&&(devOff()||VEHICULES.some(o=>yardBusy(o)));
 // zone d'attente qui retient les véhicules : avant l'appareil du garage hors de P, ou avant un rail mobile du circuit qui coupe le circuit (mvHoldIn, engine/voies/rails-mobiles.js) ; holdNom : qui retient
-const devHoldIn=z=>(z===HOLD_Z&&devHoldOn())||mvHoldIn(z),holdNom=z=>z===HOLD_Z&&devHoldOn()?DEVL:mvHoldNom(z).toLowerCase(),cap1=t=>t?t[0].toUpperCase()+t.slice(1):t;
-const nearDev=o=>TRAV?onCar(o):o.st==='garage'&&o.g-VL<LANES[o.lane].dev+.5;   // train sur le circuit, la liaison ou l'appareil
+const devHoldIn=z=>(z===HOLD_Z&&devHoldOn())||mvHoldIn(z)||!!agRetient(z),holdNom=z=>(z===HOLD_Z&&devHoldOn()?DEVL:mvHoldNom(z).toLowerCase()||(r=>r?r.name.toLowerCase():'')(agRetient(z))),holdMot=z=>holdNom(z)+(z===HOLD_Z&&devHoldOn()||mvHoldIn(z)?' hors de P':' pas en position'),cap1=t=>t?t[0].toUpperCase()+t.slice(1):t;
+const nearDev=o=>TRAV?onCar(o):o.st==='garage'&&!!LANES[o.lane]&&o.g-VL<LANES[o.lane].dev+.5;   // train sur le circuit, la liaison ou l'appareil
 const yardBusy=o=>o.st==='garage'&&(nearDev(o)||(o.mv<0&&devOn(o.lane))); // train qui occupe ou va occuper le point de raccordement
 /* Cantonnement et garage (propriétaire, 2026-11-17 : « la présence d'un train sur le chariot doit bloquer les sections précédentes uniquement si le chariot est sur le parcours ») :
    pont droit, le train porté (ou qui entre / sort d'une voie) ne compte dans le dernier canton que si le rail porteur est en place sur le circuit (PC : G, ou P pour un rail unique).

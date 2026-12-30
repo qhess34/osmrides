@@ -37,7 +37,7 @@ fr.addEventListener('load', () => {
       '.</span>'); if (siteUndo && $('bUndoSite')) $('bUndoSite').onclick = () => { setName('t2z-draft:' + siteUndo); siteUndo = null; fr.src = jeuUrl(site); };
       voileFin(); return; }
     const st = W.document.createElement('style'); // seulement la carte : pupitre, en-tête, journal masqués
-    st.textContent = 'header,#side,#log,#tabs,#fsBar,#hint,#cams{display:none!important}#view{min-height:0!important}';
+    st.textContent = 'header,#side,#log,#tabs,#fsBar,#hint,#cams button:not([data-act=niveau]){display:none!important}#cams{pointer-events:none;background:none!important;width:auto!important}#cams button{pointer-events:auto}#view{min-height:0!important}';
     W.document.head.appendChild(st); W.dispatchEvent(new W.Event('resize'));
     E("act('speed',0);synOn=false"); // simulation figée : seul le dessin tourne ; synoptique masqué (choix du joueur non modifié)
     if (keep) { const k = keep; keep = null; E('cam.g=null;cam.follow=-1;cam.key="";0'); const c = E('cam'); c.x = k.x; c.z = k.z;

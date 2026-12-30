@@ -30,8 +30,8 @@ function stationBusy(self){
   return trains.some(o=>o!==self&&(o.st==='station'||(YZ==='St'&&yardBusy(o))||(o.st==='run'&&(o.entering||o.s<S_ST+TLEN+2))));
 }
 // Cantonnement : un train ne franchit un frein de bloc que si le canton suivant est libre
-const LIFT_NEXT=BLK.length?BLK[0]:L; // fin de la zone qui suit le lift : 1re zone de freinage suivie d'un canton, sinon fin du circuit ; le train arrivé en haut du lift y est retenu tant que cette zone est occupée (SITE.singleCourse : ancien réglage, ignoré, devenu le comportement par défaut)
-const blkEnd=i=>i+1<BLK.length?BLK[i+1]:L;
+const LIFT_NEXT=BLK.length?CFIN(0):L; // fin de la zone qui suit le lift : 1re zone de freinage suivie d'un canton, sinon fin du circuit ; le train arrivé en haut du lift y est retenu tant que cette zone est occupée (SITE.singleCourse : ancien réglage, ignoré, devenu le comportement par défaut)
+const blkEnd=i=>i+1<BLK.length?CFIN(i+1):L;
 const onRaSt=o=>RA&&o.st==='run'&&o.s>S_PRE+.3&&o.s<R1+TLEN; // pont droit à rail mobile : o est (en partie) sur le rail mobile du parcours (zone de stockage RA)
 const onPsb=o=>PSB&&o.st==='run'&&(o.toPre||o.s>S_HOLD+.5); // o est sur la zone ZP ou s'y rend
 // zone ZP occupée : train arrêté dessus, qui s'y rend, ou qui en sort vers la gare (arrière pas encore entré)

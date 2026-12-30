@@ -17,3 +17,7 @@ Quand la lire : modèles de trains proposés à la création d'une attraction, n
 | Trains de parc | Panoramabahn (86), EP-Express (93) | **non** |
 
 Non trouvé de façon fiable : type de sécurité de chaque train, nouvelles sécurités de Goudurix (2025), Grand Splatch, Petit Train, petits manèges.
+
+## Nez à ailes (`look` « nez-ailes », Pégase Express, 30/12)
+
+Première voiture dont l'avant porte deux ailes peintes, une de chaque côté. Forme et teintes ESTIMÉES d'après une photo du propriétaire ; teintes réglables comme les autres. 4 trains de 10 voitures de 2 places.

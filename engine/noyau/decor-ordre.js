@@ -22,7 +22,7 @@ const SURF={footA:p=>{ctx.fillStyle=TEX.sand;ctx.fill(p);},lawn:p=>{ctx.fillStyl
     aire:p=>{ctx.fillStyle=p.sc||TEX.asph;ctx.fill(p);if(p.att)drawAtt(ctx,p);if(p.ed){ctx.strokeStyle='rgba(40,32,20,.55)';lw(.12,.8);ctx.stroke(p);}},
     water:p=>{ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;ctx.stroke(p);ctx.fill(p);},canal:p=>{ctx.strokeStyle=TEX.water;ctx.lineWidth=5;ctx.stroke(p);},
   pier:p=>{ctx.fillStyle='#9a7b55';ctx.fill(p);},road:p=>{horsPieton(()=>roadEdge(p));roadFill(p);},
-  foot:p=>{if(p.quai&&!solRegle(p))return;const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap=p.int?'butt':'round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;
+  foot:p=>{if(p.quai&&!solRegle(p))return;if(p.pal)return palier(p);const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap=p.int?'butt':'round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;
     if(!p.int)horsPieton(()=>ctx.stroke(p));ctx.strokeStyle=footFill(p);ctx.lineWidth=w;ctx.stroke(p);},
   hedge:p=>drawHaie(p)};
 /* Allée en intérieur (propriétaire 30/12, OzIris, sortie : « j'ai encore un chemin de terre en intérieur ») : tout son tracé est dans un bâtiment OSM qui a un sol (b.fl) ou sur le sol du quai (rangQuaiSous du type). Elle garde sa surface, sans liseré
@@ -31,6 +31,13 @@ const enInterieur=P=>{if(P.length<2)return false;const B=LY.bld.filter(b=>b.fl&&
   for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/.5));
     for(let k=0;k<=n;k++){const x=a[0]+(c[0]-a[0])*k/n,z=a[1]+(c[1]-a[1])*k/n;if(!B.some(b=>pipXZ(b.pts,x,z))&&fournit('rangQuaiSous',null,[[x,z],[x+.01,z]])==null)return false;}}return true;};
 for(const p of LY.foot)p.int=enInterieur(p.pts||[]);
+// Palier : allée de rang > 0 sans `width` OSM, au bout d'un escalier (propriétaire 30/12, Pégase Express : « pourquoi y a encore des chemins en terre et larges en étage ? ») : largeur de l'escalier
+// le plus large qui y arrive (PAL_MIN à EXIT_STW, ESTIMÉ), bouts carrés, rive de béton sombre ; jamais la largeur, les bouts ronds ni la bordure de sable d'une allée extérieure.
+const PAL_MIN=1;
+function palier(p){ctx.save();ctx.lineCap='square';ctx.lineJoin='miter';ctx.strokeStyle='#6d6a64';ctx.lineWidth=p.fw+.16;ctx.stroke(p);ctx.strokeStyle=footFill(p);ctx.lineWidth=p.fw;ctx.stroke(p);ctx.restore();}
+for(const p of LY.foot){if(!(p.rk>0)||!p.id||p.cl)continue;const a=QWAYS.find(o=>o.id===p.id);if(!a||a.t&&a.t.width||(OSM.widths||[]).some(o=>o[2]===p.id))continue;
+  const E=STAIRS.filter(o=>o.p.length>1&&[o.p[0],o.p[o.p.length-1]].some(e=>dPl(e[0],e[1],a.p)<.3));if(!E.length)continue;
+  p.pal=1;p.fw=clamp(Math.max(...E.map(o=>o.w||0)),PAL_MIN,EXIT_STW);a.hw=p.fw/2+.08;}
 const UPS=(()=>{const U=[],dn=P=>{const o=[];
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
   for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};
@@ -47,9 +54,9 @@ const passeDessous=(P,hw,av)=>[-1,1].every(k=>{const q=av(k*(hw*1.6+.5));return 
 const trajetA=k=>d=>{const n=d<0?-1:1,T=k.pts;let x=k.x,z=k.z,l=Math.abs(d),dx=0,dz=0;
   for(let i=n>0?k.i:k.i-1;i>=0&&i<T.length;i+=n){const m=Math.hypot(T[i][0]-x,T[i][2]-z);if(m>.01){dx=(T[i][0]-x)/m;dz=(T[i][2]-z)/m;}if(m>=l)return [x+dx*l,z+dz*l];l-=m;x=T[i][0];z=T[i][2];}
   if(!dx&&!dz){const q=T[Math.min(k.i,T.length-1)],m=Math.hypot(q[0]-k.x,q[2]-k.z)||1;dx=(q[0]-k.x)/m*n;dz=(q[2]-k.z)/m*n;}return [x+dx*l,z+dz*l];}; // au bout du trajet : tout droit
-const pplOn=(P,hw,sauf)=>{for(const v of G.queue)if(dPoly(v.x,v.z,P)<hw&&!(sauf&&sauf(v)))person(v.x,v.z,v.ci,v.ph,v.mv,0,v.hd);
-  for(const k of G.walkers)if(dPoly(k.x,k.z,P)<hw&&(k.kind==='wait'||k.kind==='evac'||!passeDessous(P,hw,trajetA(k))))person(k.x,k.z,k.ci,k.ph,true); // wait, evac : dans la file
-  for(const p of strollers)if(dPoly(p.x,p.z,P)<hw&&!passeDessous(P,hw,d=>{const o={};pathPos(p.f.P,p.f.C,clamp(p.d+d,0,p.f.len),o,p.side);return [o.x,o.z];}))person(p.x,p.z,p.ci,p.ph,G.speed>0);}; // visiteurs d'une allée de rang > 0 dessinée dans la liste triée
+const pplOn=(P,hw,sauf)=>{for(const v of G.queue)if(!nivV(v)&&dPoly(v.x,v.z,P)<hw&&!(sauf&&sauf(v)))person(v.x,v.z,v.ci,v.ph,v.mv,0,v.hd);
+  for(const k of G.walkers)if(!nivV(k)&&dPoly(k.x,k.z,P)<hw&&(k.kind==='wait'||k.kind==='evac'||!passeDessous(P,hw,trajetA(k))))person(k.x,k.z,k.ci,k.ph,true); // wait, evac : dans la file
+  for(const p of strollers)if(!nivV(p)&&dPoly(p.x,p.z,P)<hw&&!passeDessous(P,hw,d=>{const o={};pathPos(p.f.P,p.f.C,clamp(p.d+d,0,p.f.len),o,p.side);return [o.x,o.z];}))person(p.x,p.z,p.ci,p.ph,G.speed>0);}; // visiteurs d'une allée de rang > 0 dessinée dans la liste triée
 /* ── Décors en fichiers image (propriétaire 03/12 ; docs/ref/decor.md « Décors images ») : GAME.decors=[{id, src, x, z, w, h?, angle, haut, rang?}], posés dans l'éditeur.
    Image PNG transparente ou SVG (src relatif à jeu.html : img/decors/…), centrée en (x, z), w × h m (h absent : proportions de l'image), tournée de angle degrés (sens horaire
    vu du ciel), haut = hauteur de l'objet en m (ombre seulement), rang = ordre vertical commun (0 par défaut ; trié avec la voie : rang, puis haut). Relu à chaque image

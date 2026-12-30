@@ -11,7 +11,7 @@
    zoneDe(t) (zone où est le véhicule), aQuai(t) (véhicule vide prêt à manœuvrer à l'arrêt), raccordLibre(t) (le raccordement peut recevoir t qui sort du garage),
    refusQuitter(t) (motif propre au type de garder t sur le circuit, '' sinon), quitteCircuit(t, chariot) (remise à zéro de l'état du type), retourRaccord(t)
    (t revenu du garage au raccordement), quitteAttente(o) (o quitte une zone d'attente de fin de circuit vers l'arrêt), sectionOccupee(z, t) (refus du
-   relâchement des freins), commandeZone(Z, c) (zone propre au type : réponse, ou undefined), moteursZone(Z, c) (Avancer / Reculer / Arrêt). */
+   relâchement des freins), autresLifts() (lifts que les scripts commandent en plus de la zone Lift : [{id, name}]), commandeZone(Z, c) (zone propre au type : réponse, ou undefined), moteursZone(Z, c) (Avancer / Reculer / Arrêt). */
 const VEHICULES=[]; // véhicules du réseau (trains des montagnes russes) : st 'run' (sur le circuit), 'station' (à l'arrêt), 'garage' (hors circuit)
 Object.assign(VOIES,{long:0,hauteur:0,attentes:[],raccord:'St'});
 const count=t=>t.seats.reduce((n,s)=>n+(s?1:0),0); // voyageurs à bord (places prises)

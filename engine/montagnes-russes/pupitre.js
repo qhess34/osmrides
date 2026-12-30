@@ -3,7 +3,7 @@
 function bar(id,v){$(id).style.width=v+'%';$(id).style.background=v<50?'var(--ok)':v<80?'var(--warn)':'var(--bad)';$(id+'T').textContent='Usure '+Math.round(v)+' %';}
 function trainStatus(t){
   const n=count(t);
-  if(t.st==='garage'){const ln=LANES[t.lane],w=t.lane<0||onCar(t)?'Sur le chariot de '+DEVL:t.g-TLEN>=ln.dev-.01?(LANES.length>1?'Voie '+(t.lane+1)+' — '+ln.name:ln.name):t.g>(LBK?YD.a-TLEN:YD.a)?'Sur '+DEVL:'Tronçon de liaison';
+  if(t.st==='garage'){const ln=LANES[t.lane]||{dev:0,name:'Garage'},w=t.lane<0||onCar(t)?'Sur le chariot de '+DEVL:t.g-TLEN>=ln.dev-.01?(LANES.length>1?'Voie '+(t.lane+1)+' — '+ln.name:ln.name):t.g>(LBK?YD.a-TLEN:YD.a)?'Sur '+DEVL:'Tronçon de liaison';
     return w+(t.mv>0?' — avance':t.mv<0?' — recule':t.rev>0?' — en révision, '+Math.ceil(t.rev)+' s':'')+(t.hs?' — hors service':'');}
   if(t.st==='station'){
     if(t.phase==='unload')return count(t)&&t.rc.some(v=>v<.95)?'En gare — sécurités verrouillées (à ouvrir)':'Débarquement';
@@ -16,7 +16,7 @@ function trainStatus(t){
   const z=zoneOf(t.s);
   if(z==='prelift')return 'Vers le lift';
   if(z==='lift')return t.wait?'En attente en haut du lift (canton occupé)':t.v===0?'Bloqué sur le lift ('+n+' passagers)':'Montée du lift';
-  if(z==='course')return t.blk?'Arrêté au frein (section suivante occupée)':'Sur le parcours — '+Math.round(t.v*3.6)+' km/h';
+  if(z==='course')return t.blk?(b=>b>=0&&BREB[b]?'Arrêté dans l\'impasse':'Arrêté au frein (section suivante occupée)')(BLK.findIndex(b=>Math.abs(b-t.s)<.6)):'Sur le parcours — '+Math.round(t.v*3.6)+' km/h';
   if(z==='brake')return t.v===0?(G.brakeFault?'Retenu aux freins (défaut)':'En attente aux freins'):'Freinage';
   return 'Entrée en gare';
 }
@@ -29,7 +29,10 @@ $('trains').innerHTML=trains.map(t=>`<div class="card">
     <button id="tR${t.i}" data-act="revise" data-arg="${t.i}">Réviser (600 €)</button>
     <button id="tA${t.i}" data-act="rearm" data-arg="${t.i}">Réarmer lapbars</button>
   </div></div>`).join('');
-const mvLignes=()=>MVR.filter(r=>r.pos.length>1).map(r=>`<div class="dsec"><span>${r.name}</span></div><div class="deskrow"><div class="ctl" style="flex:2"><div class="pair">${r.pos.map((q,p)=>`<button class="pb sq sm blue" id="mv${r.i}_${p}" data-act="mv" data-arg="${r.i}:${p}" title="${r.name} : « ${q.name} »${Math.abs(q.d)<RTOL?', sur le circuit':', circuit coupé'}">${r.abr[p]}</button>`).join('')}</div><div class="plate">${r.name}<br><span id="mvS${r.i}"></span></div></div></div>`).join(''); // rails mobiles du circuit (engine/voies/rails-mobiles.js) ; une seule position : rien à commander, pas de bouton (propriétaire, 29/12)
+const posLigne=(k,r,B)=>`<div class="dsec"><span>${r.name}</span></div><div class="deskrow"><div class="ctl" style="flex:2"><div class="pair">${B.map((b,p)=>`<button class="pb sq sm blue" id="${k}${r.i}_${p}" data-act="${k}" data-arg="${r.i}:${p}" title="${b[1]}">${b[0]}</button>`).join('')}</div><div class="plate">${r.name}<br><span id="${k}S${r.i}"></span></div></div></div>`;
+const posEtat=(k,r,s,o,noms)=>{noms.forEach((_,p)=>{const b=$(k+r.i+'_'+p);if(b)b.classList.toggle('lit',s.pos===s.to&&s.pos===p);});const e=$(k+'S'+r.i);if(e)e.textContent=s.pos!==s.to?'En mouvement vers « '+noms[s.to]+' »':'« '+noms[s.pos]+' »'+(o?' — verrouillé':'');}; // boutons de position : rails mobiles et aiguillages du circuit
+const mvLignes=()=>MVR.filter(r=>r.pos.length>1).map(r=>posLigne('mv',r,r.pos.map((q,p)=>[r.abr[p],`${r.name} : « ${q.name} »${Math.abs(q.d)<RTOL?', sur le circuit':', circuit coupé'}`]))).join('')
+  +AIG.map(r=>posLigne('ag',r,[['ARR',r.name+' : « Arrivée », le train entre dans l\'impasse'],['DÉP',r.name+' : « Départ », le train repart de l\'impasse par l\'autre voie']])).join(''); // rails mobiles du circuit (engine/voies/rails-mobiles.js) ; une seule position : rien à commander, pas de bouton (propriétaire, 29/12)
 /* Pupitre par zones (docs/manoeuvres.md, « Commandes au pupitre par zones ») : Gare, Lift, Zones de freinage, Garage. Audit #58 / #61 : un bouton = un effet visible ;
    colonnes Mode | Freins | Moteurs ; plus de STOP en double des freins, plus d'AR, plus de freins de voie ; libellés en toutes lettres, cibles tactiles ≥ 36 px (téléphone). */
 {const zb=(z,c,cls,txt,ti)=>`<button class="pb sq sm ${cls}" id="z${z}_${c}" data-act="zone" data-arg="${z}:${c}" title="${ti}">${txt}</button>`,E='<span></span>';
@@ -62,6 +65,7 @@ $('trackName').textContent=SITE.trackName||'Voie';
 function rePupitreRails(){yBoutons();$('mvDesk').innerHTML=mvLignes();if(RM)for(const p of [0,1])$('yA'+p).title=yATitre(p);posVue=null;} // positions changées à chaud (chaud.js)
 let posVue=null; // tracés (m), null = rien
 function posTraces(b){const a=b.dataset.arg;if(b.dataset.act==='pos')return devTrace(+a);
+  if(b.dataset.act==='ag'){const q=a.split(':');return [AIG[+q[0]].pts[+q[1]]];}
   if(b.dataset.act==='mv'){const q=a.split(':'),r=MVR.find(o=>o.i===+q[0]),d=r.pos[+q[1]].d;return [r.pts.map(p=>[p[0]+r.vx*d,p[1]+r.vz*d])];}
   const E=railsEd(),F=E&&E.frame;return E?E.rails.filter(r=>!r.car).map(r=>r.pts.map(q=>{const v=q[1]+(+a?RET:0);return [F.x+q[0]*F.tx+v*F.vx,F.z+q[0]*F.tz+v*F.vz];})):[];}
 {const D=$('deskZones'),de=e=>e.target.closest&&e.target.closest('[data-act=pos],[data-act=ra],[data-act=mv]'),montre=b=>{posVue=b?posTraces(b):null;};
@@ -113,8 +117,7 @@ extension({nom:'montagnes-russes',
   POS_ORDER.forEach(p=>{const b=$('y'+posId(p));b.classList.toggle('lit',!devMoving()&&G.dev.pos===p);});
   if(RM){[0,1].forEach(p=>{const b=$('yA'+p);b.classList.toggle('lit',!raMoving()&&G.ra.pos===p);});
     $('yAState').textContent=raMoving()?'En mouvement':(G.ra.pos?'Retiré':'Sur le circuit')+(raLock()?' — verrouillé':'');}
-  for(const r of MVR){const st=mvSt(r);r.pos.forEach((_,p)=>{const b=$('mv'+r.i+'_'+p);if(!b)return;b.classList.toggle('lit',st.pos===st.to&&st.pos===p);});
-    const e=$('mvS'+r.i);if(e)e.textContent=st.pos!==st.to?'En mouvement vers « '+r.pos[st.to].name+' »':'« '+r.pos[st.pos].name+' »'+(mvLock(r)?' — verrouillé':'');}
+  for(const r of MVR)posEtat('mv',r,mvSt(r),mvLock(r),r.pos.map(q=>q.name));for(const r of AIG)posEtat('ag',r,agSt(r),agLock(r),r.pos);
   {const o=devLock();$('yState').textContent=devMoving()?'En mouvement vers '+posId(G.dev.to):'En place sur '+posId(G.dev.pos)+(o?' — verrouillé':'');}
   bar('wChain',G.wear.chain);bar('wTrack',G.wear.track);bar('wBrake',G.wear.brake);
   for(const [id,k] of [['bLiftFix','liftFix'],['bChainRev','chainRev'],['bTrackRev','trackRev'],['bBrakeFix','brakeFix'],['bBrakeRev','brakeRev']])
@@ -125,7 +128,7 @@ extension({nom:'montagnes-russes',
     if(s&&(s.phase==='check'||s.rc.some(v=>G.resOpen?v<.98:v>.02)))R.push('bRes'); // sécurités en mouvement, vérification par les opérateurs
     if(s&&s.depReq&&s.phase==='ready')R.push('bGo'); // départ ordonné, train retenu (canton, arrêt d'urgence…)
     if(devMoving())R.push('y'+posId(G.dev.to));if(raMoving())R.push('yA'+G.ra.to);
-    for(const r of MVR)if(mvMoving(r))R.push('mv'+r.i+'_'+mvSt(r).to);
+    for(const r of MVR)if(mvMoving(r))R.push('mv'+r.i+'_'+mvSt(r).to);for(const r of AIG)if(agMoving(r))R.push('ag'+r.i+'_'+agSt(r).to);
     LANES.forEach((_,j)=>{if(trains.some(t=>t.st==='garage'&&t.mv&&t.lane===j))R.push('zL'+(j+1)+'_d');}); // train envoyé, du premier au dernier mètre
     for(const Z of ZONES)if(Z.drive&&(!Z.auto||G.zm[Z.id])&&zT(Z.id).some(t=>t.st==='run'&&(t.fdrive||t.bgo||t.entering||t.toPre)))R.push('z'+Z.id+'_f'); // AVANCER, zone en MANU
     for(const t of trains)if(t.rev>0)R.push('tR'+t.i);
