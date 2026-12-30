@@ -56,8 +56,8 @@ function fileHTML(s) {
   if (!all) h.push(largHTML(w0.id)); if (!all && w0.pont) return h.join(''); // passerelle : sol du tablier non réglable
   h.push(`<div class="note"><b>${w0 && !all ? (w0.esc ? 'Sol de l\'escalier' : 'Sol du chemin') : 'Sol de la file'}</b></div>`);
   if (all) { // « Tous » : valeur commune écrite sur chaque chemin (renvoyable vers OSM) et sur look.queue (prolongement, raccords)
-    const vAll = k => { const v = WS.map(a => ((L.ways || {})[a.id] || {})[k] || (a.esc ? q[k] : undefined)); // escalier sans réglage propre : celui de la file
-      return WS.length && v.every(x => x === v[0]) && v[0] ? v[0] : (WS.length && v.some(x => x) ? undefined : q[k]); },
+    const vAll = k => { const v = WS.map(a => ((L.ways || {})[a.id] || {})[k] || q[k]); // sans réglage propre : celui de la file (comme le moteur)
+      return !WS.length ? q[k] : v.every(x => x === v[0]) ? v[0] : undefined; },
       at = vAll('tex'), ac = vAll('col'), mt = !!q.tex || WS.some(a => ((L.ways || {})[a.id] || {}).tex), mc = !!q.col || WS.some(a => ((L.ways || {})[a.id] || {}).col);
     const D = [...new Set(WS.map(a => solTxt(solEtat(a.id))))];
     h.push(solHTML('ways.*', 'queue', { tex: at, col: ac }, oq, { mt, mc, dt: at === undefined && mt, dc: ac === undefined && mc, txt: D.length > 1 ? 'sols différents d\'un chemin à l\'autre' : D[0] }));
