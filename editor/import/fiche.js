@@ -221,7 +221,7 @@
       if (inside(mid, P)) { const a = area(P), toit = w.t.building === 'roof'; if (!st || (toit === st[2] ? a < st[1] : st[2])) st = [id, a, toit]; } }
     if (st) { spec.polys = { station: Number(st[0]) };
       notes.push('bâtiment de la gare : w' + st[0]); }
-    const PT = TY.polys ? TY.polys({ WAY, MW, start, nd, pxz, area }) : null; // contours propres au type (plateau tournant d'un parcours d'eau), lus dans OSM
+    const PT = TY.polys ? TY.polys({ WAY, MR: site.mem.filter(m => m.type === 'relation').map(m => RELS.find(r => r.id === m.ref)).filter(Boolean), MW, track, start, nd, pxz, area }) : null; // contours propres au type (plateau tournant d'un parcours d'eau), lus dans OSM
     if (PT) { spec.polys = Object.assign({}, PT.polys, spec.polys); notes.push(...PT.notes); todo.push(...(PT.todo || [])); }
     if (!(spec.polys || {}).station) todo.push('aucun bâtiment ne contient la gare : fiche sans polys.station');
     // chemins : composantes de tronçons highway membres (files, sorties, autres) — deduceQueues

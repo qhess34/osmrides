@@ -35,11 +35,14 @@ function remousBouee(o,sec){const w=EAU.width/2;ctx.save();ctx.lineCap='round';
 /* Rivière à bouées (photo du propriétaire, 30/12) : eau agitée de petites vagues courtes, et poutre ronde en bois le long d'un mur comme guide (SITE.water.guide 'bois'). La photo ne dit pas où elle court : posée du côté
    extérieur des courbes, là où la bouée viendrait frotter (ESTIMÉ). */
 const GUIDE=(SITE.water||{}).guide==='bois';
-function vagues(o){const W=EAU.channel,f=mkF(),pas=.62;trait(o.P.slice(0,-1),W,'rgba(74,132,124,.2)');if(cam.s<7)return;ctx.lineCap='round'; // de loin, les vagues ne se voient pas
+function vagues(o){const m=o.bassin?BASSIN.mur((o.s0+o.s1)/2):[0,0],W=o.bassin?m[1]-m[0]:EAU.channel,mi=(m[0]+m[1])/2,f=mkF(),pas=.62*Math.min(1,4/W);if(!o.bassin)trait(o.P.slice(0,-1),W,'rgba(74,132,124,.2)');if(cam.s<7)return;ctx.lineCap='round'; // de loin, les vagues ne se voient pas
   for(const [k,c,l] of [[0,'rgba(208,226,222,.34)',.055],[1,'rgba(14,42,48,.22)',.07]]){ctx.strokeStyle=c;ctx.lineWidth=l;ctx.beginPath();
-    for(let j=Math.ceil((o.s0-courant)/pas);j*pas+courant<o.s1;j++){const g=(Math.sin(j*127.1+k*31)*43758.5)%1,h=(Math.sin(j*311.7+k*17)*24634.6)%1;frameAt(j*pas+courant,f);const m=Math.hypot(f.R.x,f.R.z)||1,rx=f.R.x/m,rz=f.R.z/m,y=g*W*.42,d=.2+.22*Math.abs(h),b=.1+.06*Math.sin(clock*2+j);
+    for(let j=Math.ceil((o.s0-courant)/pas);j*pas+courant<o.s1;j++){const g=(Math.sin(j*127.1+k*31)*43758.5)%1,h=(Math.sin(j*311.7+k*17)*24634.6)%1;frameAt(j*pas+courant,f);const m=Math.hypot(f.R.x,f.R.z)||1,rx=f.R.x/m,rz=f.R.z/m,y=mi+g*W*.42,d=.2+.22*Math.abs(h),b=.1+.06*Math.sin(clock*2+j);
       ctx.moveTo(f.p.x+rx*(y-d),f.p.z+rz*(y-d));ctx.quadraticCurveTo(f.p.x+rx*y+f.T.x*b*2,f.p.z+rz*y+f.T.z*b*2,f.p.x+rx*(y+d),f.p.z+rz*(y+d));}ctx.stroke();}
   ctx.lineCap='butt';}
 const GUIDES=GUIDE?(()=>{const M=new Map,C=TRONCONS.map(o=>{const a=o.P[0],b=o.P[o.P.length-2]||a,t=a.rx*b.rz-a.rz*b.rx;return o.t!=='canal'||Math.abs(t)<.04?0:t>0?-1:1;}); // -1 ou 1 : côté extérieur du virage ; 0 : tout droit
   for(let i=0;i<C.length;){let j=i;while(j<C.length&&C[j]===C[i])j++;if(C[i]&&j-i>=3)for(let k=i;k<j;k++)M.set(TRONCONS[k],C[i]);i=j;}return M;})():new Map; // virages d'au moins trois tronçons (≈ 15 m)
-function poutreGuide(o){const c=GUIDES.get(o);if(!c)return;const d=c*(EAU.channel/2-.17);trait(o.P,.36,'rgba(10,26,30,.4)',d-c*.05);trait(o.P,.27,'#6f553b',d);trait(o.P,.09,'#9c7f5c',d-.04);}
+function poutreGuide(o){const c=GUIDES.get(o);if(!c)return;let P=o.P,d=c*(EAU.channel/2-.17);
+  if(o.bassin){const k=c>0?1:0,m=o.P.map(p=>BASSIN.mur(p.s)[k]);if(BASSIN.bornes.some(b=>Math.min(aval(b,o.s0),aval(o.s1,b))<8)||m.some((y,i)=>i&&Math.abs(y-m[i-1])>.4))return; // mur interrompu ou en décroché : pas de poutre en travers de l'eau
+    d=0;P=o.P.map(p=>{const y=BASSIN.mur(p.s)[k]-c*.12;return {x:p.x+p.rx*y,z:p.z+p.rz*y,rx:p.rx,rz:p.rz};});} // le long du mur du bassin
+  trait(P,.36,'rgba(10,26,30,.4)',d-c*.05);trait(P,.27,'#6f553b',d);trait(P,.09,'#9c7f5c',d-.04);}

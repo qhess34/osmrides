@@ -12,6 +12,7 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 | `portillons.js` | gare à l'arrêt : arrêt du bateau, portillons, départ, séparations des rangées |
 | `quai.js` | quai, portillons, places d'attente, embarquement, débarquement, départs, évacuation |
 | `plateau.js`, `plateau-quai.js` | gare à plateau tournant : disque, rotation, place des bouées ; descente et montée des voyageurs portés par lui |
+| `bassin.js` | bassins navigables : largeur d'eau, dérive et rebonds, eau et murs |
 | `bouee.js` | bouées (boudin, laçage, bord de couleur, rotation libre), remous, petites vagues, poutre de guidage |
 | `pupitre.js` | pupitre commun : boutons utiles gardés, ceux des trains masqués |
 
@@ -56,6 +57,17 @@ En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les ba
 ### Bouées (propriétaire, 30/12, d'après sa photo)
 
 `boat.shape: 'bouee'` : boudin noir strié, laçage clair, bord de couleur variable d'une bouée à l'autre (`BORDS`), numéro, dossiers noirs en couronne, passagers face au centre. Elles tournent librement dans l'eau (`o.ang`). Teintes et formes **estimées**. `water.guide: 'bois'` (éditeur, onglet « Canal ») : poutre de bois dans les virages, place **estimée**. Petites vagues masquées de loin. Les grandes barques ne changent pas.
+
+### Bassins (propriétaire, 30/12)
+
+« Les bouées peuvent aller dans l'ensemble du bassin qui entoure le track. »
+
+- **Étiquettes OSM** : contour fermé `natural=water` + `water=basin`, **membre de la relation** `type=site` et traversé par la voie. Îlot : trou (`inner`) d'un multipolygone `natural=water`, qui est alors lui-même membre de la relation. La voie `water_ride=track` reste le trajet moyen (sens, longueur). Hors relation, un plan d'eau est du décor. L'import écrit `polys.bassin1`, `bassin2`…, `ilot1`… (`import.js`, `bassins`).
+- Un bateau garde son abscisse `s` et s'écarte de `o.y` m (positif : à droite du courant) entre les murs (`BASSIN.borne`). Dans un virage, il avance selon la distance vraiment parcourue (`echelle`). Il ne double jamais ; deux bateaux décalés peuvent être presque côte à côte (`besoin`).
+- **Estimé** (OSM ne donne que les contours) : dérive au fil du courant, attirée par l'extérieur des virages, rebonds amortis sur les murs et entre bouées, vitesse de travers de 0,6 m/s au plus. Suite fixe : même partie, même trajet.
+- Avant un canal, un lift, un frein ou la gare, la largeur se resserre (0,5 m de côté par mètre) : les bateaux se remettent en file.
+- Dessin : eau et murs suivent les contours, ouverts là où le parcours entre et sort et entre deux bassins qui se touchent ; plus de canal de largeur fixe. Le bras derrière un îlot est dessiné mais pas parcouru.
+- Sans bassin membre : rien ne change. Tous les types de bateaux peuvent s'en servir. Micro-test `eau-bassin`.
 
 ## Freins et cantons (propriétaire, 24/12)
 

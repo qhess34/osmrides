@@ -102,7 +102,19 @@
   // Gare à plateau tournant : disque membre de la relation (man_made=pier fermé, rond à 5 % près) dont la gare suit le bord à moins de 4 m : polys.plateau. Bâtiment de la gare, si aucun ne contient la voie :
   // le plus petit bâtiment membre entièrement sur le disque. Sans disque : null, gare ordinaire. Étiquettes (propriétaire, 30/12) : conveying=forward|backward (sens du tracé du contour), contrôlé d'après celui
   // de l'eau, qui commande ; conveying=no : disque fixe, gare ordinaire. Centre fixe : second man_made=pier fermé et rond, membre, de même centre à 10 % du rayon près, sans conveying : polys.moyeu (absent : rayon ESTIMÉ, plateau.js).
-  function polys({ WAY, MW, start, nd, pxz, area }) {
+  function polys(K) { const P = plateau(K), B = bassins(K); // contours propres au type : gare à plateau tournant, bassins navigables
+    return P || B ? { polys: Object.assign({}, B && B.polys, P && P.polys), notes: (P ? P.notes : []).concat(B ? B.notes : []), todo: (P ? P.todo : []).concat(B ? B.todo : []) } : null; }
+  /* Bassins navigables (docs/ref/aquatique.md, « Bassins ») : plans d'eau (natural=water) membres de la relation du site et traversés par le parcours : polys.bassin1, bassin2… ; multipolygone membre (un contour fermé par rôle
+     outer) : ses trous (inner) sont des îlots : polys.ilot1… Un plan d'eau hors relation, ou que le parcours ne traverse pas, reste du décor. */
+  function bassins({ WAY, MR, MW, track, nd, pxz }) {
+    const ferme = id => { const w = WAY.get(id); return !!w && w.nd.length > 3 && w.nd[0] === w.nd[w.nd.length - 1]; }, eau = t => t.natural === 'water', polys = {}, notes = [], todo = []; let nb = 0, ni = 0;
+    const T = track.flatMap(m => nd(m).map(pxz)), pts = T.flatMap((a, i) => { const b = T[i + 1] || a; return [0, .25, .5, .75].map(u => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); });
+    const dans = (P, q) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > q[1]) !== (P[j][1] > q[1]) && q[0] < (P[j][0] - P[i][0]) * (q[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+    const ajoute = (id, trous) => { const P = nd(id).map(pxz); if (!pts.some(q => dans(P, q))) return; polys['bassin' + ++nb] = +id; for (const t of trous) polys['ilot' + ++ni] = +t; notes.push('bassin navigable : w' + id + (trous.length ? ' (îlots ' + trous.map(t => 'w' + t).join(', ') + ')' : '')); };
+    for (const id of MW) if (WAY.get(id) && eau(WAY.get(id).t)) ferme(id) ? ajoute(id, []) : todo.push('plan d\'eau membre non fermé : w' + id);
+    for (const r of MR || []) if (eau(r.t) && r.t.type === 'multipolygon') { const de = f => r.mem.filter(m => m.type === 'way' && f(m.role) && ferme(m.ref)).map(m => m.ref); de(x => x !== 'inner').forEach((id, k) => ajoute(id, k ? [] : de(x => x === 'inner'))); }
+    return nb || todo.length ? { polys, notes, todo } : null; }
+  function plateau({ WAY, MW, start, nd, pxz, area }) {
     const ferme = id => { const w = WAY.get(id); return w && w.nd.length > 3 && w.nd[0] === w.nd[w.nd.length - 1] ? nd(id).slice(0, -1).map(pxz) : null; }, G = nd(start).map(pxz);
     const rond = id => { const w = WAY.get(id), P = w && w.t.man_made === 'pier' && ferme(id); if (!P || P.length < 8) return null; const c = I.cercle(P); return P.every(q => Math.abs(Math.hypot(q[0] - c.x, q[1] - c.z) - c.r) < .05 * c.r) ? c : null; };
     const bouge = id => { const v = WAY.get(id).t.conveying; return v && v !== 'no' ? v : null; };

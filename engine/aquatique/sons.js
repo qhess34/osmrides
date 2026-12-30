@@ -18,7 +18,7 @@ extension({nom:'aquatique',
     const nage=[];
     for(const o of bateaux){if(absent(o)||!(o.v>.15)){continue;}
       const s=(o.s-EAU.len/2+L)%L,q=secAt(s),plonge=q&&q.t==='drop';if(q&&(q.t==='lift'||q.t==='station'))continue;
-      const {x,z}=frameAt(s,mkF()).p,b={x,z,v:o.v};
+      const {x,z}=poseBateau(o),b={x,z,v:o.v};
       if(plonge||o.wet){sources.push({id:'d'+o.i,type:'torrent',n:clamp(o.v/9,.12,1),x,z});}
       else{nage.push(b);sources.push({id:'b'+o.i,type:'clapot',n:clamp(o.v/2,0,1)*(.45+.25*Math.sin(clock*2.3+o.i*1.7)),x,z});}
       if(plonge&&o.v>3){if(!sonDescente[o.i]){sonDescente[o.i]=true;sfx.scream(o.seats.filter(p=>p&&p.on).length,x,z);}}else if(!plonge)sonDescente[o.i]=false;}

@@ -57,7 +57,7 @@
   let ZN = null, CN = null; // zones nommées et tracé du canal, relus à chaque panel()
   const zones = () => ZN || (ZN = JSON.parse(X.E('JSON.stringify(tronconsNommes())'))), zoneDe = id => zones().find(z => z.id === id);
   const canal = () => CN || (CN = JSON.parse(X.E('JSON.stringify(Array.from({length:Math.ceil(L)+1},(_,i)=>{const p=frameAt(Math.min(i,L-.01),mkF()).p;return [p.x,p.z];}))')));
-  const coques = () => JSON.parse(X.E('JSON.stringify(bateaux.filter(o=>!absent(o)).map(o=>[0,.25,.5,.75,1].map(k=>{const p=frameAt((o.s-EAU.len*k+L)%L,mkF()).p;return [p.x,p.z];})))'));
+  const coques = () => JSON.parse(X.E('JSON.stringify(bateaux.filter(o=>!absent(o)).map(o=>[0,.25,.5,.75,1].map(k=>{const f=frameAt((o.s-EAU.len*k+L)%L,mkF()),n=(o.y||0)/(Math.hypot(f.R.x,f.R.z)||1);return [f.p.x+f.R.x*n,f.p.z+f.R.z*n];})))'));
   const pres = (Q, p, w) => Q.some((b, i) => { if (!i) return false; const a = Q[i - 1], vx = b[0] - a[0], vz = b[1] - a[1], t = X.clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / (vx * vx + vz * vz || 1e-9), 0, 1); return Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w; });
   // sélection : objet de la carte (secEau) ou onglet qui le règle
   const S0 = () => { const s = X.getSel(); return s && s.t === 'secEau' ? s : null; }, idVu = () => { const s = X.getSel(), k = s && s.t === 'attr' && Object.keys(ONGLET).find(k => ONGLET[k] === s.tab); return k || (S0() || {}).id; }, no = id => +id.replace(/\D/g, '') - 1;

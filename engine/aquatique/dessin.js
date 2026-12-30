@@ -3,6 +3,7 @@
    Aucun support, toit ni décor : la voie d'eau seule, et son ombre quand elle est en hauteur. Teintes sourdes, largeurs ESTIMÉES. */
 const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
   const bords=[0,L];for(const q of SECT){bords.push(q.s0,q.s1);}for(const q of ROUES)bords.push(q[0],q[1]);for(const d of DROPS)bords.push((d.s1+EAU.splash)%L);for(const l of NIV)bords.push(clamp(l[0],0,L),clamp(l[1],0,L));
+  if(BASSIN)bords.push(...BASSIN.bornes);
   if(ATL)bords.push(ATL.coupe); // jonction des deux tapis de la gare
   bords.sort((a,b)=>a-b);
   for(let i=0;i<bords.length-1;i++){const a=bords[i],b=bords[i+1];if(b-a<.01)continue;
@@ -14,7 +15,7 @@ const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
         P.push({s,x:f.p.x,z:f.p.z,h:f.p.y,rx:f.R.x/l,rz:f.R.z/l});h=Math.max(h,f.p.y);hm+=f.p.y/(m+1);
         x0=Math.min(x0,f.p.x-W);x1=Math.max(x1,f.p.x+W);z0=Math.min(z0,f.p.z-W);z1=Math.max(z1,f.p.z+W);}
       const mid=(s0+s1)/2,q=secAt(mid),gerb=!q&&DROPS.some(d=>dans(mid,d.s1,(d.s1+EAU.splash)%L));
-      out.push({s0,s1,P,h,hm,roues:ROUES.some(q=>mid>q[0]&&mid<q[1]),r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',k:q?LIFTS.indexOf(q):-1,belt:q&&q.belt||'tapis'});}}
+      out.push({s0,s1,P,h,hm,roues:ROUES.some(q=>mid>q[0]&&mid<q[1]),r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',k:q?LIFTS.indexOf(q):-1,belt:q&&q.belt||'tapis',bassin:!q&&!gerb&&!!BASSIN&&BASSIN.libre(mid)});}}
   return out;})();
 /* Supports d'un canal en hauteur (propriétaire 23/12) : une traverse et deux poteaux tous les SUP_PAS m, dès SUP_H m au-dessus du sol ; aucun dans la gare, sur un canal plus bas ni sur un chemin.
    Vu du ciel : les bouts de la traverse dépassent du canal ; l'ombre de chaque poteau relie son pied à l'ombre du canal. Pas, hauteur et tailles ESTIMÉS (OSM ne les donne pas). */
@@ -46,7 +47,7 @@ function bande(o,type,phase,q){const W=EAU.channel;
   if(type==='roues'){if(o.t==='lift')trait(o.P,W,'#4b4a46');dessinRoues(o,q,phase);return;} // montée : fond sec ; ailleurs, au-dessus de l'eau
   if(type==='planches'){trait(o.P,W,'#2b2a27');travers(o,.55,phase,(x,z,rx,rz)=>{barre(x,z,rx,rz,W*.4,.34,'#7d6248');barre(x,z,rx,rz,W*.4,.07,'#9a7d5e');});for(const c of [-1,1])trait(o.P,.1,'#55565a',c*W*.43);return;}
   trait(o.P,W,'#46484a');trait(o.P,W*.72,'#1d1e1f');travers(o,1.1,phase,(x,z,rx,rz)=>barre(x,z,rx,rz,W*.36,.09,'#3b3d3e'));for(const c of [-1,1])trait(o.P,.06,'rgba(200,198,188,.35)',c*W*.38);}
-function dessinCanal(o){
+function dessinCanal(o){if(o.bassin)return; // eau et murs du bassin (bassin.js)
   const W=EAU.channel,gare=o.t==='station'&&/^(tapis|planches)$/.test(typeGare()),lift=o.t==='lift'||gare,kf=o.t==='frein'?FREINS.findIndex(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)):-1,phG=ATL&&surAval({s:(o.s0+o.s1)/2})?tapisGare2:tapisGare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées et grandes barques : roues (typeGare)
   ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
   for(const q of o.sup){barre(q.x,q.z,q.rx,q.rz,q.e+.2,.42,'#4d4a44');barre(q.x,q.z,q.rx,q.rz,q.e+.14,.26,'#8a857a');} // traverses des supports
@@ -127,8 +128,9 @@ const dansTunnel=s=>(OSM.tunnels||[]).some(t=>dans(s,t[0],t[1]));
 const TUNNELS=(()=>{const f=mkF(),couvre=(OSM.feats||[]).filter(q=>q.c&&/^(natural=(rock|stone)|building(:part)?=)/.test(q.k)).map(q=>q.p),out=[];
   for(const [a,b] of (OSM.tunnels||[])){const l=aval(a,b),n=Math.max(1,Math.ceil(l/.5));let run=null;for(let i=0;i<=n;i++){const s=(a+l*i/n)%L;frameAt(s,f);const m=Math.hypot(f.R.x,f.R.z)||1,p={x:f.p.x,z:f.p.z,rx:f.R.x/m,rz:f.R.z/m,h:f.p.y,s};
     if(couvre.some(P=>pipXZ(P,p.x,p.z))){run=null;continue;}if(!run)out.push(run=[]);run.push(p);}}
-  return out.filter(P=>P.length>3).map(P=>({P,h:Math.max(...P.map(p=>p.h))+2.6,r:rangEau(P[P.length>>1].s)}));})();
-function dessinTunnel(t){const W=EAU.channel,P=t.P;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';const n=P.length-1;ctx.globalAlpha=.12+.88*roofA;
+  return out.filter(P=>P.length>3).map(P=>({P,W:BASSIN?Math.max(EAU.channel,...P.filter(p=>BASSIN.libre(p.s)).map(p=>2*Math.max(...BASSIN.mur(p.s).map(Math.abs)))):EAU.channel,h:Math.max(...P.map(p=>p.h))+2.6,r:rangEau(P[P.length>>1].s)}));})();
+function dessinTunnel(t){const W=t.W,P=t.P; // W : canal, ou bassin plus large
+  ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';const n=P.length-1;ctx.globalAlpha=.12+.88*roofA;
   trait(P,W+2.8,'rgba(18,26,14,.55)');trait(P,W+2.5,TEX.dirt);trait(P,W+1.7,TEX.lawn);for(const [c,k] of [['rgba(14,26,10,.34)',1],['rgba(14,26,10,.2)',.62]])for(const e of [-1,1])trait(P,W*.3,c,e*(W/2+.85-W*.15)*k); // talus : flancs à l'ombre
   trait(P,W*.34,'rgba(236,240,206,.2)'); // sommet éclairé
   // portails toujours lisibles, même couverture effacée : ombre de l'ouverture sur le canal, puis tête de pierre

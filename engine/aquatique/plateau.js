@@ -19,7 +19,7 @@ function vPlateau(s){const f=frameAt(s,mkF()),x=f.p.x-PLATEAU.x,z=f.p.z-PLATEAU.
 const versPlateau=(x,z)=>{const c=Math.cos(G.plA),s=Math.sin(G.plA),u=x-PLATEAU.x,v=z-PLATEAU.z;return [u*c+v*s,v*c-u*s];},duPlateau=q=>{const c=Math.cos(G.plA),s=Math.sin(G.plA);return [PLATEAU.x+q[0]*c-q[1]*s,PLATEAU.z+q[0]*s+q[1]*c];};
 // place d'un bateau sur l'eau : au milieu du canal ; en gare à plateau, contre son bord (raccord sur RACC m de chaque côté)
 const RACC=3;
-function poseBateau(o){const c=(o.s-EAU.len/2+L)%L,f=frameAt(c,mkF());let x=f.p.x,z=f.p.z,a=Math.atan2(f.T.z,f.T.x);
+function poseBateau(o){const c=(o.s-EAU.len/2+L)%L,f=frameAt(c,mkF());const n=o.y?o.y/(Math.hypot(f.R.x,f.R.z)||1):0;let x=f.p.x+f.R.x*n,z=f.p.z+f.R.z*n,a=Math.atan2(f.T.z,f.T.x);
   if(PLATEAU){const k0=dans(c,STATION.s0,STATION.s1)?1:1-Math.min(aval(c,STATION.s0),aval(STATION.s1,c))/RACC;if(k0>0){const k=k0*k0*(3-2*k0),t=angleA(x,z),q=surCercle(t,PLATEAU.rb);x+=(q[0]-x)*k;z+=(q[1]-z)*k;a+=ecartA(a,t+PLATEAU.sens*Math.PI/2)*k;}}
   return {x,z,a};}
 // départ : bouées réparties à intervalles égaux de temps sur le tour, la première en gare (aucune descente ni ligne de frein à respecter)
