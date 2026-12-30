@@ -28,7 +28,8 @@ const tas = async (cdp) => { await cdp.send('HeapProfiler.collectGarbage'); retu
 (async () => {
   const T0 = Date.now(); let d, b;
   try {
-    d = await R.depot(R.ATTR.filter(a => CHOIX.includes(a.id)), PORT); await d.srv.arreter(); // le jeu seul : plus besoin du serveur
+    // une seule attraction : son état « ancien », au même endroit, serait dessiné par-dessus comme attraction voisine (depuis la 0.27.0)
+    d = await R.depot(R.ATTR.filter(a => CHOIX.includes(a.id)).map(a => Object.assign({}, a, { ancien: null })), PORT); await d.srv.arreter(); // le jeu seul : plus besoin du serveur
     b = await R.pw.chromium.launch();
     const mo = path.relative(d.dir, path.join(R.LIB, 'engine')).split(path.sep).join('/') + '/';
     for (const c of d.crees.filter(c => !/-ancien$/.test(c.el))) {
