@@ -101,14 +101,14 @@
 
   // Gare à plateau tournant : disque membre de la relation (man_made=pier fermé, rond à 5 % près) dont la gare suit le bord à moins de 4 m : polys.plateau. Bâtiment de la gare, si aucun ne contient la voie :
   // le plus petit bâtiment membre entièrement sur le disque. Sans disque : null, gare ordinaire. Étiquettes (propriétaire, 30/12) : conveying=forward|backward (sens du tracé du contour), contrôlé d'après celui
-  // de l'eau, qui commande ; conveying=no : disque fixe, gare ordinaire. Centre fixe : second man_made=pier fermé et rond, membre, de même centre, sans conveying : polys.moyeu (absent : rayon ESTIMÉ, plateau.js).
+  // de l'eau, qui commande ; conveying=no : disque fixe, gare ordinaire. Centre fixe : second man_made=pier fermé et rond, membre, de même centre à 10 % du rayon près, sans conveying : polys.moyeu (absent : rayon ESTIMÉ, plateau.js).
   function polys({ WAY, MW, start, nd, pxz, area }) {
     const ferme = id => { const w = WAY.get(id); return w && w.nd.length > 3 && w.nd[0] === w.nd[w.nd.length - 1] ? nd(id).slice(0, -1).map(pxz) : null; }, G = nd(start).map(pxz);
     const rond = id => { const w = WAY.get(id), P = w && w.t.man_made === 'pier' && ferme(id); if (!P || P.length < 8) return null; const c = I.cercle(P); return P.every(q => Math.abs(Math.hypot(q[0] - c.x, q[1] - c.z) - c.r) < .05 * c.r) ? c : null; };
     const bouge = id => { const v = WAY.get(id).t.conveying; return v && v !== 'no' ? v : null; };
     for (const id of MW) { const c = WAY.get(id) && WAY.get(id).t.conveying !== 'no' ? rond(id) : null, d = q => Math.hypot(q[0] - c.x, q[1] - c.z); if (!c || !G.every(q => d(q) > c.r && d(q) < c.r + 4)) continue;
       const B = MW.filter(m => WAY.get(m) && WAY.get(m).t.building && ferme(m) && ferme(m).every(q => d(q) < c.r)).sort((a, b) => area(ferme(a)) - area(ferme(b)))[0];
-      const M = MW.find(m => { const k = m !== id && WAY.get(m) && !bouge(m) ? rond(m) : null; return k && d([k.x, k.z]) < .5 && k.r < c.r - 1; }), notes = ['plateau tournant de la gare : w' + id + ' (rayon ' + c.r.toFixed(1) + ' m)'], todo = [];
+      const M = MW.find(m => { const k = m !== id && WAY.get(m) && !bouge(m) ? rond(m) : null; return k && d([k.x, k.z]) < .1 * c.r && k.r < c.r - 1; }), notes = ['plateau tournant de la gare : w' + id + ' (rayon ' + c.r.toFixed(1) + ' m)'], todo = [];
       if (B) notes.push('bâtiment de la gare, sur le plateau : w' + B);
       if (M) notes.push('centre fixe du plateau : w' + M + ' (rayon ' + rond(M).r.toFixed(1) + ' m)'); else todo.push('centre fixe du plateau absent d\'OSM (man_made=pier rond, membre de la relation) : rayon estimé');
       let eau = 0; for (let i = 1; i < G.length; i++) eau += (G[i - 1][0] - c.x) * (G[i][1] - c.z) - (G[i][0] - c.x) * (G[i - 1][1] - c.z); // sens de l'eau autour du centre

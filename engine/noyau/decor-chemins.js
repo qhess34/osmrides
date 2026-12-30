@@ -130,7 +130,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
       p.vc=S.c;p.vm=S.m;p.id=f.id;LY.road.push(p);
       way(f,S.w/2);}else if(QIDS.has(f.id))way(f,
       .6);} // autres highway (path, cycleway, service, track, residential…) : par type (types-osm.js) ; passerelle (f.br) : drawBridge ; ni file ni sortie (déjà des allées)
-    else if(k==='barrier=hedge'||k==='natural=tree_row')LY.hedge.push(p);
+    else if(k==='barrier=hedge'||k==='natural=tree_row'){p.surf=!!c&&tagOf(f,'area')==='yes';LY.hedge.push(p);} // area=yes : massif plein
     else if(!c&&/^barrier=(fence|handrail|railing|wall)$/.test(k)&&f.p.length>1){const t={p,col:'rgba(110,110,106,.6)',w:.3};LY.trait.push(t);
       OSMBAR.push({P:f.p,t,m:tagOf(f,'material'),
       w:k==='barrier=wall'});} // barrière OSM : trait gris discret, remplacé par une vraie barrière si elle longe la file (osmFile)

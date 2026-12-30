@@ -124,6 +124,7 @@
         if (!opt.sansNouveaux && kind.startsWith('building=') && t.amenity === 'shelter') g.amenity = 'shelter'; // abri ouvert aussi étiqueté building=* : le moteur le dessine en abri
         if (!opt.sansNouveaux && t.amenity === 'shelter' && 'shelter_type' in t) g.shelter_type = t.shelter_type; // pergola : toit de végétation (decor-batiments.js)
         if (Object.keys(g).length) f.t = g; }
+      if (!opt.sansNouveaux && closed && kind === 'barrier=hedge' && t.area === 'yes') f.t = Object.assign(f.t || {}, { area: 'yes' }); // haie en surface : massif plein
       feats.push(f);
     }
     for (const [wid, w] of WAY) {

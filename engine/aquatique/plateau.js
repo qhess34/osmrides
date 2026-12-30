@@ -8,7 +8,8 @@ const PLATEAU=(()=>{const P=(OSM.polys||{}).plateau;if(!P||P.length<8||!STATION|
   const V=SITE.board&&SITE.board.via||[],bouts=[V[V.length-1],SITE.exit&&(SITE.exit.door||SITE.exit.path[0]),...((OSM.polys||{}).station||[])].filter(q=>q&&d(q)<r);
   const Y=(OSM.polys||{}).moyeu,ry=Y&&Y.length>7?Y.reduce((s,p)=>s+d(p),0)/Y.length:0; // centre fixe lu dans OSM
   const rm=ry?clamp(ry,1.8,r-1):clamp(Math.max(0,...bouts.map(d))+1.2,r*.3,r-2.5); // moyeu fixe : celui d'OSM, sinon contient les bouts de la file et de la sortie et le bâtiment, plus une allée (ESTIMÉ)
-  return {x,z,r,rm,rs:rm-.4,ra:rm-1.2,rb:r+EAU.width/2+.05,sens,h:frameAt(STATION.s0,mkF()).p.y};})(); // rs : attente au bord du moyeu ; ra : allée derrière ; rb : centre des bouées, posées contre le plateau
+  const rs=rm-(ry?.3:.4);
+  return {x,z,r,rm,rs,ra:Math.min(rs-.5,Math.max(rm-1.2,Math.max(0,...((OSM.polys||{}).station||[]).map(d).filter(v=>v<rm))+.3)),rb:r+EAU.width/2+.05,sens,h:frameAt(STATION.s0,mkF()).p.y};})(); // rs : attente au bord du moyeu ; ra : allée derrière ; rb : centre des bouées, posées contre le plateau
 if(PLATEAU){VT.gare=[.1,.8,.05];EAU.station=Math.min(EAU.station,.8);G.vGare=EAU.station;} // m/s au bord : au-delà, on ne monte plus en marche (borne ESTIMÉE)
 G.plA=0; // angle du plateau (rad)
 const angleA=(x,z)=>Math.atan2(z-PLATEAU.z,x-PLATEAU.x),surCercle=(a,r)=>[PLATEAU.x+r*Math.cos(a),PLATEAU.z+r*Math.sin(a)],ecartA=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a)); // écart signé de a à b
