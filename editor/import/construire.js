@@ -206,12 +206,12 @@
         for (const k of ['surface', 'colour', 'layer', 'level']) if (t[k]) tt[k] = t[k]; if (Object.keys(tt).length) s.t = tt; s.id = 'w' + wid; s.v = BigInt(w.v); steps.push(s);
     }
     p(`escaliers : ${steps.length} ; passerelles : ${feats.filter(f => f.br).length}`);
-    const widths = [], estWidths = []; // estWidths : est_width (largeur estimée) des chemins sans width ; même forme
+    const widths = [], estWidths = []; // estWidths : est_width (largeur estimée), même forme, même si width existe (l'envoi de width la retire, propriétaire 30/12) ; valeur illisible : 0
     for (const [wid, w] of WAY) { const t = tags(w), n_ = nds(w);
       if (t.highway && wnum(t) && n_.length > 1 && n_[0] !== n_[n_.length - 1]) { const pp = n_.map(i => xy(i, 1));
       if (pp.some(inb)) widths.push([wnum(t), pp, 'w' + wid, BigInt(w.v)]); }
-      else if (!opt.sansNouveaux && t.highway && westim(t) && n_.length > 1 && n_[0] !== n_[n_.length - 1]) { const pp = n_.map(i => xy(i, 1));
-        if (pp.some(inb)) estWidths.push([westim(t), pp, 'w' + wid, BigInt(w.v)]); } }
+      if (!opt.sansNouveaux && t.highway && t.est_width && n_.length > 1) { const pp = n_.map(i => xy(i, 1));
+        if (pp.some(inb)) estWidths.push([westim(t) || 0, pp, 'w' + wid, BigInt(w.v)]); } }
     const res = {}; res.cps = C ? C.cpsOut : null;
     if (widths.length) res.widths = widths; if (estWidths.length) res.estWidths = estWidths; if (steps.length) res.stairs = steps; if (doors.length) res.doors = doors; if (barriers.length) res.barriers = barriers;
     if (C && C.tunnels.length) res.tunnels = C.tunnels; if (C && C.inversions.length) res.inversions = C.inversions;

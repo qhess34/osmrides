@@ -64,7 +64,7 @@ function osmList() {
       '(absent)')}</code> → <code>${esc(frv(it.to))}</code>${it.ref ? ' <span class="note">(référence de la gare)</span>' : ''}</label>`
     : `<label><input type="checkbox" data-oi="${i}" ${it.type === 'create' || it.est ? '' : 'checked'}> <b>${it.type === 'create' ? 'créer' :
       'modifier'}</b> ${esc(it.role === 'stair' || it.esc ? 'escalier' : it.role === 'way' ? 'chemin' : it.role)} ${it.type === 'create' ? '' :
-      '<code>' + esc(it.id) + ' v' + it.v + '</code>'} — ${esc(it.key)} : <code>${esc(it.from || '(absent)')}</code> → <code>${esc(it.to)}</code>${it.type === 'create' ?
+      '<code>' + esc(it.id) + ' v' + it.v + '</code>'} — ${esc(it.key)} : <code>${esc(it.from || '(absent)')}</code> → <code>${esc(it.to)}</code>${it.retire ? ' ; <b>est_width retirée</b>' + (it.retireVal ? ' (<code>' + esc(it.retireVal) + '</code>)' : '') : ''}${it.type === 'create' ?
       ' <span class="note">(décoché par défaut)</span>' : ''}</label>`;
   // largeurs estimées : à part, décochées (OSM demande des données vérifiées), sous la clé est_width
   const L = osmItems.map(ligne), part = est => L.filter((h, i) => !!osmItems[i].est === est).join('');

@@ -120,11 +120,11 @@ const P = I.plan(Object.assign(JSON.parse(FICHE), { bbox: [-2000, 2000, -1000, 1
 ok(P.urls.length === 4 * 3 && P.urls.every(u => /^\/api\/0\.6\/map\.json\?bbox=[\d.,-]+$/.test(u)), 'zone découpée en tuiles (' + P.urls.length + ')');
 ok(I.mergeElements([{ elements: [{ type: 'way', id: 5, version: 1 }] }, { elements: [{ type: 'way', id: 2, version: 1 }, { type: 'way', id: 5, version: 3 }] }]).map(e => e.id + ':' + e.version).join() === '2:1,5:3', 'extraits fusionnés : un objet par id, version la plus récente, par id croissant');
 
-// largeurs : width dans OSM.widths, est_width (largeur estimée) dans OSM.estWidths seulement sans width ; absent sans est_width et dans l'ancien format
+// largeurs : width dans OSM.widths, est_width (largeur estimée) dans OSM.estWidths même à côté de width (retirée à l'envoi de width), 0 si illisible ; absent sans est_width et dans l'ancien format
 { const avec = t => { const E = extrait(); Object.assign(E.elements.find(e => e.id === 21).tags, t); return E; }, L = R => (R || []).map(o => [Number(o[0]), o[2], Number(o[3])].join()).join('|');
   const a = I.build(avec({ est_width: '2.4' }), FICHE).res, b = I.build(avec({ width: '2', est_width: '2.4' }), FICHE).res, c = I.build(avec({ est_width: 'large' }), FICHE).res;
-  ok(L(a.estWidths) === '2.4,w21,1' && a.widths === undefined && L(b.widths) === '2,w21,1' && b.estWidths === undefined && c.estWidths === undefined && O.estWidths === undefined
-    && I.build(avec({ est_width: '2.4' }), FICHE, { sansNouveaux: true }).res.estWidths === undefined, 'est_width importée à part (OSM.estWidths), width prioritaire, valeur illisible ignorée'); }
+  ok(L(a.estWidths) === '2.4,w21,1' && a.widths === undefined && L(b.widths) === '2,w21,1' && L(b.estWidths) === '2.4,w21,1' && L(c.estWidths) === '0,w21,1' && O.estWidths === undefined
+    && I.build(avec({ est_width: '2.4' }), FICHE, { sansNouveaux: true }).res.estWidths === undefined, 'est_width importée à part (OSM.estWidths), aussi à côté de width, 0 si illisible'); }
 
 // ── 3. fiche d'import à un seul endroit : la ligne de commande refuse l'ancien emplacement tools/specs/<el>.json (l'éditeur le migre, editor-test.js « serveur ») ──
 { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'import-osm-')), sp = path.join(tmp, 'tools', 'specs'), ex = path.join(tmp, 'x.json'); fs.mkdirSync(sp, { recursive: true });

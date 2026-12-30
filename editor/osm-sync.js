@@ -80,7 +80,9 @@ module.exports = function (opts) {
         if (!S.OSM_TAGS[it.role].includes(it.key) || typeof it.to !== 'string' || !((VALR[it.role] || {})[it.key] || VAL[it.key])(it.to)) return E.push(w + 'clé ou valeur refusée (' + it.key + ')');
         const o = mods.get(it.id) || { id: it.id, v: it.v, set: {} };
         if (o.v !== it.v) return E.push(w + 'deux versions pour ' + it.id);
+        if (it.retire !== undefined) { if (it.role !== 'way' || it.key !== 'width' || it.retire !== 'est_width') return E.push(w + 'retrait refusé'); o.retire = 'est_width'; } // seule clé retirée, seulement avec width
         o.set[it.key] = it.to; mods.set(it.id, o);
+        if (o.set.width && o.set.est_width) return E.push(w + 'width et est_width ensemble pour ' + it.id);
       } else if (it.type === 'create') {
         const t = it.tags, ok = t && typeof t === 'object' && it.role === 'plat' && Array.isArray(it.pts) && it.pts.length >= 3 && it.pts.length <= 64 && it.pts.every(p => Array.isArray(p) && p.length === 2 && p.every(n => typeof n === 'number' && Math.abs(n) < 5000));
         if (!ok) return E.push(w + 'polygone à créer invalide');
@@ -111,6 +113,7 @@ module.exports = function (opts) {
       if (!w) conflicts.push({ id: m.id, have: m.v, now: r.status === 410 || r.status === 404 ? 'supprimé' : 'illisible (' + r.status + ')' });
       else if (w.version !== m.v) conflicts.push({ id: m.id, have: m.v, now: w.version });
       else if (m.set.est_width && w.tags.some(t => t[0] === 'width')) conflicts.push({ id: m.id, have: m.v, now: w.version + ' (width déjà renseignée : une largeur estimée ne s\'y ajoute pas)' });
+      else if (m.set.width && !m.retire && w.tags.some(t => t[0] === 'est_width')) conflicts.push({ id: m.id, have: m.v, now: w.version + ' (est_width présente, inconnue de l\'import : son retrait doit être montré avant l\'envoi)' });
       else fresh.set(m.id, w);
     }
     if (conflicts.length) return { code: 409, body: { ok: false, error: 'objet modifié dans OSM depuis l\'import', conflicts } };
@@ -127,7 +130,7 @@ module.exports = function (opts) {
         cre += '<way id="' + (--nid) + '"' + attr + '>' + refs.concat(refs[0]).map(r => '<nd ref="' + r + '"/>').join('') + Object.keys(g.tags).map(t => '<tag k="' + esc(t) + '" v="' + esc(g.tags[t]) + '"/>').join('') + '</way>';
       }
       for (const m of k.mods) {
-        const w = fresh.get(m.id), tags = new Map(w.tags); for (const t of Object.keys(m.set)) tags.set(t, m.set[t]);
+        const w = fresh.get(m.id), tags = new Map(w.tags); for (const t of Object.keys(m.set)) tags.set(t, m.set[t]); if (m.retire) tags.delete(m.retire);
         const ty = TYPE[m.id[0]], tg = [...tags].map(t => '<tag k="' + esc(t[0]) + '" v="' + esc(t[1]) + '"/>').join('');
         mod += '<' + ty + ' id="' + m.id.slice(1) + '" version="' + w.version + '"' + attr + (ty === 'node' ? ' lat="' + w.lat + '" lon="' + w.lon + '"' : '') + '>'
           + (ty === 'way' ? w.nds.map(r => '<nd ref="' + r + '"/>').join('') : ty === 'relation' ? w.mem.map(q => '<member type="' + q[0] + '" ref="' + q[1] + '" role="' + esc(q[2]) + '"/>').join('') : '') + tg + '</' + ty + '>';

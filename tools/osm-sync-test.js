@@ -101,6 +101,8 @@ const nCs = () => LOG.filter(l => l.p === '/api/0.6/changeset/create').length;
     { const larg = [{ id: 'w801', v: 4, osm: 0, est: 0 }, { id: 'w802', v: 2, osm: 1.5, est: 0, esc: 1 }, { id: 'w803', v: 1, osm: 0, est: 0 }, { id: 'w804', v: 1, osm: 2, est: 0 }, { id: 'w805', v: 1, osm: 0, est: 2 }, { id: 'w806', osm: 0, est: 0 }, { id: 'w807', v: 3, osm: 1.2, est: 0 }],
         ways = { w801: { w: 2.25 }, w802: { w: 1.8 }, w803: { w: 2.8, est: true }, w804: { w: 3, est: true }, w805: { w: 3, est: true }, w806: { w: 2 }, w807: { w: 1.2 } }, e = S.osmDiff({ look: { ways } }, [], { larg });
       ok(e.map(x => [x.id, x.v, x.key, x.from, x.to, !!x.est].join(' ')).join('|') === 'w801 4 width  2.25 false|w802 2 width 1.5 1.8 false|w803 1 est_width  2.8 true' && e.every(x => x.role === 'way'), 'largeurs : width si saisie, est_width si estimée, ni doublon, ni estimation sur une valeur OSM, ni objet sans version');
+      const er = S.osmDiff({ look: { ways: { w811: { w: 2 }, w812: { w: 2 }, w813: { w: 2 }, w814: { w: 2 }, w815: { w: 2, est: true } } } }, [], { larg: [[811, 0, 2.4], [812, 1.5, 0], [813, 2, 2.4], [814, 0, 2]].map(([i, osm, est]) => ({ id: 'w' + i, v: 1, osm, est, estTag: true })).concat({ id: 'w815', v: 1, osm: 0, est: 0, estTag: false }) });
+      ok(er.map(x => [x.id, x.key, x.to, x.retire, x.retireVal].join(' ')).join('|') === 'w811 width 2 est_width 2.4|w812 width 2 est_width |w814 width 2 est_width 2|w815 est_width 2  ' && e.every(x => !x.retire), 'largeurs : est_width retirée avec width, annoncée dans l\'écart ; width déjà égale : aucun écart');
       const g = { look: { ways: { w1: { w: 2.804 }, w2: { w: 1, est: true, tex: 'deck' }, w3: { est: false } } } }, val = o => S.validate({ look: { ways: { w1: o } } }, {}).errors.length;
       ok(JSON.stringify(S.parse(S.text(g)).look.ways) === '{"w1":{"w":2.8},"w2":{"tex":"deck","w":1,"est":true}}', 'largeurs : écrites et relues dans game.js');
       ok(!val({ w: 2 }) && !val({ w: 2, est: true }) && val({ w: .2 }) && val({ w: 40 }) && val({ w: '2' }) && val({ est: true }) && val({ w: 2, est: 1 }), 'largeurs : bornes et marque « estimée » validées'); }
@@ -173,7 +175,15 @@ const nCs = () => LOG.filter(l => l.p === '/api/0.6/changeset/create').length;
     { const nc = nCs(), R = []; for (const v of ['0.2', '99', '2,5', '2.555', '2 m', 'narrow', '']) R.push((await env([lw('width', v)])).s, (await env([lw('est_width', v)])).s);
       R.push((await env([{ ...lw('width', '2'), role: 'queue' }])).s); ok(R.every(s => s === 422) && nCs() === nc, 'largeurs : valeur hors format ou hors bornes, autre rôle : refusés (422)');
       const w0 = WAYS[101]; WAYS[101] += '<tag k="width" v="2"/>'; r = await env([lw('est_width', '2.8', 'w101')]); ok(r.s === 409 && /width/.test(r.j.conflicts[0].now) && nCs() === nc, 'est_width refusée sur un objet qui a déjà width'); WAYS[101] = w0;
+      WAYS[101] += '<tag k="est_width" v="2.4"/>'; r = await env([lw('width', '2', 'w101')]); ok(r.s === 409 && /est_width/.test(r.j.conflicts[0].now) && nCs() === nc, 'est_width présente mais non annoncée : refus 409, rien retiré en silence');
+      const rt = (o, k, v) => ({ ...lw(k || 'width', v || '2', 'w101'), retire: 'est_width', ...o }), mal = [];
+      for (const it of [[rt({ retire: 'surface' })], [rt({}, 'est_width')], [{ ...rt({}), role: 'queue', key: 'surface', to: 'asphalt' }], [rt({}), lw('est_width', '2', 'w101')]]) mal.push((await env(it)).s);
+      ok(mal.every(s => s === 422) && nCs() === nc, 'retrait : seulement est_width, seulement avec width (422)'); WAYS[101] = w0;
       versions[101] = 4; r = await env([lw('width', '2', 'w101')]); ok(r.s === 409 && nCs() === nc, 'largeur : version changée, refus 409'); versions[101] = 3;
+      WAYS[101] += '<tag k="est_width" v="2.4"/>';
+      r = await env([rt({})]); const u4 = LOG.filter(x => x.p === '/api/0.6/changeset/4242/upload').pop().b, w4 = /<way id="101"[\s\S]*?<\/way>/.exec(u4)[0], cles = x => [...x.matchAll(/<tag k="([^"]*)"/g)].map(m => m[1]).sort().join();
+      ok(r.s === 200 && w4.includes('<tag k="width" v="2"/>') && cles(w4) === cles(WAYS[101].replace('est_width', 'width')), 'width envoyée : est_width retirée dans la même modification, aucune autre clé (' + cles(w4) + ')');
+      WAYS[101] = w0; versions[101] = 3;
       r = await env([lw('width', '1.5'), lw('est_width', '2.8', 'w101')]); const u3 = LOG.filter(x => x.p === '/api/0.6/changeset/4242/upload').pop().b;
       ok(r.s === 200 && /<way id="100"[^>]*>.*?<tag k="width" v="1\.5"\/><\/way>/.test(u3) && /<way id="101"[^>]*>.*?<tag k="est_width" v="2\.8"\/><\/way>/.test(u3) && u3.includes('<tag k="surface" v="asphalt"/>'), 'largeurs : width et est_width posées, autres tags gardés'); }
     // 6. interface (facultatif)
@@ -214,7 +224,9 @@ async function ui() {
     await vise(); await page.click('[data-largc]'); await pret(); ok(!(await ed('ED.draft()')).look.ways[id].est, 'largeurs : « Confirmer » retire la marque');
     await page.fill('[data-larg]', '1.7'); await page.press('[data-larg]', 'Tab'); await pret(); ok((await ed('ED.draft()')).look.ways[id].w === 1.7 && await ed(`ED.E('largeursEd().find(a=>a.id==="${id}").src')`) === 'editeur' && await ed('ED.modal()'), 'largeurs : saisie appliquée au jeu, fenêtre gardée');
     if (SHOT) await page.screenshot({ path: SHOT.replace(/(\.\w+)$/, '-largeur$1'), type: 'jpeg', quality: 70 });
+    await ed(`ED.E('LARG_EST_TAG.add("${id}")')`); // comme si ce chemin portait est_width dans OSM
     await page.keyboard.press('Escape'); await page.click('#bOsm'); await page.waitForSelector('#oEst');
+    ok((await page.locator('#oList label', { hasText: 'est_width retirée' }).allTextContents()).map(t => t.includes(id) && /width : \(absent\) → 1\.7/.test(t)).join() === 'true', 'envoi : la liste montre « est_width retirée » avant l\'envoi');
     const D = await ed('ED.osmItems'), nE = D.filter(x => x.est).length; ok(D.some(x => x.id === id && x.key === 'width' && x.to === '1.7') && nE === e0.filter(a => a.v).length - 1 && await page.locator('#oEst input').count() === nE && await page.locator('#oEst input:checked').count() === 0, 'envoi : largeur saisie en width, ' + nE + ' estimées en est_width, à part et décochées');
     await page.click('#oClose'); await vise(); await page.click('[data-largo]'); await pret(); ok(!((await ed('ED.draft()')).look.ways[id] || {}).w, 'largeurs : « Origine » retire la largeur');
     await page.keyboard.press('Escape'); await page.click('#bLarg'); await page.click('#bLargRe'); await pret(); ok(!/"est"/.test(await ed('JSON.stringify(ED.draft())')), 'largeurs : « Retirer » enlève toutes les estimations');

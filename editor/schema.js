@@ -391,11 +391,11 @@
       if (tx && SURF_IN[a.t.surface] !== tx) push(a, 'surface', a.t.surface, SURF_OUT[tx]);
       if (cl && hexOf(a, 'colour') !== cl.toLowerCase()) push(a, 'colour', a.t.colour, cl.toLowerCase()); }
     // largeurs (ctx.larg = largeursEd() du moteur [{id, v, esc, osm (width lue), est (est_width lue)}]) : saisie ou confirmée -> width ; estimée, pas encore confirmée -> est_width
-    // (wiki OSM : clé des largeurs estimées), jamais si OSM a déjà l'une ou l'autre ; `est` : présentée à part et décochée dans l'interface
+    // (wiki OSM : clé des largeurs estimées), jamais si OSM a déjà l'une ou l'autre ; width envoyée sur un objet qui porte est_width (estTag) : est_width retirée dans la même modification (`retire`, propriétaire 30/12) ; `est` : présentée à part et décochée dans l'interface
     for (const o of (ctx && ctx.larg) || []) { const g = W[o.id]; if (!g || !g.w || !(o.v >= 1) || g.est && (o.osm || o.est)) continue;
       const cur = g.est ? 0 : o.osm; if (cur && r2(cur) === r2(g.w)) continue;
       push({ role: 'way', id: o.id, v: o.v }, g.est ? 'est_width' : 'width', cur ? String(cur) : '', String(r2(g.w)));
-      const it = out[out.length - 1]; if (o.esc) it.esc = 1; if (g.est) it.est = true; }
+      const it = out[out.length - 1]; if (o.esc) it.esc = 1; if (g.est) it.est = true; else if (o.estTag) { it.retire = 'est_width'; it.retireVal = o.est ? String(o.est) : ''; } }
     // matière des tunnels (#74) : GAME.tunnels[<id>].material sur CE way / cette relation (ctx.tunnels = objets OSM des tunnels dessinés [{id, v, t}]) ; material ou tunnel:material déjà égal : aucun écart
     const GT = (game && game.tunnels) || {};
     for (const o of (ctx && ctx.tunnels) || []) { const g = GT[o.id], t = o.t || {}; if (!g || !g.material) continue;
