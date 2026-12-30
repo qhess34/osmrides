@@ -23,7 +23,6 @@ const DRIVE = `(n,stop)=>{act('speed',0);G.wx.next=1e6;if(!G.open)act('open');le
     else if(!G.gatesOpen&&trains.some(t=>t.st==='station'&&t.phase==='board'&&!t.hs&&!t.depReq)&&G.plat.some(r=>r))act('gates');
     else if(st&&st.phase==='board'&&(G.resOpen||st.rcT)&&!G.gatesOpen&&G.gate<.05&&(st.depReq||st.hs))act('res');
     if(G.liftBroken)act('job','liftFix');if(G.brakeFault)act('job','brakeFix');
-    trains.forEach(t=>{if(t.fault==='lapbars')act('rearm',t.i);});
     step(.025);if(stop&&stop())break;}
   return i;}`;
 const load = async (ctx, url, errors) => {

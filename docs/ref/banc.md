@@ -131,7 +131,7 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `eau-atelier` | local de maintenance des bateaux : deux tapis de gare, clic, treuil, révision, remise, verrou, avarie, partie reprise |
 | `eau-selection` | parcours d'eau sans local : une case par bateau, sélection par la case et par un vrai clic dans la vue, contour, état et passagers, embarquement inchangé, partie reprise et ancienne partie, cases au doigt |
 | `eau-reprise` | partie reprise avec des bateaux empilés (enregistrée ainsi, bateaux rallongés, local déplacé pendant une remise) : espacés, argent, heure et statistiques gardés ; partie saine inchangée ; partie rouverte deux fois pendant qu'un visiteur gagne sa place au quai : aucune place bloquée, parties abîmées réparées |
-| `revision` | entretien des trains : états, vérification plus longue, révision au garage, équipe technique libre |
+| `revision` | entretien des trains : états, vérification plus longue, révision d'office une fois rangé au garage, équipe technique libre ; lapbars réarmés d'office |
 | `eau-file` | file et voie d'eau : ordre des niveaux, garde-corps par niveau quand la file se croise, visiteur du dessous, visiteurs visibles sur un escalier relevé (option `escalier` de `eau.js`), limite droite entre deux matières |
 | `toits-rang` | deux toits qui se recouvrent : ordre de leurs `layer` |
 | `scripts` | scripts et capteurs : données refusées, capteur, rail, frein retenu, attente avec raison, arrêt d'urgence, Manuel, partie reprise, un seul bateau ; déclencheurs frein, gare et lift sans capteur ; lift arrêté et remis en marche, noms des freins et des lifts | propriétaire 24/12 et 29/12 |
@@ -155,5 +155,5 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `toit-plat` | toit plat ou sans `roof:shape` : bords de la même teinte que le milieu, aucun relief | propriétaire 30/12 |
 | `chemin-interieur` | allée non redessinée dans une zone piétonne ; en intérieur, ni liseré ni bouts ronds, rien sur le quai | propriétaire 30/12 |
 | `camera-suivi` | caméra qui suit un train ou un bateau (boutons, bouton unique au-delà de 8, case du pupitre) ; bateau en réparation cliquable au local | propriétaire 29 et 30/12 |
-| `trains-liste` | pupitre : une case par train (couleur = état, pâle au garage), clic = la caméra le suit ; état, usure, « Réviser » et « Réarmer lapbars » du train choisi sous les cases, gardés quand la carte bouge ; plus de carte par train ; annonces dans leur section | propriétaire 29/12, 30/12 |
+| `trains-liste` | pupitre : une case par train (couleur = état, pâle au garage), clic = la caméra le suit et son état s'affiche ; usure au passage de la souris ; ni carte ni bouton par train ; annonces dans leur section | propriétaire 29/12, 30/12 |
 | `annonces` | annonces au micro (voix simulée) : textes exacts, évacuation une fois, panne seulement avec des passagers immobilisés, rappel à 90 s, reprise, une seule à la fois à ×8, coupées par la pause et le bouton Son, sans voix française, bateaux ; boutons du pupitre | propriétaire 25/12, 29/12 |

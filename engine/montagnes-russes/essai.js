@@ -1,11 +1,10 @@
 /* Essai automatique (éditeur, « Essayer l'attraction ») : le jeu tourne seul, sans dessin attendu, et un opérateur automatique fait les gestes du pupitre (entrée, barrières,
-   sécurités, portillons, réarmement) ; les départs sont en AUTO. Lancé par l'éditeur dans un cadre caché, en bac à sable (ni panne ni orage) : jamais pendant une partie.
+   sécurités, portillons) ; les départs sont en AUTO. Lancé par l'éditeur dans un cadre caché, en bac à sable (ni panne ni orage) : jamais pendant une partie.
    essaiPas(n) avance de n pas de ESSAI_DT secondes et rend { fini, t } ou, à la fin, { fini:true, ok, faits, bloque, verifier } (textes pour l'éditeur). */
 const ESSAI_DT=.05,ESSAI_MAX=1200,ESSAI_TOURS=3; // durée simulée au plus (s, ESTIMÉ) ; départs avec passagers attendus de chaque train
 let ESSAI=null;
-function essaiOperateur(){const s=trains.find(o=>o.st==='station'&&['unload','board','check','ready','fault'].includes(o.phase));if(!s)return;
+function essaiOperateur(){const s=trains.find(o=>o.st==='station'&&['unload','board','check','ready'].includes(o.phase));if(!s)return;
   if(s.phase==='unload'){if(count(s)&&!G.resOpen)act('res');return;} // débarquement : sécurités ouvertes
-  if(s.phase==='fault'){if(!G.job)act('rearm',trains.indexOf(s));return;}
   if(s.phase!=='board')return;
   if(!s.depReq){if(!G.resOpen&&!s.rcT)act('res');else if(!G.gatesOpen)act('gates');}
   else if(G.gatesOpen)act('gates');else if((G.resOpen||s.rcT)&&G.gate<.05)act('res');}
