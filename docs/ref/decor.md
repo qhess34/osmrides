@@ -184,6 +184,21 @@ Constantes en tête de `engine/montagnes-russes/voie-dessin.js` : `WOOD_GAUGE`=1
 
 La salle (bâtiment OSM `OSM.ctl[i].id`, drapeau `b.ctl` posé à la construction du calque dans `decor.js`) est un volume au-dessus du sol : son toit se dessine **après tous les autres toits** (`drawBld`), donc au-dessus d'un grand bâtiment voisin (toit à pans de la gare, ordre de la liste OSM) qui la recouvre en partie. Le pupitre (`drawBooth`) reste dessiné dans la passe « sol de la gare », donc au-dessus d'une dalle ou d'un quai ; le toit de la salle s'efface avec le zoom comme les autres (`fade`, `roofA`), le pupitre se voit alors. Sans `OSM.ctl` : ordre d'avant. Micro-test : `node tools/batterie.js --seulement=salle` (option `salle` du constructeur). Si la salle reste cachée, vérifier d'abord que `GAME.controlRooms[i].x / z` la place bien sur son bâtiment : le pupitre déplacé dans l'éditeur ne déplace pas le bâtiment OSM.
 
+## Niveaux affichés (`engine/noyau/niveaux.js`, propriétaire 30/12 : « ajouter des boutons pour masquer des niveaux individuellement »)
+
+- Un bouton de carte « Niveau n » par niveau OSM (`layer`, sinon `level`, sinon 0) présent près de la voie ou de la file (8 m, ESTIMÉ) ; aucun bouton s'il n'y a qu'un niveau. Même barre dans le jeu et dans l'éditeur.
+- Masquer retire de l'image les voies, trains, chemins, escaliers, barrières, bâtiments, structures et visiteurs de ce niveau ; le sol (herbe, eau, arbres, places) reste. La partie n'est pas modifiée, le choix n'est pas sauvegardé.
+- Éditeur : un objet masqué ne prend pas le clic, on règle donc ce qui est dessous.
+- Escalier sans `layer` : niveau du plus bas des chemins qu'il touche (nœud commun), ESTIMÉ. Exact dès que le `layer` est dans OSM.
+- File sur plusieurs étages superposés : deux visiteurs d'étages différents ne se bloquent pas (`nivEtage`).
+
+## Étages : paliers et sortie (propriétaire 30/12 : « pourquoi y encore des chemins en terre et larges en etage ? »)
+
+- Un chemin court entre deux escaliers, en étage, sans `width` dans OSM : largeur de l'escalier (1 à 2 m, ESTIMÉ), béton, sans bordure de sable (`palier`, `decor-chemins.js`).
+- La sortie déjà dessinée par ses chemins OSM n'est pas redessinée par-dessus en allée de sable (`decor-ordre.js`).
+- `SITE.stairsOut: false` : les escaliers de la file restent où OSM les place (OzIris, Pégase Express). Sinon la règle « en applique » (demande du propriétaire pour Goudurix, 16/11) colle dehors, contre le mur, un escalier parallèle à la voie placé dans l'emprise de la gare et dont le haut est à moins de 4 m d'une porte.
+- File qui finit au bord du quai, devant les portillons : son dernier point est ramené au couloir d'attente (`fileAuCouloir`, `quai.js`).
+
 ## Décors images (`GAME.decors`, propriétaire 03/12)
 
 Décision du propriétaire : « on doit pouvoir, via l'éditeur, importer des images vectorielles (SVG) ou PNG transparentes, les positionner et les dimensionner » ; ces fichiers remplacent les dessins en dur des jeux (`SITE.draw.landmarks` / `shadows`, ex. statue de Zeus).

@@ -6,7 +6,7 @@ require('./lib.js').essai('niveaux-affiches', async ({ ouvrir, ok }) => {
   await page.close();
   page = await ouvrir({ fileCroise: 1 });
   const r = await page.evaluate(() => {
-    act('speed', 0); G.open = true; for (let i = 0; i < 1200; i++) step(.05);
+    act('speed', 0); G.open = true; for (let i = 0; i < 4800; i++) step(.05);
     const im = () => { cam.g = null; cam.follow = -1; cam.x = 3; cam.z = 10; cam.s = 12; for (let i = 0; i < 3; i++) render(0); return cv.toDataURL(); };
     const etat = () => JSON.stringify([G.queue.map(v => [v.x, v.z, v.r, v.lv]), trains.map(t => [t.s, t.v, t.st]), QWS.map(q => q.w)]);
     const e0 = etat(), a = im(), clic = cheminA(12, 14, .1); act('niveau', 1); const b = im(), c1 = cheminA(12, 14, .1), v = G.queue.filter(nivV).length; const tx = [...document.querySelectorAll('[data-act=niveau]')].map(b => b.textContent);

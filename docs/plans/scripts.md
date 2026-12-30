@@ -67,8 +67,8 @@ Fenêtre « Scripts » : palette de blocs à gauche, script à droite, blocs gli
 
 1. **Capteurs et moteur de scripts**, sur les rails mobiles et freins actuels ; script en liste simple dans l'éditeur ; banc d'essai.
 2. **Blocs à glisser**, essai en direct.
-3. **Circuit à rebroussement** : import (aiguillage et butoir), marche arrière sur le circuit, dessin ; mini-site synthétique du banc avec une impasse.
-4. **Pégase Express**, une fois OSM complété.
+3. (fait, 30/12) **Circuit à rebroussement** : import (aiguillage et butoir), marche arrière sur le circuit, dessin ; mini-site synthétique du banc avec une impasse.
+4. (fait, 30/12) **Pégase Express** : aiguillages commandés par deux scripts visibles dans l'éditeur (`docs/pegase-express-notes.md` du dépôt des parcs).
 
 ## 7. À décider par le propriétaire
 
