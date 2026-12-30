@@ -208,7 +208,7 @@
     if (st) { spec.polys = { station: Number(st[0]) };
       notes.push('bâtiment de la gare : w' + st[0]); }
     const PT = TY.polys ? TY.polys({ WAY, MW, start, nd, pxz, area }) : null; // contours propres au type (plateau tournant d'un parcours d'eau), lus dans OSM
-    if (PT) { spec.polys = Object.assign({}, PT.polys, spec.polys); notes.push(...PT.notes); }
+    if (PT) { spec.polys = Object.assign({}, PT.polys, spec.polys); notes.push(...PT.notes); todo.push(...(PT.todo || [])); }
     if (!(spec.polys || {}).station) todo.push('aucun bâtiment ne contient la gare : fiche sans polys.station');
     // chemins : composantes de tronçons highway membres (files, sorties, autres) — deduceQueues
     const Q = deduceQueues({ MW, WAY, NTAG, nd, pxz }), paths = Q.paths, warnings = Q.warnings, questions = Q.questions;

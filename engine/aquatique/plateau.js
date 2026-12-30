@@ -1,12 +1,13 @@
 'use strict';
 /* ══════════ PLATEAU TOURNANT de la gare (docs/ref/aquatique.md, « Gare à plateau tournant ») ══════════
    OSM.polys.plateau : disque lu dans OSM (man_made=pier membre de la relation, import.js) dont la gare suit le bord. Il tourne lentement, sans arrêt, et entraîne les bouées à sa vitesse angulaire ; les voyageurs
-   sont portés par lui (plateau-quai.js). Vitesse au bord : G.vGare. ESTIMÉS (absents d'OSM) : moyeu fixe au centre, là où finissent la file et la sortie, aspect du plancher, vitesse. */
+   sont portés par lui (plateau-quai.js). Vitesse au bord : G.vGare. Moyeu fixe au centre : OSM.polys.moyeu, sinon ESTIMÉ là où finissent la file et la sortie. ESTIMÉS : aspect du plancher, vitesse. */
 const PLATEAU=(()=>{const P=(OSM.polys||{}).plateau;if(!P||P.length<8||!STATION||EAU.arret||!EAU.quai)return null;
   let x=0,z=0,a=0;P.forEach((p,i)=>{const q=P[(i+1)%P.length],k=p[0]*q[1]-q[0]*p[1];a+=k;x+=(p[0]+q[0])*k;z+=(p[1]+q[1])*k;});x/=3*a;z/=3*a;
   const r=P.reduce((s,p)=>s+Math.hypot(p[0]-x,p[1]-z),0)/P.length,d=p=>Math.hypot(p[0]-x,p[1]-z),f=frameAt((STATION.s0+aval(STATION.s0,STATION.s1)/2)%L,mkF()),sens=(f.p.x-x)*f.T.z-(f.p.z-z)*f.T.x>0?1:-1; // sens de rotation : celui de l'eau
   const V=SITE.board&&SITE.board.via||[],bouts=[V[V.length-1],SITE.exit&&(SITE.exit.door||SITE.exit.path[0]),...((OSM.polys||{}).station||[])].filter(q=>q&&d(q)<r);
-  const rm=clamp(Math.max(0,...bouts.map(d))+1.2,r*.3,r-2.5); // moyeu fixe : contient les bouts de la file et de la sortie et le bâtiment, plus une allée (ESTIMÉ)
+  const Y=(OSM.polys||{}).moyeu,ry=Y&&Y.length>7?Y.reduce((s,p)=>s+d(p),0)/Y.length:0; // centre fixe lu dans OSM
+  const rm=ry?clamp(ry,1.8,r-1):clamp(Math.max(0,...bouts.map(d))+1.2,r*.3,r-2.5); // moyeu fixe : celui d'OSM, sinon contient les bouts de la file et de la sortie et le bâtiment, plus une allée (ESTIMÉ)
   return {x,z,r,rm,rs:rm-.4,ra:rm-1.2,rb:r+EAU.width/2+.05,sens,h:frameAt(STATION.s0,mkF()).p.y};})(); // rs : attente au bord du moyeu ; ra : allée derrière ; rb : centre des bouées, posées contre le plateau
 if(PLATEAU){VT.gare=[.1,.8,.05];EAU.station=Math.min(EAU.station,.8);G.vGare=EAU.station;} // m/s au bord : au-delà, on ne monte plus en marche (borne ESTIMÉE)
 G.plA=0; // angle du plateau (rad)

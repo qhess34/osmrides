@@ -27,6 +27,11 @@ function pasEntree(o,u){ // un visiteur quitte le bord du moyeu : le plus près 
   if(occupants(o).some(m=>!m.out&&(m.e>0?d+distP([m.x,m.z],P):d-distP([m.x,m.z],P))<PL_ECART))return;
   let k=-1,l=-1;o.seats.forEach((v,j)=>{if(v)return;const x=distP(siege(o,j),P);if(x>l){l=x;k=j;}});if(k<0)return;
   const r=G.plat[i],p=placeQuai(i);G.plat[i]=null;o.seats[k]={ci:r.ci,on:false};G.mont.push({ci:r.ci,ph:r.ph,bat:o.i,i:k,x:p[0],z:p[2],q:versPlateau(p[0],p[2]),e:-1,out:false,n:++G.plN});G.signeM=1.5;}
+// chemin de sortie depuis l'allée du moyeu : pris là où il la coupe en partant, sans aller au centre pour en revenir (chemin tout entier dans l'allée : depuis son début)
+const sortieMoyeu=()=>{const X=SITE.exit.path,T=SITE.exit.door?[SITE.exit.door,...X.slice(1)]:X,R=q=>Math.hypot(q[0]-PLATEAU.x,q[1]-PLATEAU.z);
+  for(let i=1;i<T.length;i++){const a=T[i-1],b=T[i];if(R(a)>=PLATEAU.ra)break;if(R(b)<PLATEAU.ra)continue;let u=0,v=1;for(let n=0;n<20;n++){const k=(u+v)/2;if(R([a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k])<PLATEAU.ra)u=k;else v=k;}
+    return [[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v],...T.slice(i)];}
+  return T;};
 const videP=o=>o.seats.every(s=>!s);
 function pasPlateau(dt){
   for(const o of bateaux){const u=dansGare(o);
@@ -43,5 +48,4 @@ function pasPlateau(dt){
     m.x=x;m.z=z;m.q=versPlateau(x,z);if(d-pas>.04)continue;
     if(m.e<1){m.e++;continue;}G.mont.splice(G.mont.indexOf(m),1);
     if(!m.out){o.seats[m.i]={ci:m.ci,on:true};continue;}
-    const D=SITE.exit.door||SITE.exit.path[0],X=SITE.exit.path;
-    walker([[x,0,z],...arcMoyeu(angleA(x,z),angleA(D[0],D[1])).slice(1).map(P3q),P3q(D),...X.slice(SITE.exit.door?1:0).map(P3q),...P3Z(suiteSortie(X[X.length-1]),.7)],m.ci,null,2.4,0,'alight');}}
+    const S=sortieMoyeu();walker([[x,0,z],...arcMoyeu(angleA(x,z),angleA(S[0][0],S[0][1])).slice(1).map(P3q),...S.map(P3q),...P3Z(suiteSortie(S[S.length-1]),.7)],m.ci,null,2.4,0,'alight');}}
