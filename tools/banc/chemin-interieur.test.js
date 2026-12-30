@@ -1,0 +1,14 @@
+'use strict';
+/* Allées en intérieur et dans les zones piétonnes (propriétaire 30/12, OzIris ; decor-ordre.js enInterieur, decor-file.js horsZones). Option `cheminZone` (allée et voie traversant deux zones). */
+require('./lib.js').essai('chemin-interieur', async ({ ouvrir, ok }) => {
+  let p = await ouvrir({ cheminZone: true }, { width: 640, height: 480 });
+  const z = await p.evaluate(() => { if (synOn) toggleSyn(); strollers.length = 0; cam.g = null; cam.follow = -1; cam.key = ''; const px = (x, y) => { cam.x = x; cam.z = y; cam.s = 20; for (let i = 0; i < 4; i++) render(1 / 30); const n = Math.round(12 * DPR), d = ctx.getImageData(Math.round(cv.width / 2 - n / 2), Math.round(cv.height / 2 - n / 2), n, n).data; let r = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) r[k] += d[i + k]; return r.map(v => Math.round(v / n / n)); };
+    const ec = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))), i = LY.foot.findIndex(q => LY.footP[i0(q)][0][1] === 80), f = LY.foot[i]; function i0(q) { return LY.foot.indexOf(q); }
+    f.id = f.id || 'w1'; f.sf = 'asphalt'; FOOT_G = null; const o = { n: horsZones(LY.footP[i]).length, dehors: px(30, 80), zone: px(55, 80), sol: px(55, 84) }; GM.look = { ways: { [f.id]: { tex: 'asphalt' } } }; look(); o.choisi = px(55, 80); return Object.assign(o, { eZone: ec(o.zone, o.sol), eDehors: ec(o.dehors, o.sol), eChoisi: ec(o.choisi, o.sol) }); });
+  ok('allée en asphalte dans une zone piétonne : non redessinée, la zone est le sol', z.eZone < 8, z); ok('hors de la zone : dessinée en asphalte', z.eDehors > 25, z); ok('matière choisie dans l\'éditeur : montrée aussi dans la zone', z.eChoisi > 25, z);
+  await p.close(); p = await ouvrir({ quai: true });
+  const q = await p.evaluate(() => { const S = SITE.stationPoly || [], c = S.length ? cen(S.slice(0, -1)) : null, b = LY.bld.find(b => b.fl && !b.canopy), m = b && b.m, dedans = m && pipXZ(b.pts, m[0], m[1]) ? [[m[0] - .5, m[1]], [m[0] + .5, m[1]]] : null, dehors = [[-300, -300], [-298, -300]], traits = e => { const t = [], f = ctx.stroke; ctx.stroke = function () { t.push(ctx.strokeStyle + '|' + ctx.lineCap); }; SURF.foot(e); ctx.stroke = f; return t; };
+    const e = x => Object.assign(mkPath(dehors), { pts: dehors, fw: 2, sf: 'concrete' }, x); return { bat: !!dedans, dedans: dedans && enInterieur(dedans), dehors: enInterieur(dehors), quai: c && enInterieur([[c[0], c[1]], [c[0] + .4, c[1]]]), nDehors: traits(e({})).length, nInt: traits(e({ int: true })), nQuai: traits(e({ int: true, quai: true })).length }; });
+  ok('intérieur reconnu : dans un bâtiment ou sur le quai, jamais dehors', (q.dedans === true || q.quai === true) && q.dehors === false, q); ok('dehors : liseré et surface ; en intérieur : surface seule, bouts droits ; sur le quai : rien', q.nDehors === 2 && q.nInt.length === 1 && q.nInt[0].endsWith('butt') && q.nQuai === 0, q);
+  await p.close();
+});
