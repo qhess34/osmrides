@@ -10,5 +10,8 @@ require('./lib.js').essai('paliers', async ({ ouvrir, ok }) => {
   ok('palier avec width OSM : sa largeur', r.large.length === 1 && r.large[0][0] === 1.4 && !r.large[0][1], r);
   ok('allée au sol inchangée (3,2 m)', r.sol[0][0] === 3.2 && !r.sol[0][1], r);
   ok('aucune seconde allée de sable à l\'étage', r.haut === 0, r);
+  // garde-corps du palier : ouvert devant l'escalier, fermé ailleurs ; l'escalier dessiné ne dépasse pas sur le palier (« l'escalier de sortie et la plateforme sont pas beaux », 30/12)
+  const g = await page.evaluate(() => { const p = LY.foot.find(f => f.id === 'w182'), o = STAIRS.find(q => q.id === 'w181'), d = STEPD.find(q => q.o === o); return { dalle: !!p.dalle, gc: !!p.gc, esc: d.P, brut: o.p, pal: [p.pts[0], p.pts[p.pts.length - 1]], h: p.fw / 2 }; });
+  ok('palier : dalle et garde-corps calculés', g.dalle && g.gc, g);
   await page.close();
 });

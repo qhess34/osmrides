@@ -197,7 +197,9 @@ La salle (bâtiment OSM `OSM.ctl[i].id`, drapeau `b.ctl` posé à la constructio
 
 ## Étages : paliers et sortie (propriétaire 30/12 : « pourquoi y encore des chemins en terre et larges en etage ? »)
 
-- Un chemin court entre deux escaliers, en étage, sans `width` dans OSM : largeur de l'escalier (1 à 2 m, ESTIMÉ), béton, sans bordure de sable (`palier`, `decor-chemins.js`).
+- Un chemin court entre deux escaliers, en étage, sans `width` dans OSM : largeur de l'escalier (1 à 2 m, ESTIMÉ), béton, sans bordure de sable (`palier`, `decor-ordre.js`).
+- Ce palier est une dalle avec garde-corps, ouverts où un escalier ou une allée arrive ; il va jusqu'au flanc de l'escalier, qui s'arrête à son bord (`palierGeom`). Un escalier relevé ou dans la gare a une ombre, pas de bordure de terre (`drawStep`).
+- Escalier de sortie posé sur le quai (`stairsOffPlatform`, `quai.js`) : d'un niveau OSM supérieur à celui du quai, il est gardé en entier, sa largeur arrêtée à 0,3 m du bord du quai (ESTIMÉ, sauf `width` OSM) ; sinon il est coupé au bord du quai, comme avant (micro-tests `escalier-quai`, `paliers`).
 - La sortie déjà dessinée par ses chemins OSM n'est pas redessinée par-dessus en allée de sable (`decor-ordre.js`).
 - `SITE.stairsOut: false` : les escaliers de la file restent où OSM les place (OzIris, Pégase Express). Sinon la règle « en applique » (demande du propriétaire pour Goudurix, 16/11) colle dehors, contre le mur, un escalier parallèle à la voie placé dans l'emprise de la gare et dont le haut est à moins de 4 m d'une porte.
 - File qui finit au bord du quai, devant les portillons : son dernier point est ramené au couloir d'attente (`fileAuCouloir`, `quai.js`).

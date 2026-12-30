@@ -189,7 +189,7 @@ function drawSteps(st){ // même teinte et même bordure que le chemin prolongé
 // sol d'un escalier : réglage de l'éditeur ou texture de SA surface OSM (LK.qw), sinon teinte de sa surface, sinon sol du chemin prolongé (file, allée) ; en intérieur, béton et non sable (propriétaire 30/12)
 const solEsc=(o,q)=>{const s=tagOf(o,'surface');return o.id&&LK.qw[o.id]||(s?solOf(s)||TEX.asph:q?LK.q:(o.int===undefined?o.int=enInterieur(o.p):o.int)?TEX.stone:TEX.sand);};
 function drawStep(o){ctx.lineCap='butt';const sol=solEsc(o.o,o.q);
-    ctx.strokeStyle=o.q?LK.rail.edge:'#a89a78';ctx.lineWidth=o.w+.3;ctx.stroke(o.base);
+    ctx.strokeStyle=o.q?LK.rail.edge:o.o.rkU||o.inSt?'rgba(12,14,18,.22)':'#a89a78';ctx.lineWidth=o.w+.3;ctx.stroke(o.base); // escalier relevé (o.o.rkU) ou dans la gare : ombre, pas de bordure de terre
     ctx.strokeStyle='#3f434a';ctx.lineWidth=o.w+.04;
       ctx.stroke(o.base); // garde-corps des deux côtés (bande tracée avec le chemin : pas de croisement dans les virages serrés)
     ctx.strokeStyle=sol;ctx.lineWidth=o.w-.14;ctx.stroke(o.base);
