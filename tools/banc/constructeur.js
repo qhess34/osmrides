@@ -56,7 +56,7 @@
                   une allée w72 layer 2 et une allée w73 sans niveau (loin de la voie) ; voies voisines OSM.others : une layer 1 en travers du lift, une sans niveau en travers du retour (OSM.othersLv [1, null])
      matieres     [tags…] un bâtiment w900… par objet de tags roof:* (matières vues du ciel, textures.js)
      eauArbres    un plan d'eau et trois arbres isolés au sud du circuit
-     haies        une haie droite est-ouest, une haie en L et une haie fermée au sud du circuit
+     haies        une haie droite est-ouest, une haie en L une haie fermée et un massif (area=yes) au sud du circuit
      cheminZone   deux zones piétonnes qui se chevauchent, traversées par une allée et une voie de service
      faitages     toits à faîtages d'OSM (roof:ridge=yes) : en travers, en L, en T, croupe, en Y sans roof:shape, plat
      toitsRang    [a, b] petit toit bleu w181 (layer a, premier de la liste) dans l'emprise d'un grand toit rouge w182 (layer b)
@@ -284,6 +284,7 @@ function construire(opt) {
   if (o.haies) { // haies vues du ciel (textures.js)
     const H = (id, p, c) => OSM.feats.push({ k: 'barrier=hedge', n: null, c: c ? 1 : 0, p, id, v: 1 });
     H('w190', [[40, 90], [60, 90]]); H('w191', [[70, 85], [80, 85], [80, 95]]); H('w192', [[90, 85], [100, 85], [100, 95], [90, 95], [90, 85]], true);
+    H('w193', [[110, 85], [110, 95], [120, 95], [120, 85], [110, 85]], true); OSM.feats[OSM.feats.length - 1].t = { area: 'yes' };
   }
   if (o.eauArbres) { // plan d'eau de 40 x 40 m et trois arbres isolés, dont deux voisins (eau et arbres vus du ciel, textures.js)
     OSM.feats.push({ k: 'natural=water', n: null, c: 1, p: rect(40, 70, 80, 110), id: 'w950', v: 1, t: { natural: 'water' } });
