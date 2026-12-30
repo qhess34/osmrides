@@ -10,7 +10,8 @@ require('./lib.js').essai('estime-conservation', async ({ ouvrir, ok }) => {
     const err = []; let tot = 0, abordVu = 0, maxFile = 0;
     for (let c = 0; c < 20; c++) {
       for (let i = 0; i < 400; i++) step(.05);
-      const s = trains.find(t => t.st === 'station'); if (s && !s.seats[0]) { s.seats[0] = { ci: 1, w: 0, on: true }; }
+      // train en gare, sinon en ligne : une panne de lift (tirée au hasard, jamais réparée ici) peut l'y bloquer jusqu'à la fin
+      const s = trains.find(t => t.st === 'station') || trains.find(t => t.st === 'run'); if (s && !s.seats[0]) { s.seats[0] = { ci: 1, w: 0, on: true }; }
       const a = att(), P = lieuProfil(), riders0 = e.passagers; const d = ESTIME.reprendre(e, p, P);
       if (e.file !== a.file || e.passagers - riders0 !== a.abord || d.bilan.riders !== a.abord) err.push(['detail->estime', c, a, e.file, e.passagers - riders0]);
       abordVu += a.abord; maxFile = Math.max(maxFile, a.file);
