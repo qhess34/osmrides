@@ -62,7 +62,7 @@
       const chains = chainsOf(c.ws).map(ch => { const l = last(ch), keep = r => { mainish.set(r, [hasMain(ch), endsMain(ch)]); return r; };
         if (ch.length > 1 && hw(l) === 'steps' && sink(last(nd(l))) && nd(l).some(i => c.main.includes(i))) {
           R.questions.push({ id: 'stair:' + l, way: l,
-            text: 'L\'escalier w' + l + ' termine la file et porte entrance=main : l\'écarter de la file (escalier de la gare, comme Zeus) ou le compter dans la file ?',
+            text: 'L\'escalier w' + l + ' termine la file et porte entrance=main : l\'écarter de la file (escalier de la gare) ou le compter dans la file ?',
             choices: [{ label: 'escalier à part (`stair`), hors de la file' }, { label: 'escalier compris dans la file' }] });
           if (!keepS.has(l)) { stairs.push(l); return keep(ch.slice(0, -1)); } } return keep(ch); });
       const cand = chains.filter(ch => mainish.get(ch)[0]);
@@ -181,7 +181,7 @@
     const TY = typeDeSite(site, WAY), rc = MW.filter(m => TY.voie(WAY.get(m).t) && nd(m).length > 1);
     // gare = tronçon roller_coaster:track=station (le premier de la relation) ; circuit = plus long cycle de tronçons membres qui la traverse
     const stations = rc.filter(m => TY.gare(WAY.get(m).t));
-    if (!stations.length) throw new Error('relation r' + site.id + ' : aucun tronçon de gare (' + (TY.id ? 'water_ride' : 'roller_coaster') + ':track=station) parmi les membres');
+    if (!stations.length) throw new Error('relation r' + site.id + ' : aucun tronçon de gare (' + TY.tag.split('=')[0] + ':track=station) parmi les membres');
     if (stations.length > 1) todo.push('plusieurs tronçons de gare (' + stations.map(m => 'w' + m).join(', ') + ') : w' + stations[0] + ' pris comme départ');
     const start = stations[0], ends = new Map(), push = (k, v) => { if (!ends.has(k)) ends.set(k, []); ends.get(k).push(v); };
     for (const m of rc) { const n = nd(m); push(n[0], m); push(n[n.length - 1], m); }
