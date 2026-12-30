@@ -82,6 +82,7 @@ function drawFloors(r){const dalle=(p,c,q)=>{ctx.fillStyle=c;ctx.fill(p);ctx.sav
   for(const b of LY.bld)if(b.fl&&b.r===r&&bldA(b)<.98)dalle(b.p,b.fl,pourtour(b,'sol'));} // dalle : aplat sourd, texture légère, pied de mur (pourtour de l'ensemble)
 const ROOF_BANDE=1; // largeur d'une bande de toit à couleurs multiples (m) : ESTIMÉE (OSM ne donne que la liste des couleurs)
 function drawBld(b,s){ // toit d'un bâtiment (OSM ou SITE.buildings)
+  if(nivOff(b.r))return; // niveau masqué (niveaux.js)
   if(b.perg)return drawPergola(b,s);
   if(!(/^(thatch|reed)$/.test(b.rm)&&!b.bd&&drawChaume(b,b.st&&LK.roof||b.rc,b.canopy?bldA(b)/.8:bldA(b)))) // chaume (textures.js) : opaque même en auvent (bldA : 80 %), sinon le toit du dessous le teinte
     drawToit(b); // tuiles, métal, bois, étanchéité (textures.js)

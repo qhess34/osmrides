@@ -151,7 +151,9 @@ const surEau=(on,fn)=>{for(let i=0;i<N;i++){const q=TR[i].p;if(on(q.x,q.z))fn(i*
 extension({nom:'aquatique',
   couvreVoie(pts){let c=false;surEau((x,z)=>pipXZ(pts,x,z),s=>{if(nivEau(s)<=0)c=true;});return c;}, // bâtiment au-dessus du parcours (canal au sol ou en tunnel) : toit effacé au zoom (propriétaire 23/12, première descente de Menhir Express)
   rangMinSous(pts,ferme,d){let m=null;surEau((x,z)=>ferme?pipXZ(pts,x,z):dPl(x,z,pts)<d+EAU.channel/2,s=>{const r=rangEau(s);if(m==null||r<m)m=r;});return m;},
-  rangMaxA(x,z,d){let m=null;surEau((a,b)=>Math.hypot(a-x,b-z)<d+EAU.channel/2,s=>{const r=rangEau(s);if(m==null||r>m)m=r;});return m;},
+  niveauxVoie:()=>[...new Set(TRONCONS.map(o=>o.r))],
+  niveauxA(x,z,d){const S=new Set;surEau((a,b)=>Math.hypot(a-x,b-z)<d+EAU.channel/2,s=>S.add(rangEau(s)));return [...S];},
+  rangMaxA(x,z,d){let m=null;surEau((a,b)=>Math.hypot(a-x,b-z)<d+EAU.channel/2,s=>{const r=rangEau(s);if(!nivOff(r)&&(m==null||r>m))m=r;});return m;},
   hauteurRocher(P){let ty=-1,tu=-1,to=1e9,rk=0;for(let i=0;i<N;i++){const q=TR[i].p;if(!pipXZ(P,q.x,q.z))continue;ty=Math.max(ty,q.y);if(dansTunnel(i*DS)){tu=Math.max(tu,q.y);rk=Math.max(rk,rangEau(i*DS));}else to=Math.min(to,q.y);}return {ty,tu,to:tu>=0?1e9:to,rk};}, // rocher traversé en tunnel : il recouvre le canal et ses entrées
   niveauVoieSous(pts){const c=new Map;surEau((x,z)=>pipXZ(pts,x,z),s=>{const v=nivEau(s);c.set(v,(c.get(v)||0)+1);});return c.size?[...c].sort((a,b)=>b[1]-a[1])[0][0]:null;}, // niveau dominant
   dessin(e,D){if(e!=='ombres')return;ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';ctx.lineWidth=EAU.channel+.5;

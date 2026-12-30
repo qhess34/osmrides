@@ -23,8 +23,9 @@ const trimPl=(P,d)=>{const C=[0];for(let i=1;i<P.length;i++)C.push(C[i-1]+Math.h
 // Niveaux souterrains dans la gare (propriétaire, OzIris, 2026-11-18, issue #19, générique) : un chemin couvert de niveau -1, -2… (f.lv, layer / level OSM < 0)
 // qui passe dans l'emprise de la gare (c.ug) n'a AUCUN repère tant que la gare est affichée (ni pointillé, ni visiteurs) ; seul « Masquer la gare » le montre.
 const COVSG=SITE.stationPoly||[];
+const COVN=OSM.feats.filter(f=>f.cv).map(f=>{const o=STAIRS.find(o=>o.id&&o.id===f.id);return ()=>o?nivEsc(o):lvOf(f)||0;}); // niveau de chaque chemin couvert (niveaux.js)
 const COVD=COV.map((P,i)=>{const on=QWS.filter(q=>onPl(q,P,.3));
-  return {p:mkPath(P),ug:COVLV[i]<0&&COVSG.length>2&&P.some(q=>pipXZ(COVSG,q[0],q[1])),w:on.length?Math.min(...on.map(q=>q.w)):1.9,q:on.length>0,
+  return {p:mkPath(P),nv:COVN[i],ug:COVLV[i]<0&&COVSG.length>2&&P.some(q=>pipXZ(COVSG,q[0],q[1])),w:on.length?Math.min(...on.map(q=>q.w)):1.9,q:on.length>0,
   tr:[.4,.8,1.2].map(d=>trimPl(P,d)).filter(Boolean)};});
 const COVB=COVD.map((c,i)=>{const P=COV[i];let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
   for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}const r=c.w/2+.45;
@@ -67,7 +68,7 @@ const SOLB=(()=>{const out=[],B=LY.bld.filter(b=>b.pts&&!b.st&&!b.canopy),PART=O
   for(const f of OSM.feats)if(!f.c&&!f.cv&&!f.br&&!f.in&&/^highway=(footway|path|pedestrian|corridor)$/.test(f.k))add(f.p,()=>fwOf(f)+.6,f,false,false);
   return out;})(),SOLR=[...new Set(SOLB.map(s=>s.rk).filter(r=>r>0))];
 const FLR=[...new Set(LY.bld.filter(b=>b.fl&&b.r>0).map(b=>b.r))]; // rangs > 0 portant un sol de bâtiment (drawFloors)
-function drawSolB(r){let n=0;for(const s of SOLB)if(s.rk===r){const a=1-s.h();if(a<.02)continue;if(!n++){ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';}
+function drawSolB(r){let n=0;for(const s of SOLB)if(s.rk===r&&!(r>0&&nivOff(r))){const a=1-s.h();if(a<.02)continue;if(!n++){ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';}
   ctx.globalAlpha=a;ctx.strokeStyle=s.col;ctx.lineWidth=s.w||(s.w=s.wf());ctx.stroke(s.path);}if(n)ctx.restore();}
 const covH=c=>c.rf?Math.min(hideA,roofA):hideA; // 1 = couloir caché, 0 = montré
 const inCov=(x,z)=>COVB.some((o,i)=>x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<o.r&&covH(COVD[i])>=.5); // personne dans un couloir couvert encore caché

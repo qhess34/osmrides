@@ -18,16 +18,17 @@ function hit(p) {
     for (let i = 0; i < P.length; i++) if (Math.hypot(p[0] - P[i][0], p[1] - P[i][1]) < tol) return { t: 'area', m: 'v' + i };
     const M = mids(P); for (let i = 0; i < M.length; i++) if (Math.hypot(p[0] - M[i][0], p[1] - M[i][1]) < tol * .8) return { t: 'area', m: 'm' + i }; }
   { const Q = qe(); if (Math.hypot(p[0] - Q.end[0], p[1] - Q.end[1]) < tol) return { t: 'qe', m: 'end' }; } // poignée au bout de l'entrée de la file
-  for (const d of SECS.filter(d => d.mode && d.mode()).concat(SECS)) if (d.hit) { const h = d.hit(p, tol, X); if (h) return h; } // poignées des sections des couches (travées…)
+  const cache = E('nivVoieMasquee(' + p[0] + ',' + p[1] + ',' + tol + ')'); // voies toutes masquées sous le point (niveaux affichés) : aucune ne prend le clic
+  for (const d of SECS.filter(d => d.mode && d.mode()).concat(SECS)) if (d.hit) { const h = d.hit(p, tol, X); if (h && !(/^(rails|mobiles)$/.test(h.t) && cache)) return h; } // poignées des sections des couches (travées…)
   let best = null, bd = tol;
-  for (const g of gates()) { const d = Math.min(Math.hypot(p[0] - g.g.h[0], p[1] - g.g.h[1]) * .8, dSeg(p, g.g.h, g.g.a), dSeg(p, g.g.h, g.g.b));
+  for (const g of gates()) { if (E('nivBar')(g.g)) continue; const d = Math.min(Math.hypot(p[0] - g.g.h[0], p[1] - g.g.h[1]) * .8, dSeg(p, g.g.h, g.g.a), dSeg(p, g.g.h, g.g.b));
     if (d < bd) { bd = d; best = { t: 'gate', key: g.key, m: 'move' }; } }
   if (best) return best;
   const r = rooms()[0]; if (r) { const l = toLocal(r, p); if (Math.abs(l[0]) <= r.w / 2 + .2 && Math.abs(l[1]) <= r.d / 2 + .2) return { t: 'room', m: 'move' }; }
   if (pipE(areaPts(), p[0], p[1])) return { t: 'area', m: 'move' };
   // chemin (tout highway d'OSM, propriétaire 17/12) : fenêtre « Chemin » ; de rang supérieur à la voie sous le clic (w.sur) il la recouvre, sinon il passe dessous (ordre vertical du dessin)
   const w = pickWay(p, tol * .5); if (w && w.sur) return { t: 'file', w: w.id };
-  let hb = null; for (const d of SECS) if (d.hitBas) { hb = d.hitBas(p, tol, X);
+  let hb = null; for (const d of SECS) if (d.hitBas) { hb = d.hitBas(p, tol, X); if (hb && cache && hb.m !== 'gp') hb = null;
     if (hb) break; } // objets étendus des couches, priorité la plus basse (lift, zones de freinage, gare, rail moving)
   if (hb && hb.m !== 'gp') return hb; // tronçons de voie (gare comprise) avant le quai
   if (w) return { t: 'file', w: w.id };

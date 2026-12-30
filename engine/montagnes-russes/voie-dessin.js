@@ -146,7 +146,7 @@ function buildChunks(){
     for(let i=cl[c];i<=cl[c+1];i++){const f=TR[i%N];sm.push({x:f.p.x,y:f.p.y,z:f.p.z,nx:f.R.x,nz:f.R.z,ux:f.U.x,uz:f.U.z,uy:f.U.y,i});} // R projeté (non normalisé) : vue du dessus, la voie qui pivote (dévers, vrilles, loopings) se resserre, largeur ∝ |cos θ|
     const mi=MVI.find(([a,b])=>{const u=((cl[c]-a)%N+N)%N;return u+(cl[c+1]-cl[c])<=((b-a)%N+N)%N;});
     const ag=AGI.find(q=>cl[c]>=q[0]&&cl[c+1]<=q[1]);
-    sm.trk=1;sm.dev=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB||!!mi||!!ag;const o=strip(sm);if(REI.some(q=>cl[c]>=q[0]&&cl[c+1]<=q[1]))Object.assign(o,{x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,vide:1});if(ag)o.ag=ag;o.h=hAff(cl[c]*DS,cl[c+1]*DS,o.h);o.r=rkAt((cl[c]+cl[c+1])/2*DS);o.sw=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB?1:0;if(mi){o.mv=mi[2];grow(o,Math.max(...MVS[mi[2]].pos.map(q=>Math.abs(q.d)))+3);}chunks.push(o);
+    sm.trk=1;sm.dev=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB||!!mi||!!ag;const o=strip(sm);if(REI.some(q=>cl[c]>=q[0]&&cl[c+1]<=q[1]))Object.assign(o,{x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,vide:1});if(ag)o.ag=ag;o.h=hAff(cl[c]*DS,cl[c+1]*DS,o.h);o.r=rkAt((cl[c]+cl[c+1])/2*DS);o.nv=lvAt((cl[c]+cl[c+1])/2*DS)||0;o.sw=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB?1:0;if(mi){o.mv=mi[2];grow(o,Math.max(...MVS[mi[2]].pos.map(q=>Math.abs(q.d)))+3);}chunks.push(o);
     if(!o.sw&&o.mv==null&&!o.vide&&!ag&&!AGI.some(q=>q[0]===cl[c+1])&&!REI.some(q=>q[0]===cl[c+1])&&cl[c+1]!==iA&&!MVI.some(m=>((m[0]%N)+N)%N===cl[c+1])){const a=TR[cl[c+1]%N].p,f=TR[(cl[c+1]+1)%N].p;o.deck.lineTo((a.x+f.x)/2,(a.z+f.z)/2);}
     for(let i=cl[c];i<cl[c+1];i++){chunkH[i]=o.h;chunkR[i]=o.r;}}
   // tronçon en S (mobile) et voie de garage
@@ -241,8 +241,11 @@ extension({nom:'montagnes-russes',
     for(const l of LANES)for(const q of l.path||[])if(on(q.x,q.z)){if(m==null||RK_YD<m)m=RK_YD;break;}
     return m;},
   // rang le plus élevé des voies à moins de d + 0,8 m (demi-largeur dessinée d’une voie, ESTIMÉ) du point (x, z), null si aucune : l'objet du dessus prend le clic (cheminA, decor.js)
-  rangMaxA(x,z,d){let m=null;const D=(d+.8)**2,on=q=>(q.x-x)**2+(q.z-z)**2<D;for(let i=0;i<N;i++)if(on(TR[i].p)){const r=rkAt(i*DS);if(m==null||r>m)m=r;}
-    for(const l of LANES)if((l.path||[]).some(on)&&(m==null||RK_YD>m))m=RK_YD;return m;},
+  // niveaux affichés (engine/noyau/niveaux.js) : ceux de la voie, ceux des voies sous un point, celui de la gare
+  niveauxVoie:()=>[...new Set(LVS.map(l=>l[2]).concat(LANES.length?[RK_YD]:[]))],niveauGare:()=>lvAt(S_ST)||0,
+  niveauxA(x,z,d){const S=new Set,D=(d+.8)**2,on=q=>(q.x-x)**2+(q.z-z)**2<D;for(let i=0;i<N;i++)if(on(TR[i].p))S.add(lvAt(i*DS)||0);for(const l of LANES)if((l.path||[]).some(on))S.add(RK_YD);return [...S];},
+  rangMaxA(x,z,d){let m=null;const D=(d+.8)**2,on=q=>(q.x-x)**2+(q.z-z)**2<D;for(let i=0;i<N;i++)if(on(TR[i].p)&&!nivOff(lvAt(i*DS))){const r=rkAt(i*DS);if(m==null||r>m)m=r;}
+    for(const l of LANES)if((l.path||[]).some(on)&&!nivOff(RK_YD)&&(m==null||RK_YD>m))m=RK_YD;return m;},
   // rang de la gare (sa voie) si la ligne pts passe sur le sol de la gare ou d'un quai (drawStationFloor), sinon null (ordre vertical commun, decor.js)
   rangQuaiSous(pts){const SG=SITE.stationPoly||[],L=Object.assign({load:7.9,exit:0},SITE.plat),on=(x,z)=>SG.length>2&&pipXZ(SG,x,z)||BAYS.some(b=>{const dx=x-b.x,dz=z-b.z,l=dx*b.rx+dz*b.rz;return Math.abs(dx*b.tx+dz*b.tz)<CAR/2&&l<L.load&&l>-L.exit;});
     for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.5));for(let k=0;k<=n;k++)if(on(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n))return rkAt(S_ST);}

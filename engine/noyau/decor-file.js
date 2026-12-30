@@ -62,13 +62,13 @@ const qWayAt=(x,z)=>{let b='',bd=1.5;for(const a of QWAYS)if(a.q){const d=dPl(x,
 const escOsm=()=>STEPD.filter(e=>e.o.id&&!e.o.gen).map(e=>({id:e.o.id,p:e.P,l:+e.P.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-e.P[i][0],q[1]-e.P[i][1]),0).toFixed(1),
   t:Object.assign({},e.o.t),v:e.o.v,k:'steps',rk:rangOf(lvOf(e.o)),q:e.q,hw:e.w/2+.15,w:e.w,esc:1}));
 // escalier visible sous le point : [écart au bord, id, rang, rang où il est dessiné] ; couvert et caché, il ne se clique que par sa trémie (MOUTHS)
-const escA=(x,z,t)=>{let b=null;for(const e of STEPD){const o=e.o;if(!o.id||o.gen||e.P.length<2||e.cv&&stH(o)>.5&&!(o.mouth&&inMouth(x,z)))continue;
+const escA=(x,z,t)=>{let b=null;for(const e of STEPD){const o=e.o;if(NIVM.size&&nivOff(nivEsc(o))||!o.id||o.gen||e.P.length<2||e.cv&&stH(o)>.5&&!(o.mouth&&inMouth(x,z)))continue;
   const n=e.P.length-1,hors=(a,b)=>((x-a[0])*(a[0]-b[0])+(z-a[1])*(a[1]-b[1]))/(Math.hypot(a[0]-b[0],a[1]-b[1])||1); // bouts droits, comme le dessin : au-delà, on est hors de l'escalier
   const d=Math.max(dPl(x,z,e.P)-e.w/2-.15,hors(e.P[0],e.P[1]),hors(e.P[n],e.P[n-1]));if(d<t&&(!b||d<b[0]))b=[d,o.id,rangOf(lvOf(o)),o.rkU||0];}return b;};
 // rang où un chemin est dessiné : le sien s'il est dans la liste triée (QUP, UPS, passerelle), sinon 0 (passe au sol, avant les escaliers)
 const rangDessin=a=>QUP.some(u=>u.ids.has(a.id))||UPS.some(u=>u.it&&u.e.id===a.id)?a.rk:BRIDGES.some(b=>b.id===a.id)?Math.max(a.rk,.5):0;
 const cheminA=(x,z,t)=>{let b=null,bd=1e9;
-  for(const a of QWAYS){const d=dPl(x,z,a.p)-a.hw;if(d<t&&(!b||(d<0&&bd<0&&a.rk!==b.rk?a.rk>b.rk:d<bd))){bd=d;b={id:a.id,rk:a.rk,a};}}
+  for(const a of QWAYS){if(nivOff(lvOf(a)))continue;const d=dPl(x,z,a.p)-a.hw;if(d<t&&(!b||(d<0&&bd<0&&a.rk!==b.rk?a.rk>b.rk:d<bd))){bd=d;b={id:a.id,rk:a.rk,a};}}
   {const e=escA(x,z,t);if(e&&(!b||(e[0]<0&&bd<0?e[3]>=rangDessin(b.a):e[0]<bd)))b={id:e[1],rk:e[2],esc:1};if(b)delete b.a;} // l'escalier est dessiné après les chemins de même rang
   if(b){const v=fournit('rangMaxA',null,x,z,t);b.sur=b.rk>0&&!(v!=null&&v>=b.rk);}return b;};
 /* Sol de la file à son rang (propriétaire 22/12, Vol d'Icare, way 1590758100 layer=1 sur une voie sans layer ; docs/ref/decor.md « Ordre vertical commun ») : tout chemin de la file de rang > 0
@@ -124,7 +124,7 @@ function qwjCalc(S){const seg=i=>S[i]&&S[i+1]&&S[i].pi===S[i+1].pi&&!(S[i].cv&&S
     if(b[0].id===b[1].id)b=[{id:b[0].id,w:Math.min(b[0].w,b[1].w),p:mkPath(b[0].P.slice().reverse().concat(b[1].P.slice(1)))}]; // même matière : un seul trait, sans joint
     QWJ.push({ids:[...new Set(A.map(a=>a.id))],b});}}
 function drawQwj(k,ombre){ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';const c=id=>LK.qw[id]||LK.q;
-  for(const j of QWJ)if(j.ids.some(i=>c(i)!==c(j.ids[0])))for(const a of j.b){ctx.strokeStyle=c(a.id);ctx.lineWidth=a.w+k;ctx.stroke(a.p);if(ombre){ctx.strokeStyle=ombre;ctx.stroke(a.p);}}ctx.restore();} // k : bordure ; ombre : sa teinte
+  for(const j of QWJ)if(!(NIVM.size&&j.ids.some(i=>nivOff(nivWay(i))))&&j.ids.some(i=>c(i)!==c(j.ids[0])))for(const a of j.b){ctx.strokeStyle=c(a.id);ctx.lineWidth=a.w+k;ctx.stroke(a.p);if(ombre){ctx.strokeStyle=ombre;ctx.stroke(a.p);}}ctx.restore();} // k : bordure ; ombre : sa teinte
 // visiteur de la file qui passe SOUS le chemin relevé u (sur un autre niveau) : pas redessiné sur lui. Son chemin : point de SA branche le plus proche, dans le sens de sa marche (v.hd : épaules en travers)
 function dessousQup(u,v){if(!v.e)return false;const cx=Math.sin(v.hd),cz=-Math.cos(v.hd);let w='',bd=1.2,id=null,b=1e9;
   for(const q of QWS){if(SEGS[q.pi]!==v.e)continue;const d=Math.hypot(q.x-v.x,q.z-v.z)+1-Math.abs(q.tx*cx+q.tz*cz);if(d<bd){bd=d;w=q.wid;}}
@@ -135,7 +135,7 @@ function drawQup(u){const m=LK.rail===RAILM.metal,ew=LK.rail.ew,sol=id=>LK.qw[id
     for(const [x,z,w,id,an] of u.B){ctx.fillStyle=col||sol(id);
       if(an!=null){const h=(w+k)/2;ctx.save();ctx.translate(x,z);ctx.rotate(an);ctx.fillRect(0,-h,h,2*h);ctx.restore();continue;}ctx.beginPath();ctx.arc(x,z,(w+k)/2,0,7);
       ctx.fill();}};
-  ctx.save();ctx.lineCap='butt';ctx.lineJoin='miter';if(m)trace(ew);trace(ew,m?QEDGE_OMBRE:LK.rail.edge);trace(0);for(const o of STEPD)if(o.o.rkU===u.r)drawStep(o);
+  ctx.save();ctx.lineCap='butt';ctx.lineJoin='miter';if(m)trace(ew);trace(ew,m?QEDGE_OMBRE:LK.rail.edge);trace(0);for(const o of STEPD)if(o.o.rkU===u.r&&!(NIVM.size&&nivOff(nivEsc(o.o))))drawStep(o);
     ctx.lineCap='round';ctx.lineJoin='round';
   if(m&&u.rl0p.length)railDraw(u.rl0,u.rl0p,1,1);if(u.rlp.length)railDraw(u.rl,u.rlp,1,1);ctx.restore();
   const vus=new Set;for(const [P,w] of u.P)pplOn(P,w/2+.1,v=>vus.has(v)||dessousQup(u,v)||!vus.add(v));} // vus : une seule fois au raccord d'un chemin et d'un escalier
@@ -186,10 +186,13 @@ function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY
   for(const q of S)q.cv=COV.some(P=>onPl(q,P,
     .3)); // tronçon couvert (le long du chemin couvert, pas en travers : onPl) : dessiné seulement avec le couloir (gare masquée) ; garde-corps : buildRails (après les escaliers)
   qupCalc(S);qwjCalc(S);
-  const by=new Map;for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(a.pi!==b.pi||a.cv&&b.cv)continue;
+  return qwpTrace(S);} // [largeur, tracé, id du chemin OSM]
+// sols de la file par largeur et par chemin, sans ceux des niveaux masqués (niveaux.js)
+function qwpTrace(S){const nv=typeof NIVM!=='undefined'&&NIVM.size;
+  const by=new Map;for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(a.pi!==b.pi||a.cv&&b.cv||nv&&nivOff(nivWay(b.wid)))continue;
     const w=Math.round(Math.min(a.w,b.w)*10)/10,id=solFile(a,b),k=w+'|'+id;if(!by.has(k))by.set(k,[w,new Path2D,id]);const P=by.get(k)[1];
     P.moveTo(a.x,a.z);P.lineTo(b.x,b.z);}
-  return [...by.values()].sort((a,b)=>b[0]-a[0]);} // [largeur, tracé, id du chemin OSM]
+  return [...by.values()].sort((a,b)=>b[0]-a[0]);}
 let QWP=qwpCalc();
 // postes de maintenance : SITE.jobsites relu à l'usage (couche du lieu et GAME.site appliquées : base.js fusionSite, applique.js fusionCle)
 const HAIR=['#2a1d14','#4a3322','#6b4a2a','#c9a35a','#8a8a8a','#111','#a0522d'];
@@ -212,5 +215,5 @@ let clock=0,wet=0,roofA=1,hideA=1;
 // Abris (issue #15, b.ab : auvents OSM building=roof, bâtiments au-dessus de la file ou du quai) : effacés au zoom et par « Toits », comme SITE.fade ; un auvent reste un peu translucide (0,8).
 // Remise du garage (issue #43, propriétaire 20/11 : train de Zeus « disparu » sous un toit gris, bâtiment OSM w148159085 au-dessus de la voie de garage) : tout bâtiment
 // (hors gare) qui recouvre une voie de garage (LANES, b.yd) a un toit opaque effacé comme celui des gares (propriétaire 21/11) : au zoom rapproché, par « Toits » et « Masquer la gare » (roofA).
-const bldA=b=>{const a=b.fade?(b.cvb?Math.min(roofA,hideA):roofA):b.cvb?hideA:1;return b.yd?Math.min(a,roofA):b.canopy?.8*a:a;};
+const bldA=b=>{if(nivOff(b.r))return 0;const a=b.fade?(b.cvb?Math.min(roofA,hideA):roofA):b.cvb?hideA:1;return b.yd?Math.min(a,roofA):b.canopy?.8*a:a;};
 const lw=(w,minPx)=>{ctx.lineWidth=Math.max(w,(minPx||0)/cam.s);};

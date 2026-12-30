@@ -78,9 +78,10 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
     !ug&&( // travées (couche du type) et zone d'attente : niveau du quai seulement
     vrai('horsGardeCorps',x,z)||BAREA&&pipA(BAREA,x,z)); // ni dans la zone d'attente éditée (GAME.boardAreas)
   // m[2] = point de la file (S) du garde-corps : la partie qui borde un chemin dessiné à son rang (QUP) est tracée avec lui (au-dessus de la voie), le reste dans Pa (clôture de séparation dans la gare : QSIDE2, sinon le sol de la gare la recouvrait) ; point commun aux deux (pas de trou)
+  const nv=typeof NIVM!=='undefined'&&NIVM.size; // niveaux masqués (niveaux.js) : garde-corps non tracés
   const emit0=(R,Pa,Pp,every)=>{let cu=null,pr=null;
     const B=m=>{const u=m[2]&&qupA(m[2]);if(!u&&Pa===QRAIL&&m[2]&&m[2].side===2)return [QSIDE2,QSIDEP2];return u?(Pa===QSIDE0?[u.rl0,u.rl0p]:[u.rl,u.rlp]):[Pa,Pp];};
-    R.forEach((m,j)=>{const b=B(m);if(!cu||b[0]!==cu[0]){if(cu){b[0].moveTo(pr[0],pr[1]);b[0].lineTo(m[0],m[1]);b[1].push(m);}else b[0].moveTo(m[0],m[1]);
+    R.forEach((m,j)=>{if(nv&&m[2]&&nivOff(nivWay(m[2].wid))){cu=null;return;}const b=B(m);if(!cu||b[0]!==cu[0]){if(cu){b[0].moveTo(pr[0],pr[1]);b[0].lineTo(m[0],m[1]);b[1].push(m);}else b[0].moveTo(m[0],m[1]);
       cu=b;}else b[0].lineTo(m[0],m[1]);if(j%every===0||j===R.length-1)b[1].push(m);pr=m;});};
   // une barrière OSM qui longe la file remplace le garde-corps du moteur : les points du garde-corps à moins de QB_SUP d'elle ne sont pas tracés (un seul jeu de barrières)
   osmFile(S);const supp=(x,z)=>OSMQB.some(b=>dPl(x,z,b.P)<QB_SUP)||QJ.pts.some(o=>dPl(x,z,o.P)<o.w/2); // ... ni en travers d'une allée qui rejoint la file (passage)
@@ -152,10 +153,13 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
 buildRails();
 /* File redessinée à chaud (éditeur, GAME.queueEntry : engine/noyau/applique.js) : axe, largeurs dessinées (QWP, QWS), garde-corps et clôtures (buildRails) recalculés depuis SEGS et QS.link,
    comme au chargement. Restent ceux du chargement (rechargement complet pour les mettre à jour) : allées du décor coupées le long de la file, abris, largeur des passerelles et couloirs couverts. */
-function reFile(){FIGE_GEN++;queueAllP=new Path2D;for(const sg of SEGS)sg.P.forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
+function reFile(){nivFileRaz();FIGE_GEN++;queueAllP=new Path2D;for(const sg of SEGS)sg.P.forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
   (QS.link||[]).concat([ENTRY0]).forEach((p,i)=>i?queueAllP.lineTo(p[0],p[1]):queueAllP.moveTo(p[0],p[1]));
-  QSIDE=new Path2D;QSIDEP=[];QSIDE0=new Path2D;QSIDEP0=[];QSIDE2=new Path2D;QSIDEP2=[];QRAIL=new Path2D;QRAILP=[];QUG=new Path2D;QUGP=[];QMIDS.length=0;QRUNS.length=0;
+  fileVide();
   QWP=qwpCalc();buildRails();}
+// niveaux affichés changés : mêmes largeurs, mêmes places (QWS intact) ; seuls les tracés sont refaits
+function reNiveaux(){FIGE_GEN++;fileVide();for(const u of QUP){u.rl=new Path2D;u.rlp=[];u.rl0=new Path2D;u.rl0p=[];}QWP=qwpTrace(QWS);buildRails();}
+function fileVide(){QSIDE=new Path2D;QSIDEP=[];QSIDE0=new Path2D;QSIDEP0=[];QSIDE2=new Path2D;QSIDEP2=[];QRAIL=new Path2D;QRAILP=[];QUG=new Path2D;QUGP=[];QMIDS.length=0;QRUNS.length=0;}
 function drawMouths(st){if(!MOUTHS.length||hideA<=.5)return;ctx.save();ctx.globalAlpha=Math.min(1,(hideA-.5)*2);ctx.lineCap='butt';
   for(const m of MOUTHS){if(!!m.inSt!==!!st)continue;const gr=ctx.createLinearGradient(m.g[0],m.g[1],m.g[2],m.g[3]);gr.addColorStop(0,'#141311');
     gr.addColorStop(.35,'#3a362f');gr.addColorStop(1,'#8a8275'); // trémie : sombre en bas
@@ -176,10 +180,10 @@ const stH=o=>{if(o.cvi===undefined){const m=o.p[Math.floor(o.p.length/2)],m2=o.p
   o.cvi=COV.findIndex(P=>dPl(x,z,P)<.3);}return o.cvi<0?hideA:covH(COVD[o.cvi]);}; // escalier couvert : facteur du couloir qui le porte
 function drawSteps(st){ // même teinte et même bordure que le chemin prolongé (file : pierre ; allée : sable), bouts coupés droit (jonction continue)
   ctx.lineCap='butt';
-  if(!st)for(const L of LANDG){if(L.o.cv&&!L.o.mouth&&stH(L.o)>.5)continue;const P=L.p;ctx.beginPath();P.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));
+  if(!st)for(const L of LANDG){if(NIVM.size&&nivOff(nivEsc(L.o)))continue;if(L.o.cv&&!L.o.mouth&&stH(L.o)>.5)continue;const P=L.p;ctx.beginPath();P.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));
     ctx.closePath(); // paliers (hors gare)
     ctx.fillStyle=solEsc(L.o,L.q);ctx.fill();ctx.strokeStyle='rgba(60,50,35,.45)';lw(.07,.5);ctx.stroke();}
-  for(const o of STEPD){if(o.o.rkU||!!o.inSt!==!!st||o.cv&&stH(o.o)>.5)continue;
+  for(const o of STEPD){if(NIVM.size&&nivOff(nivEsc(o.o))||o.o.rkU||!!o.inSt!==!!st||o.cv&&stH(o.o)>.5)continue;
     drawStep(o);} // escalier couvert : seulement gare masquée (sous un simple toit effaçable : dès que le toit s'efface, issue #21) ; o.o.rkU : dessiné à son rang (drawQup)
 }
 // sol d'un escalier : réglage de l'éditeur ou texture de SA surface OSM (LK.qw), sinon teinte de sa surface, sinon sol du chemin prolongé (file, allée)

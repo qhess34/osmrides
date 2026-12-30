@@ -86,8 +86,8 @@ const VOISINES=[],VOISINES_REFUS=[]; // installées ; écartées, avec la raison
       else if(e==='ombresSurToit'||e==='gare'||e==='portillons')tout(D.vis,e);},
     decorsVoisins:()=>VOISINES.flatMap(V=>V.decors),
     objets(items,dt,vis){if(!VOISINES.length)return;const vu=(o,v)=>!o.b||v(o.b[0],o.b[1],o.b[2],o.b[3]);
-      if(FIXES.length)items.push({h:-1e10,r:0,vois:{trace(_,s){figeeNette('voisines',[s>2,s>2.4,s>3.2,s>4,s>5,s>7,Math.round(roofA*20),FIGE_GEN].join(),(X0,X1,Z0,Z1)=>{
-        const v=(a,b,c,d)=>a<X1&&b>X0&&c<Z1&&d>Z0;for(const o of FIXES)if(vu(o,v))o.vois.trace(o.o,s);});}}});
+      if(FIXES.length)items.push({h:-1e10,r:0,nv:'tous',vois:{trace(_,s){figeeNette('voisines',[s>2,s>2.4,s>3.2,s>4,s>5,s>7,Math.round(roofA*20),FIGE_GEN].join(),(X0,X1,Z0,Z1)=>{
+        const v=(a,b,c,d)=>a<X1&&b>X0&&c<Z1&&d>Z0;for(const o of FIXES)if(vu(o,v)&&!nivObjet(o))o.vois.trace(o.o,s);});}}});
       for(const o of VIFS)if(vu(o,vis))items.push(o);},
     voisinesPart:()=>[FIXES.length,VIFS.length]});
 })();

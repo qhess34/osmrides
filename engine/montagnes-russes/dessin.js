@@ -512,15 +512,17 @@ function drawSyn(){
   ctx.restore();
 }
 
+// niveau d'un wagon (niveaux.js) : celui de la voie sous son milieu, voies hors circuit : RK_YD
+const nivCar=(t,k)=>t.st==='run'?lvAt(((carS(t,k)%L)+L)%L)||0:t.st==='station'?lvAt(S_ST)||0:RK_YD;
 /* ══════════ DESSIN DANS L'IMAGE DU NOYAU (engine/noyau/decor-*.js drawWorld) ══════════ */
 extension({nom:'montagnes-russes',
   dessin(e,D){const s=D.s,vis=D.vis,dry=D.dry;
     // sol sous la charpente en bois : celui d'OSM, herbe comprise (propriétaire 23/12 ; avant : bande de terre battue ajoutée, absente d'OSM)
     if(e==='ombres'||e==='ombresSurToit'){ // ombres de la voie, des trains et des passerelles de service, au sol ou sur le toit d'un bâtiment survolé
       const omb=o=>{ctx.lineWidth=DECKW;ctx.stroke(o.sh);if(s>2.4){lw(BOB?.35:INV?.45:STL?.3:.2,.6);ctx.stroke(o.shb);}},fixe=o=>!o.sw&&!o.rb&&!o.lk&&!o.ag; // tronçons fixes : ni portés par un appareil de voie, ni masqués par lui
-      const fg=e==='ombres'&&!figeDirect;if(fg){const st=ctx.strokeStyle;figee('ombresVoie',Math.round(dry*256)+','+(s>2.4)+','+FIGE_GEN,(X0,X1,Z0,Z1)=>{ctx.strokeStyle=st;for(const o of chunks)if(fixe(o)&&o.x0<X1&&o.x1>X0&&o.z0<Z1&&o.z1>Z0)omb(o);});} // ombre au sol des tronçons fixes : couche figée (engine/noyau/decor-*.js figee ; même teinte : l'ordre des ombres ne change rien)
-      for(const o of chunks)if(!(fg&&fixe(o))&&vis(o.x0,o.x1,o.z0,o.z1)&&!devHide(o)){const k=swPush(o);omb(o);if(k)ctx.restore();}
-      for(const t of trains)for(let k=0;k<NCARS;k++)if(!inTun(((carS(t,k))%L+L)%L))drawCar(t,k,true);
+      const fg=e==='ombres'&&!figeDirect;if(fg){const st=ctx.strokeStyle;figee('ombresVoie',Math.round(dry*256)+','+(s>2.4)+','+FIGE_GEN,(X0,X1,Z0,Z1)=>{ctx.strokeStyle=st;for(const o of chunks)if(fixe(o)&&!nivObjet(o)&&o.x0<X1&&o.x1>X0&&o.z0<Z1&&o.z1>Z0)omb(o);});} // ombre au sol des tronçons fixes : couche figée (engine/noyau/decor-*.js figee ; même teinte : l'ordre des ombres ne change rien)
+      for(const o of chunks)if(!(fg&&fixe(o))&&!nivObjet(o)&&vis(o.x0,o.x1,o.z0,o.z1)&&!devHide(o)){const k=swPush(o);omb(o);if(k)ctx.restore();}
+      for(const t of trains)for(let k=0;k<NCARS;k++)if(!(NIVM.size&&nivOff(nivCar(t,k)))&&!inTun(((carS(t,k))%L+L)%L))drawCar(t,k,true);
       if(CATW.walks.length||CATW.towers.length||CATW.yard.length){if(e==='ombresSurToit')catwalkShadows();else{ctx.save();ctx.fillStyle=ctx.strokeStyle=`rgba(12,28,14,${.26*dry})`;catwalkShadows();ctx.restore();}}} // passerelles de service (aucune sur Zeus : rien ne change)
     else if(e==='gare'){drawStationFloor(s);} // garage, sol de la gare et des quais
     else if(e==='portillons')drawGates();
@@ -539,7 +541,7 @@ extension({nom:'montagnes-russes',
         // à cheval sur deux rangs (layer OSM) : entier au rang le plus bas, puis la seule partie posée sur la voie de rang supérieur redessinée à ce rang (propriétaire 24/12, Vol d'Icare : wagon arrêté à demi sous la file)
         r=r0;for(const q of new Set(rs))if(q>r0){const I=U.map((u,i)=>i).filter(i=>rs[i]===q),hq=I.map(i=>hI(sc+D*U[i])),bord=(i,j)=>{if(!(j in U))return j<0?-9:9;let a=U[i],b=U[j];for(let n=0;n<8;n++){const m=(a+b)/2;rI(sc+D*m)===q?a=m:b=m;}return a;};
           (rp=rp||[]).push({h:h===-99?h:INV&&!up?Math.min(...hq)-1.5:Math.max(...hq)+.05,r:q,t,k,part:[bord(I[0],I[0]-1),bord(I[I.length-1],I[I.length-1]+1)]});}}
-      items.push({h,r,t,k});if(rp)items.push(...rp);}}
+      items.push({h,r,nv:NIVM.size?r||nivCar(t,k):r,t,k});if(rp)items.push(...rp);}}
   for(const u of TUN)items.push({h:u.h,r:u.r,tun:u});
   for(const w of CATW.walks)for(const g of w.segs)items.push({h:g.h,r:g.r,cw:g});for(const g of CATW.yard)items.push({h:g.h,r:g.r,cw:g});for(const t of CATW.towers)items.push({h:t.y-.02,r:t.r,tw:t});if(LIP)items.push({h:ST_Y+.02,r:rkAt(S_ST),lip:1});
   },

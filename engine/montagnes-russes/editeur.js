@@ -309,10 +309,10 @@
   }
   function fShow(id) { const z = fZone(id); if (!z) return; const m = z.pts[Math.floor(z.pts.length / 2)]; X.focus(m[0], m[1]); if (id === 'St') return X.attr('gare'); X.setSel({ t: 'freins', id }); panel(); X.openSel(); } // gare : fenêtre « Attraction », onglet « Gare »
   T2ZEditeur.section({ id: 'freins',
-    hitBas(p, tol, x) { X = x; const F = FE(); if (!F) return; const w = Math.max(tol, 1.2); // priorité la plus basse : après les poignées, barrières, salle, zone d'attente
-      for (const z of F.zones) if (nearL(z.pts, p, w)) return { t: 'freins', id: z.id, m: 'z', p };
-      if (F.lift && nearL(F.lift.pts, p, w)) return { t: 'freins', id: 'Lift', m: 'l', p };
-      if (nearL(F.gare.pts, p, w)) return { t: 'freins', id: 'St', m: 'g', p };
+    hitBas(p, tol, x) { X = x; const F = FE(); if (!F) return; const w = Math.max(tol, 1.2), vu = z => E('nivVus')(z.pts, z.niv).some(R => nearL(R, p, w)); // niveau masqué : pas de clic (engine/noyau/niveaux.js) // priorité la plus basse : après les poignées, barrières, salle, zone d'attente
+      for (const z of F.zones) if (vu(z)) return { t: 'freins', id: z.id, m: 'z', p };
+      if (F.lift && vu(F.lift)) return { t: 'freins', id: 'Lift', m: 'l', p };
+      if (vu(F.gare)) return { t: 'freins', id: 'St', m: 'g', p };
       if (JSON.parse(E('JSON.stringify(trains.filter(t=>t.st!=="garage").map(t=>[0,.25,.5,.75,1].map(k=>{const p=frameAt((t.s-VL*k+L)%L,mkF()).p;return [p.x,p.z];})))')).some(Q => nearL(Q, p, w))) return { t: 'freins', id: 'Train', m: 't', p }; // train hors d'une zone
       if (F.gare.poly && pip(F.gare.poly, p)) return { t: 'freins', id: 'St', m: 'gp', p }; }, // emprise de la gare : après le quai (editor.js hit)
     drag(p, x) { X = x; const s = fSel(); if (!fpan) { fpan = s && s.p ? s.p : p; E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = E('cam'); c.x -= p[0] - fpan[0]; c.z -= p[1] - fpan[1]; }, // glisser sur une zone : déplace la carte
