@@ -45,13 +45,14 @@
     ['En ligne : 6 wagons de 2 places', { n: 6, seats: 2, cols: 1, len: 1.7 }],
     ['En ligne : 2 wagons de 4 places, une lap bar par paire', { n: 2, seats: 4, cols: 1, len: 2.9, restraint: 'lapbar', restraintPer: 'group', group: 2 }],
     ['En ligne à ailes : 2 nacelles tressées de 4 places, une lap bar par paire', { n: 2, seats: 4, cols: 1, len: 2.5, restraint: 'lapbar', restraintPer: 'group', group: 2, look: 'ailes' }],
+    ['Premier wagon à ailes : 10 wagons au plus, 2 places côte à côte', { n: 10, seats: 2, cols: 2, len: 1.55, restraint: 'lapbar', restraintPer: 'row', look: 'nez-ailes' }],
     ['Coccinelle : 6 wagons au plus, 2 places côte à côte', { n: 6, seats: 2, cols: 2, len: 1.5, restraint: 'lapbar', restraintPer: 'row', look: 'coccinelle' }],
     ['Train en bois : 6 wagons au plus, 2 places côte à côte', { n: 6, seats: 2, cols: 2, len: 1.5, restraint: 'lapbar', restraintPer: 'row', look: 'bois' }],
     ['Voiture seule : 4 places', { n: 1, seats: 4, cols: 2, len: 2.2 }]];
   const MOD_F = ['n', 'seats', 'cols', 'len', 'restraint', 'restraintPer', 'group', 'rows', 'inline', 'abreast', 'look'];
   // modèle posé : pas plus de wagons que la gare n'en contient (marge 1 m, comme à la création)
   const modele = m => { let g = 0; try { g = E('TAG.st1-TAG.st0'); } catch (e) { } return Object.assign({}, m, g > 0 ? { n: Math.max(1, Math.min(m.n, Math.floor((g - 1) / m.len))) } : {}); };
-  const WAGONS = [['classique', 'Classique'], ['ailes', 'Nacelle à ailes (tressée, places en ligne)'], ['coccinelle', 'Coccinelle (2 places côte à côte)'], ['bois', 'Train en bois (2 places côte à côte)']];
+  const WAGONS = [['classique', 'Classique'], ['ailes', 'Nacelle à ailes (tressée, places en ligne)'], ['nez-ailes', 'Premier wagon à ailes peintes (2 places côte à côte)'], ['coccinelle', 'Coccinelle (2 places côte à côte)'], ['bois', 'Train en bois (2 places côte à côte)']];
   const lk = c => c.look && c.look !== 'classique' ? c.look : '', modeleCourant = () => { const c = (GM().site || {}).car; return c ? MODELES.map(q => modele(q[1])).findIndex(m => Object.keys(m).every(k => c[k] === m[k]) && lk(c) === lk(m)) : -1; };
   function trainHTML() { // modèle, wagons et disposition des places
     // ordre : wagon (longueur, nombre, places, sécurités), disposition des places et lap bars avec l'aperçu, largeur ; écart des places en ligne seulement quand les places sont en ligne

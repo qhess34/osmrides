@@ -243,7 +243,10 @@ function drawCar(t,k,shadow,part){ // part [u0, u1] : seule cette longueur du wa
     ctx.fillStyle=t.col;ctx.beginPath();ctx.roundRect(-hl,-hw,2*hl,CW,k===0?[.14,.55,.55,.14]:.16);ctx.fill();
     ctx.fillStyle=t.col2;ctx.fillRect(-hl+.04,-hw,.1,CW);ctx.fillRect(-hl+.1,-.04,2*hl-.2,.08);
     ctx.fillStyle='#17181c';ctx.beginPath();ctx.roundRect(-hl+.22,-hw+.14,2*hl-.5,CW-.28,.1);ctx.fill();
-    if(k===0){ctx.fillStyle=t.col2;ctx.beginPath();ctx.moveTo(hl-.3,-.25);ctx.lineTo(hl-.04,0);ctx.lineTo(hl-.3,.25);ctx.fill();}
+    if(SITE.car.look==='nez-ailes'){ // siège de la couleur du train ; grande aile claire peinte de chaque côté du nez du premier wagon (d'après photo ; formes et teintes ESTIMÉES)
+      ctx.fillStyle=t.col;ctx.fillRect(-hl+.26,-hw+.2,.2,CW-.4);
+      if(k===0){ctx.fillStyle='#dcdfe0';ctx.strokeStyle='#9fa7ad';ctx.lineWidth=.03;for(const e of [-1,1]){ctx.beginPath();ctx.moveTo(hl-.12,e*.08);ctx.quadraticCurveTo(hl-.06,e*hw*.8,hl-.42,e*(hw-.03));ctx.lineTo(-hl+.3,e*(hw+.05));ctx.quadraticCurveTo(hl-.5,e*(hw-.16),hl-.27,e*.1);ctx.closePath();ctx.fill();ctx.stroke();}}
+    }else if(k===0){ctx.fillStyle=t.col2;ctx.beginPath();ctx.moveTo(hl-.3,-.25);ctx.lineTo(hl-.04,0);ctx.lineTo(hl-.3,.25);ctx.fill();}
   }else{
     ctx.fillStyle='#1c1d22';ctx.fillRect(-hl+.08,-hw-.2,.36,CW+.4);ctx.fillRect(hl-.44,-hw-.2,.36,CW+.4);
     ctx.fillStyle=t.col;ctx.beginPath();ctx.roundRect(-hl,-hw,2*hl,CW,k===0?[.18,.45,.45,.18]:.18);ctx.fill();

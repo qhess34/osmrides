@@ -73,12 +73,16 @@
         !ms.some(m => trk.has(m))).map(ms => ms.flatMap(m => RCW.get(m).map(x_ => xy(x_))));
       const dmin = (P, Q) => { const Q2 = Q.filter((q, k) => k % 2 === 0), QQ = Q2.length ? Q2 : Q; let b = Infinity;
         for (const a of P) for (const q of QQ) { const d = Math.hypot(q[0] - a[0], q[1] - a[1]); /* seulement comparée à des seuils */ if (d < b) b = d; } return b; };
+      const VT = ['track', 'station', 'lift_hill', 'brake_run', 'block_brake', 'waiting', 'moving', 'storage', 'transfer', 'maintenance', 'launch', 'launch_straight', 'launch_track', 'loop', 'switch'];
+      const voieConnue = m => { const v = tags(WAY.get(m))['roller_coaster:track'] ?? 'track'; return v !== 'track' && VT.includes(v); }; // rôle connu autre que simple voie : pas une voie décorative
       for (const ms of comps.values()) {
-        if (cyc(ms) || ms.some(m => drop.has(m) || SPATHS.has(m)) || ms.some(m => (tags(WAY.get(m))['roller_coaster:track'] ?? 'track') !== 'track')) continue;
+        if (cyc(ms) || ms.some(m => drop.has(m) || SPATHS.has(m)) || ms.some(m => voieConnue(m))) continue;
         const P = ms.flatMap(m => RCW.get(m).map(x_ => xy(x_))), d_ = dmin(P, C.raw);
         if (d_ < DECO_D && others_c.every(Q => d_ < dmin(P, Q))) for (const m of ms.slice().sort()) {
           deco.push({ p: RCW.get(m).map(x_ => xy(x_, 1)), id: 'w' + m, v: BigInt(ver(WAY.get(m))) }); DECO.add(m); }
       }
+      const faux = [...DECO].filter(m => tags(WAY.get(m))['roller_coaster:track'] && !VT.includes(tags(WAY.get(m))['roller_coaster:track'])); // valeur inconnue (faute de frappe) : voie quand même visible, à corriger dans OSM
+      if (faux.length) warn('roller_coaster:track inconnu, à corriger dans OSM : ' + faux.map(m => 'w' + m + ' (« ' + tags(WAY.get(m))['roller_coaster:track'] + ' »)').join(', ') + ' ; dessiné comme voie décorative');
       if (deco.length) p('voies décoratives (hors circuit, immobiles) :', [...DECO].sort().join(', '));
     }
     for (const m of DECO) drop.add(m);
@@ -299,6 +303,7 @@
       const a = attr_of('rail', wid, ['barrier', 'material']); if (a && ('material' in a.t || a.t.barrier === 'wall')) attrs.push(a); } }
     if (C) for (const m of C.chain_ways) attrs.push(attr_of('track', m, ['colour'], true));
     if (C && !opt.sansNouveaux && C.mv_ways.length) res.movs = C.mv_ways; // rails mobiles du circuit (OSM.movs)
+    if (C && (C.rebs || []).length) res.rebs = C.rebs; // aiguillages du circuit à rebroussement (OSM.rebs)
     if (C && !opt.sansNouveaux) for (const [m, a, b] of C.tun_ways) { const o = attr_of('tunnel', m, ['material', 'tunnel:material', 'roof:colour'], true); o.s = [a, b];
       attrs.push(o); } // tunnels de voie : matière (#74)
     if (attrs.length) res.attrs = attrs;

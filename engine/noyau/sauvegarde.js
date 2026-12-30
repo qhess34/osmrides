@@ -86,7 +86,7 @@
     if(!d||d.v!==VER||d.site!==SITE.id||d.mode!==MODE||d.sig!==sig){
       console.log('Sauvegarde ignorée (version ou géométrie de l\'attraction différente) : '+KEY);del();return;}
     try{restore(d);ui();render(0);log('Partie reprise : '+fmtTime(G.time)+'.','good');}
-    catch(e){console.log('Sauvegarde illisible, effacée : '+e);del();location.reload();}
+    catch(e){console.log('Sauvegarde illisible, effacée : '+e);noSave=true;del();location.reload();}
   }
   try{if(!noSave)localStorage.setItem('t2z.mode',MODE);}catch(e){}
   load();
