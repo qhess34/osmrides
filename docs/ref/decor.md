@@ -135,6 +135,7 @@ Non pris en charge : `roof:edge`, `quadruple_saltbox`, `roof:slope:direction`, `
 - **Chaume** (`roof:material=thatch|reed`) : brins, touffes, usure, faîtage cousu, bord effiloché et ombre douce ; opaque même en auvent ; cône (`conical` lu comme `cone`) à brins rayonnants ; sans `roof:shape`, ni pente ni faîtage. Capture : `docs/img/chaume-avant-apres.jpg`.
 
 - **Toits ordinaires** (`drawToit`) : motif selon `roof:material` (`MAT_TOIT` : tuiles, métal, planches ; autre : étanchéité) ; sans matière, ESTIMÉ (`motifToit` : rouge non plat = tuiles, gris à pans = métal, sinon étanchéité). Sans `roof:shape` : rangs parallèles au grand axe, ESTIMÉ. Toile : aucun motif. Capture : `docs/img/toits-avant-apres.jpg`.
+- **Haies** (`barrier=hedge` ; `drawHaie`, `haieGeom`, propriétaire 30/12) : haie taillée, dessus feuillu, rive éclairée au nord-ouest, ombre au sol, contour irrégulier, bouts nets, contour calculé une fois. OSM ne donne que le tracé : largeur 1,3 m, hauteur 1,5 m et teintes ESTIMÉES. Un alignement `natural=tree_row` garde le même dessin qu'une haie.
 - **Eau** (`TEX.water` : la même pour les plans d'eau et les attractions aquatiques, propriétaire 24/12 ; descente : voile d'écume en plus), **arbres** (`drawArbre` : houppiers types ESTIMÉS, OSM ne donne que l'emplacement ; ombres sans cumul), **sols** (`texture`, `carte.js` : taches fondues). Captures : `docs/img/eau-arbres-sols-avant-apres.jpg`, `docs/img/eau-commune-avant-apres.jpg`.
 
 ## Ordre vertical commun (propriétaire 27/11 et 1/12 : « layer sert juste à savoir les positions verticales »)

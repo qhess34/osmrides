@@ -158,3 +158,27 @@ function houppiers(){return HOUP=HOUP_C.map((C,n)=>{const q=[];HOUP_T.forEach((T
   return q;});}
 function drawArbre(t){const H=HOUP||houppiers(),e=DPR*cam.s,L=2*HOUP_B*1.22*t.r;if(t.hn===undefined)t.hn=germe([t.x,t.z])%HOUP_N;
   let i=HOUP_T.length-1;while(i>0&&HOUP_T[i]<L*e*.8)i--;ctx.drawImage(H[t.hn][i],t.x-L/2,t.z-L/2,L,L);}
+
+/* ── Haies (barrier=hedge ; alignement natural=tree_row : même dessin, comme avant) : haie taillée vue du ciel, dessus feuillu, rive éclairée au nord-ouest et sombre au sud-est, contour irrégulier, bouts nets, ombre au sol.
+   OSM ne donne que le tracé : largeur, hauteur et teintes ESTIMÉES. ── */
+const HAIE_L=.65,HAIE_H=1.5; // demi-largeur et hauteur (m)
+matiere('haie',8,71,(x,m,r)=>{for(let i=0;i<1500;i++){const u=r(0,m),v=r(0,m),R=r(.08,.2),k=r(-.12,.12); // bouquets : creux au sud-est, feuilles claires au nord-ouest
+  neuf(m,u,v,R*2,(p,q)=>{x.fillStyle='rgba(20,32,18,.3)';x.beginPath();x.arc(p+R*.3,q+R*.25,R,0,7);x.fill();x.fillStyle=`rgba(${104+k*200|0},${128+k*200|0},${74+k*150|0},.2)`;x.beginPath();x.arc(p-R*.2,q-R*.16,R*.75,0,7);x.fill();});
+  for(let l=0;l<7;l++){const a=r(0,6.28),d=r(0,R),c=r(0,1)<.55,w=r(.018,.04);x.fillStyle=c?`rgba(150,170,104,${r(.15,.4)})`:`rgba(18,30,16,${r(.15,.35)})`;neuf(m,u+d*Math.cos(a),v+d*Math.sin(a),.05,(p,q)=>{x.beginPath();x.ellipse(p,q,w,w*.6,a,0,7);x.fill();});}}});
+function haieGeom(P){const F=P.length>3&&Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1])<.05,Q=[],h=aleaFixe(germe(P[0])),n=P.length; // points tous les 0,35 m environ, normale adoucie aux angles
+  const dir=i=>{const a=P[i],b=P[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];};
+  for(let i=0;i<n-1;i++){const a=P[i],b=P[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.01)continue;const k=Math.max(1,Math.round(l/.35)),d=dir(i),av=i?dir(i-1):F?dir(n-2):d;
+    for(let j=0;j<k;j++){let t=d,e=1;if(!j){const x=d[0]+av[0],z=d[1]+av[1],m=Math.hypot(x,z);if(m>.2){t=[x/m,z/m];e=Math.min(1.5,2/m);}}Q.push([a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k,-t[1],t[0],e]);}}
+  if(!F){const d=dir(n-2);Q.push([P[n-1][0],P[n-1][1],-d[1],d[0],1]);}
+  const rive=s=>Q.map(q=>{const w=s*(HAIE_L*q[4]+(h()-.5)*.13);return [q[0]+q[2]*w,q[1]+q[3]*w];}),A=rive(1),B=rive(-1),p=F?chemin(A):chemin(A.concat(B.slice().reverse()));if(F)p.addPath(chemin(B));
+  const o={p,clair:new Path2D,sombre:new Path2D,m:{},x0:1e9,x1:-1e9,z0:1e9,z1:-1e9};for(const q of A.concat(B)){o.x0=Math.min(o.x0,q[0]);o.x1=Math.max(o.x1,q[0]);o.z0=Math.min(o.z0,q[1]);o.z1=Math.max(o.z1,q[1]);}
+  const bord=(a,b,nx,nz)=>{const f=nx*SHX+nz*SHZ<0?o.clair:o.sombre;f.moveTo(a[0],a[1]);f.lineTo(b[0],b[1]);}; // rive tournée vers le soleil ou à l'ombre
+  for(const [R,s] of [[A,1],[B,-1]])for(let i=1;i<R.length+(F?1:0);i++){const q=Q[i%Q.length];bord(R[i-1],R[i%R.length],s*q[2],s*q[3]);}
+  if(!F){const a=dir(0),b=dir(n-2),z=A.length-1;bord(A[0],B[0],-a[0],-a[1]);bord(A[z],B[z],b[0],b[1]);}
+  return o;}
+function drawHaie(p){if(!p.pts||p.pts.length<2)return;const g=p.haie||(p.haie=haieGeom(p.pts)),mx=cv.width/2/DPR/cam.s+2,mz=cv.height/2/DPR/cam.s+2,sec=1-wet*.8;
+  if(g.x1<cam.x-mx||g.x0>cam.x+mx||g.z1<cam.z-mz||g.z0>cam.z+mz)return;
+  ctx.save();if(sec>.25){ctx.translate(HAIE_H*SHX,HAIE_H*SHZ);ctx.fillStyle=`rgba(12,28,14,${.3*sec})`;ctx.fill(g.p,'evenodd');ctx.translate(-HAIE_H*SHX,-HAIE_H*SHZ);}
+  ctx.fillStyle='#4a663d';ctx.fill(g.p,'evenodd');ctx.clip(g.p,'evenodd');ctx.fillStyle=matFill('haie',p.pts[0],[0,1],g.m);ctx.fill(g.p,'evenodd');ctx.lineCap='butt';ctx.lineJoin='round';
+  for(const [w,a] of [[.7,.16],[.32,.24]]){ctx.lineWidth=w;ctx.strokeStyle=`rgba(12,22,12,${a})`;ctx.stroke(g.sombre);ctx.strokeStyle=`rgba(176,192,126,${a*.55})`;ctx.stroke(g.clair);}
+  ctx.restore();}
