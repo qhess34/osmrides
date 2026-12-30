@@ -22,9 +22,15 @@ const SURF={footA:p=>{ctx.fillStyle=TEX.sand;ctx.fill(p);},lawn:p=>{ctx.fillStyl
     aire:p=>{ctx.fillStyle=p.sc||TEX.asph;ctx.fill(p);if(p.att)drawAtt(ctx,p);if(p.ed){ctx.strokeStyle='rgba(40,32,20,.55)';lw(.12,.8);ctx.stroke(p);}},
     water:p=>{ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;ctx.stroke(p);ctx.fill(p);},canal:p=>{ctx.strokeStyle=TEX.water;ctx.lineWidth=5;ctx.stroke(p);},
   pier:p=>{ctx.fillStyle='#9a7b55';ctx.fill(p);},road:p=>{horsPieton(()=>roadEdge(p));roadFill(p);},
-  foot:p=>{const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap='round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;
-    horsPieton(()=>ctx.stroke(p));ctx.strokeStyle=footFill(p);ctx.lineWidth=w;ctx.stroke(p);},
+  foot:p=>{if(p.quai&&!solRegle(p))return;const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap=p.int?'butt':'round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;
+    if(!p.int)horsPieton(()=>ctx.stroke(p));ctx.strokeStyle=footFill(p);ctx.lineWidth=w;ctx.stroke(p);},
   hedge:p=>drawHaie(p)};
+/* Allée en intérieur (propriétaire 30/12, OzIris, sortie : « j'ai encore un chemin de terre en intérieur ») : tout son tracé est dans un bâtiment OSM qui a un sol (b.fl) ou sur le sol du quai (rangQuaiSous du type). Elle garde sa surface, sans liseré
+   de terre ni bouts ronds (p.int). Posée sur le quai sans passer au-dessus d'une voie, c'est le sol du quai (p.quai) : rien à dessiner, sauf une matière choisie dans l'éditeur (solRegle). */
+const enInterieur=P=>{if(P.length<2)return false;const B=LY.bld.filter(b=>b.fl&&!b.canopy);
+  for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/.5));
+    for(let k=0;k<=n;k++){const x=a[0]+(c[0]-a[0])*k/n,z=a[1]+(c[1]-a[1])*k/n;if(!B.some(b=>pipXZ(b.pts,x,z))&&fournit('rangQuaiSous',null,[[x,z],[x+.01,z]])==null)return false;}}return true;};
+for(const p of LY.foot)p.int=enInterieur(p.pts||[]);
 const UPS=(()=>{const U=[],dn=P=>{const o=[];
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
   for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};
@@ -34,7 +40,7 @@ const UPS=(()=>{const U=[],dn=P=>{const o=[];
     const on=Q=>dn(Q).some(q=>cl?pipXZ(P,q[0],q[1]):dPl(q[0],q[1],P)<d+.8);
     const it=lo!=null&&lo<e.rk||qu!=null&&qu<e.rk||OTH.some(o=>o.r<e.rk&&on(o.P));
     if(!it&&e.cl)continue; // zone fermée (zone piétonne, pelouse, bois, eau…) sans voie dessous : passe d'avant, rang ignoré entre surfaces au sol (choix réservé au propriétaire, journal 1/12)
-    e.up=1;U.push({c,e,r:e.rk,it});}
+    e.up=1;if(c==='foot')e.quai=e.int&&qu!=null&&lo==null;U.push({c,e,r:e.rk,it});}
   return U;})(),UPR=[...new Set(UPS.filter(u=>!u.it).map(u=>u.r))].sort((a,b)=>a-b);
 // marcheur qui passe SOUS (ou coupe) l'allée relevée P sans la suivre : hors d'elle un peu avant et un peu après (propriétaire 23/12, sortie de Menhir Express sous la file). av(d) : son trajet à d m (d < 0 : derrière)
 const passeDessous=(P,hw,av)=>[-1,1].every(k=>{const q=av(k*(hw*1.6+.5));return dPoly(q[0],q[1],P)>=hw;});

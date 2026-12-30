@@ -11,6 +11,8 @@ Fiche de référence (extraite d'`AGENTS.md`, 21/11). Une règle n'est écrite q
 Décor OSM (`editor/import-osm.js`) : zones piétonnes (`highway=pedestrian` + `area=yes`, `area:highway` piéton seulement (`footway`, `pedestrian`, `path`, `steps`, `living_street`, `cycleway`) ; les autres valeurs : aires au sol, section « Aires au sol » ci-dessous, `place=square`, multipolygones assemblés avec leurs trous) → surfaces praticables partout (rendu sable, `tools/offpath.js`)
 
 - chemins à l'intérieur → `f.in` (non dessinés)
+- **allée en partie dans une zone piétonne** (propriétaire 30/12, OzIris) : la zone est le sol ; seules les parties hors des zones sont dessinées, quelle que soit la `surface` (`horsZones`, `decor-file.js`). Une matière choisie dans l'éditeur (`solRegle`) la montre entière. Les visiteurs la suivent toujours.
+- **allée en intérieur** (30/12) : tracé entier dans un bâtiment qui a un sol, ou sur le quai (`enInterieur`, `decor-ordre.js`) : ni liseré de terre ni bouts ronds ; posée sur le quai, rien (c'est le sol du quai) ; allée ou escalier sans `surface` : béton, pas sable. Micro-test `chemin-interieur`.
 - chemins couverts (`tunnel`, `covered`, `indoor`, `layer<0`) → `f.cv` : le bâtiment qui les couvre s'efface au zoom et ils sont redessinés dessous, les visiteurs y passent sous la voie
 - entrées / sorties (`entrance=*`) → `OSM.doors`
 - passerelles (`bridge=*`) → `f.br` (`f.w` = width ; dessinées au-dessus de la voie qu'elles franchissent, visiteurs dessus ; escaliers ajoutés à leurs bouts par le moteur seulement si OSM n'en a aucun à moins de 5 m de chemin, `engine/queue.js` `STAIRS`)

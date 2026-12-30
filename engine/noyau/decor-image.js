@@ -50,8 +50,9 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const o of LY.str)if(!strAbove(o))drawStruct(o); // structures OSM de niveau <= 0 (ou sans niveau) : sous le rail, au-dessus du sol propre au type (une structure remplace le sol)
   {const R=LY.road.filter(p=>!p.up);if(R.length)horsPieton(()=>{for(const p of R)roadEdge(p);});for(const p of R)roadFill(p);}
   // bordures des allées et de la file : seulement hors des zones piétonnes (propriétaire, lot 4 : pas de trait noir à la jonction allée / zone piétonne)
-  horsPieton(()=>{ctx.strokeStyle='#a89a78';for(const[w,p]of footGroups()){ctx.lineWidth=w+.6;ctx.stroke(p);}});
-    for(const[w,p,e]of footGroups()){ctx.strokeStyle=footFill(e);ctx.lineWidth=w;ctx.stroke(p);}
+  horsPieton(()=>{ctx.strokeStyle='#a89a78';for(const[w,p,e,h]of footGroups())if(!e.int){ctx.lineWidth=w+.6;ctx.stroke(solRegle(e)?p:h);}});
+  {const T=(w,p,e)=>{ctx.strokeStyle=footFill(e);ctx.lineWidth=w;if(e.int)ctx.lineCap='butt';ctx.stroke(p);ctx.lineCap='round';},F=footGroups(); // e.int : allée en intérieur (decor-ordre.js)
+    horsPieton(()=>{for(const[w,,e,h]of F)if(!solRegle(e))T(w,h,e);});for(const[w,p,e]of F)if(solRegle(e))T(w,p,e);} // hors des zones piétonnes (horsZones, decor-file.js), sauf matière choisie dans l'éditeur
   for(const p of LY.hedge)if(!p.up)drawHaie(p); // textures.js
   for(const r of [...new Set(UPR.concat(SOLR,FLR))].sort((a,b)=>a-b)){drawFloors(r);drawSolB(r);
     for(const u of UPS)if(u.r===r&&!u.it)SURF[u.c](u.e);} // surfaces au sol de rang > 0 : au-dessus de celles de rang inférieur (ordre vertical commun)
