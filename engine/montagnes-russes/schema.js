@@ -17,11 +17,12 @@
     plat: { load: [1.5, 30], exit: [0, 30], back: [0, 10], front: [0, 10] }, // profondeurs des quais (m) : embarquement, sortie, au-delà de l'arrière du dernier wagon, devant le premier
     txt: 40 }; // les bornes ci-dessus sont ESTIMÉES (sûres pour le moteur, pas des mesures)
   const SITE_KEYS = { kind: 'enum', car: ['len', 'n', 'seats', 'abreast', 'restraint', 'w', 'inline', 'pitch', 'rows', 'cols', 'restraintPer', 'group', 'look'], lift: ['type', 'v'], trains: 'list', track: ['spine', 'rail', 'support', 'gauge'], trough: ['lo', 'hi', 'edge', 'deck', 'rim', 'shine'], phys: ['roll', 'drag', 'vmin'],
-    lap: 'num', stopBack: 'num', maxRun: 'int', holdBack: 'num', dropAfter: 'num', loadSide: 'enum2', preBrake: 'old', zones: 'zones', yard: ['move', 'devName', 'devLabel', 'rails', 'catwalks'], catwalks: 'catwalks', movs: 'movs', plat: ['load', 'exit', 'back', 'front'], station: ['drive'] };
+    lap: 'num', stopBack: 'num', maxRun: 'int', holdBack: 'num', dropAfter: 'num', loadSide: 'enum2', preBrake: 'old', zones: 'zones', yard: ['move', 'devName', 'devLabel', 'rails', 'catwalks', 'equip'], catwalks: 'catwalks', movs: 'movs', plat: ['load', 'exit', 'back', 'front'], station: ['drive'] };
   const YARD_OLD = ['post', 'laneGap', 'retract', 'laneD']; // réglages chiffrés du pont de 0.6.0 : tolérés en lecture (ignorés par le moteur), plus écrits (osmrides#64)
   const RAIL_IDS = ['circuit', 'garage']; // rails mobiles : rail du circuit, rail du chariot ou tronçon en S (engine/voies/garage.js)
   const YCATW = ['none', 'left', 'right', 'both']; // passerelle de service d'un rail mobile (yard.catwalks[<id de rail>]) : côté par rapport au sens de marche du rail (absent = aucune)
-  const CATW_SIDE = ['auto', 'none', 'left', 'right', 'both', 1, -1]; // passerelle de service par zone : côté (absent = automatique)
+  const RAILS_CW = 40; // passerelles de rail au plus (ESTIMÉ)
+  const CATW_SIDE = ['auto', 'none', 'left', 'right', 'both', 1, -1]; // passerelle de service par zone : côté (absent = aucune, 'auto' = côté le plus dégagé)
   const ZKEYS = ['trim', 'launch', 'hold', 'stop', 'drive']; // par zone de freinage B<k> (toutes identiques, #57 point 4) : vitesse limite (trim.v), vitesse de lancement, temps d'arrêt, arrêt obligatoire, moteurs (engine/montagnes-russes/zones.js)
   const DRV = ['none', 'tyre', 'chain']; // entraînement : aucun (frein seul), roues de traction, chaîne (engine/montagnes-russes/zones.js drvCfg)
   // drive : oui / non (comportement d'avant), 'none' | 'tyre' | 'chain', ou {type, v, a} (vitesse m/s, accélération m/s²) ; rend le message d'erreur, '' si valide
@@ -148,6 +149,9 @@
       } else if (f === 'catwalks') {
         if (!v || typeof v !== 'object' || Array.isArray(v)) { E.push(p + ' : objet {circuit, garage} attendu'); return; }
         for (const id of Object.keys(v)) if (!RAIL_IDS.includes(id)) E.push(p + '.' + id + ' : rail refusé (circuit, garage)'); else if (!YCATW.includes(v[id])) E.push(p + '.' + id + ' : none, left, right ou both attendu');
+      } else if (f === 'equip') { // mâchoires et roues dessinées sur un rail mobile du garage
+        if (!v || typeof v !== 'object' || Array.isArray(v)) { E.push(p + ' : objet {circuit, garage} attendu'); return; }
+        for (const id of Object.keys(v)) if (!RAIL_IDS.includes(id)) E.push(p + '.' + id + ' : rail refusé (circuit, garage)'); else if (typeof v[id] !== 'boolean') E.push(p + '.' + id + ' : oui ou non');
       } else if (f === 'rails') validateRails(v, p, E);
       else if (!txt(v)) E.push(p + ' : texte de 1 à ' + SL.txt + ' caractères (sans < > " \\)');
     });
@@ -155,7 +159,12 @@
       const C = T.catwalks;
       if (!C || typeof C !== 'object' || Array.isArray(C)) E.push('site.catwalks : objet {side:{…}} attendu');
       else {
-        for (const k of Object.keys(C)) if (k !== 'side') E.push('site.catwalks.' + k + ' : clé refusée (seul side est réglable ici)');
+        for (const k of Object.keys(C)) if (k !== 'side' && k !== 'rails') E.push('site.catwalks.' + k + ' : clé refusée (seuls side et rails sont réglables ici)');
+        if ('rails' in C) { // passerelles posées sur un rail quelconque : [{s:[début, fin], side}], abscisses d'origine en m
+          if (!Array.isArray(C.rails) || C.rails.length > RAILS_CW) E.push('site.catwalks.rails : liste de ' + RAILS_CW + ' passerelles au plus attendue');
+          else C.rails.forEach((o, i) => { const p = 'site.catwalks.rails[' + i + ']';
+            if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).some(k => k !== 's' && k !== 'side')) E.push(p + ' : objet {s:[début, fin], side} attendu');
+            else { if (!Array.isArray(o.s) || o.s.length !== 2 || !o.s.every(v => S.num(v, 0, 1e4)) || o.s[0] === o.s[1]) E.push(p + '.s : [début, fin] en m attendu'); if (!['auto', 'left', 'right', 'both'].includes(o.side)) E.push(p + '.side : auto, left, right ou both attendu'); } }); }
         if ('side' in C) {
           const D = C.side;
           if (!D || typeof D !== 'object' || Array.isArray(D)) E.push('site.catwalks.side : objet {Lift, B1…} attendu');
@@ -205,11 +214,11 @@
           else if (key === 'maxRun' || key === 'loadSide') o[key] = v;
           else if (key === 'trains') o.trains = v.map(c => { const q = { name: c.name, col: String(c.col).toLowerCase(), col2: String(c.col2).toLowerCase(), wear: S.r2(c.wear) }; if (c.lane != null) q.lane = c.lane; return q; });
           else if (key === 'trough') { const q = {}; for (const f of SITE_KEYS.trough) if (f in v) q[f] = Array.isArray(v[f]) ? v[f].map(Math.round) : /^#/.test(v[f]) ? v[f].toLowerCase() : v[f]; o.trough = q; }
-          else if (key === 'catwalks') { if (v.side && Object.keys(v.side).length) o.catwalks = { side: Object.fromEntries(Object.keys(v.side).sort((a, b) => (a === 'Lift' ? -1 : b === 'Lift' ? 1 : +a.slice(1) - +b.slice(1))).map(id => [id, v.side[id]])) }; }
+          else if (key === 'catwalks') { const cw = {}; if (v.rails && v.rails.length) cw.rails = v.rails.map(q => ({ s: q.s.map(S.r2), side: q.side })); if (v.side && Object.keys(v.side).length) Object.assign(cw, { side: Object.fromEntries(Object.keys(v.side).sort((a, b) => (a === 'Lift' ? -1 : b === 'Lift' ? 1 : +a.slice(1) - +b.slice(1))).map(id => [id, v.side[id]])) }); if (Object.keys(cw).length) o.catwalks = cw; }
           else if (key === 'zones') { const q = {}; for (const id of Object.keys(v).sort((a, b) => +a.slice(1) - +b.slice(1))) { const z = {}; for (const f of ZKEYS) if (f in v[id]) z[f] = f === 'trim' ? { v: S.r2(v[id].trim.v) } : f === 'drive' ? drvNorm(v[id].drive) : typeof v[id][f] === 'number' ? S.r2(v[id][f]) : v[id][f]; q[id] = z; } o.zones = q; }
           else if (key === 'station') { if ('drive' in v) o.station = { drive: drvNorm(v.drive) }; }
           else if (key === 'movs') { const q = {}; for (const id of Object.keys(v).sort()) { const R = v[id], r = {}; if (R.pos) r.pos = R.pos.map(x => ({ name: x.name, d: S.r2(x.d) })); if ('cw' in R) r.cw = R.cw; if ('start' in R) r.start = R.start; if (Object.keys(r).length) q[id] = r; } if (Object.keys(q).length) o.movs = q; }
-          else if (key === 'yard') { const q = {}; for (const f of SITE_KEYS.yard) if (f in v) q[f] = f === 'catwalks' ? Object.fromEntries(RAIL_IDS.filter(id => id in v.catwalks).map(id => [id, v.catwalks[id]])) : f === 'move' ? Object.fromEntries(['v', 'vc', 't'].filter(m => m in v.move).map(m => [m, S.r2(v.move[m])]))
+          else if (key === 'yard') { const q = {}; for (const f of SITE_KEYS.yard) if (f in v) q[f] = f === 'catwalks' || f === 'equip' ? Object.fromEntries(RAIL_IDS.filter(id => id in v[f]).map(id => [id, v[f][id]])) : f === 'move' ? Object.fromEntries(['v', 'vc', 't'].filter(m => m in v.move).map(m => [m, S.r2(v.move[m])]))
               : f === 'rails' && v.rails.groups ? { groups: v.rails.groups.map(g => ({ rails: g.rails.slice(), pos: g.pos.map(o => ({ name: o.name, d: Object.fromEntries(g.rails.map(id => [id, S.r2(o.d[id])])) })) })) }
               : f === 'rails' ? Object.fromEntries(RAIL_IDS.filter(id => id in v.rails).map(id => [id, 'lock' in v.rails[id] ? { lock: v.rails[id].lock } : { pos: v.rails[id].pos.map(o => ({ name: o.name, d: S.r2(o.d) })) }])) : v[f];
             if (Object.keys(q).length) o.yard = q; } // post, laneGap, retract, laneD (0.6.0) : plus écrits

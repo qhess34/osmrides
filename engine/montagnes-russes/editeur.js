@@ -201,8 +201,8 @@
   const FE = () => { const t = Date.now(); if (!fz || t - fzT > 1000) { try { fz = E('freinsEd()'); } catch (e) { fz = null; } fzT = t; } return fz; };
   const fSel = () => { const s = X.getSel(); return s && s.t === 'freins' ? s : null; };
   const fId = () => { const s = X.getSel(); return s && s.t === 'freins' ? s.id : s && s.t === 'attr' && s.tab === 'gare' ? 'St' : null; }; // gare : onglet « Gare » de la fenêtre « Attraction »
-  const fZone = id => { const F = FE(); return F && (id === 'St' ? F.gare : id === 'Lift' ? F.lift : F.zones.find(z => z.id === id)); };
-  const fAll = F => F.zones.concat(F.lift ? [F.lift] : [], [F.gare]);
+  const fZone = id => { const F = FE(); return F && (id === 'St' ? F.gare : id === 'Lift' ? F.lift : F.zones.concat(F.rails || []).find(z => z.id === id) || (id === 'Rail' ? railLibre() : undefined)); };
+  const fAll = F => F.zones.concat(F.lift ? [F.lift] : [], [F.gare], F.rails || []);
   const nearL = (L, p, w) => { for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1e-9, t = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / l2, 0, 1);
     if (Math.hypot(a[0] + vx * t - p[0], a[1] + vz * t - p[1]) < w) return true; } return false; };
   const pip = (P, p) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > p[1]) !== (P[j][1] > p[1]) && p[0] < (P[j][0] - P[i][0]) * (p[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
@@ -217,10 +217,27 @@
   function zSet(z, k, v) { fKeep(); const p = ['zones', z.id].concat(zKey(k));
     siteChange(s => { if (v === undefined || same(v, zOrig(z, k))) { delSite(s, p); if (k === 'trim' && s.zones && s.zones[z.id]) delete s.zones[z.id].trim; } else { let o = s; for (const q of p.slice(0, -1)) { if (!o[q] || typeof o[q] !== 'object') o[q] = {}; o = o[q]; } o[p[p.length - 1]] = v; } }); }
   // passerelle de service de la zone (même règle que la section « Attraction » pour le lift)
-  const CWO = [['auto', 'Automatique'], ['none', 'Aucune'], ['left', 'Gauche'], ['right', 'Droite'], ['both', 'Les deux']], nrmCw = v => v === 1 ? 'right' : v === -1 ? 'left' : v == null ? 'auto' : v;
+  const CWO = [['none', 'Aucune'], ['auto', 'Côté libre'], ['left', 'Gauche'], ['right', 'Droite'], ['both', 'Les deux']], nrmCw = v => v === 1 ? 'right' : v === -1 ? 'left' : v == null ? 'none' : v;
   const cwCur = id => nrmCw(pth(GM().site || {}, ['catwalks', 'side', id]) !== undefined ? pth(GM().site, ['catwalks', 'side', id]) : pth(SB(), ['catwalks', 'side', id]));
   function cwSet(id, v) { fKeep(); const p = ['catwalks', 'side', id], bs = pth(SB(), p), same0 = nrmCw(bs) === v;
     siteChange(s => { if (same0) delSite(s, p); else { s.catwalks = s.catwalks || {}; s.catwalks.side = s.catwalks.side || {}; s.catwalks.side[id] = v; } }); }
+  /* Passerelle sur un rail ordinaire (propriétaire 31/12) : GAME.site.catwalks.rails = [{s:[a, b], side}] (abscisses d'origine). Clic sur un rail nu : fenêtre « Rail du circuit », choisir un côté
+     pose CW_LONG m de passerelle autour du point cliqué ; ensuite, clic sur elle : ses deux bouts se tirent sur la carte ; « Aucune » la retire. */
+  const CW_LONG = 20; // m, ESTIMÉ (longueur de départ)
+  const cwRails = () => (pth(GM().site || {}, ['catwalks', 'rails']) || pth(SB(), ['catwalks', 'rails']) || []).map(o => ({ s: o.s.slice(), side: o.side }));
+  const sPres = p => E(`(()=>{let b=0,m=1e9;for(let i=0;i<N;i++){const q=TR[i].p,d=Math.hypot(q.x-(${p[0]}),q.z-(${p[1]}));if(d<m&&!nivOff(lvAt(i*DS)||0)){m=d;b=i;}}return [b*DS,m];})()`); // [abscisse du jeu, distance]
+  const railLibre = () => { const s = X.getSel(); return s && s.t === 'freins' && s.id === 'Rail' && s.s != null ? { id: 'Rail', name: 'Rail du circuit', s: s.s } : undefined; };
+  function cwEcrire(R, id) { X.setSel(id ? { t: 'freins', id } : null); // sélection posée avant : gardée à chaud comme après une reconstruction
+    if (id) fKeep(); else { fz = null; X.closeSel && X.closeSel(); }
+    siteChange(o => { o.catwalks = o.catwalks || {}; if (R.length) o.catwalks.rails = R; else delSite(o, ['catwalks', 'rails']); }); }
+  function cwRail(z, v) { const R = cwRails();
+    if (z.id === 'Rail') { if (v === 'none') return; const Lg = E('L'), h = Math.min(CW_LONG, Lg / 2) / 2, inv = s => R2(E('PROF').inv(((s % Lg) + Lg) % Lg)); R.push({ s: [inv(z.s - h), inv(z.s + h)], side: v }); return cwEcrire(R, 'T' + (R.length - 1)); }
+    const i = +z.id.slice(1); if (!R[i]) return; if (v === 'none') { R.splice(i, 1); return cwEcrire(R, null); } R[i].side = v; cwEcrire(R, z.id); }
+  function railHTML(z) { const neuf = z.id === 'Rail', cur = neuf ? 'none' : z.side, bois = SKIND() === 'wood';
+    return `<div><b>${esc(z.name)}</b></div><p class="note">${neuf ? 'Rail sans rôle particulier dans OSM. Une passerelle posée ici fait ' + CW_LONG + ' m, autour du point cliqué ; ses bouts se tirent ensuite sur la carte.' : 'Passerelle de ' + fr1(z.b - z.a) + ' m : tirer ses deux bouts (carrés blancs) sur la carte. « Aucune » la retire.'}</p>`
+      + (bois ? '<div class="orig">sans objet : une voie en bois n\'a pas de passerelle de service (la travée de 3 m en fait office)</div>' : choix('cw', 'Passerelle de service', CWO, cur, !neuf, 'côtés vus dans le sens de marche ; côté libre : le plus dégagé' + (SKIND() === 'bob' ? ' ; la gouttière y est étroite, comme sur les freins' : ''))); }
+  let cwTire = null; // bout tiré : {i, k (0 | 1), s}
+  const cwBout = p => { const s = fSel(), z = s && /^T\d+$/.test(s.id) && fZone(s.id); if (!z) return null; const w = 9 / E('cam').s; for (const k of [0, 1]) { const q = k ? z.pts[z.pts.length - 1] : z.pts[0]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < w) return { t: 'freins', id: z.id, m: 'b' + k }; } return null; };
   // ligne à curseur : libellé, valeur affichée (mise à jour en glissant), curseur borné à pas fixe, origine, bouton Origine de la ligne
   const rng = (key, lab, cur, mn, mx, st, txt, orig, mod, dis) => `<div class="fld${mod ? ' mod' : ''}" style="display:block"><div><span>${lab}</span> : <b data-frv="${key}">${esc(txt(cur))}</b></div>
     <input type="range" data-fr="${key}" min="${mn}" max="${mx}" step="${st}" value="${clamp(cur, mn, mx)}" aria-label="${lab}"${dis ? ' disabled' : ''} style="width:100%">
@@ -236,23 +253,23 @@
       choix('stop', 'Arrêt obligatoire', [[true, 'Oui'], [false, 'Non']], c('stop'), m('stop'), 'origine : ' + (o('stop') ? 'oui' : 'non') + ' ; non : le train ne s\'arrête que si la section suivante est occupée'),
       rng('hold', 'Temps d\'arrêt', c('hold'), SL.zoneHold[0], Math.max(30, c('hold')), .5, v => fr1(v) + ' s', 'origine : ' + fr1(o('hold')) + ' s ; avec l\'arrêt obligatoire seulement', m('hold'), !c('stop')),
       drvHTML({ id: z.id }, z.raccord),
-      SKIND() === 'wood' ? `<div class="fld" style="display:block"><div>Passerelle de service</div><div class="orig">sans objet : une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office)</div></div>` : choix('cw', 'Passerelle de service', CWO, cwCur(z.id), pth(GM().site || {}, ['catwalks', 'side', z.id]) !== undefined, 'côtés vus dans le sens de marche ; automatique : le côté le plus dégagé'),
+      SKIND() === 'wood' ? `<div class="fld" style="display:block"><div>Passerelle de service</div><div class="orig">sans objet : une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office)</div></div>` : choix('cw', 'Passerelle de service', CWO, cwCur(z.id), pth(GM().site || {}, ['catwalks', 'side', z.id]) !== undefined, 'OSM ne la donne pas : dessinée seulement si elle est réglée ici ; côtés vus dans le sens de marche ; côté libre : le plus dégagé'),
       `<div class="row"><button id="bFRev" ${any ? '' : 'disabled'} title="Revenir aux réglages d'origine de cette zone">Origine</button></div>`];
     return h.join('');
   }
   /* Entraînement d'une zone de freinage ou de la gare (propriétaire 11/12 : « choisir roues ou lift sur les zones de frein et la station ») : liste Aucun (frein seul) / Roues de traction /
      Lift à chaîne, vitesse et accélération par curseurs bornés (ESTIMÉS) ; écrit GAME.site.zones.B<k>.drive ou GAME.site.station.drive (false | 'tyre' | 'chain' | {type, v, a}) ;
      normalisé par le moteur (drvCfg, zones.js : true = roues sans vitesse réglée, comportement d'avant). Le lift garde sa fenêtre (type Chaîne / Roues, inchangé). Appliqué à chaud. */
-  const DRVO = [['none', 'Aucun (frein seul)'], ['tyre', 'Roues de traction'], ['chain', 'Lift à chaîne']], DRVN = { none: 'aucun', tyre: 'roues de traction', chain: 'chaîne' };
+  const DRVO = [['auto', 'Non précisé'], ['none', 'Aucun (frein seul)'], ['tyre', 'Roues de traction'], ['chain', 'Lift à chaîne']], DRVN = { none: 'aucun', tyre: 'roues de traction', chain: 'chaîne' };
   const drvPath = q => q.gare ? ['station', 'drive'] : ['zones', q.id, 'drive'];
-  const drvOrigRaw = q => { const b = SB(); if (q.gare) { const v = pth(b, ['station', 'drive']); return v !== undefined ? v : pth(b, ['zones', 'St', 'drive']) !== undefined ? pth(b, ['zones', 'St', 'drive']) : true; }
-    const v = pth(b, ['zones', q.id, 'drive']), g = pth(b, ['zones', 'B', 'drive']); return v !== undefined ? v : g !== undefined ? g : true; };
+  const drvOrigRaw = q => { const b = SB(); if (q.gare) { const v = pth(b, ['station', 'drive']); return v !== undefined ? v : pth(b, ['zones', 'St', 'drive']); }
+    const v = pth(b, ['zones', q.id, 'drive']), g = pth(b, ['zones', 'B', 'drive']); return v !== undefined ? v : g; }; // undefined : non précisé (le jeu relance les trains comme avant, aucune roue dessinée)
   const drvRaw = q => { const g = pth(GM().site || {}, drvPath(q)); return g !== undefined ? g : drvOrigRaw(q); };
-  const drvN = d => E('drvCfg(' + JSON.stringify(d === undefined ? null : d) + ')'), drvCur = q => drvN(drvRaw(q));
+  const drvN = d => E('drvCfg(' + JSON.stringify(d === undefined ? true : d) + ')'), drvCur = q => drvN(drvRaw(q));
   function drvHTML(q, raccord) {
     const F = FE().drv, cur = drvCur(q), or = drvN(drvOrigRaw(q)), g = pth(GM().site || {}, drvPath(q)), mod = g !== undefined, gv = g && typeof g === 'object', kmh2 = v => fr1(v) + ' m/s (' + kmh(v) + ' km/h)';
-    const h = [choix('drive', 'Entraînement', DRVO.map(([v, n]) => [v, n, v === 'none' && raccord ? 'Zone de raccordement du garage : ses moteurs conduisent les trains vers l\'appareil' : '']), cur.type, mod,
-      'origine : ' + DRVN[or.type] + (or.type !== 'none' && !or.v ? ' sans vitesse réglée (' + (q.gare ? 'départ et approche d\'origine' : 'relance à la vitesse de lancement ou d\'entrée') + ')' : or.v ? ' à ' + kmh2(or.v) : '')
+    const h = [choix('drive', 'Entraînement', DRVO.map(([v, n]) => [v, n, v === 'none' && raccord ? 'Zone de raccordement du garage : ses moteurs conduisent les trains vers l\'appareil' : '']), drvRaw(q) === undefined ? 'auto' : cur.type, mod,
+      drvOrigRaw(q) === undefined ? 'origine : non précisé (OSM ne le dit pas) ; les trains repartent, sans roue ni chaîne dessinée' : 'origine : ' + DRVN[or.type] + (or.type !== 'none' && !or.v ? ' sans vitesse réglée (' + (q.gare ? 'départ et approche d\'origine' : 'relance à la vitesse de lancement ou d\'entrée') + ')' : or.v ? ' à ' + kmh2(or.v) : '')
       + (cur.type === 'tyre' ? ' ; roues : pneus motorisés qui pincent le train et le ramènent à leur vitesse' : cur.type === 'chain' ? ' ; chaîne à taquets : tire le train jusqu\'à sa vitesse (un train plus rapide passe dessus), anti-recul' : ' ; frein seul : pas de moteurs' + (q.gare ? '' : ', pas de bouton AVANCER au pupitre')))];
     if (cur.type !== 'none') { const D = F.def[cur.type];
       h.push(rng('dv', 'Vitesse d\'entraînement', cur.v || D.v, F.vl[0], F.vl[1], .5, kmh2, cur.v ? 'défaut ' + (cur.type === 'tyre' ? 'des roues' : 'de la chaîne') + ' : ' + kmh2(D.v) + ' (ESTIMÉ) ; en AUTO, ' + (q.gare ? 'au départ du train' : 'le train est entraîné dans la zone puis relâché') : 'non réglée : comportement d\'origine ; glisser pour régler', gv && 'v' in g));
@@ -261,8 +278,8 @@
   // k = 'type' (valeur de la liste), 'v' ou 'a' (curseur ; undefined = Origine de la ligne) ; valeur égale à l'origine = retirée
   function drvSet(q, k, v) { fKeep(); const p = drvPath(q), o0 = drvOrigRaw(q), ty = drvCur(q).type;
     siteChange(s => { const g = pth(s, p); let n;
-      if (k === 'type') n = v === 'none' ? false : v;
-      else { const o = g && typeof g === 'object' ? Object.assign({}, g) : { type: ty }; if (v === undefined) delete o[k]; else o[k] = v; n = o.v === undefined && o.a === undefined ? (o.type === drvN(o0).type ? o0 : o.type) : o; }
+      if (k === 'type') n = v === 'auto' ? undefined : v === 'none' ? false : v === 'tyre' ? true : v; // roues : sans vitesse réglée (fonctionnement inchangé) tant que le curseur n'a pas bougé
+      else { const o = g && typeof g === 'object' ? Object.assign({}, g) : { type: ty }; if (v === undefined) delete o[k]; else o[k] = v; n = o.v === undefined && o.a === undefined ? (o.type === 'tyre' ? true : o.type) : o; }
       if (n === undefined || same(n, o0)) delSite(s, p); else { let w = s; for (const f of p.slice(0, -1)) { if (!w[f] || typeof w[f] !== 'object') w[f] = {}; w = w[f]; } w[p[p.length - 1]] = n; } }); }
   // fenêtre du lift (propriétaire 08/12 : « je ne peux pas cliquer sur le lift ») : ce que le moteur en sait (tronçon lu dans OSM, chaîne, commande au pupitre) et son seul réglage, la passerelle de service
   function liftHTML(z) { // type (chaîne / roues de traction) et vitesse (propriétaire 10/12) : GAME.site.lift {type, v}, appliqués à chaud (chaud.js)
@@ -273,7 +290,7 @@
       choix('lt', 'Type de lift', [['chain', 'Chaîne'], ['tyre', 'Roues de traction']], ty, lo.type !== undefined, 'origine : ' + ob + (R ? ' ; roues : pneus motorisés qui pincent le train, pas de chaîne ni d\'anti-retour' : ' ; chaîne à taquets, cliquetis des anti-retours')),
       rng('lv', 'Vitesse du lift', z.v, z.vl[0], z.vl[1], .5, kmh2, 'défaut ' + (R ? 'des roues : ' + kmh2(dv) + ' (ESTIMÉ)' : 'de la chaîne : ' + kmh2(dv)), mv),
       `<p class="note">Au pupitre : AUTO, ${R ? 'les roues démarrent' : 'la chaîne démarre'} quand un train est à ${z.avance} m du pied du lift et s'arrête${R ? 'nt' : ''} ${z.apres} s après son départ ; MANU, marche / arrêt. Un seul train sur le lift ; il attend en haut tant que la zone suivante est occupée.</p>`,
-      SKIND() === 'wood' ? `<div class="fld" style="display:block"><div>Passerelle de service</div><div class="orig">sans objet : une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office)</div></div>` : choix('cw', 'Passerelle de service', CWO, cwCur('Lift'), pth(GM().site || {}, ['catwalks', 'side', 'Lift']) !== undefined, 'côtés vus dans le sens de marche ; automatique : le côté le plus dégagé'),
+      SKIND() === 'wood' ? `<div class="fld" style="display:block"><div>Passerelle de service</div><div class="orig">sans objet : une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office)</div></div>` : choix('cw', 'Passerelle de service', CWO, cwCur('Lift'), pth(GM().site || {}, ['catwalks', 'side', 'Lift']) !== undefined, 'OSM ne la donne pas : dessinée seulement si elle est réglée ici ; côtés vus dans le sens de marche ; côté libre : le plus dégagé'),
       `<div class="row"><button id="bFRev" ${m ? '' : 'disabled'} title="Revenir au réglage d'origine du lift">Origine</button></div>`].join('');
   }
   // lift : type et vitesse dans GAME.site.lift ; valeur égale à l'origine (SITE.lift, sinon chaîne / défaut du type) = retirée ; changer de type remet la vitesse au défaut du type
@@ -306,7 +323,7 @@
       el.onchange = () => { const v = +el.value; if (k === 'lv') liftSet('v', v); else if (k === 'dv' || k === 'da') drvSet(dq, k === 'dv' ? 'v' : 'a', v); else if (gare) { fKeep(); setSite(k.split('.'), v); } else zSet(z, k, v); };
     }
     for (const el of B.querySelectorAll('[data-frev]')) el.onclick = () => { const k = el.dataset.frev; if (k === 'lv') return liftSet('v', undefined); if (k === 'dv' || k === 'da') return drvSet(dq, k === 'dv' ? 'v' : 'a', undefined); fKeep(); if (gare) siteChange(o => delSite(o, k.split('.'))); else zSet(z, k, undefined); };
-    for (const el of B.querySelectorAll('[data-fb]')) el.onclick = () => { const k = el.dataset.fb, v = el.dataset.v; if (k === 'cw') cwSet(z.id, v); else if (k === 'lt') liftSet('type', v); else if (k === 'drive') drvSet(dq, 'type', v); else zSet(z, k, v === 'true'); };
+    for (const el of B.querySelectorAll('[data-fb]')) el.onclick = () => { const k = el.dataset.fb, v = el.dataset.v; if (k === 'cw') /^(Rail|T\d+)$/.test(z.id) ? cwRail(z, v) : cwSet(z.id, v); else if (k === 'lt') liftSet('type', v); else if (k === 'drive') drvSet(dq, 'type', v); else zSet(z, k, v === 'true'); };
     const rv = $('bFRev'); if (rv) rv.onclick = () => { fKeep(); siteChange(o => { if (lift) { delSite(o, ['catwalks', 'side', 'Lift']); delete o.lift; } else if (gare) { delete o.stopBack; delete o.plat; delete o.station; } else { delSite(o, ['zones', z.id]); delSite(o, ['catwalks', 'side', z.id]); } }); };
     const ba = $('bFArea'); if (ba) ba.onclick = () => { X.setSel({ t: 'area' }); X.openSel(); };
     const bd = $('bFDepth'); if (bd) bd.onclick = () => { X.setSel({ t: 'depth' }); X.openSel(); };
@@ -316,15 +333,18 @@
   // La voie de garage cachée par un train se règle depuis sa fenêtre : bouton « Régler le garage »
   const trainSous = (p, tol) => { const i = E(`(()=>{let b=-1,m=Math.max(1.1,${tol * .6});for(const t of trains)for(let k=0;k<NCARS;k++){if(NIVM.size&&nivOff(nivCar(t,k)))continue;const f=carFrame(t,k,mkF())||0,q=f.p||[];const d=Math.hypot(q.x-(${p[0]}),q.z-(${p[1]}));if(d<m){m=d;b=t.i;}}return b;})()`); return i; };
   T2ZEditeur.section({ id: 'freins',
-    hit(p, tol, x) { X = x; const F = FE(); if (!F || trainSous(p, tol) < 0) return; const w = Math.max(tol, 1.2); if (F.zones.concat(F.lift || [], F.gare || []).some(z => z.pts && nearL(z.pts, p, w))) return; return { t: 'freins', id: 'Train', m: 't', p }; },
+    hit(p, tol, x) { X = x; const F = FE(); { const b = F && cwBout(p); if (b) return b; } if (!F || trainSous(p, tol) < 0) return; const w = Math.max(tol, 1.2); if (F.zones.concat(F.lift || [], F.gare || [], F.rails || []).some(z => z.pts && nearL(z.pts, p, w))) return; return { t: 'freins', id: 'Train', m: 't', p }; },
     hitBas(p, tol, x) { X = x; const F = FE(); if (!F) return; const w = Math.max(tol, 1.2), vu = z => E('nivVus')(z.pts, z.niv).some(R => nearL(R, p, w)); // niveau masqué : pas de clic (engine/noyau/niveaux.js) // priorité la plus basse : après les poignées, barrières, salle, zone d'attente
-      for (const z of F.zones) if (vu(z)) return { t: 'freins', id: z.id, m: 'z', p };
+      for (const z of (F.rails || []).concat(F.zones)) if (vu(z)) return { t: 'freins', id: z.id, m: 'z', p };
       if (F.lift && vu(F.lift)) return { t: 'freins', id: 'Lift', m: 'l', p };
       if (vu(F.gare)) return { t: 'freins', id: 'St', m: 'g', p };
       if (JSON.parse(E('JSON.stringify(trains.filter(t=>t.st!=="garage").map(t=>[0,.25,.5,.75,1].map(k=>{const p=frameAt((t.s-VL*k+L)%L,mkF()).p;return [p.x,p.z];})))')).some(Q => nearL(Q, p, w))) return { t: 'freins', id: 'Train', m: 't', p }; // train hors d'une zone
       if (F.gare.poly && pip(F.gare.poly, p)) return { t: 'freins', id: 'St', m: 'gp', p }; }, // emprise de la gare : après le quai (editor.js hit)
-    drag(p, x) { X = x; const s = fSel(); if (!fpan) { fpan = s && s.p ? s.p : p; E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = E('cam'); c.x -= p[0] - fpan[0]; c.z -= p[1] - fpan[1]; }, // glisser sur une zone : déplace la carte
-    end(d, x) { X = x; fpan = null; },
+    hitFond(p, tol, x) { X = x; if (!FE()) return; const q = sPres(p); if (q[1] < Math.max(tol, 1.2) && !E(`MVS.some(r=>dnS(r.a,${q[0]})<=r.b-r.a)`)) return { t: 'freins', id: 'Rail', m: 'r', s: q[0], p }; }, // rail nu : y poser une passerelle
+    drag(p, x, d) { X = x; if (d && /^b[01]$/.test(d.m)) { const k = +d.m[1], z = fZone(d.id), q = sPres(p); if (!z) return; const Lg = E('L'), o = k ? z.a : z.b, lg = k ? ((q[0] - o) % Lg + Lg) % Lg : ((o - q[0]) % Lg + Lg) % Lg;
+      if (lg >= 2 && lg < Lg / 2) cwTire = { i: +d.id.slice(1), k, s: q[0] }; return; } // bout d'une passerelle : suit la voie, 2 m au moins
+      const s = fSel(); if (!fpan) { fpan = s && s.p ? s.p : p; E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = E('cam'); c.x -= p[0] - fpan[0]; c.z -= p[1] - fpan[1]; }, // glisser sur une zone : déplace la carte
+    end(d, x) { X = x; fpan = null; if (cwTire) { const t = cwTire, R = cwRails(); cwTire = null; if (R[t.i]) { R[t.i].s[t.k] = R2(E('PROF').inv(t.s)); cwEcrire(R, 'T' + t.i); } } },
     tap(d, x) { X = x; fpan = null; if (d.id === 'St') X.setSel({ t: 'attr', tab: 'gare' }); if (d.id === 'Train') X.setSel({ t: 'attr', tab: 'train' }); }, // clic sur la gare (tronçon d'arrêt ou emprise) : fenêtre « Attraction », onglet « Gare »
     draw(P, oc, x) { X = x; const F = FE(); if (!F) return; const s = fId(), sc = E('cam').s;
       const line = (L, col, a, w, dash) => { const Q = L.map(q => P(q[0], q[1])); oc.lineCap = 'butt'; oc.setLineDash(dash || []); oc.strokeStyle = col; oc.globalAlpha = a; oc.lineWidth = w; oc.beginPath(); Q.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); oc.globalAlpha = 1; oc.setLineDash([]); return Q; };
@@ -333,8 +353,13 @@
       for (const z of fAll(F)) { const on = s === z.id;
         if (z === F.gare && z.poly && on) line(z.poly.concat([z.poly[0]]), '#f2c14e', .8, 1.5, [6, 4]);
         const Q = line(z.pts, on ? '#f2c14e' : '#d08a3a', on ? .75 : .45, W0 * (on ? 1 : .8)); if (on) line(z.pts, '#fff', 1, W0 * .25);
-        if (sc > 2.2 || on) tag(Q[Math.floor(Q.length / 2)], z.name, on ? '#f2c14e' : '#e0a060'); } },
-    selHTML(x) { X = x; const s = fSel(), z = s && fZone(s.id); return !z ? '<span class="err">Zone introuvable.</span>' : s.id === 'St' ? gareHTML(z) : s.id === 'Lift' ? liftHTML(z) : zoneHTML(z); },
+        if (sc > 2.2 || on) tag(Q[Math.floor(Q.length / 2)], z.name, on ? '#f2c14e' : '#e0a060'); }
+      { const z = s && /^T\d+$/.test(s) && fZone(s); if (z) { const pt = v => { const q = E(`(()=>{const p=frameAt(${v},mkF()).p;return [p.x,p.z];})()`); return P(q[0], q[1]); }, B = [pt(z.a), pt(z.b)]; // bouts à tirer
+        if (cwTire && 'T' + cwTire.i === z.id) { B[cwTire.k] = pt(cwTire.s); const a = cwTire.k ? z.a : cwTire.s, b = cwTire.k ? cwTire.s : z.b, Lg = E('L'), lg = ((b - a) % Lg + Lg) % Lg, Q = [];
+          for (let u = 0; u <= lg; u += 1) Q.push(E(`(()=>{const p=frameAt(${(a + u) % Lg},mkF()).p;return [p.x,p.z];})()`)); line(Q, '#f2c14e', .9, W0 * .6); tag(B[cwTire.k], fr1(lg) + ' m', '#f2c14e'); }
+        for (const q of B) { oc.fillStyle = '#fff'; oc.strokeStyle = '#0b1120'; oc.lineWidth = 1.5; oc.fillRect(q[0] - 4.5, q[1] - 4.5, 9, 9); oc.strokeRect(q[0] - 4.5, q[1] - 4.5, 9, 9); } } }
+      { const z = railLibre(); if (z) { const q = E(`(()=>{const p=frameAt(${z.s},mkF()).p;return [p.x,p.z];})()`), c = P(q[0], q[1]); oc.strokeStyle = '#f2c14e'; oc.lineWidth = 2; oc.beginPath(); oc.arc(c[0], c[1], 8, 0, 7); oc.stroke(); } } },
+    selHTML(x) { X = x; const s = fSel(), z = s && fZone(s.id); return !z ? '<span class="err">Zone introuvable.</span>' : s.id === 'St' ? gareHTML(z) : s.id === 'Lift' ? liftHTML(z) : /^(Rail|T\d+)$/.test(s.id) ? railHTML(z) : zoneHTML(z); },
     selBind(x) { X = x; const s = fSel(); fBind(s && s.id); },
     panel(x) { X = x; fz = null; fpan = null; // sélection rendue après une reconstruction
       if (fkeep && !X.getSel()) { const k = fkeep; fkeep = null; if (k.sel && k.sel.t && (k.sel.t !== 'freins' || fZone(k.sel.id))) { X.setSel(k.sel); if (k.open) X.openSel(); } } fkeep = null; },

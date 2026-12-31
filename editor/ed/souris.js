@@ -34,6 +34,7 @@ function hit(p, sansBord) { // sansBord : clic sans glisser, les bords à tirer 
     if (hb) break; } // objets étendus des couches, priorité la plus basse (lift, zones de freinage, gare, rail moving)
   if (hb && hb.m !== 'gp') return hb; // tronçons de voie (gare comprise) avant le quai
   if (w) return { t: 'file', w: w.id };
+  if (!cache) for (const d of SECS) if (d.hitFond) { const f = d.hitFond(p, tol, X); if (f) return f; } // rail sans rôle (passerelle à y poser) : après tout autre objet, avant le quai et l'emprise de la gare
   if (quaiPolys().some(P => pipE(P, p[0], p[1]))) return { t: 'quai' }; // quai : fenêtre « Quai » (sol, portillons, zone d'attente), avant l'emprise de la gare
   return hb || null;
 }
@@ -88,7 +89,7 @@ function hook() {
       setQe(Math.hypot(p[0] - Q.o[0], p[1] - Q.o[1]), deg(Math.atan2(p[1] - Q.o[1], p[0] - Q.o[0]))); // aperçu ; appliqué au lâcher (rechargement)
     } else if (drag.t === 'bord') { bordTire(drag, p, e.altKey); // aperçu ; appliquée au lâcher
     } else if (drag.t === 'qf') { setQf(p); // fin de file : même aperçu
-    } else if (secOf(drag.t)) { secOf(drag.t).drag(p, X); // section d'une couche (travées…)
+    } else if (secOf(drag.t)) { secOf(drag.t).drag(p, X, drag); // section d'une couche (travées…)
     } else if (drag.t === 'area') {
       const A = areaOvr();
       if (drag.m === 'move') A.pts = drag.a0.map(q => [R2(q[0] + dx), R2(q[1] + dz)]); else {

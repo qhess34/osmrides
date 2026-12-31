@@ -14,6 +14,10 @@
       <div class="row" style="margin-top:2px;align-items:center"><span class="orig" style="flex:1">origine : ${esc(base(['goal']) !== undefined ? base(['goal']) : 'calculé (60 % du débit possible)')}${E('typeof SITE_LIEU==="object"&&SITE_LIEU.goal!==SITE_BASE.goal') ? ' (objectif commun du lieu)' : ''}</span><button data-rev="goal" ${mod ? '' : 'disabled'} title="Revenir à la valeur d'origine">Origine</button></div></div>
       <p class="note">Sert au bilan (« excellente exploitation » au-delà de l'objectif). Débit possible de l'attraction : environ ${possible} passagers par heure (ESTIMÉ : places, trains ou bateaux, durée du tour). L'objectif commun se règle dans la page du lieu, écran « Jeu » ; l'objectif réglé ici prime. Bornes ${L[0]} à ${L[1]} (ESTIMÉES).</p>`;
   }
+  // supports (poteaux) de la voie ou du canal : OSM ne les donne pas, place et forme ESTIMÉES par le moteur ; dessinés ou non
+  const supOn = () => (cur(['supports']) !== undefined ? cur(['supports']) : base(['supports'])) !== false;
+  const supHTML = () => `<div class="fld${cur(['supports']) !== undefined ? ' mod' : ''}" style="display:block"><div>Supports de la voie</div><div class="row" role="group" aria-label="Supports de la voie">${[[1, 'Dessinés'], [0, 'Aucun']].map(([v, n]) => `<button data-sup="${v}" aria-pressed="${!!v === supOn()}">${n}</button>`).join('')}</div><div class="orig">OSM ne donne pas les poteaux : leur place et leur forme sont estimées</div></div>`;
+  function supBind(B) { for (const el of B.querySelectorAll('[data-sup]')) el.onclick = () => { const v = el.dataset.sup === '1', b = base(['supports']) !== false; X.siteChange(s => { if (v === b) X.delSite(s, ['supports']); else s.supports = v; }); }; }
   function goalBind(B) {
     const r = B.querySelector('[data-n="goal"]'), lab = B.querySelector('[data-gv]'); if (!r) return;
     r.oninput = () => { if (lab) lab.textContent = r.value; };
@@ -30,7 +34,7 @@
   }
   function postesBind(B) { const b = B.querySelector('#bJobLieu'); if (b) b.onclick = () => X.siteChange(s => X.delSite(s, ['jobsites'])); }
   T2ZEditeur.section({ id: 'secExpl',
-    onglets(x) { X = x; return [{ id: 'gen', titre: 'Général', ordre: 11, si: true, html: () => goalHTML() + postesHTML(), bind: B => { goalBind(B); postesBind(B); } }]; },
+    onglets(x) { X = x; return [{ id: 'gen', titre: 'Général', ordre: 11, si: true, html: () => goalHTML() + supHTML() + postesHTML(), bind: B => { goalBind(B); supBind(B); postesBind(B); } }]; },
     contexte(x) { X = x; const c = {}; try { c.jobs = E('Object.keys(JOBS)'); } catch (e) { } return c; } });
 
   // Horaires, objectif commun et postes de maintenance du lieu (lieux/<type>/<lieu>/lieu.js) : page du lieu, écran « Jeu » de l'éditeur (editor/jeu.js), plus dans l'éditeur d'une attraction.

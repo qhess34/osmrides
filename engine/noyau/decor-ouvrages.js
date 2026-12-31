@@ -165,10 +165,10 @@ const marches=(o,P)=>{const w=o.w||1.5,tr=[],mid=P[Math.floor(P.length/2)],m2=P[
 // déduit) ne touche aucun autre chemin couvert débouche au niveau du sol (transition -1 → 0). Gare affichée, l'escalier entier est caché (drawSteps) mais ses
 // dernières marches restent visibles : trémie de MOUTH_L m (ESTIMÉ, ≈ 6 marches) au haut, marches de plus en plus sombres vers le bas, murs latéraux, garde-corps
 // sur les côtés et en travers du bas de la trémie ; les visiteurs qui y montent sont dessinés. « Masquer la gare » : escalier entier, comme avant.
+// L'escalier est reconnu parmi les couloirs par son id : son tracé y est au centimètre, dans OSM.stairs au décimètre (comparés point à point, il se prenait pour un autre couloir et disparaissait : OzIris, 31/12).
 const MOUTH_L=1.8;
-const MOUTHS=STAIRS.filter(o=>o.cv&&o.top>=0&&o.p.length>1).map(o=>{const P=o.top?o.p.slice():o.p.slice().reverse(),T=P[P.length-1]; // P : du bas vers le haut
-  if(COV.some(C=>!(C.length===o.p.length&&C.every((q,i)=>q[0]===o.p[i][0]&&q[1]===o.p[i][1]))&&
-    dPl(T[0],T[1],C)<.3))return null; // haut sur un autre couloir : pas de débouché
+const MOUTHS=STAIRS.filter(o=>o.cv&&o.bas<0&&o.top>=0&&o.p.length>1).map(o=>{const P=o.top?o.p.slice():o.p.slice().reverse(),T=P[P.length-1]; // P : du bas vers le haut
+  if(COV.some((C,i)=>!(o.id&&COVI[i]===o.id)&&dPl(T[0],T[1],C)<.3))return null; // haut sur un autre couloir : pas de débouché
   let tot=0;for(let i=1;i<P.length;i++)tot+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);const L=Math.min(MOUTH_L,tot*.7),R=[T];let acc=0;
   for(let i=P.length-1;i>0&&acc<L;i--){const a=P[i],b=P[i-1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-9,k=Math.min(1,(L-acc)/l);
     R.push([a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]);acc+=l*k;}

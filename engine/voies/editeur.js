@@ -123,6 +123,10 @@
   const cwOf = id => { const c = X.GM().site && X.GM().site.yard && X.GM().site.yard.catwalks, b = X.pth(X.E('SITE_BASE'), ['yard', 'catwalks', id]), v = c && c[id] !== undefined ? c[id] : b; return CWY.some(o => o[0] === v) ? v : 'none'; };
   function setCw(id, v) { keep = { foyer: T2ZPositions.foyer(), sel: Object.assign({}, S0()), open: X.modalOn() }; const b = X.pth(X.E('SITE_BASE'), ['yard', 'catwalks', id]) || 'none';
     reset(); X.siteChange(o => { const same = v === b; if (same) { if (o.yard && o.yard.catwalks) delete o.yard.catwalks[id]; } else { o.yard = o.yard || {}; o.yard.catwalks = o.yard.catwalks || {}; o.yard.catwalks[id] = v; } }); }
+  // mâchoires et roues dessinées sur un rail mobile : GAME.site.yard.equip[<id de rail>] = true (absent = rien ; OSM ne les donne pas)
+  const eqOf = id => { const c = X.pth(X.GM().site || {}, ['yard', 'equip', id]), b = X.pth(X.E('SITE_BASE'), ['yard', 'equip', id]); return !!(c !== undefined ? c : b); };
+  function setEq(id, v) { keep = { foyer: T2ZPositions.foyer(), sel: Object.assign({}, S0()), open: X.modalOn() }; const b = !!X.pth(X.E('SITE_BASE'), ['yard', 'equip', id]);
+    reset(); X.siteChange(o => { if (v === b) X.delSite(o, ['yard', 'equip', id]); else { o.yard = o.yard || {}; o.yard.equip = o.yard.equip || {}; o.yard.equip[id] = v; } }); }
   // ── fenêtre modale (actions seulement) ──
   function modalHTML(R) {
     const s = S0(), r = s && railOf(R, s.id); if (!r) return '';
@@ -138,11 +142,14 @@
       ${T2ZPositions.html(esc, L, { sec: 'rails', id: k, sel: s.pos != null && s.pos < P.length ? s.pos : -1, max: maxPos(), idAnnuler: 'bRUndo', idAjouter: 'bRAdd', fait: undo && undo.txt, msg })}
       ${X.E('SITE.kind') === 'wood' ? `<div class="note"><b>Passerelle de service</b> : sans objet, une voie en bois n'a pas de passerelle de service (la travée de 3 m en fait office).</div>` : `<div class="note"><b>Passerelle de service</b> sur ${esc(r.name)} : solidaire du rail, elle bouge avec lui${lk ? ' (propre à chaque rail ; le groupe les déplace d\'un bloc)' : ''}. Côtés vus dans le sens de marche du rail.</div>
       <div class="row" role="group" aria-label="Passerelle de service du rail">${CWY.map(([v, n]) => `<button data-rcw="${v}" aria-pressed="${v === cwOf(r.id)}">${n}</button>`).join('')}</div>`}
+      <div class="note"><b>Freins et roues de propulsion</b> dessinés sur ${esc(r.name)} (OSM ne les donne pas ; le fonctionnement ne change pas).</div>
+      <div class="row" role="group" aria-label="Freins et roues du rail">${[[0, 'Aucun'], [1, 'Dessinés']].map(([v, n]) => `<button data-req="${v}" aria-pressed="${!!v === eqOf(r.id)}">${n}</button>`).join('')}</div>
       <div class="row">${lk ? '<button id="bRLockOff"' + (R.lockable ? '' : ' disabled title="' + esc(R.lockWhy || 'impossible sur cet appareil') + '"') + '>Séparer les rails (chacun bouge seul)</button>' : ''}${R.lockable && out(G.rails) ? '<button id="bRPick">Lier un autre rail (le cliquer sur la carte)</button>' : ''}<button id="bRRev" ${R.rec ? '' : 'disabled'}>Remettre les positions d'origine</button></div>`;
   }
   function modalBind(R) {
     const s = S0(), r = s && railOf(R, s.id); if (!r) return; const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
     for (const el of $('selBox').querySelectorAll('[data-rcw]')) el.onclick = () => setCw(r.id, el.dataset.rcw);
+    for (const el of $('selBox').querySelectorAll('[data-req]')) el.onclick = () => setEq(r.id, el.dataset.req === '1');
     on('bRLockOn', () => lockIds(R, s.ids));
     on('bRLockOff', () => unlock(R, r.id));
     on('bRBack', () => { X.setSel({ t: 'rails', id: r.id }); ghost = null; X.openSel(); });

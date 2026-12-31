@@ -12,7 +12,7 @@
    Tout le reste (kind, car, trough, stopBack, plat, reste de yard, dropAfter, loadSide ; GAME.profile) : reconstruction. */
 const zcfgDe=(Zs,z)=>Object.assign({brake:true,drive:BI(z)>=0?'fwd':true},Zs&&Zs[z.replace(/\d+$/,'')],Zs&&Zs[z]); // ZCFG (zones.js) pour une valeur donnée de SITE.zones
 // Dessin des entraînements (voie-dessin.js BZ) : roues (une unité sur deux, u.ty) ou chaîne (BZ[].drv.type 'chain' : chaîne dessinée, patins seuls) ; moteurs ou entraînement changés à chaud.
-function reDrvDessin(){for(const b of BZ){const Z=ZONES.find(o=>o.id===b.id);if(!Z||b.lane!=null)continue;b.drive=!!Z.drive;b.drv=Z.drv;for(const u of b.us||[])u.ty=b.drive&&b.drv.type!=='chain'&&u.k%2===1;}}
+function reDrvDessin(){for(const b of BZ){const Z=ZONES.find(o=>o.id===b.id);if(!Z)continue;b.drive=!!Z.drive;b.drv=Z.drv;b.eq=equipee(b);for(const u of b.us||[])unite(b,u);}}
 const zFixe=Z=>Object.assign({},Z.id==='St'?{brake:false}:{},Z.sec==='gar'?{brake:false,drive:false}:{});
 function reZones(av,ap){
   const Z1=ZONES.filter(Z=>Z.id!=='Lift');
@@ -29,14 +29,15 @@ const courseRails=()=>JSON.stringify([OFF,RET,MVR.map(r=>r.pos.map(q=>q.d))]);
 function reRails(f){const a=courseRails();if(!f())return false;if(courseRails()!==a){reChunks();SYN.pts=SYN.lay=null;SYN.key='';for(const o of LY.str)o.up=undefined;}
   Object.assign(CATW,catwCalc());rePupitreRails();return true;}
 extension({nom:'montagnes-russes',chaud:{
-  'site.yard':(a,v)=>{const reste=y=>{const o=Object.assign({},y);delete o.rails;delete o.catwalks;return JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));};
-    if(reste(a)!==reste(v))return false;SITE.yard=YD;if(v&&v.catwalks)YD.catwalks=v.catwalks;else delete YD.catwalks; // YD : même objet, lu partout
+  'site.yard':(a,v)=>{const reste=y=>{const o=Object.assign({},y);delete o.rails;delete o.catwalks;delete o.equip;return JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));};
+    if(reste(a)!==reste(v))return false;SITE.yard=YD;if(v&&v.catwalks)YD.catwalks=v.catwalks;else delete YD.catwalks;if(v&&v.equip)YD.equip=v.equip;else delete YD.equip;reDrvDessin(); // YD : même objet, lu partout
     return reRails(()=>rePositions(v&&v.rails)&&reMovs());},
   'site.movs':()=>reRails(reMovs),
   'site.trains':(a,v)=>{if(!Array.isArray(v)||!Array.isArray(a)||v.length!==trains.length||v.some((c,i)=>(c.lane||null)!==((a[i]||{}).lane||null)))return false;
     v.forEach((c,i)=>{const t=trains[i];t.name=c.name;t.col=c.col;t.col2=c.col2;if(c.wear!=null)t.wear=c.wear;});return true;},
   'site.zones':(a,v)=>reZones(a,v),
-  'site.catwalks':()=>{Object.assign(CATW,catwCalc());return true;},
+  'site.catwalks':(a,v)=>{if(BOB&&JSON.stringify((a||{}).rails||[])!==JSON.stringify((v||{}).rails||[]))return false; // bob : la gouttière se rétrécit, voie à redessiner
+    Object.assign(CATW,catwCalc());return true;},
   'site.phys':()=>{for(const k of Object.keys(PH))delete PH[k];Object.assign(PH,PH_DEF,SITE.phys);VPROP=PH.vmin;return true;},
   'site.track':(a,v)=>{if(((a||{}).gauge||0)!==((v||{}).gauge||0))return false; // écartement : voie à redessiner
     for(const k of Object.keys(TKC))delete TKC[k];Object.assign(TKC,TKC_DEF,SITE.track);return true;},

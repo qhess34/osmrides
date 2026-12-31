@@ -32,7 +32,7 @@ module.exports = async function attraction(T) {
     { const sc = await ed(p, `(()=>{const S=document.getElementById('side');return {sh:S.scrollHeight,ch:S.clientHeight,b:[...S.querySelectorAll('#accBox > button,#ajBox > button')].map(b=>b.id)};})()`);
       ok(sc.sh <= sc.ch + 2 && sc.b.includes('bBloc-secCadrage') && sc.b.includes('bBloc-secScripts') && !sc.b.includes('bBloc-freins'), 'panneau : sans défilement (' + sc.sh + ' / ' + sc.ch + ' px), un bouton par bloc ' + JSON.stringify(sc.b));
       await p.click('#bBloc-secCadrage'); await sleep(200);
-      ok(await ed(p, 'ED.modal()') && /Vue, limites et caméras/.test(await p.textContent('#mSelT')) && await p.isVisible('#mSel #bVueSel') && await p.isVisible('#mSel #bCamAdd'), 'bloc « Vue, limites et caméras » : ouvert dans la fenêtre commune');
+      ok(await ed(p, 'ED.modal()') && /Vue, limites et caméras/.test(await p.textContent('#mSelT')) && await p.isVisible('#mSel #bVueSel') && await p.isVisible('#mSel #bVueLim') && await p.isVisible('#mSel #bCamSel') && await p.isVisible('#mSel #bCamAdd'), 'bloc « Vue, limites et caméras » : ouvert dans la fenêtre commune');
       await p.click('#mSel #bVueSel'); await sleep(200);
       ok(await ed(p, `ED.sel().t==='secCadrage'`) && !(await ed(p, 'ED.modal()')), 'bloc : « Régler sur la carte » ferme la fenêtre (elle couvrait les rectangles à glisser) et garde la sélection');
       await p.click('#bBloc-secCadrage'); await sleep(200); ok(await p.isVisible('#mSel #bCamAdd'), 'bloc « Vue, limites et caméras » : rouvert avec ses boutons');

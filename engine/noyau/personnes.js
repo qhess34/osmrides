@@ -100,6 +100,11 @@ const dPl=(x,z,P)=>{let m=1e9;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],
 // dessous, 2,4 m ; sans voie : 0,3 m ; SITE.bridges[k]={h} force la hauteur, k = rang OSM). Dessin : engine/render.js (drawBridge).
 const BRIDGE_DEF=OSM.feats.filter(f=>f.br).map((f,k)=>{const P=f.p,LG=largeurDe(f,f.w||2.1),w=+(Math.max(1,LG.w)+.3).toFixed(3);let ty=Math.max(-1,...appel('hauteurSous',P,w/2+2)); // voie franchie (couche du type)
   const cf=(SITE.bridges||[])[k]||{},h=cf.h!=null?cf.h:ty<0?.3:ty<7?ty+2.9:2.4;return {P,f,w,h,ty,lu:LG.src==='estimee'?0:LG.src==='moteur'?f.w||0:LG.w};});
+// Tags OSM transportés par un objet importé (f.t = {clé: valeur brute}, format : docs/ref/decor.md « Tags OSM transportés ») ; absent : null
+const tagOf=(f,k)=>f&&f.t&&f.t[k]!=null&&f.t[k]!==''?String(f.t[k]):null;
+const numOf=(f,k)=>{const v=parseFloat(tagOf(f,k));return isFinite(v)?v:null;}; // « 8 », « 8 m », « 8.5 » -> nombre
+// niveau OSM relatif d'un objet (ordre vertical, issue #68) : layer, sinon level (« -1;0 » : le plus bas), sinon f.lv (ancien format), sinon null (inconnu)
+const lvOf=f=>{for(const k of ['layer','level']){const v=tagOf(f,k);if(v!=null){const n=Math.min(...v.split(';').map(parseFloat).filter(isFinite));if(isFinite(n))return n;}}return f&&typeof f.lv==='number'?f.lv:null;};
 // Escaliers OSM (OSM.stairs, highway=steps, editor/import-osm.js) : praticables, les visiteurs y marchent plus lentement (STEP_K).
 // Escaliers d'une passerelle (propriétaire, 2026-11-16) : à chaque extrémité d'une passerelle surélevée (h > 1 m) sans escalier OSM, un escalier est ajouté le long du
 // chemin raccordé (file, sortie ou allée), sur 1,65 m par mètre de hauteur (marches de 17 x 28 cm) ; o.gen = 1 (ESTIMÉ). Largeur o.w : finalisée par engine/render.js
@@ -131,10 +136,15 @@ for(const o of STAIRS){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of o.p){x0=
 // sinon d'après le profil : l'extrémité dans l'emprise de la gare (quai, plancher) ou à moins de 4 m d'une porte de la gare, puis celle au bout d'une passerelle
 // surélevée, est le haut. Le palier rectangulaire est dessiné au haut (engine/render.js, STEPD) ; aucun palier en bas. LANDC : emprise des paliers hors de la gare
 // (allées coupées dessous, engine/render.js cutStairs).
+// sans incline, avant la géométrie : le bout qui touche le chemin de niveau OSM le plus élevé est le haut (nivBouts). o.bas : niveau le plus bas atteint (< 0 : l'escalier vient d'un sous-sol).
 const LANDC=[];
+// chemins (escaliers exclus) qui touchent chaque bout d'un escalier (nœud commun, à l'arrondi de l'import près) ; nivBouts : leurs niveaux OSM [plus bas, plus haut], sans layer ni level : 0, null : aucun chemin
+const escBouts=o=>o.bouts||(o.bouts=[o.p[0],o.p[o.p.length-1]].map(e=>OSM.feats.filter(f=>!f.c&&f.k!=='highway=steps'&&f.k.startsWith('highway=')&&f.p.some(q=>Math.hypot(q[0]-e[0],q[1]-e[1])<.12))));
+const nivBouts=o=>escBouts(o).map(B=>{const L=B.map(f=>lvOf(f)||0);return L.length?[Math.min(...L),Math.max(...L)]:null;});
 (function stairTops(){const SPo=SITE.stationPoly||[],pin=q=>{let c=false;for(let i=0,j=SPo.length-1;i<SPo.length;j=i++)if((SPo[i][1]>q[1])!==(SPo[j][1]>q[1])&&q[0]<(SPo[j][0]-SPo[i][0])*(q[1]-SPo[i][1])/(SPo[j][1]-SPo[i][1])+SPo[i][0])c=!c;return c;};
   const sc=q=>(SPo.length>2&&pin(q))||(OSM.doors||[]).some(d=>Math.hypot(d[0]-q[0],d[1]-q[1])<4)?2:BRIDGE_DEF.some(b=>b.h>1&&[b.P[0],b.P[b.P.length-1]].some(e=>Math.hypot(e[0]-q[0],e[1]-q[1])<1.5))?1:0;
-  for(const o of STAIRS){if(o.up>0)o.top=1;else if(o.up<0)o.top=0;else{const a=sc(o.p[0]),b=sc(o.p[o.p.length-1]);o.top=a>b?0:b>a?1:-1;}}
+  for(const o of STAIRS){const B=nivBouts(o),h=B[0]&&B[1]?(B[0][0]>B[1][1]?0:B[1][0]>B[0][1]?1:-1):-1;o.bas=Math.min(...B.filter(Boolean).map(n=>n[0]),lvOf(o)||0);
+    if(o.up>0)o.top=1;else if(o.up<0)o.top=0;else if(h>=0)o.top=h;else{const a=sc(o.p[0]),b=sc(o.p[o.p.length-1]);o.top=a>b?0:b>a?1:-1;}}
 })();
 function landCut(){LANDC.length=0;const SPo=SITE.stationPoly||[];for(const o of STAIRS){if(!(o.top>=0)||o.app||o.p.length<2)continue;const P=o.p,T=P[o.top?P.length-1:0],q=P[o.top?P.length-2:1];
   if(SPo.length>2&&pipXZ(SPo,T[0],T[1]))continue; // sommet sur le quai / le plancher de la gare : le quai sert de palier

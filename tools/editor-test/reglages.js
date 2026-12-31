@@ -44,6 +44,7 @@ module.exports = async (C, { id, ok, errors }) => {
       const g2 = await ed(pn, `JSON.stringify(ED.draft().site.view)`).then(JSON.parse);
       ok(Math.abs(g2.w - (g1.w + 60 / s1)) < 1.5 && Math.abs(g2.h - (g1.h + 45 / s1)) < 1.5 && Math.abs((g2.x - g2.w / 2) - (g1.x - g1.w / 2)) < .5,
         `cadrage ${id} : glisser un coin dimensionne le cadrage (coin opposé fixe)`);
+      await pn.click(await vuBloc(pn, '#bVueLim')); await sleep(200);
       const cb = await ed(pn, `JSON.stringify(ED.toScr(${g2.bounds[1]},${g2.bounds[3]}))`).then(JSON.parse);
       await drag(pn, cb, [cb[0] + 30, cb[1] + 30]); await rdn();
       const g3 = await ed(pn, `JSON.stringify(ED.draft().site.view)`).then(JSON.parse);

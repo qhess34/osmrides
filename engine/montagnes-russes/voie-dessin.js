@@ -63,10 +63,12 @@ const ROOFB=(()=>{ // BLD_H : engine/noyau/carte.js
 // zones de freinage (freins de bloc : patins BZ0 → point d'arrêt et train arrêté derrière ; ZF S_BRK → S_HOLD ; ZP ; rail du pont droit R0 → R1)
 // et voies de garage — la gouttière est rétrécie au gabarit du wagon (demi-largeur SITE.car.w/2 + BOB_RIM, engine/garage.js, ESTIMÉ) : le train touche le quai.
 // Raccord progressif (courbe en S) sur TRN m à chaque extrémité. TRF(s) = facteur de largeur (1 = gouttière inclinée du parcours, demi-largeur 1,15 m). TRN = 3 m, ESTIMÉ.
+const railsCw=()=>((SITE.catwalks||{}).rails||[]).map(o=>{const a=PROF.eff(o.s[0]);let b=PROF.eff(o.s[1]);if(b<=a)b+=L;return {a,b,side:o.side};}); // passerelles de rail (catwCalc), abscisses du jeu
 const TRN=3,TRGAP=2*TRN+4,TRFN=BOB?Math.min(1,((SITE.car.w||.95)/2+BOB_RIM)/(DECKW/2)):1,TRF=(()=>{if(!BOB)return ()=>1;const Q=Object.assign({back:1.5,front:1.6},SITE.plat),fn=TRFN,
   R=[[Math.min(TAG.st0||0,S_ST-TLEN-Q.back),Math.max(TAG.st1!=null?TAG.st1:S_ST,S_ST+Q.front)]];
   R.push([S_LIFT0,S_LIFT1]);BLK.forEach((b,i)=>R.push([Math.min(BZ0[i],b-TLEN),b+.5]));
   if(TAG.brk!=null)R.push([S_BRK,Math.max(S_HOLD,TRAV?R1:S_HOLD)+.5]);if(TRAV)R.push([R0-.5,R1+.5]);if(PSB)R.push([Math.min(PSB_A,S_PSB-TLEN),S_PSB+.5]);
+  for(const o of railsCw())if(o.side!=='none')R.push([o.a,o.b]); // passerelle posée sur un rail ordinaire (propriétaire 31/12)
   // Zones étroites rapprochées (propriétaire, 2026-11-17) : si l'écart entre deux zones étroites est inférieur à TRGAP, la gouttière reste étroite entre elles
   // (pas de court renflement à pleine largeur entre deux raccords en S). TRGAP = 2 raccords + 4 m = 10 m, ESTIMÉ.
   const I=R.map(r=>{const a=((r[0]%L)+L)%L;return [a,a+(r[1]-r[0])];}).sort((p,q)=>p[0]-q[0]),J=[];
@@ -102,22 +104,23 @@ function strip(sm){
   const yg=q=>q.y-roofH(q.x,q.z),SB=q=>roofH(q.x,q.z); // yg : hauteur au-dessus du sol ou du toit d'un bâtiment survolé (ROOFB) ; SB : hauteur du pied du poteau (son ombre part de là)
   const side=(path,off,fn,mk)=>{let pen=false;sm.forEach(q=>{const k=fn?fn(yg(q))*off:off,x=q.x+q.nx*k,z=q.z+q.nz*k;if(mk&&NORAIL(x,z)){pen=false;return;}pen?path.lineTo(x,z):path.moveTo(x,z);pen=true;});}; // mk : interrompu dans la gare et sur les quais (NORAIL)
   let hs=0,uy=0;
+  const SUP=SITE.supports!==false; // supports (OSM ne les donne pas : place et forme ESTIMÉES), réglage commun GAME.site.supports
   sm.forEach((q,i)=>{
     const sx=q.x+q.y*SHX,sz=q.z+q.y*SHZ;hs+=q.y;uy+=q.uy==null?1:q.uy;
     {const sp=STL?.42:0,x=q.x-(q.ux||0)*sp,z=q.z-(q.uz||0)*sp;i?o.spine.lineTo(x,z):o.spine.moveTo(x,z);} // poutre (tube central sous les rails) : vue du dessus, elle se déporte quand la voie pivote (vrilles, loopings)
     o.x0=Math.min(o.x0,q.x-9);o.x1=Math.max(o.x1,sx+9);o.z0=Math.min(o.z0,q.z-9);o.z1=Math.max(o.z1,sz+9);
     if(i){o.deck.lineTo(q.x,q.z);o.sh.lineTo(sx,sz);}else{o.deck.moveTo(q.x,q.z);o.sh.moveTo(sx,sz);}
-    if(ROCKP.length&&q.i%4===0&&i<n-1&&sm.trk&&!inTunS(q.i*DS)&&ROCKP.some(P=>pipXZ(P,q.x,q.z))){ // voie qui passe AU-DESSUS d'un rocher : traverse et deux poteaux posés sur le rocher, dessinés avec le tronçon
+    if(SUP&&ROCKP.length&&q.i%4===0&&i<n-1&&sm.trk&&!inTunS(q.i*DS)&&ROCKP.some(P=>pipXZ(P,q.x,q.z))){ // voie qui passe AU-DESSUS d'un rocher : traverse et deux poteaux posés sur le rocher, dessinés avec le tronçon
       const w=(INV?SUPW:BOB?1.25:wid(q.y)*.7)+.15;o.rp=o.rp||new Path2D;o.str.moveTo(q.x-q.nx*w,q.z-q.nz*w);o.str.lineTo(q.x+q.nx*w,q.z+q.nz*w);
       for(const e of [-1,1])o.rp.rect(q.x+q.nx*w*e-.22,q.z+q.nz*w*e-.22,.44,.44);}
     if(WOODY&&q.i%2===1){o.ties.moveTo(q.x-q.nx*WOOD_BED/2,q.z-q.nz*WOOD_BED/2);o.ties.lineTo(q.x+q.nx*WOOD_BED/2,q.z+q.nz*WOOD_BED/2);}
     if(STL){if(q.i%3===0){const g=STL_GAUGE/2;o.ties.moveTo(q.x-q.nx*g,q.z-q.nz*g);o.ties.lineTo(q.x+q.nx*g,q.z+q.nz*g);} // entretoises entre les deux rails tubulaires
-      if(i<n-1&&q.i%10===0&&!sm.dev&&yg(q)>1.5&&poleFree(q.x,q.z,q.y,q.i*DS)){const sp=.55+Math.min(yg(q),40)*.07,gb=SB(q); // support en A : deux jambes qui s'écartent vers le sol, traverse à mi-hauteur
+      if(SUP&&i<n-1&&q.i%10===0&&!sm.dev&&yg(q)>1.5&&poleFree(q.x,q.z,q.y,q.i*DS)){const sp=.55+Math.min(yg(q),40)*.07,gb=SB(q); // support en A : deux jambes qui s'écartent vers le sol, traverse à mi-hauteur
         for(const e of [-1,1]){const bx=q.x+q.nx*sp*e,bz=q.z+q.nz*sp*e;o.str.moveTo(q.x+q.nx*.45*e,q.z+q.nz*.45*e);o.str.lineTo(bx,bz);o.shb.moveTo(bx+gb*SHX,bz+gb*SHZ);o.shb.lineTo(bx+q.y*SHX,bz+q.y*SHZ);}
         o.hand.moveTo(q.x-q.nx*sp*.7,q.z-q.nz*sp*.7);o.hand.lineTo(q.x+q.nx*sp*.7,q.z+q.nz*sp*.7);}}
-    if(STL){}else if(INV){let e=(q.i/13)%2?1:-1;if(i<n-1&&q.i%13===0&&!sm.dev&&yg(q)>1.5&&(poleFree(q.x+q.nx*SUPW*e,q.z+q.nz*SUPW*e,q.y,q.i*DS,1)||poleFree(q.x-q.nx*SUPW*e,q.z-q.nz*SUPW*e,q.y,q.i*DS,1)&&(e=-e))){const w=SUPW*e,tx=q.nz,tz=-q.nx,bx=q.x+q.nx*w,bz=q.z+q.nz*w; // support en potence : poteau d'un côté (alterné), bras au-dessus de la voie
+    if(STL){}else if(INV){let e=(q.i/13)%2?1:-1;if(SUP&&i<n-1&&q.i%13===0&&!sm.dev&&yg(q)>1.5&&(poleFree(q.x+q.nx*SUPW*e,q.z+q.nz*SUPW*e,q.y,q.i*DS,1)||poleFree(q.x-q.nx*SUPW*e,q.z-q.nz*SUPW*e,q.y,q.i*DS,1)&&(e=-e))){const w=SUPW*e,tx=q.nz,tz=-q.nx,bx=q.x+q.nx*w,bz=q.z+q.nz*w; // support en potence : poteau d'un côté (alterné), bras au-dessus de la voie
       o.str.moveTo(bx,bz);o.str.lineTo(q.x-q.nx*.6*e,q.z-q.nz*.6*e);o.hand.moveTo(bx-tx*.35,bz-tz*.35);o.hand.lineTo(bx+tx*.35,bz+tz*.35);o.shb.moveTo(bx+SB(q)*SHX,bz+SB(q)*SHZ);o.shb.lineTo(bx+q.y*SHX,bz+q.y*SHZ);}}
-    else if(i<n-1&&q.i%(BOB?12:6)===0&&(BOB||!NORAIL(q.x,q.z))){const w=wid(yg(q))*(BOB?sm.trk?TRF(q.i*DS):TRFN:1);o.str.moveTo(q.x-q.nx*w,q.z-q.nz*w);o.str.lineTo(q.x+q.nx*w,q.z+q.nz*w);
+    else if(SUP&&i<n-1&&q.i%(BOB?12:6)===0&&(BOB||!NORAIL(q.x,q.z))){const w=wid(yg(q))*(BOB?sm.trk?TRF(q.i*DS):TRFN:1);o.str.moveTo(q.x-q.nx*w,q.z-q.nz*w);o.str.lineTo(q.x+q.nx*w,q.z+q.nz*w);
       if(!BOB&&q.y>7.5&&i+6<n){const b=sm[i+6],w2=wid(yg(b)),e=(q.i/6)%2?1:-1;o.str.moveTo(q.x-q.nx*w*e,q.z-q.nz*w*e);o.str.lineTo(b.x+b.nx*w2*e,b.z+b.nz*w2*e);}
       for(const sg of (BOB?[0]:[-1.25,1.25])){const bx=q.x+q.nx*sg,bz=q.z+q.nz*sg,gb=SB(q);o.shb.moveTo(bx+gb*SHX,bz+gb*SHZ);o.shb.lineTo(bx+q.y*SHX,bz+q.y*SHZ);}}
   });
@@ -129,11 +132,16 @@ function strip(sm){
     else{side(o.rail,-1.02);side(o.rail,1.02);}} // bords de la gouttière
   else if(INV){side(o.rail,-.5);side(o.rail,.5);} // rails de roulement de part et d'autre de la poutre caisson
   else if(STL){side(o.rail,-STL_GAUGE/2);side(o.rail,STL_GAUGE/2);} // deux rails tubulaires
-  else{side(o.rail,-WOOD_GAUGE/2);side(o.rail,WOOD_GAUGE/2);side(o.hand,-DECKW/2,0,1);side(o.hand,DECKW/2,0,1);side(o.str,-1,wid,1);side(o.str,1,wid,1);} // bois : garde-corps et longerons interrompus dans la gare et sur les quais (NORAIL, issue #23)
+  else{side(o.rail,-WOOD_GAUGE/2);side(o.rail,WOOD_GAUGE/2);side(o.hand,-DECKW/2,0,1);side(o.hand,DECKW/2,0,1);if(SUP){side(o.str,-1,wid,1);side(o.str,1,wid,1);}} // bois : garde-corps et longerons interrompus dans la gare et sur les quais (NORAIL, issue #23)
   o.h=hs/n;o.inv=uy/n<0;const k=clamp(o.h/30,0,1); // o.inv : tronçon tête en bas (la poutre passe au-dessus des rails)o.col=BOB?`rgb(${lerp(TRO.lo[0],TRO.hi[0],k)|0},${lerp(TRO.lo[1],TRO.hi[1],k)|0},${lerp(TRO.lo[2],TRO.hi[2],k)|0})`:`rgb(${lerp(172,198,k)|0},${lerp(146,170,k)|0},${lerp(104,124,k)|0})`;
   return o;
 }
-const BZ=[],LCH=[]; // zones de freinage dessinées : {id, r0, r1, drive} ; LCH[j] : tronçon dessiné de la voie de garage j
+/* Équipement dessiné (propriétaire 31/12 : « à ajouter via l'éditeur ce que tu as inventé ») : une zone de freinage (B1…, lue dans OSM) a ses mâchoires ; tout le reste n'est dessiné que s'il est réglé :
+   roues ou chaîne d'une zone (SITE.zones.<z>.drive), de la gare (SITE.station.drive), mâchoires et roues d'un rail mobile du garage (SITE.yard.equip = {circuit | garage: true}). Le fonctionnement (relance, AVANCER) n'en dépend pas. */
+const equipee=z=>{const Q=SITE.zones||{},d=k=>Q[k]&&Q[k].drive!==undefined;if(z.id==='St')return !!(SITE.station&&SITE.station.drive!==undefined||d('St'));
+  return /^B\d/.test(z.id)?d(z.id)||!!d('B'):!!(YD&&YD.equip&&YD.equip[z.car?'garage':'circuit']);};
+const unite=(z,u)=>{const m=z.eq&&z.drive;u.ty=!!m&&!(z.drv&&z.drv.type==='chain')&&u.k%2===1;u.no=!m&&!/^B\d/.test(z.id);}; // ty : roue (une unité sur deux), sinon mâchoires ; no : rien
+const BZ=[]; // zones de freinage dessinées : {id, r0, r1, drive}
 const grow=(o,e)=>{e=e!=null?e:CMAX+GAP+3;o.x0-=e;o.x1+=e;o.z0-=e;o.z1+=e;return o;}; // tronçons portés : visibles sur toute la course
 function buildChunks(){
   const iA=Math.round(SW_A/DS),iB=Math.round(SW_B/DS),cuts=new Set([iA,iB,N]);for(let i=0;i<N;i+=8)cuts.add(i);
@@ -158,9 +166,9 @@ function buildChunks(){
     if(!SG){const L0=line(0,R1-R0,0);L0.dev=1;const rb=strip(L0);rb.rb=1;rb.r=RK_YD;chunks.push(grow(rb));} // rail unique (SG) : le tronçon du circuit est le seul rail porté
     // Voies fixes dessinées jusqu'au bout du rail porté (issue #16, propriétaire : « pas continus ») : comme le circuit, la voie fixe s'arrête à 4 cm du rail du chariot
     // (u = R1-R0 ou 0) et le tablier passe dessous ; le jeu de la simulation (yard.laneGap, U_LANE) est inchangé, seul le dessin comble l'écart.
-    LANES.forEach((ln,j)=>{const o=strip(LREV?line(laneU(ln.end),-.04,ln.d):line(R1-R0+.04,ln.end,ln.d));o.r=RK_YD;LCH[j]=o;chunks.push(o);}); // yard.rev : voies en amont du chariot
+    LANES.forEach((ln,j)=>{const o=strip(LREV?line(laneU(ln.end),-.04,ln.d):line(R1-R0+.04,ln.end,ln.d));o.r=RK_YD;chunks.push(o);}); // yard.rev : voies en amont du chariot
   }else LANES.forEach((ln,j)=>{const GP=ln.path,gs=GP.map((q,i)=>{const a=GP[Math.max(0,i-1)],b=GP[Math.min(GP.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1;return {x:q.x,y:ST_Y,z:q.z,nx:-(b.z-a.z)/l,nz:(b.x-a.x)/l,i};});
-    const nl=LBK?Math.round(ln.link/.5):36,gl=gs.slice(0,nl+1);gl.dev=1;const sP=strip(gl);sP.lk=j+1;sP.r=RK_YD;LCH[j]=strip(gs.slice(nl));LCH[j].nl=nl;LCH[j].r=RK_YD;chunks.push(sP,LCH[j]);});
+    const nl=LBK?Math.round(ln.link/.5):36,gl=gs.slice(0,nl+1);gl.dev=1;const sP=strip(gl);sP.lk=j+1;sP.r=RK_YD;const o=strip(gs.slice(nl));o.r=RK_YD;chunks.push(sP,o);});
   // Voies décoratives (OSM.deco, tools/make_site.py, issue #33, propriétaire 20/11) : tronçons roller_coaster=track non reliés au circuit, dessinés comme la voie
   // du site (même kind), immobiles : aucun train, aucune zone, aucun frein ; posés à la hauteur de la gare (ESTIMÉ, OSM ne donne pas leur hauteur).
   for(const d of OSM.deco||[]){const P=d.p||d;if(!P||P.length<2)continue;const cum=[0];for(let k=1;k<P.length;k++)cum.push(cum[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));
@@ -182,16 +190,13 @@ function buildChunks(){
   BZ.push({id:'St',r0:S_ST-TLEN+.4,r1:S_ST-.2});BLK.forEach((b,i)=>BZ.push({id:'B'+(i+1),r0:BZ0[i],r1:b}));
   BZ.push({id:ZF,r0:S_BRK+3,r1:TRAV?S_PRE+.4:S_HOLD});if(TRAV)BZ.push({id:ZR,r0:R0+.3,r1:R1-.3});if(PSB)BZ.push({id:ZP,r0:PSB_A+1,r1:S_PSB});
   if(TRAV&&!SG)BZ.push({id:'RB',r0:0,r1:0,car:1});
-  for(const z of BZ){z.drive=!!zc(z.id).drive;z.drv=zc(z.id).drv;}
-  LANES.forEach((_,j)=>BZ.push({id:'L'+(j+1),lane:j,drive:true})); // voies de garage : freins et pneus (Dispatch) sur toute la voie, comme le circuit (issue #16 ; disposition ESTIMÉE)
+  for(const z of BZ){z.drive=!!zc(z.id).drive;z.drv=zc(z.id).drv;z.eq=equipee(z);}
+  // voies de garage : rail nu (propriétaire 31/12, Zeus w938337765) ; OSM n'y décrit ni frein ni pneu, rien n'est inventé
   const onDev=s=>!TRAV&&s>SW_A-1&&s<SW_B+1; // rien sur l'aiguillage lui-même (tronçon mobile)
   // chaîne d'entraînement d'une zone (propriétaire 11/12, zones.js drvCfg) : axe de la voie de r0 à r1, un tracé par tronçon (o.zch : [{z, P}]), posé pour toute zone du circuit (l'entraînement se change à chaud)
   const zChaine=z=>{let c=-1,P=null;for(let i=Math.round(z.r0/DS);i<=Math.round(z.r1/DS);i++){const ii=((i%N)+N)%N;if(onDev(ii*DS)){c=-1;continue;}const p=TR[ii].p;
     if(cOf[ii]!==c){if(P)P.lineTo(p.x,p.z);c=cOf[ii];P=new Path2D;P.moveTo(p.x,p.z);const o=chunks[c];(o.zch||(o.zch=[])).push({z,P});}else P.lineTo(p.x,p.z);}};
-  for(const z of BZ){let k=0;const add=(o,u)=>{u.id=z.id;u.k=k;u.ty=z.drive&&!(z.drv&&z.drv.type==='chain')&&k%2===1;o.bu.push(u);(z.us||(z.us=[])).push(u);k++;}; // z.us : unités de la zone (moteurs changés à chaud : chaud.js)
-    if(z.lane!=null){const ln=LANES[z.lane],P=ln.path,o=LCH[z.lane];if(!o)continue; // voie : de son entrée (TRAV : U_LANE ; aiguillage : après le tronçon mobile) au heurtoir
-      for(let i=TRAV?0:o.nl+1;i<P.length-1;i+=3){const q=P[i];if(TRAV&&(q.d<U_LANE+.3||q.d>ln.end-.6))continue;const a=P[Math.max(0,i-1)],b=P[i+1],l=Math.hypot(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/l,tz=(b.z-a.z)/l;
-        add(o,{x:q.x,z:q.z,nx:-tz,nz:tx,tx,tz});}continue;}
+  for(const z of BZ){let k=0;const add=(o,u)=>{u.id=z.id;u.k=k;unite(z,u);o.bu.push(u);(z.us||(z.us=[])).push(u);k++;}; // z.us : unités de la zone (moteurs changés à chaud : chaud.js)
     if(z.car){const rb=chunks.find(o=>o.rb);for(let u=.6;u<R1-R0-.3;u+=1.5)add(rb,{x:SW0.x+SW0.tx*u,z:SW0.z+SW0.tz*u,nx:-SW0.tz,nz:SW0.tx,tx:SW0.tx,tz:SW0.tz});continue;} // rail du chariot (pont droit à deux rails)
     zChaine(z); // chaîne d'entraînement possible de la zone (dessinée si son entraînement est une chaîne : dessin.js drawZChaines)
     for(let i=Math.round(z.r0/DS);i<Math.round(z.r1/DS);i+=3){const ii=((i%N)+N)%N;if(onDev(ii*DS))continue;const f=TR[ii],l=Math.hypot(f.R.x,f.R.z)||1,tl=Math.hypot(f.T.x,f.T.z)||1;
@@ -199,7 +204,7 @@ function buildChunks(){
 }
 buildChunks();
 // course des rails mobiles changée à chaud (chaud.js) : espace balayé, puis tronçons (poteaux hors de cet espace, étendue des tronçons portés) refaits comme au chargement
-function reChunks(){SWP.splice(0,SWP.length,...swpDe());chunks.length=BZ.length=LCH.length=0;buildChunks();}
+function reChunks(){SWP.splice(0,SWP.length,...swpDe());chunks.length=BZ.length=0;buildChunks();}
 const swz=o=>o.sw===1?raC():o.rb?devC()-GAP:o.lk?devC()-OFF[o.lk]:0; // déplacement des tronçons portés par le chariot (circuit, transfert vers la voie lk), le long de (SW0.vx, SW0.vz)
 const rotC=()=>Math.cos(Math.PI*clamp(devC()/(SW_D||1),0,1)); // appareil rotatif : cos θ, θ = 0 sur le circuit, π sur la voie
 const agCos=o=>agC(o.ag[2])*(o.ag[3]?-1:1); // branche portée par un aiguillage rotatif du circuit : 1 en place, -1 dessous

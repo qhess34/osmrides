@@ -24,7 +24,7 @@ const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
 let HORS_B=null;const horsBassin=()=>{if(!HORS_B){HORS_B=new Path2D;HORS_B.rect(-5e3,-5e3,1e4,1e4);for(const P of BASSIN.B)HORS_B.addPath(mkPath(P,true));}return HORS_B;};
 /* Supports d'un canal en hauteur (propriétaire 23/12) : une traverse et deux poteaux tous les SUP_PAS m, dès SUP_H m au-dessus du sol ; aucun dans la gare, sur un canal plus bas ni sur un chemin.
    Vu du ciel : les bouts de la traverse dépassent du canal ; l'ombre de chaque poteau relie son pied à l'ombre du canal. Pas, hauteur et tailles ESTIMÉS (OSM ne les donne pas). */
-const SUP_PAS=4,SUP_H=1,SUPPORTS=(()=>{const out=[],f=mkF(),e=EAU.channel/2+.45,ch=(OSM.feats||[]).filter(q=>/^highway=/.test(q.k)&&!q.c&&!q.br&&!(rangOf(lvOf(q))>0)).map(q=>q.p).concat(SITE.exit&&SITE.exit.path?[SITE.exit.path]:[],...((SITE.queue||{}).ways||[]));
+const SUP_PAS=4,SUP_H=1,SUPPORTS=SITE.supports===false?[]:(()=>{const out=[],f=mkF(),e=EAU.channel/2+.45,ch=(OSM.feats||[]).filter(q=>/^highway=/.test(q.k)&&!q.c&&!q.br&&!(rangOf(lvOf(q))>0)).map(q=>q.p).concat(SITE.exit&&SITE.exit.path?[SITE.exit.path]:[],...((SITE.queue||{}).ways||[]));
   const libre=(x,z,h,s)=>{for(let i=0;i<N;i++){const q=TR[i].p,d=aval(s,i*DS);if(q.y<h-SUP_H&&Math.min(d,L-d)>EAU.channel*2&&Math.hypot(q.x-x,q.z-z)<EAU.channel/2+.5)return false;}return !ch.some(P=>dPl(x,z,P)<1.1);};
   for(let s=SUP_PAS/2;s<L;s+=SUP_PAS){frameAt(s,f);const h=f.p.y;if(h<SUP_H||(secAt(s)||{}).t==='station')continue;const l=Math.hypot(f.R.x,f.R.z)||1,rx=f.R.x/l,rz=f.R.z/l,x=f.p.x,z=f.p.z;
     const P=[-1,1].map(c=>[x+rx*e*c,z+rz*e*c]);if(P.every(q=>libre(q[0],q[1],h,s)))out.push({s,x,z,rx,rz,h,e,P});}

@@ -79,8 +79,8 @@ const RES_BARS=RES_PER==='row'||RES_PER==='group'?Array.from({length:RES_N},(_,b
    Lift : la passerelle est elle-même l'escalier (marches tous les 20 cm de montée), prolongée en descendant depuis lift0 jusqu'au sol (pied, 20 m au plus ; sinon tour
    d'escalier au pied), paliers de repos tous les 6 m de montée (intermédiaires), palier au sommet. Frein surélevé : tour d'escalier (volées alternées de 2 m de montée,
    vue du dessus : les deux dernières) à une extrémité ; frein collé au sommet du lift : même passerelle que le lift, pas de tour.
-   Côté : SITE.catwalks.side[<zone>] : absent = automatique (le plus dégagé : ni quai / gare, ni autre voie, ni file) ; 1 ou 'right' = droite du sens de marche ;
-   −1 ou 'left' = gauche ; 'both' = les deux côtés (deux passerelles, tour d'escalier une seule fois, du côté le plus dégagé) ; 'none' = aucune ; 'auto' = automatique (annule un côté donné par SITE). Un choix explicite
+   Côté : SITE.catwalks.side[<zone>] : absent = aucune (rien d'inventé, propriétaire 31/12) ; 'auto' = le plus dégagé (ni quai / gare, ni autre voie, ni file) ; 1 ou 'right' = droite du sens de marche ;
+   −1 ou 'left' = gauche ; 'both' = les deux côtés (deux passerelles, tour d'escalier une seule fois, du côté le plus dégagé) ; 'none' = aucune. Un choix explicite
    vaut aussi pour une zone au sol (il remplace l'automatique et ground:false). Coaster inversé : plancher unique, 'both' = comme l'automatique. Les tronçons portés par
    un rail mobile (rail A / rail B, aiguillage) n'ont jamais de passerelle de zone, quel que soit le choix : la leur se règle par rail (SITE.yard.catwalks, plus bas).
    Zone de freinage AU SOL (hors gare) : passerelle au niveau de la voie, sans tour, sur le plus long tronçon libre (ni quai, ni gare,
@@ -88,6 +88,8 @@ const RES_BARS=RES_PER==='row'||RES_PER==='group'?Array.from({length:RES_N},(_,b
    Voie en bois (WOODY, kind 'wood') : jamais de passerelle de service, ni de zone ni de rail mobile, quel que soit SITE.catwalks (la travée de 3 m, WOOD_DECK, en fait déjà office ; propriétaire 07/12).
    SITE.catwalks=false : aucune passerelle (Zeus). Largeur W = 0,8 m, écart à la voie, paliers, tours : ESTIMÉS (aucun relevé). Ouvrages OSM (passerelle, escalier)
    déjà le long d'une zone : utilisés à la place (la zone n'est pas doublée). Itinéraire : décor seulement (pas encore suivi par les techniciens ni par une évacuation de train). */
+// Passerelles posées sur un rail quelconque du circuit (propriétaire 31/12) : SITE.catwalks.rails = [{s:[a, b], side}], abscisses d'ORIGINE (PROF : suivent un changement des hauteurs) ; bob : gouttière étroite dessous (TRF)
+const envers=i=>TR[((i%N)+N)%N].U.y<.3; // voie très penchée ou tête en bas : pas de passerelle
 function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
   const C=SITE.catwalks; // false : aucune passerelle de zone (Zeus) ; les passerelles des rails mobiles (SITE.yard.catwalks) ne dépendent que de leur propre choix
   const cf=C||{},W=cf.w||.8,EL=cf.minH!=null?cf.minH:.8,FS=cf.side||{},walks=[],towers=[];
@@ -110,17 +112,17 @@ function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
   const DA=SW_A-.6,DB=SW_B+.6,onDev=s=>!NOGAR&&(((s-DA)%L)+L)%L<=DB-DA||MVR.some(r=>dnS(r.a-.6,s)<=r.len+1.2)||AIG.some(r=>r.br.some(b=>s>=b[0]-.6&&s<=b[1]+.6))||redite(s); // rails mobiles du circuit aussi (rails-mobiles.js) // espace balayé : SWP / inSweep (plus haut, partagés avec les poteaux)
   const at=(f,sd,d)=>[f.x+f.nx*sd*d,f.z+f.nz*sd*d],md=s=>FL?0:half(s)+W/2,ed=s=>FL?FW/2:half(s)+W; // axe et bord extérieur du plancher / de la passerelle
   const zones=C===false||WOODY?[]:[{id:'Lift',a:S_LIFT0,b:S_LIFT1,lift:1}].concat(BLK.map((b,i)=>({id:'B'+(i+1),a:Math.min(BZ0[i],b-TLEN),b:b+.5})),
-    TAG.brk!=null?[{id:ZF,a:S_BRK,b:S_HOLD+.5}]:[],PSB?[{id:ZP,a:Math.min(PSB_A,S_PSB-TLEN),b:S_PSB+.5}]:[]);
+    TAG.brk!=null?[{id:ZF,a:S_BRK,b:S_HOLD+.5}]:[],PSB?[{id:ZP,a:Math.min(PSB_A,S_PSB-TLEN),b:S_PSB+.5}]:[],railsCw().map((o,i)=>({id:'T'+i,a:o.a,b:o.b,rail:1,side:o.side})));
   const lift=zones[0];
   const norm=v=>v===1||v==='right'?1:v===-1||v==='left'?-1:v==='both'||v==='none'?v:null; // choix explicite (éditeur) : droite / gauche / les deux / aucune ; sinon automatique
   for(const zn of zones){if(cf.skip&&cf.skip.includes(zn.id))continue;
-    const ch=norm(FS[zn.id]);if(ch==='none'||ch==null&&typeof SITE_BASE!=='undefined'&&SITE_BASE.catwalks===false)continue; // SITE.catwalks:false d'origine : seuls les choix explicites de GAME.site dessinent une passerelle
+    const ch=norm(zn.rail?zn.side:FS[zn.id]);if(!zn.rail&&FS[zn.id]==null||ch==='none')continue; // OSM ne dit rien des passerelles : dessinées seulement si elles sont réglées (propriétaire 31/12) ; 'auto' : côté le plus dégagé
     let i0=ii(zn.a),i1=ii(zn.b);
     if(zn.lift){let k=0;while(k<40&&el(fr(i0))>.2&&!inTunS((i0-1)*DS)){i0--;k++;}zn.foot=el(fr(i0))>.2;} // pied du lift : la passerelle-escalier descend jusqu'au sol
-    else if(zn.a<=lift.b+4&&zn.a>=lift.b-2&&lift.ws){for(const w of lift.ws)w.i1=Math.max(w.i1,i1);continue;} // frein collé au sommet du lift : même passerelle
+    else if(!zn.rail&&zn.a<=lift.b+4&&zn.a>=lift.b-2&&lift.ws){for(const w of lift.ws)w.i1=Math.max(w.i1,i1);continue;} // frein collé au sommet du lift : même passerelle
     if(!zn.lift){let run=null,cur=null;for(let i=i0;i<=i1;i++){if(onDev(fr(i).s)){cur=null;continue;}if(cur)cur.i1=i;else cur={i0:i,i1:i};if(!run||cur.i1-cur.i0>run.i1-run.i0)run=cur;} // tronçon porté par l'appareil exclu
       if(!run)continue;i0=run.i0;i1=run.i1;}
-    const F=[];for(let i=i0;i<=i1;i++){const f=fr(i);f.ri=i;if(!inTunS(f.s))F.push(f);}
+    const F=[];for(let i=i0;i<=i1;i++){const f=fr(i);f.ri=i;if(!inTunS(f.s)&&!envers(i))F.push(f);}
     if(!F.length)continue;const low=!zn.lift&&Math.max(...F.map(el))<EL; // zone de freinage au niveau du sol (hors gare) : passerelle au sol, sans tour (issue #7, complément)
     if(low&&cf.ground===false&&!ch||zn.lift&&Math.max(...F.map(el))<EL)continue;
     if(OSMW.some(P=>F.filter((f,k)=>k%4===0).filter(f=>dPl(f.x,f.z,P)<ed(f.s)+1).length>=F.length/8))continue; // ouvrage OSM le long de la zone : utilisé tel quel
@@ -132,7 +134,7 @@ function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
       let run=null,cur=null;for(const f of F){const c=at(f,sd,half(f.s)+W/2),ok=FL?!pen(f.x,f.z,f.y,f.s,FW/2,1):!pen(c[0],c[1],f.y,f.s,W/2+.2)&&!pen(...at(f,sd,half(f.s)+W+.1),f.y,f.s,.1);
         if(ok){if(cur&&f.ri===cur.i1+1)cur.i1=f.ri;else cur={i0:f.ri,i1:f.ri};if(!run||cur.i1-cur.i0>run.i1-run.i0)run=cur;}else cur=null;}
       if(!run||(run.i1-run.i0)*DS<3)continue;j0=run.i0;j1=run.i1;}
-    const w={id:zn.id,sd,i0:j0,i1:j1,lift:!!zn.lift,low};walks.push(w);if(zn.lift)(lift.ws=lift.ws||[]).push(w);
+    const w={id:zn.id,sd,i0:j0,i1:j1,lift:!!zn.lift,rail:!!zn.rail,low};walks.push(w);if(zn.lift)(lift.ws=lift.ws||[]).push(w);
     if((!zn.lift||zn.foot)&&first){first=false; // tour d'escalier : extrémité la plus dégagée (frein), ou pied du lift resté en hauteur
       const ends=zn.lift?[[j0,1]]:[[j0,1],[j1,-1]];let tb=null;
       for(const [ie,dir] of ends){const f=fr(ie),h=el(f);if(h<EL)continue;const nf=Math.max(1,Math.ceil(h/2)),run=nf>1?3.2:Math.max(1.2,h*1.6),TL=run+(nf>1?1.8:.9),TWd=nf>1?2*W+.1:W;
@@ -142,9 +144,9 @@ function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
   // géométrie dessinée : morceaux de 8 points (alignés sur les tronçons de voie, même hauteur de tri)
   for(const w of walks){w.segs=[];
     for(let a=w.i0;a<w.i1;a=(Math.floor(a/8)+1)*8){const b=Math.min(w.i1,(Math.floor(a/8)+1)*8),P=[],Q=[],R=[],tr=[],ld=[];
-      for(let i=a;i<=b;i++){const f=fr(i);if(inTunS(f.s))continue;const d=md(f.s);P.push(at(f,w.sd,d));Q.push(at(f,w.sd,d+WW/2));R.push(at(f,w.sd,d-WW/2));
+      for(let i=a;i<=b;i++){const f=fr(i);if(inTunS(f.s)||envers(i))continue;const d=md(f.s);P.push(at(f,w.sd,d));Q.push(at(f,w.sd,d+WW/2));R.push(at(f,w.sd,d-WW/2));
         if(i<b){const g=fr(i+1),dy=g.y-f.y,dh=Math.hypot(g.x-f.x,g.z-f.z)||DS;
-          if(w.lift&&dy/dh>.08){const r0=el(f),r1=el(g);for(let m=Math.ceil(r0/.2)*.2;m<r1;m+=.2){const k=(m-r0)/(dy||1),x=f.x+(g.x-f.x)*k,z=f.z+(g.z-f.z)*k,c=[x+f.nx*w.sd*d,z+f.nz*w.sd*d];
+          if(w.lift?dy/dh>.08:w.rail&&Math.abs(dy/dh)>.08){const r0=el(f),r1=el(g),mx=Math.max(r0,r1);for(let m=Math.ceil(Math.min(r0,r1)/.2)*.2;m<mx;m+=.2){const k=(m-r0)/(dy||1),x=f.x+(g.x-f.x)*k,z=f.z+(g.z-f.z)*k,c=[x+f.nx*w.sd*d,z+f.nz*w.sd*d];
             if(!FL&&Math.floor(m/6)>Math.floor((m-.2)/6)&&m>1)ld.push(c);tr.push([c[0]-f.nx*WW/2,c[1]-f.nz*WW/2,c[0]+f.nx*WW/2,c[1]+f.nz*WW/2,m]);}}}}
       if(P.length<2)continue;let ys=0;for(let i=a;i<=b;i++)ys+=fr(i).y;
       const yw=Math.max(0,ys/(b-a+1)-(FL?HANG:0)); // plancher sous la voie : trié à sa hauteur réelle (sous la poutre et le train suspendu, dessinés après), sinon à la hauteur de la voie
@@ -324,14 +326,14 @@ function drawResCar(hl,r,a){ // lapbar commune au wagon : UNE barre en travers D
      qui pincent l'ailette (bois, acier, inversé), pneu à axe horizontal au fond de la gouttière (bob) ; ils tournent quand un train roule dessus.
    Coaster inversé : étriers et pneus de part et d'autre de la poutre caisson, dessinés AVANT elle (sous le tube, au niveau du chariot suspendu, issue #32) : seuls leurs bords dépassent. Matières mates ; de loin, un simple trait sombre. Dimensions ESTIMÉES. */
 const BZS={},PV=new WeakMap(),tSp=t=>t.st==='garage'?(t.mv?MV.v:0):t.st==='station'?0:t.v;
-const zTrains=z=>trains.filter(t=>z.car?tZone(t)==='RB':(t.st==='run'&&t.s>z.r0-.3&&t.s-TLEN<z.r1+.3)||(z.id==='St'&&t.st==='station')||(t.st==='garage'&&tZone(t)===z.id));
+const zTrains=z=>trains.filter(t=>z.car?tZone(t)==='RB':(t.st==='run'&&t.s>z.r0-.3&&t.s-TLEN<z.r1+.3)||(z.id==='St'&&t.st==='station'));
 const _bf=mkF();
 const freeA=t=>-9.81*(hAt(t.s)-hAt(t.s-TLEN))/TLEN-(PH.roll+t.wear*.0003)-PH.drag*t.v*t.v; // décélération libre (pente, roulement, traînée) : seul le ralentissement au-delà compte comme freinage dessiné
 function brakeState(dt){ // freins serrés : au pupitre, défaut, train retenu ou ralenti dans la zone ; zone vide : serrée si la section suivante est occupée (la gare, toujours)
   for(const z of BZ){const b=BZS[z.id]||(BZS[z.id]={c:1,a:0}),ts=zTrains(z);
-    let cl=zK(z.id)||(G.estop&&z.lane==null)||(z.id===ZF&&G.brakeFault)||ts.some(t=>tSp(t)<.05||(t.st==='run'&&PV.has(t)&&t.v<PV.get(t)-.01));
-    if(!ts.length&&!cl)cl=z.id==='St'||z.lane!=null||!!nextBusy(z.id,null); // voie vide : freins serrés
-    if(dt>0&&b.cl!==undefined&&b.cl!==!!cl&&z.id!=='St'&&z.lane==null){const q=z.r0!=null?frameAt((z.r0+z.r1)/2,_bf).p:null;cl?sfx.brakeOn(q&&q.x,q&&q.z):sfx.brakeOff(q&&q.x,q&&q.z);} // son : serrage (claquement) / desserrage (air)
+    let cl=zK(z.id)||G.estop||(z.id===ZF&&G.brakeFault)||ts.some(t=>tSp(t)<.05||(t.st==='run'&&PV.has(t)&&t.v<PV.get(t)-.01));
+    if(!ts.length&&!cl)cl=z.id==='St'||!!nextBusy(z.id,null);
+    if(dt>0&&b.cl!==undefined&&b.cl!==!!cl&&z.id!=='St'){const q=z.r0!=null?frameAt((z.r0+z.r1)/2,_bf).p:null;cl?sfx.brakeOn(q&&q.x,q&&q.z):sfx.brakeOff(q&&q.x,q&&q.z);} // son : serrage (claquement) / desserrage (air)
     b.cl=!!cl;
     if(dt>0){b.c=lerp(b.c,cl?1:0,Math.min(1,dt*6));if(z.drive){const sp=Math.max(0,...ts.map(tSp)),dr=ts.some(t=>t.bgo||t.fdrive||t.entering||t.toPre);b.dr=sp>.05||dr;if(b.dr)b.a+=Math.min(6,Math.max(sp/.2,dr?3:0))*dt;}}} // roues : rotation visible (6 rad/s au plus, 3 au moins si poussé), animation seulement
   if(dt>0){CHAINE.pv+=CHAINE.v*Math.max(1,34/Math.max(.5,cam.s*LIFT_V))*dt;for(const t of trains)PV.set(t,t.st==='run'?t.v+freeA(t)*dt:t.v);} // phase visuelle de la chaîne : au moins ~34 px/s à l'écran (téléphone), la physique ne change pas
@@ -363,7 +365,7 @@ function drawZChaines(L,s){if(s<.5)return;for(const c of L){if(!c.z.drv||c.z.drv
 function drawBU(o){
   const s=cam.s;if(!o.bu.length||s<.5)return;
   const far=s<3.2,flt=G.brakeFault&&Math.sin(clock*9)>0,mx=(a,b,k)=>{const h=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),A=h(a),B=h(b);return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*k))+')';};
-  for(const u of o.bu){const b=BZS[u.id]||{c:1,a:0},c=clamp(b.c,0,1),X=(a,v)=>u.x+u.tx*a+u.nx*v,Z=(a,v)=>u.z+u.tz*a+u.nz*v;
+  for(const u of o.bu){if(u.no)continue;const b=BZS[u.id]||{c:1,a:0},c=clamp(b.c,0,1),X=(a,v)=>u.x+u.tx*a+u.nx*v,Z=(a,v)=>u.z+u.tz*a+u.nz*v;
     const quad=(a0,a1,v0,v1)=>{ctx.beginPath();ctx.moveTo(X(a0,v0),Z(a0,v0));ctx.lineTo(X(a1,v0),Z(a1,v0));ctx.lineTo(X(a1,v1),Z(a1,v1));ctx.lineTo(X(a0,v1),Z(a0,v1));ctx.closePath();ctx.fill();};
     const disc=(a,v,r)=>{ctx.beginPath();ctx.arc(X(a,v),Z(a,v),r,0,7);ctx.fill();};
     const c0=INV?.62:0,sides=INV?[-1,1]:[0],px=1/s;
