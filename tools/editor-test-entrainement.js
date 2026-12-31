@@ -18,6 +18,7 @@ module.exports = async function entrainement(T) {
     const eng = id => ed(p, `ED.E('(()=>{const Z=ZONES.find(o=>o.id==="${id}"),b=BZ.find(o=>o.id==="${id}");return {drv:Z.drv,drive:!!Z.drive,bd:b&&b.drv&&b.drv.type,ty:!!(b&&b.us||[]).some(u=>u.ty),st:STDRV};})()')`);
     // zone de freinage
     await ed(p, `ED.freins.show('${z.id}')`); await sleep(300);
+    await btn('auto'); // part de « Non précisé », quel que soit le réglage de l'attraction dans le dépôt de jeu
     const opts = await p.evaluate(() => [...document.querySelectorAll('#selBox [data-fb="drive"]')].map(b => b.dataset.v + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join());
     ok(await ed(p, 'ED.modal()') && opts === 'auto*,none,tyre,chain' && await p.locator('#selBox [data-fr="dv"]').count() === 1 && await p.locator('#selBox [data-fr="da"]').count() === 1 && !(await p.$('#selBox input[type=number],#selBox input[type=text]')),
       `${z.name} : fenêtre : « Entraînement » Non précisé / Aucun / Roues de traction / Lift à chaîne, curseurs de vitesse et d'accélération, aucun champ à saisir (${opts})`);

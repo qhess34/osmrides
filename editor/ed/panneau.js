@@ -127,7 +127,7 @@ function panel() {
 }
 function viser(x, z) { E('cam.g=null;cam.follow=-1;cam.key="";0'); const c = E('cam'); c.x = x; c.z = z; if (c.s < 8) c.s = 12; }
 function etat() {
-  const d = draft(), v = S.validate(d, vctx()), t = S.text(d), dirty = orig.exists ? t !== orig.text : Object.keys(d).length > 0;
+  const d = draft(), v = S.validate(d, vctx()), t = S.text(d), dirty = orig.exists ? t !== (orig.game ? S.text(orig.game) : orig.text) : Object.keys(d).length > 0; // contenu comparé, pas l'ordre des réglages dans le fichier (31/12 : attraction « modifiée » dès l'ouverture)
   $('dirty').textContent = dirty ? 'modifications non enregistrées' : 'aucune modification'; $('dirty').classList.toggle('on', dirty);
   $('valBox').innerHTML = (v.errors.length ? '<div class="err">' + v.errors.map(esc).join('<br>') + '</div>' :
     '<div>Réglages valides.</div>') + (v.warnings.length ? '<div class="warn">' + v.warnings.map(esc).join('<br>') + '</div>' : '')

@@ -15,7 +15,7 @@ module.exports = async function escaliers(T) {
     const cw = () => ed(p, `(ED.draft().site||{}).catwalks||null`), tours = () => ed(p, `ED.E('CATW.towers.map(t=>({z:t.zone,ty:t.type,i:t.i,sd:t.sd}))')`), info = id => ed(p, `(I=>I.zones.concat(I.lift||[],I.rails||[]).find(z=>z.id==='${id}').esc)(ED.freins.info())`);
     const voir = (x, z) => ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${x};cam.z=${z};cam.s=16;0')`), scr = (x, z) => ed(p, `ED.toScr(${x},${z})`), choix = async (k, v) => { await p.click(`#mSel [data-fb="${k}"][data-v="${v}"]`); await sleep(350); };
     const n0 = await ed(p, `ED.chargements()`);
-    await ed(p, `ED.freins.show('B1')`); await sleep(200); await choix('cw', 'none');
+    await ed(p, `ED.freins.show('B1')`); await sleep(200); if (await p.isEnabled('#mSel #bFRev')) { await p.click('#mSel #bFRev'); await sleep(400); } await choix('cw', 'none'); // « Origine » d'abord : le dépôt de jeu a déjà ses escaliers
     ok(await p.locator('#mSel [data-fb^="esc"]').count() === 0, 'escaliers : sans passerelle, aucun choix d\'escalier');
     await choix('cw', 'both');
     ok(await p.getAttribute('#mSel [data-fb="esc0"][data-v="none"]', 'aria-pressed') === 'true' && !(await tours()).some(t => t.z === 'B1'), 'escaliers : passerelle posée, « Aucun » par défaut, rien de dessiné');
