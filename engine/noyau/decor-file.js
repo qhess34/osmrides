@@ -101,15 +101,16 @@ const qWayAt=(x,z)=>{let b='',bd=1.5;for(const a of QWAYS)if(a.q){const d=dPl(x,
 // dessinée, m). Un escalier ajouté par le moteur (o.gen, ESTIMÉ) n'est pas un objet OSM : ni cliquable ni réglable.
 const escOsm=()=>STEPD.filter(e=>e.o.id&&!e.o.gen).map(e=>({id:e.o.id,p:e.P,l:+e.P.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-e.P[i][0],q[1]-e.P[i][1]),0).toFixed(1),
   t:Object.assign({},e.o.t),v:e.o.v,k:'steps',rk:rangOf(lvOf(e.o)),q:e.q,hw:e.w/2+.15,w:e.w,esc:1}));
+// de combien (m) le point dépasse les bouts d'un tracé dessiné à bouts droits (escalier, passerelle) : au-delà, on est hors de lui
+const auDela=(P,x,z)=>{const n=P.length-1,h=(a,b)=>((x-a[0])*(a[0]-b[0])+(z-a[1])*(a[1]-b[1]))/(Math.hypot(a[0]-b[0],a[1]-b[1])||1);return Math.max(h(P[0],P[1]),h(P[n],P[n-1]));};
 // escalier visible sous le point : [écart au bord, id, rang, rang où il est dessiné] ; couvert et caché, il ne se clique que par sa trémie (MOUTHS)
 const escA=(x,z,t)=>{let b=null;for(const e of STEPD){const o=e.o;if(NIVM.size&&nivOff(nivEsc(o))||!o.id||o.gen||e.P.length<2||e.cv&&stH(o)>.5&&!(o.mouth&&inMouth(x,z)))continue;
-  const n=e.P.length-1,hors=(a,b)=>((x-a[0])*(a[0]-b[0])+(z-a[1])*(a[1]-b[1]))/(Math.hypot(a[0]-b[0],a[1]-b[1])||1); // bouts droits, comme le dessin : au-delà, on est hors de l'escalier
-  const d=Math.max(dPl(x,z,e.P)-e.w/2-.15,hors(e.P[0],e.P[1]),hors(e.P[n],e.P[n-1]));if(d<t&&(!b||d<b[0]))b=[d,o.id,rangOf(lvOf(o)),o.rkU||0];}return b;};
+  const d=Math.max(dPl(x,z,e.P)-e.w/2-.15,auDela(e.P,x,z));if(d<t&&(!b||d<b[0]))b=[d,o.id,rangOf(lvOf(o)),o.rkU||0];}return b;};
 // rang où un chemin est dessiné : le sien s'il est dans la liste triée (QUP, UPS, passerelle), sinon 0 (passe au sol, avant les escaliers)
 const rangDessin=a=>QUP.some(u=>u.ids.has(a.id))||UPS.some(u=>u.it&&u.e.id===a.id)?a.rk:BRIDGES.some(b=>b.id===a.id)?Math.max(a.rk,.5):0;
 // deux allées sous le clic, même rang : celle dont l'axe est le plus près, quelle que soit leur largeur (OzIris : allée en tunnel w1580105925 sous w1580105935)
 const cheminA=(x,z,t)=>{let b=null,bd=1e9,ba=1e9;
-  for(const a of QWAYS.concat(PONTS)){if(nivOff(lvOf(a)))continue;const ax=dPl(x,z,a.p),d=ax-a.hw;if(d<t&&(!b||(d<0&&bd<0?a.rk!==b.rk?a.rk>b.rk:ax<ba:d<bd))){bd=d;ba=ax;b={id:a.id,rk:a.rk,a};}}
+  for(const a of QWAYS.concat(PONTS)){if(nivOff(lvOf(a)))continue;const ax=dPl(x,z,a.p),d=BRIDGES.some(b=>b.id===a.id)?Math.max(ax-a.hw,auDela(a.p,x,z)):ax-a.hw;if(d<t&&(!b||(d<0&&bd<0?a.rk!==b.rk?a.rk>b.rk:ax<ba:d<bd))){bd=d;ba=ax;b={id:a.id,rk:a.rk,a};}}
   {const e=escA(x,z,t);if(e&&(!b||(e[0]<0&&bd<0?e[3]>=rangDessin(b.a):e[0]<bd)))b={id:e[1],rk:e[2],esc:1};if(b)delete b.a;} // l'escalier est dessiné après les chemins de même rang
   if(b){const v=fournit('rangMaxA',null,x,z,t);b.sur=b.rk>0&&!(v!=null&&v>=b.rk);}return b;};
 /* Sol de la file à son rang (propriétaire 22/12, Vol d'Icare, way 1590758100 layer=1 sur une voie sans layer ; docs/ref/decor.md « Ordre vertical commun ») : tout chemin de la file de rang > 0
