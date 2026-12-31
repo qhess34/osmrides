@@ -228,8 +228,15 @@ function yardBack(t){
   }
   t.mv=-1;t.ld=-1;log(t.name+(LREV||LBK?' avance':' recule')+(TRAV?' vers le rail de garage du pont.':lim<=0?' vers '+ANCH_NAME+'.':'.'));return true;
 }
-function updateYard(t,dt){
-  if(!t.mv||G.estop)return;
+/* Son des freins qui tiennent un train garé (automatiques, sans bouton : issue #61) : desserrage quand il se met en marche, serrage quand il s'arrête (bout de voie, quai, arrêt d'urgence).
+   Sur le raccordement (surRaccord : rail du chariot, ou zone de freinage où le garage est branché), les freins sont ceux de cette zone : le type les fait entendre lui-même (sauf ceux de la gare, muets hors manœuvre). */
+const surRaccord=t=>t.st==='garage'&&(TRAV?t.lane<0||onCar(t):t.g<VL),ROULE=new WeakSet(); // ROULE : trains du garage en marche au pas précédent
+function freinGarage(t,roule){
+  if(roule===ROULE.has(t))return;if(roule)ROULE.add(t);else ROULE.delete(t);
+  if(t.st==='run'||(TRAV||YZ!=='St')&&surRaccord(t))return;const p=fournit('milieu',null,t)||{};
+  if(roule)sfx.brakeOff(p.x,p.z);else sfx.brakeOn(p.x,p.z);}
+function updateYard(t,dt){const roule=!!t.mv&&!G.estop;freinGarage(t,roule);if(!roule)return;avanceGarage(t,dt);if(!t.mv)freinGarage(t,false);}
+function avanceGarage(t,dt){
   {const z=zoneDe(t);if(zK(z)){t.mv=0;log(t.name+' arrêté : freins de '+zName(z)+' serrés.','warn');return;}} // freins de la zone porteuse serrés au pupitre (les voies n'ont que des freins automatiques, issue #61)
   if(t.mv>0){const m=fwdLim(t);t.g=Math.min(m,t.g+MV.v*dt);
     if(t.g>=m-1e-6){t.mv=0;t.ld=0;log(t.g>=LANES[t.lane].stop-.05?t.name+' est garé en bout de '+posName(t.lane+1)+'.':t.name+' arrêté derrière le train garé devant lui.');}}
