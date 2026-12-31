@@ -47,6 +47,7 @@
      rocherTunnel  un rocher natural=rock qui couvre tout le mini-site (test : un tunnel dessous ne dessine rien : ni galerie, ni portails)
      solBat       sol des chemins dans un bâtiment (04/12) : herbe landuse=grass x -70..-20, z 95..130 ; bâtiment w110 (x -60..-48, z 100..110, effaçable : SITE.fade) qui abrite un escalier building_passage w111 (cv, level 1, surface asphalt, width 1) et un chemin w112 (width 2, paving_stones) ; bâtiment w113 (x -60..-48, z 115..125, non effaçable ailleurs) sans chemin ; chemin w114 et escalier w115 hors bâtiment (x -40..-30)
      batTunnel    un bâtiment building=yes qui couvre tout le mini-site (test : une galerie dessous n'est pas dessinée)
+     trace        tracé de SITE.paths à la place des autres (ex. sortie faite de plusieurs ways d'objets)
      objets       objets OSM.feats ajoutés tels quels (polygones, chemins)
      tunnelVoie   [[s0, s1]] : OSM.tunnels (tunnel de voie sans galerie) recoupé par les polygones de tunnelPoly
      tunnelAttrs  OSM.attrs (liste) : ways de voie en tunnel [{role:'tunnel', id, v, t:{material}, s:[s0, s1]}] (matière des tunnels de voie, #74)
@@ -348,6 +349,7 @@ function construire(opt) {
   if (o.batBois) site.fade.push([-54, 149, 5]);
   if (o.solTous) site.fade.push([-54, 209, 9], [-38, 209, 9]);
   if (o.sansVue) delete site.view;
+  if (o.trace) site.paths = [o.trace];
   if (o.sortieOsm) { OSM.paths = Object.assign({}, OSM.paths, { exit: sortie }); OSM.src = Object.assign({}, OSM.src); OSM.src.paths = Object.assign({}, OSM.src.paths, { exit: [['w91', 1]] }); // sortie : un way OSM, tags dans OSM.pathTags ; 'liste' : aussi dans SITE.paths
     OSM.pathTags = { w91: { highway: 'footway', surface: 'concrete', width: '1' } }; if (o.sortieOsm === 'liste') site.paths = [sortie]; }
   if (o.passerelle) site.catwalks = { side: o.passerelle && typeof o.passerelle === 'object' ? o.passerelle : { Lift: 1 } }; else site.catwalks = false;

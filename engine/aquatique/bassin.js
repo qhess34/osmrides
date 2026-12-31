@@ -2,7 +2,8 @@
 /* ══════════ BASSINS NAVIGABLES (docs/ref/aquatique.md, « Bassins ») ══════════
    Propriétaire, 30/12 : « les bouées peuvent aller dans l'ensemble du bassin qui entoure le track ». OSM.polys.bassin1, bassin2… : bassins (natural=water) membres de la relation que le parcours traverse ; ilot1… : leurs trous
    (import.js). Le parcours OSM reste le trajet moyen ; un bateau est à l'abscisse s, écarté de o.y mètres (vers la droite du courant), entre les murs. Hors bassin, en gare, sur un lift, un frein ou une descente : o.y = 0.
-   Personne ne double : l'ordre le long du parcours ne change jamais. Dérive, rebonds et rétrécissement : ESTIMÉS (OSM ne donne que les contours). Sans bassin : BASSIN est null, rien ne change. */
+   Les bateaux se touchent, se poussent et se doublent là où la largeur le permet (propriétaire, 31/12), jamais l'un sur l'autre ; ils se remettent en file avant un rétrécissement. Dérive, allure, chocs et rétrécissement : ESTIMÉS (OSM ne donne que les contours). Sans bassin : BASSIN est null, rien ne change. */
+const CONTACT=EAU.len+.03; // distance entre les milieux de deux bateaux qui se touchent
 const BASSIN=(()=>{const K=OSM.polys||{},de=r=>Object.keys(K).filter(k=>r.test(k)&&K[k].length>3).map(k=>K[k]),B=de(/^bassin\d+$/),I=de(/^ilot\d+$/);if(!B.length)return null;
   const M=Math.max(8,Math.round(L)),pas=L/M,f=mkF(),W=EAU.channel/2,R=EAU.width/2+.12,cadre=P=>[Math.min(...P.map(q=>q[0])),Math.max(...P.map(q=>q[0])),Math.min(...P.map(q=>q[1])),Math.max(...P.map(q=>q[1]))],cB=B.map(cadre);
   const dedans=(x,z)=>B.some((P,i)=>x>=cB[i][0]&&x<=cB[i][1]&&z>=cB[i][2]&&z<=cB[i][3]&&pipXZ(P,x,z))&&!I.some(P=>pipXZ(P,x,z));
@@ -19,27 +20,51 @@ const BASSIN=(()=>{const K=OSM.polys||{},de=r=>Object.keys(K).filter(k=>r.test(k
   // rétrécissement progressif (PENTE m de côté par mètre) : les bateaux se remettent en file avant un canal, un lift ou la gare
   const PENTE=.5;for(let n=0;n<2;n++)for(const sens of [1,-1])for(let k=0;k<M;k++){const i=sens>0?k:M-1-k,j=(i-sens+M)%M;hi[i]=Math.min(hi[i],hi[j]+PENTE*pas);lo[i]=Math.max(lo[i],lo[j]-PENTE*pas);}
   for(let i=0;i<M;i++)if(lo[i]>hi[i])lo[i]=hi[i]=(lo[i]+hi[i])/2;
+  // zones de remise en file : la largeur se resserre au point que deux bateaux ne tiennent plus de front, dans moins d'une longueur de bateau ; entrée(s) : distance jusqu'à la prochaine (0 : dedans)
+  const serre=T.map((t,i)=>{const j=(i+1)%M;return hi[j]-lo[j]<CONTACT+1.5&&(hi[j]-hi[i]<-.1*pas||lo[j]-lo[i]>.1*pas);}),nz=Math.ceil((EAU.len+1)/pas),zone=T.map((t,i)=>{for(let k=0;k<=nz;k++)if(serre[(i+k)%M])return true;return false;});
+  const vers=new Float64Array(M).fill(1e9);for(let n=0;n<2;n++)for(let i=M-1;i>=0;i--)vers[i]=zone[i]?0:vers[(i+1)%M]+pas;
   const lit=(V,s)=>{const u=(((s%L)+L)%L)/pas,i=Math.floor(u)%M,k=u-Math.floor(u);return V[i]+(V[(i+1)%M]-V[i])*k;};
   const libre=s=>{const t=T[Math.round((((s%L)+L)%L)/pas)%M];return t.b&&!t.tenu;};
   const bornes=[];T.forEach((t,i)=>{const p=T[(i-1+M)%M];if((t.b&&!t.tenu)!==(p.b&&!p.tenu))bornes.push(t.s);});
   const joints=T.filter((t,i)=>t.b!==T[(i-1+M)%M].b).map(t=>t.s); // le parcours entre dans un bassin ou en sort
-  return {B,I,bornes,joints,libre,borne:s=>[lit(lo,s),lit(hi,s)],mur:s=>{const u=(((s%L)+L)%L)/pas,i=Math.floor(u)%M,k=u-Math.floor(u),a=murs[i],q=murs[(i+1)%M];return [a[0]+(q[0]-a[0])*k,a[1]+(q[1]-a[1])*k];},hors,dedans};})();
+  return {B,I,bornes,joints,libre,entree:s=>vers[Math.round((((s%L)+L)%L)/pas)%M],borne:s=>[lit(lo,s),lit(hi,s)],mur:s=>{const u=(((s%L)+L)%L)/pas,i=Math.floor(u)%M,k=u-Math.floor(u),a=murs[i],q=murs[(i+1)%M];return [a[0]+(q[0]-a[0])*k,a[1]+(q[1]-a[1])*k];},hors,dedans};})();
 for(const o of bateaux){o.y=0;o.vy=0;}
 const milieu=o=>(o.s-EAU.len/2+L)%L;
 // courbure du parcours vers la droite (1/m), sur 3 m ; échelle : mètres parcourus sur l'eau par mètre d'abscisse, à l'écart y
 const courbure=(()=>{const a=mkF(),b=mkF();return s=>{frameAt(s-1.5,a);frameAt(s+1.5,b);return Math.asin(clamp(a.T.x*b.T.z-a.T.z*b.T.x,-1,1))/3;};})();
 const echelle=o=>BASSIN&&o.y?clamp(1-courbure(milieu(o))*o.y,.45,1.8):1;
-// écart d'abscisse à garder derrière p : la longueur d'un bateau et le jeu, moins s'ils sont décalés ; jamais moins que la moitié du décalage, pour se remettre en file sans se toucher
-function besoin(o,p){const D=EAU.len+EAU.gap;if(!BASSIN)return D;const d=Math.abs((o.y||0)-(p.y||0));return d?Math.max(d*.5,Math.sqrt(Math.max(0,D*D-d*d)))/Math.min(1,echelle(o)):D/Math.min(1,echelle(o));}
-// dérive d'un pas : le bateau va d'un bord à l'autre au fil du courant, l'extérieur des virages l'attire ; il rebondit sur les murs et sur les autres. Suite réglée par l'abscisse, le tour et le numéro : même partie, même trajet
-function derive(o,dt){if(!BASSIN||o.at)return;const c=milieu(o),[a,b]=BASSIN.borne(c),m=(a+b)/2,h=(b-a)/2,y0=o.y;
+const enEau=o=>!!BASSIN&&BASSIN.libre(milieu(o)); // enEau : dans un bassin, libre de ses mouvements
+// distance sur l'eau de deux points du parcours écartés de x (abscisse), aux écarts y1 et y2 : dy² + x² × échelle1 × échelle2 ; ici l'écart d'abscisse qui met deux bateaux au contact
+const auContact=(o,p)=>{const d=Math.abs(o.y-p.y);return d>=CONTACT?0:Math.sqrt(CONTACT*CONTACT-d*d)/Math.sqrt(echelle(o)*echelle(p));};
+// distance que o peut encore parcourir à cause de p. Canal, gare, lift, frein : à la file, un jeu entre deux. Bassin : jusqu'au contact, et à côté si la place suffit ;
+// avant un rétrécissement, celui de derrière laisse passer celui de devant (FILE m d'avance par mètre de côté) pour se remettre en file sans se coincer
+const FILE=.6;
+function limite(o,p){const x=aval(o.s,p.s);
+  if(!enEau(o)){const n=(EAU.len+EAU.gap),y=aval(o.s,(p.s-n+L)%L);return y<L/2?y:x<n?0:1e9;}
+  if(x>L/2||(!x&&o.i<p.i))return 1e9;const n=auContact(o,p),g=Math.max(n,FILE*Math.abs(o.y-p.y)/Math.min(1,echelle(o)));
+  return Math.min(n?Math.max(0,x-n):1e9,Math.max(0,x-g,BASSIN.entree(milieu(o))));}
+// allure dans un bassin : plus lente au bord, un peu différente d'un bateau et d'un moment à l'autre (ESTIMÉE)
+function allure(o){if(!enEau(o))return 1;const [a,b]=BASSIN.borne(milieu(o)),h=(b-a)/2,r=h>.5?(o.y-(a+b)/2)/h:0;return 1.1+.4*Math.sin(o.s*.03+o.i*2.1+(o.tours||0)*1.3)-.3*r*r;}
+// dérive d'un pas : le bateau va d'un bord à l'autre au fil du courant, l'extérieur des virages l'attire ; il rebondit sur les murs, bute contre les autres et contourne un plus lent.
+// Suite réglée par l'abscisse, le tour et le numéro : même partie, même trajet
+function derive(o,dt){if(!BASSIN||o.at)return;const c=milieu(o),[a,b]=BASSIN.borne(c),m=(a+b)/2,h=(b-a)/2;
   if(h<.01){o.y=m;o.vy=0;return;}
-  const u=o.i*2.4+(o.tours||0)*1.9,but=m+h*(.9*Math.sin(o.s*.055+u)+.3*Math.sin(o.s*.17+o.i*1.1+u)-clamp(courbure(c)*6,-.6,.6)),choc=k=>{o.tourne=clamp((o.tourne||0)+k,-.9,.9);};
-  o.vy=clamp(o.vy+(.35*(but-o.y)-.9*o.vy)*dt,-.6,.6);let y=o.y+o.vy*dt;
-  const D=EAU.len+EAU.gap;for(const p of bateaux){if(p===o||absent(p))continue;let x=aval(o.s,p.s);if(x>L/2)x-=L;if(Math.abs(x)>=D)continue;const d1=Math.abs(y-p.y),d0=Math.abs(y0-p.y);
-    if(d1<d0&&x*x+d1*d1<D*D){if(Math.abs(o.vy)>.12)choc((y0<p.y?1:-1)*o.vy*.6);p.vy=clamp((p.vy||0)+o.vy*.5,-.6,.6);o.vy*=-.4;y=y0;}} // contre un autre : il s'écarte et le pousse
-  if(y>b||y<a){const v=o.vy;if(y>b?v>0:v<0){if(Math.abs(v)>.12)choc((y>b?-1:1)*Math.abs(o.v)*.25);o.vy=-.35*v;}y=clamp(y,a,b);} // mur : rebond amorti, la bouée roule contre lui
+  const u=o.i*2.4+(o.tours||0)*1.9,choc=(q,k)=>{q.tourne=clamp((q.tourne||0)+k,-.9,.9);};
+  let but=m+h*(.9*Math.sin(o.s*.055+u)+.3*Math.sin(o.s*.17+o.i*1.1+u)-clamp(courbure(c)*6,-.6,.6));
+  for(const p of bateaux){if(p===o||absent(p)||!enEau(p))continue;const x=aval(o.s,p.s),n=auContact(o,p);if(!n||x>n+.6||!x)continue; // p juste devant, dans le passage
+    const place=k=>k>0?b-p.y:p.y-a;let k=o.y===p.y?(o.i%2?1:-1):Math.sign(o.y-p.y);if(place(k)<CONTACT)k=place(-k)>=CONTACT?-k:0;if(k&&BASSIN.entree(c)>0)but=p.y+k*(CONTACT+.3);
+    if(x<n+.05&&o.v>p.v+.05){const e=(o.v-p.v)*.4,l=Math.sign(o.y-p.y)||1;p.v+=e;o.v-=e;p.vy=clamp((p.vy||0)-l*e*.5,-.7,.7);choc(p,l*e*.5);choc(o,l*e*.5);}} // il le pousse et tous deux tournent
+  o.vy=clamp(o.vy+(.35*clamp(but-o.y,-3,3)-.9*o.vy)*dt,-.7,.7);let y=o.y+o.vy*dt;
+  if(y>b||y<a){const v=o.vy;if(y>b?v>0:v<0){if(Math.abs(v)>.12)choc(o,(y>b?-1:1)*Math.abs(o.v)*.25);o.vy=-.35*v;}y=clamp(y,a,b);} // mur : rebond amorti, la bouée roule contre lui
   o.y=y;}
+// jamais l'un sur l'autre : après le pas de tous, deux bateaux qui se chevauchent s'écartent au contact, surtout celui de derrière (il peut reculer un peu : sinon deux bateaux se coincent à l'entrée d'un canal)
+function contacts(){if(!BASSIN)return;const V=bateaux.filter(o=>!absent(o)),f=mkF();
+  const pousse=(o,x,z,e)=>{frameAt(milieu(o),f);const l=Math.hypot(f.R.x,f.R.z)||1,h=Math.hypot(f.T.x,f.T.z)||1,av=o.s,s=av+clamp((x*f.T.x+z*f.T.z)/h*e/echelle(o),-.3,.3);
+    if(s>0&&s<L){o.s=s;if(!enEau(o))o.s=av;}const [a,b]=BASSIN.borne(milieu(o));o.y=clamp(o.y+(x*f.R.x+z*f.R.z)/l*e,a,b);};
+  for(let n=0;n<6;n++){let touche=false;for(let i=0;i<V.length;i++)for(let j=0;j<i;j++){let o=V[i],p=V[j],x=aval(o.s,p.s);if(x>L/2){[o,p]=[p,o];x=L-x;}if(x>8)continue; // p devant
+      const eo=enEau(o),ep=enEau(p);if(!eo&&!ep)continue;const a=poseBateau(o),b=poseBateau(p),u=b.x-a.x,v=b.z-a.z,d=Math.hypot(u,v)||.01,e=CONTACT-d;if(e<1e-3)continue;touche=true;const w=!ep?0:!eo?1:.2;
+      if(w<1)pousse(o,-u/d,-v/d,e*(1-w));if(w)pousse(p,u/d,v/d,e*w);}
+    if(!touche)return;}}
 /* Dessin, au sol : même eau que les plans d'eau, petites vagues, murs sur les contours, sauf où le parcours entre et sort et entre deux bassins qui se touchent. Les allées qui passent dessus sont dessinées ensuite. */
 // jetées et butoirs (man_made=pier fermé) qui touchent un bassin, hors plateau tournant : le mur du bassin les borde en entier et le canal ne passe pas dessus (Romus et Rapidus, propriétaire 31/12 : butoir qui renvoie les bouées)
 const JETEES=(()=>{if(!BASSIN)return [];const pl=(OSM.polys||{}).plateau,ouvre=P=>P[0]+''===P[P.length-1]+''?P.slice(0,-1):P;

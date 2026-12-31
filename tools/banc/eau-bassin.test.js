@@ -1,5 +1,5 @@
 'use strict';
-/* Bassin navigable (propriétaire, 30/12 : « les bouées peuvent aller dans l'ensemble du bassin qui entoure le track ») : les bouées dérivent d'un bord à l'autre, sans sortir de l'eau, toucher l'îlot ni se chevaucher ;
+/* Bassin navigable (propriétaire, 30/12 : « les bouées peuvent aller dans l'ensemble du bassin qui entoure le track ») : les bouées dérivent d'un bord à l'autre, sans sortir de l'eau, toucher l'îlot ni se chevaucher ; elles se touchent et se doublent (propriétaire, 31/12), un bouchon se défait toujours ;
    elles se remettent en file avant le canal ; partie reprise ; sans bassin rien ne change ; import des bassins membres de la relation. Mini-site fabriqué par eau.js (plateau, bassin). */
 const path = require('path'), fs = require('fs'), os = require('os');
 const { pw } = require('./lib.js'), { ecrireEau, BASSIN: B } = require('./eau.js');
@@ -21,7 +21,8 @@ const { pw } = require('./lib.js'), { ecrireEau, BASSIN: B } = require('./eau.js
           for (let j = 0; j < 12; j++) { const x = q.x + Math.cos(j * Math.PI / 6) * R, z = q.z + Math.sin(j * Math.PI / 6) * R; if (pipXZ(I, x, z)) r.ilot++; if (z < -7 && z > -52 && !pipXZ(B, x, z)) r.sort++; } }); av = P; }
       if (rang() !== o0) r.ordre++; return r; }, s);
     const a = await ouvre('a', {}), m = await mesure(a, 900);
-    ok('14 bouées, 15 min : dans l\'eau, hors de l\'îlot, sans se chevaucher ni se doubler', !m.sort && !m.ilot && m.d > 2.95 && !m.ordre, m);
+    ok('14 bouées, 15 min : dans l\'eau, hors de l\'îlot, sans se chevaucher', !m.sort && !m.ilot && m.d > 2.95, m);
+    ok('elles se touchent et se doublent', m.d < 3.1 && m.ordre > 0, m);
     ok('elles dérivent sur la largeur du bassin et reviennent dans l\'axe avant le canal', m.y1 - m.y0 > 2.5 && !m.hors && m.saut < .35, m);
     const des = await a.evaluate(() => { render(.05); const T = TRONCONS.filter(o => o.bassin); return [T.length, T.every(o => o.t === 'canal'), BASSIN.bornes.length]; }); ok('dessin : le canal laisse la place au bassin', des[0] > 5 && des[1] && des[2] === 2, des);
     const jo = await a.evaluate(() => TRONCONS.filter(o => o.joint).map(o => { const n = o.joint.length, bout = [o.joint[0], o.joint[n - 1]]; return bout.some(q => BASSIN.dedans(q.x, q.z)); }));
@@ -32,8 +33,10 @@ const { pw } = require('./lib.js'), { ecrireEau, BASSIN: B } = require('./eau.js
     const serre = await ouvre('s', { water: { boats: 20 } }), ms = await serre.evaluate(() => { act('lift', 0); G.lifts[0] = false; let d = 9; for (let i = 0; i < 8000; i++) { step(.05); if (i % 5) continue; const P = bateaux.map(poseBateau); P.forEach((q, k) => { for (let j = 0; j < k; j++) d = Math.min(d, Math.hypot(q.x - P[j].x, q.z - P[j].z)); }); }
       const v = bateaux.filter(o => o.v < .01).length; G.lifts[0] = true; const s0 = bateaux.map(o => o.tours); for (let i = 0; i < 8000; i++) step(.05); return [d, v, bateaux.every((o, k) => o.tours > s0[k])]; });
     ok('lift arrêté : les bouées s\'accumulent sans se chevaucher, puis toutes repartent', ms[0] > 2.95 && ms[1] > 3 && ms[2], ms);
-    const etat = () => bateaux.map(o => [o.s, o.y, o.vy, poseBateau(o).x]), e0 = await a.evaluate(etat); await a.evaluate(() => t2zSave.save()); await a.reload(); await attend(a); const e1 = await a.evaluate(etat);
+    const etat = () => bateaux.map(o => [o.s, o.y, o.vy, poseBateau(o).x]), e0 = await a.evaluate(() => { for (let i = 0; i < 20000 && !bateaux.some(o => Math.abs(o.y) > .6); i++) step(.05); return bateaux.map(o => [o.s, o.y, o.vy, poseBateau(o).x]); }); await a.evaluate(() => t2zSave.save()); await a.reload(); await attend(a); const e1 = await a.evaluate(etat);
     ok('partie reprise : chaque bouée à sa place', e0.some(e => Math.abs(e[1]) > .5) && e0.every((e, i) => e.every((v, k) => Math.abs(v - e1[i][k]) < .02)), [e0, e1]);
+    await serre.evaluate(() => { G.lifts[0] = false; for (let i = 0; i < 8000; i++) step(.05); t2zSave.save(); }); const b0 = await serre.evaluate(etat); await serre.reload(); await attend(serre); const b1 = await serre.evaluate(etat);
+    ok('partie reprise en plein bouchon : aucune bouée déplacée', b0.every((e, i) => e.every((v, k) => Math.abs(v - b1[i][k]) < .02)), [b0, b1]);
     const n = await ouvre('n', { bassin: false }), sn = await n.evaluate(() => { for (let i = 0; i < 4000; i++) step(.05); render(.05); return [BASSIN, bateaux.every(o => !o.y), TRONCONS.some(o => o.bassin)]; }); ok('sans bassin dans OSM : canal, bouées dans l\'axe', sn[0] === null && sn[1] && !sn[2], sn);
     // import : bassin membre lu, plan d'eau hors relation ou non traversé laissé au décor, multipolygone et son îlot
     const I = require('../../editor/import-osm.js'), els = [], k = 111320 * Math.cos(45 * Math.PI / 180); let id = 0; const pts = P => P.map(([x, z]) => { els.push({ type: 'node', id: ++id, lat: 45 - z / 111320, lon: 5 + x / k, version: 1 }); return id; }), way = (w, nodes, tags) => els.push({ type: 'way', id: w, nodes, version: 1, tags }), clos = (w, P, tags) => { const q = pts(P); way(w, q.concat(q[0]), tags); };

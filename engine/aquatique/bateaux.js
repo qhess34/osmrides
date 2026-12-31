@@ -87,7 +87,7 @@ function pasBateau(o,dt){
   if(o.at){o.v=0;return;} // au treuil ou au local (atelier.js)
   const c=(o.s-EAU.len/2+L)%L,q=secAt(c),f0=frameAt(c,mkF()),pente=-f0.T.y; // pente > 0 : la voie descend
   if(q&&q.t==='drop'){o.v=Math.max(.8,o.v+9.81*(pente-EAU.friction*Math.sqrt(Math.max(0,1-pente*pente)))*dt);o.wet=true;}
-  else{let but=q&&q.t==='lift'?G.vLifts[LIFTS.indexOf(q)]:q&&q.t==='station'?PLATEAU?vPlateau(c):G.vGare:EAU.current;
+  else{let but=q&&q.t==='lift'?G.vLifts[LIFTS.indexOf(q)]:q&&q.t==='station'?PLATEAU?vPlateau(c):G.vGare:EAU.current*allure(o);
     if(q&&(q.t==='lift'?!liftMarche(q):q.t==='station'&&!tapisDe(o)))but=0; // arrêt d'urgence : tapis et convoyeur de gare coupés
     if(o.wet&&o.v>EAU.current+.3){ // bas de la descente : l'eau freine, gerbe en V
       if(!o.splashed){gerbe(o,o.v);sfx.gerbe(o.v,f0.p.x,f0.p.z);o.splashed=true;}o.v=Math.max(but,o.v-EAU.drag*o.v*o.v*dt);if(alea()<dt*14)gerbe(o,o.v*.4);}
@@ -101,7 +101,7 @@ function pasBateau(o,dt){
   if(STATION&&q!==STATION&&!tapisAmont()){const x=aval(o.s,STATION.s0);if(x<8)lim=Math.min(lim,x);} // de même à l'entrée de la gare arrêtée
   let fr=-1;FREINS.forEach((f,k)=>{let x=aval(o.s,f.hp);if(x>L-.02)x=0;if(x<8){if(freinLache(k,o))fr=k;else lim=Math.min(lim,x);}});
   if(ARRET!=null&&(!EAU.quai||EAU.arret)&&!o.served){const x=aval(o.s,ARRET);if(x<6)lim=Math.min(lim,x);}
-  for(const p of bateaux){if(p===o||absent(p))continue;const n=besoin(o,p),x=aval(o.s,(p.s-n+L)%L);if(x<L/2)lim=Math.min(lim,x);else if(aval(o.s,p.s)<n)lim=0;}
+  for(const p of bateaux){if(p===o||absent(p))continue;lim=Math.min(lim,limite(o,p));}
   if(o.dwell>0){o.dwell-=dt;o.v=0;if(o.dwell<=0){o.dwell=0;o.served=true;}return;}
   if(!(q&&q.t==='drop')&&lim<8)o.v=Math.min(o.v,Math.sqrt(2*EAU.brake*Math.max(0,lim)));
   const pas=o.v*dt/echelle(o),d=Math.min(pas,lim);if(d<pas&&lim<.02)o.v=0;
@@ -117,7 +117,7 @@ function espacer(){
   const P=bateaux.filter(o=>!absent(o)),devant=o=>Math.min(L,...P.filter(q=>q!==o).map(q=>aval(o.s,q.s)||(q.i>o.i?L:0))); // eau libre devant o ; au même point : le premier numéro est derrière
   for(const o of P)if(!(o.s>=0&&o.s<L))o.s=aval(0,o.s||0);
   if(P.length<2)return;const tete=P.reduce((a,o)=>devant(o)>devant(a)?o:a),recul=o=>o===tete?-1:aval(o.s,tete.s);let u=0,av=tete; // u : recul depuis le bateau de tête
-  for(const o of P.sort((a,b)=>recul(a)-recul(b)).slice(1)){const x=aval(o.s,tete.s);if(x>=u+besoin(o,av)-EAU.gap-.05){u=x;av=o;continue;}av=o;
+  for(const o of P.sort((a,b)=>recul(a)-recul(b)).slice(1)){const x=aval(o.s,tete.s);if(enEau(o)&&enEau(av)?P.every(q=>q===o||!enEau(q)||(a=>Math.hypot(a.x-poseBateau(q).x,a.z-poseBateau(q).z)>EAU.len-.1)(poseBateau(o))):x>=u+EAU.len-.05){u=x;av=o;continue;}av=o;
     u+=EAU.len+EAU.gap;for(const d of DROPS){const y=aval(d.hp,(tete.s-u+2*L)%L);if(y>.01&&y<=aval(d.hp,d.fin))u+=y;}
     o.s=(tete.s-u+2*L)%L;o.v=0;o.wet=o.splashed=false;o.at=null;}} // bateau encore sous le treuil : décroché
 // place i dans le repère du bateau (x vers l'avant), puis dans le monde
@@ -145,5 +145,5 @@ extension({nom:'aquatique',scripts:{ // scripts (engine/noyau/scripts.js) : lign
     if(EAU.arret&&!G.estop&&bateaux.some(o=>o.v>.01&&!absent(o)&&dansGare(o)!=null))tapisGare=(tapisGare+EAU.station*dt)%1e4; // gare où le bateau s'arrête : la bande n'avance qu'avec lui
     courant=(courant+EAU.current*dt)%1e4;
     // dans le sens aval d'abord : un bateau avance avant celui qui le suit
-    for(const o of bateaux)pasBateau(o,dt);
+    for(const o of bateaux)pasBateau(o,dt);contacts();
     for(let i=GERBES.length-1;i>=0;i--){const g=GERBES[i];g.t+=dt;g.x+=g.vx*dt;g.z+=g.vz*dt;const k=Math.pow(.2,dt);g.vx*=k;g.vz*=k;if(g.t>g.vie)GERBES.splice(i,1);}}});
