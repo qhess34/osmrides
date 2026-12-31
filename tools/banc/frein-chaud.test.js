@@ -8,9 +8,9 @@ require('./lib.js').essai('frein-chaud', async ({ ouvrir, ok }) => {
   ok('motifs générés une seule fois par page (même paramètres : repris du cache, rotation comprise)', c.g0 > 5 && c.g1 >= c.g0 && c.g2 === c.g1 && c.ok, c);
   const r = await p.evaluate(() => { const g = TEX.__gen, n = JSON.parse(JSON.stringify(GM)); n.site = Object.assign({}, n.site, { zones: { B1: { drive: false }, [ZF]: { brake: false } } });
     const res = applyGame(n), B = BZ.find(o => o.id === 'B1'), Z = ZONES.find(z => z.id === 'B1'), F = ZONES.find(z => z.id === ZF);
-    return { res, g: TEX.__gen === g, bd: BDRV[0], zd: !!Z.drive, av: !!document.getElementById('zB1_f'), frk: !!document.getElementById('z' + ZF + '_k'), fb: !!F.brake, ty: (B.us || []).some(u => u.ty), n: (B.us || []).length,
-      r2: applyGame(JSON.parse(JSON.stringify(Object.assign({}, GM, { site: Object.assign({}, GM.site, { zones: { B1: { drive: true } } }) })))), av2: !!document.getElementById('zB1_f'), ty2: (B.us || []).some(u => u.ty) }; });
+    return { res, g: TEX.__gen === g, bd: BDRV[0], zd: !!Z.drive, av: /moteurs/.test(document.getElementById('zB1_f').title), frk: /freins/.test(document.getElementById('z' + ZF + '_k').title), fb: !!F.brake, ty: (B.us || []).some(u => u.ty), n: (B.us || []).length,
+      r2: applyGame(JSON.parse(JSON.stringify(Object.assign({}, GM, { site: Object.assign({}, GM.site, { zones: { B1: { drive: true } } }) })))), av2: /moteurs/.test(document.getElementById('zB1_f').title), ty2: (B.us || []).some(u => u.ty) }; });
   ok('moteurs et freins d\'une zone changés : appliqués à chaud, aucune reconstruction, aucune texture régénérée', r.res.reconstruire.length === 0 && r.res.chaud.includes('site.zones') && r.g, r);
-  ok('le jeu reflète le changement (moteur, pupitre sans AVANCER ni FREIN, roues de propulsion retirées), puis rétabli', !r.bd && !r.zd && !r.av && !r.frk && !r.fb && r.n > 2 && !r.ty && r.r2.reconstruire.length === 0 && r.av2 && r.ty2, r);
+  ok('le jeu reflète le changement (moteur, infobulles du pupitre sans moteurs ni freins, roues de propulsion retirées), puis rétabli', !r.bd && !r.zd && !r.av && !r.frk && !r.fb && r.n > 2 && !r.ty && r.r2.reconstruire.length === 0 && r.av2 && r.ty2, r);
   await p.close();
 });

@@ -2,7 +2,7 @@
 /* ══════════ ZONES DES MONTAGNES RUSSES (commande commune : engine/voies/zones.js ; docs/manoeuvres.md, « Principe de commande ») ══════════
    Le joueur commande des zones, jamais des trains : St (gare), Lift, B1…Bm (zones de freinage « Frein 1…m », ordre de marche : train.js ZF, ZP), RA / RB (pont droit :
    rail A du circuit, rail B du chariot), L1…Ln (voies de garage). Chaque zone a des freins (G.zk[z] = serrés) et, selon SITE.zones,
-   des moteurs (pneus / roues de propulsion) : bouton Avancer au pupitre (pas de Reculer, #58 point 7 ; Arrêt seulement sur une zone sans freins, serrer les freins arrête déjà) ;
+   des moteurs (pneus / roues de propulsion) : au pupitre, AVANCER desserre et lance les moteurs, STOPPER les arrête et serre (engine/voies/zones.js ; pas de Reculer, #58 point 7) ;
    moteurs de la gare : dessinés, commandés par le seul bouton Départ. Les zones de freinage B*, RA sont en AUTO par défaut (cantonnement) ;
    le joueur peut passer chacune en MANU (G.zm[z]) : ses freins et moteurs obéissent alors au pupitre. Gare, rail B et voies : toujours manuels.
    SITE.zones : { <zone ou groupe B / L> : {brake, drive} } (drive : true | 'fwd' | false) ; défauts : freins et moteurs partout, zones suivies d'un canton en marche avant seule
@@ -14,7 +14,7 @@ const ZCFG=z=>Object.assign({brake:true,drive:BI(z)>=0?'fwd':true},SITE.zones&&S
    | {type:'none'|'tyre'|'chain', v, a}. Avec 'tyre' / 'chain' (ou l'objet), la zone entraîne le train à la vitesse v (m/s) avec l'accélération a (m/s²) en AUTO, puis le relâche
    quand sa queue a quitté la zone : roues (pneus qui pincent le train) = vitesse ramenée vers v dans les deux sens ; chaîne (taquets) = le train n'est que tiré jusqu'à v
    (un train plus rapide passe sur les taquets ; anti-recul : jamais de marche arrière). Défauts ESTIMÉS (DRV_DEF) ; bornes DRV_VL, DRV_AL (schema.js SL.drvV, SL.drvA).
-   drvCfg(d) → {type, v (0 = aucune vitesse d'entraînement : comportement d'avant), acc}. Z.drive reste vrai / faux (pupitre : bouton AVANCER) ; Z.drv = entraînement normalisé. */
+   drvCfg(d) → {type, v (0 = aucune vitesse d'entraînement : comportement d'avant), acc}. Z.drive reste vrai / faux ; Z.drv = entraînement normalisé. */
 const DRV_DEF={tyre:{v:4,acc:2},chain:{v:3,acc:1}},DRV_VL=[1,12],DRV_AL=[.5,5]; // ESTIMÉS : roues 4 m/s et 2 m/s² (relance d'un frein), chaîne 3 m/s et 1 m/s² (chaîne de transfert)
 function drvCfg(d){const o=d&&typeof d==='object',ty=o?d.type:d,type=ty==='chain'?'chain':ty===false||ty==='none'||ty==null?'none':'tyre';
   if(type==='none')return {type,v:0,acc:0};const D=DRV_DEF[type],neu=o||ty==='tyre'||ty==='chain';
@@ -38,8 +38,8 @@ const BZONE=i=>ZONES.find(o=>o.id==='B'+(i+1))||{};
    (dans une impasse, comptée sur le retour). CFIN(i) : fin du canton qui mène à la zone i (impasse : jusqu'à ce que le train reparti ait dégagé l'aiguillage). */
 const BREB=BLK.map((_,i)=>REBZ['B'+(i+1)]),BFIN=BLK.map((b,i)=>BREB[i]?2*BREB[i].r-BZ0[i]+TLEN:b+TLEN),CFIN=i=>BREB[i]?BREB[i].fin:BLK[i];
 const BLAUNCH=BLK.map((_,i)=>+BZONE(i).launch||0),BSTOP=BLK.map((_,i)=>!!BZONE(i).stop),BHOLD=BLK.map((_,i)=>Math.max(0,+BZONE(i).hold||0));
-/* Roues de propulsion des freins de bloc (BDRV[i]) : en MANU, un train arrêté au frein n'en repart qu'au bouton AVANCER (#zB<k>_f, freins relâchés, canton suivant libre),
-   poussé jusqu'à VPROP puis rendu à la gravité quand sa queue a passé le frein ; sans roues (drive:false), le relâchement suffit. En AUTO : inchangé. VPROP = PH.vmin, ESTIMÉ. */
+/* Roues de propulsion des freins de bloc (BDRV[i]) : en MANU, un train arrêté au frein n'en repart qu'au bouton AVANCER (#zB<k>_f, canton suivant libre),
+   poussé jusqu'à VPROP puis rendu à la gravité quand sa queue a passé le frein ; sans roues (drive:false), AVANCER desserre et la pente fait le reste. En AUTO : inchangé. VPROP = PH.vmin, ESTIMÉ. */
 // Aiguillage en amont (issue #38) : a > un train, sinon le train arrêté dans la zone de raccordement est sur l'appareil (entrée au garage : « Envoyer le train » de la voie)
 if(LBK&&YZ!=='St'&&YD.a<TLEN+1)console.warn('SITE.yard.back : a = '+YD.a+' m, moins d\'un train : le train arrêté '+YZ+' est sur l\'appareil');
 /* Mêmes réglages pour les zones de freinage sans canton propre (ZF, ZP ; #57 point 4 : toutes les zones de freinage sont identiques, éditeur : fenêtre au clic sur la zone).

@@ -101,5 +101,5 @@ if(YD.device==='traverser'&&(YD.lanes||[]).length&&YZ!==ZF&&!M)throw new Error('
   const fr=(id,s,o)=>Object.assign({id,s,dit:'le frein '+id.slice(1)},o);
   if(S_LIFT1!=null)VOIES.retenue={s:S_LIFT1-4,tient:t=>!!t.wait}; // haut du lift : retient un train (updateRun), en plus des zones d'attente
   Object.assign(VOIES,{long:TLEN,hauteur:ST_Y,raccord:M?'RB':YZ,pont:M?{a:M.s[0],b:M.s[1]}:null,
-    attentes:[{id:'St',s:S_ST,dit:'la gare',conseil:' (passez au besoin un frein en MANU, serré, pour retenir l\'autre train).'}]
+    attentes:[{id:'St',s:S_ST,dit:'la gare',conseil:' (passez au besoin une zone de freinage en MANU, à l\'arrêt, pour retenir l\'autre train).'}]
       .concat(BLK.map((b,i)=>fr('B'+(i+1),b,{bloc:true})),(M?[{id:'RB',s:M.s[1]-.6,dit:'le rail du pont',conseil:'.'}]:[]),[fr(ZF,S_HOLD)],PSB?[fr(ZP,S_PSB)]:[])});})();
