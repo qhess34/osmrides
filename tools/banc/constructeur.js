@@ -215,6 +215,7 @@ function construire(opt) {
     TY.forEach((ty, i) => { const x = -40 + (i % 5) * 30, z = 180 + Math.floor(i / 5) * 28, wide = ['swing_ship', 'water_slide', 'log_flume', 'dark_ride', 'roller_coaster', 'bumper_car'].includes(ty);
       OSM.feats.push({ k: 'attraction=' + ty, n: i === 0 ? 'Carrousel' : null, c: 1, p: rect(x, z, x + (wide ? 26 : 16), z + (wide ? 16 : 16)), id: 'w' + (130 + i), v: 1, t: Object.assign({ attraction: ty }, ty === 'drop_tower' ? { height: '40' } : {}) }); });
     OSM.feats.push({ k: 'attraction=carousel', n: null, c: 0, p: [[100, 190]], id: 'n140', v: 1, t: { attraction: 'carousel' } }, { k: 'attraction=truc_inconnu', n: null, c: 0, p: [[100, 210]], id: 'n141', v: 1, t: { attraction: 'truc_inconnu' } }, { k: 'attraction=roller_coaster', n: null, c: 0, p: [[100, 230]], id: 'n142', v: 1, t: { attraction: 'roller_coaster' } }); }
+  if (o.alleeSortie) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, id: 'w98', v: 1, p: [...sortie, [80, -14]] }); // allée publique dessinée d'un seul trait avec la sortie
   if (o.allees) { const A = [[-40, 40], [-20, 40]], B = [[-40, 46], [-20, 46]]; // deux allées OSM : A avec width 1 (OSM.widths), B sans
     for (const [i, P] of [A, B].entries()) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: P, id: 'w' + (60 + i), v: 1, t: { highway: 'footway' } });
     OSM.widths = [[1, A, 'w60']]; } // format de l'import : [width, tracé, identifiant]

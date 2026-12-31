@@ -37,7 +37,9 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     if(C[C.length-1]>45)FOOT.push({P:pts,C,len:C[C.length-1]});};
   // Chemins de la file RÉSERVÉS (propriétaire, OzIris, 2026-11-16, lot 5) : boucles, raccourcis, couloirs, escaliers et passerelles de la file ne servent qu'aux visiteurs de
   // la file, à ceux qui en sortent et au personnel ; les promeneurs n'y vont jamais : toute allée OSM qui se confond avec la file (à moins de 1,6 m de son axe) est coupée là.
-  const QAX=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1).map(P=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+  // Trajet de sortie réservé de même (propriétaire, 31/12, Romus et Rapidus : « des visiteurs se baladent dans la file de sortie »), sauf ses 2 derniers mètres (ESTIMÉ), qui touchent l'allée publique.
+  const SORTIE=(()=>{const X=((SITE.exit&&SITE.exit.path)||[]).slice();let r=2;while(X.length>1&&r>0){const a=X[X.length-2],b=X[X.length-1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<=r)X.pop();else X[X.length-1]=[b[0]-(b[0]-a[0])*r/l,b[1]-(b[1]-a[1])*r/l];r-=l;}return X;})();
+  const QAX=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0]),SORTIE]).filter(P=>P.length>1).map(P=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
     for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}return {P,x0:x0-2,x1:x1+2,z0:z0-2,z1:z1+2};});
   const onQ=(x,z)=>QAX.some(o=>x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<1.6);
   // voie qui se confond avec la file ou la sortie (80 % de ses sommets à moins de 1,6 m d'un axe : file, liaison, chemins OSM.paths, trajet de sortie) : non redessinée (le moteur la dessine déjà)
@@ -47,7 +49,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
   const stroll=pts=>{let run=[];const flush=()=>{if(run.length>1)stroll0(run);run=[];};
     for(let a=0;a+1<pts.length;a++){const A=pts[a],B=pts[a+1],n=Math.max(1,Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.5));
     for(let k=0;k<=n;k++){if(a&&!k)continue;const q=[A[0]+(B[0]-A[0])*k/n,A[1]+(B[1]-A[1])*k/n];if(inSt(q[0],q[1])||onQ(q[0],q[1]))flush();else run.push(q);}}
-    flush();}; // les promeneurs ne traversent jamais la gare (voie, quais) ni la file
+    flush();}; // les promeneurs ne traversent jamais la gare (voie, quais), la file ni la sortie
   // chemins couverts OSM (f.cv : tunnel, covered, indoor, layer<0, editor/import-osm.js) : le bâtiment qui les recouvre s'efface au zoom, comme la gare
   COV.push(...OSM.feats.filter(f=>f.cv).map(f=>f.p));COVLV.push(...OSM.feats.filter(f=>f.cv).map(f=>f.lv||0)); // COVLV : niveau OSM (f.lv < 0 : souterrain)
  for(const P of COV)COVP.addPath(mkPath(P));
