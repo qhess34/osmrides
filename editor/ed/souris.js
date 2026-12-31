@@ -17,6 +17,7 @@ function hit(p) {
   if (sel && sel.t === 'area') { const P = areaPts();
     for (let i = 0; i < P.length; i++) if (Math.hypot(p[0] - P[i][0], p[1] - P[i][1]) < tol) return { t: 'area', m: 'v' + i };
     const M = mids(P); for (let i = 0; i < M.length; i++) if (Math.hypot(p[0] - M[i][0], p[1] - M[i][1]) < tol * .8) return { t: 'area', m: 'm' + i }; }
+  { const b = bordHit(p); if (b) return b; } // bords du chemin choisi : largeur
   { const Q = qe(); if (Math.hypot(p[0] - Q.end[0], p[1] - Q.end[1]) < tol) return { t: 'qe', m: 'end' }; } // poignée au bout de l'entrée de la file
   { const V = viaEnd(); if (V && qf() && Math.hypot(p[0] - V.end[0], p[1] - V.end[1]) < tol) return { t: 'qf', m: 'end' }; } // losange de fin de file : avant le chemin qu'il termine
   const cache = E('nivVoieMasquee(' + p[0] + ',' + p[1] + ',' + tol + ')'); // voies toutes masquées sous le point (niveaux affichés) : aucune ne prend le clic
@@ -51,7 +52,7 @@ function hook() {
       A.pts.splice(i + 1, 0, sn ? sn.p : [R2(q[0]), R2(q[1])]); h.m = 'v' + (i + 1); snapped = sn; E('reBoard()'); } // milieu d'un bord : nouveau sommet (aimanté)
     const prev = sel; sel = h.t === 'gate' ? { t: 'gate', key: h.key } :
       secOf(h.t) ? Object.assign({}, h, { m: undefined }) :
-      h.t === 'qe' || h.t === 'qf' ? { t: h.t } : h.t === 'file' ? { t: 'file', w: h.w, all: !!(sel && sel.t === 'file' && sel.all && sel.w === h.w) } :
+      h.t === 'bord' ? sel : h.t === 'qe' || h.t === 'qf' ? { t: h.t } : h.t === 'file' ? { t: 'file', w: h.w, all: !!(sel && sel.t === 'file' && sel.all && sel.w === h.w) } :
       h.t === 'quai' ? { t: 'quai' } : h.t === 'area' ? { t: 'area', v: h.m[0] === 'v' ? +h.m.slice(1) : (sel && sel.t === 'area' ? sel.v : undefined) } : { t: 'room' };
     if (h.t === 'room' && !migrated()) migrate(); // première modification de la salle : reprise de SITE.booth
     const r = h.t === 'room' ? GM().controlRooms[0] : null;
@@ -64,7 +65,7 @@ function hook() {
     if (!drag) { if (e.target === cv && picking) { cv.style.cursor = 'crosshair'; e.stopImmediatePropagation(); return; }
       if (e.target === cv && adding) { cv.style.cursor = 'crosshair'; e.stopImmediatePropagation(); return; }
       const h = e.target === cv ? hit(pos(e)) : null; survoler(h);
-      if (h) { cv.style.cursor = 'move'; e.stopImmediatePropagation(); } return; }
+      if (h) { cv.style.cursor = h.t === 'bord' ? 'ew-resize' : 'move'; e.stopImmediatePropagation(); } return; }
     e.stopImmediatePropagation(); e.preventDefault(); const p = pos(e), dx = p[0] - drag.p0[0], dz = p[1] - drag.p0[1];
     if (!drag.moved && Math.hypot(dx, dz) * E('cam').s < 3) return; drag.moved = true; survoler(null);
     if (drag.t === 'gate') {
@@ -82,6 +83,7 @@ function hook() {
       c.x -= p[0] - drag.pan[0]; c.z -= p[1] - drag.pan[1]; return; // glisser depuis une allée ou le quai : déplacer la carte
     } else if (drag.t === 'qe') { const Q = qe();
       setQe(Math.hypot(p[0] - Q.o[0], p[1] - Q.o[1]), deg(Math.atan2(p[1] - Q.o[1], p[0] - Q.o[0]))); // aperçu ; appliqué au lâcher (rechargement)
+    } else if (drag.t === 'bord') { bordTire(drag, p, e.altKey); // aperçu ; appliquée au lâcher
     } else if (drag.t === 'qf') { setQf(p); // fin de file : même aperçu
     } else if (secOf(drag.t)) { secOf(drag.t).drag(p, X); // section d'une couche (travées…)
     } else if (drag.t === 'area') {
@@ -105,6 +107,7 @@ function hook() {
   cv.addEventListener('pointerleave', () => survoler(null));
   const up = e => { if (!drag) return; e.stopImmediatePropagation(); e.preventDefault(); const d = drag; drag = null; snapped = null;
     if ((d.t === 'qe' || d.t === 'qf') && d.moved) { reSel = { t: d.t }; reloadPreview(); return; }
+    if (d.t === 'bord' && d.moved) { bordC = null; if (d.w && d.w !== R1(d.w0)) largPose(d.id, d.w); else panel(); return; }
     const sc = secOf(d.t);
     if (d.moved) { if (sc && sc.end) sc.end(d, X); panel(); return; }
     if (sc && sc.tap && sc.tap(d, X, e, d.prev) === false) { panel(); return; } // clic simple (sans glisser) : fenêtre modale

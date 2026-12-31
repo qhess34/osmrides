@@ -13,10 +13,27 @@ function largOte(W, id) { const o = W[id]; if (!o) return; delete o.w; delete o.
 function largHTML(id) { const a = largs().find(q => q.id === id); if (!a) return '';
   const [nom, cl, averif] = LARG_ETAT[a.src], g = ((GM().look || {}).ways || {})[id] || {}, mod = g.w != null,
     orig = a.osm ? fr2(a.osm) + ' m (OSM)' : a.est ? fr2(a.est) + ' m (est_width d\'OSM)' : 'estimation du moteur' + (a.src === 'moteur' ? ', ' + fr2(a.w) + ' m' : '');
-  return `<div class="note"><b>Largeur</b></div><div class="fld${mod ? ' mod' : ''}"><span>Largeur (m) <span class="tag ${cl}">${nom}</span></span><input type="number" data-larg="${esc(id)}" min="${S.LOOK.w[0]}" max="${S.LOOK.w[1]}" step="0.1" value="${R2(a.w)}" aria-label="Largeur en mètres"><span class="orig">origine : ${esc(orig)}</span><button data-largo="${esc(id)}" ${mod ? '' :
+  return `<div class="note"><b>Largeur</b></div><div class="fld${mod ? ' mod' : ''}"><span>Largeur (m) <span class="tag ${cl}">${nom}</span></span><input type="number" data-larg="${esc(id)}" min="${S.LOOK.w[0]}" max="${S.LOOK.w[1]}" step="0.1" value="${R2(a.w)}" aria-label="Largeur en mètres"><span class="orig">ou tirer un bord du chemin sur la carte ; origine : ${esc(orig)}</span><button data-largo="${esc(id)}" ${mod ? '' :
     'disabled'} title="Revenir à la valeur d'origine (OSM si elle existe)">Origine</button></div>`
     + (averif ? `<div class="row"><button data-largc="${esc(id)}" title="Cette largeur est exacte : elle n'est plus marquée estimée">Confirmer cette largeur</button></div>` : '')
     + (Math.abs(a.dessin - a.w) >= .1 ? `<p class="note">Dessinée à ${fr2(a.dessin)} m à cet endroit (place disponible, chemin ou quai voisin).</p>` : ''); }
+/* Largeur réglée sur la carte (propriétaire 31/12) : les deux bords du chemin choisi se tirent, l'axe OSM ne bouge pas (l'autre bord suit) ; pas de 0,1 m, Alt : 0,01 m ; appliquée au lâcher. */
+let bordC = null; // w : largeur fixée (réglée, OSM), sinon celle qui est dessinée ; mesure du chemin choisi, relue au plus toutes les 300 ms (la couche d'édition est redessinée à chaque image)
+function bordSel() { if (!sel || sel.t !== 'file' || sel.all || !sel.w) return null; const t = Date.now();
+  if (!bordC || bordC.id !== sel.w || t - bordC.t > 300) { const a = largs().find(q => q.id === sel.w), c = a && E('QWAYS.concat(PONTS,escOsm())').find(q => q.id === sel.w); bordC = { id: sel.w, t, p: c && c.p, w: a && (/^(moteur|estimee)$/.test(a.src) ? a.dessin : a.w) }; }
+  return bordC.p && bordC.p.length > 1 && bordC.w ? bordC : null; }
+const dAxe = (P, p) => { let d = 1e9; for (let i = 1; i < P.length; i++) d = Math.min(d, dSeg(p, P[i - 1], P[i])); return d; };
+function bordHit(p) { const c = bordSel(); if (!c) return null; const s = E('cam').s, d = dAxe(c.p, p), e = d - c.w / 2; // prise : 4 px vers l'intérieur (le milieu reste au chemin), 8 px vers l'extérieur
+  return e > -Math.min(4 / s, c.w / 4) && e < 8 / s ? { t: 'bord', id: c.id, d0: d, w0: c.w } : null; }
+const bordTire = (g, p, libre) => { const c = bordSel(); if (!c) return; const w = clamp(g.w0 + 2 * (dAxe(c.p, p) - g.d0), S.LOOK.w[0], S.LOOK.w[1]); g.w = libre ? R2(w) : R1(w); };
+function bordDraw(P) { const c = bordSel(); if (!c) return; const g = drag && drag.t === 'bord' && drag.moved ? drag : null, w = g ? g.w : c.w, A = c.p, n = A.length;
+  const N = A.map((q, i) => { const a = A[Math.max(0, i - 1)], b = A[Math.min(n - 1, i + 1)], u = (x, y) => { const l = Math.hypot(y[0] - x[0], y[1] - x[1]) || 1; return [-(y[1] - x[1]) / l, (y[0] - x[0]) / l]; },
+    n1 = u(a, i ? q : b), n2 = u(i < n - 1 ? q : a, b), k = Math.max(.5, 1 + n1[0] * n2[0] + n1[1] * n2[1]); return [(n1[0] + n2[0]) / k, (n1[1] + n2[1]) / k]; }); // normale aux coudes (onglet borné)
+  const B = [1, -1].map(s => A.map((q, i) => P(q[0] + N[i][0] * w / 2 * s, q[1] + N[i][1] * w / 2 * s)));
+  if (g) { oc.fillStyle = 'rgba(242,193,78,.28)'; oc.beginPath(); B[0].concat(B[1].slice().reverse()).forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.closePath(); oc.fill(); }
+  for (const L of B) { for (const [col, l] of [['#0b1120', 4], ['#f2c14e', 2]]) { oc.strokeStyle = col; oc.lineWidth = l; oc.beginPath(); L.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); }
+    const i = (n >> 1) || 1, m = [(L[i - 1][0] + L[i][0]) / 2, (L[i - 1][1] + L[i][1]) / 2]; oc.fillStyle = '#fff'; oc.strokeStyle = '#0b1120'; oc.lineWidth = 1.5; oc.fillRect(m[0] - 4.5, m[1] - 4.5, 9, 9); oc.strokeRect(m[0] - 4.5, m[1] - 4.5, 9, 9);
+    if (L === B[0]) { const t = fr2(w) + ' m'; oc.font = '600 12px system-ui'; oc.lineWidth = 3; oc.strokeText(t, m[0] + 9, m[1] - 7); oc.fillStyle = '#f2c14e'; oc.fillText(t, m[0] + 9, m[1] - 7); } } }
 // fenêtre « Largeurs des chemins » : bilan et recopie des estimations, à la demande seulement
 const largAEcrire = L => L.filter(a => a.src === 'moteur' && a.w >= S.LOOK.w[0] && a.w <= S.LOOK.w[1]);
 function largsHTML() { const L = largs(), n = s => L.filter(a => a.src === s).length, e = largAEcrire(L).length, V = L.filter(a => a.src === 'estimee');

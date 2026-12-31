@@ -25,6 +25,13 @@ module.exports = async C => {
       await ouvre(w); await p.click(`[data-largo="${w}"]`); await sleep(200); await pret(); const a2 = await un(w);
       ok(a2.src === 'moteur' && a2.w === a0.w && !(await ways())[w], `largeurs ${w} : Origine rend ${a0.w} m`);
     }
+    for (const w of [allee, esc && esc.id].filter(Boolean)) { // bord tiré sur la carte (propriétaire 31/12) : l'axe reste, les deux bords s'écartent
+      const a0 = await un(w); await ouvre(w); await p.keyboard.press('Escape');
+      const g = await ed(p, `(()=>{const P=ED.E('QWAYS.concat(escOsm())').find(a=>a.id==="${w}").p,i=(P.length>>1)||1,a=P[i-1],b=P[i],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=[-(b[1]-a[1])/l,(b[0]-a[0])/l];ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x='+m[0]+';cam.z='+m[1]+';cam.s=30;0');const h=${a0.dessin}/2+.05;return {c:ED.toScr(m[0]+n[0]*h,m[1]+n[1]*h),d:ED.toScr(m[0]+n[0]*(h+.3),m[1]+n[1]*(h+.3)),h:0};})()`);
+      if (!await ed(p, `!!ED.sel()&&ED.sel().t==='file'`)) { ok(false, `largeurs ${w} : chemin encore choisi, fenêtre fermée`); continue; }
+      await sleep(150); await C.drag(p, g.c, g.d); await sleep(300); await pret(); const a1 = await un(w);
+      ok(Math.abs(a1.w - a0.dessin - .6) < .12 && a1.src === 'editeur' && await ed(p, `ED.sel()&&ED.sel().w`) === w, `largeurs ${w} : bord tiré de 0,3 m : ${a0.dessin} → ${a1.w} m, toujours choisi`);
+      await ouvre(w); await p.click(`[data-largo="${w}"]`); await sleep(200); await pret(); }
     await ouvre(allee); await saisir(allee, '99'); ok((await ways())[allee].w === S.LOOK.w[1], 'largeurs : saisie bornée à ' + S.LOOK.w[1] + ' m');
     await ouvre(allee); await p.click(`[data-largo="${allee}"]`); await sleep(200); await pret();
     // recopie des estimations, à la demande ; confirmation d'une seule ; retrait des autres
