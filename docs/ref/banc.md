@@ -141,6 +141,7 @@ Non couvert : groupes de rails mobiles de l'éditeur (`editor-test.js`, serveur 
 | `eau-capteurs` | frein commandé par un script à deux capteurs : éloignement tenu, nombre de bateaux admis ignoré, retour à la règle ordinaire en Manuel |
 | `eau-osm` | parcours d'eau lu dans OSM : fiche, repères, hauteurs (estimées, ou `ele` des nœuds de voie), nœuds de voie gardés, configuration, réglages |
 | `eau-lifts` | bûches rangées sur les lifts au départ, chaque lift commandé seul, rangement à la main, partie reprise |
+| `eau-convoyeurs` | convoyeurs enchaînés : plateau arrêté, le lift qui y mène s'arrête et repart avec lui ; tapis du local arrêté, tapis amont arrêté ; jamais l'inverse ; bouton « ATTEND » | propriétaire 31/12 |
 | `eau-atelier` | local de maintenance des bateaux : deux tapis de gare, clic, treuil, révision, remise, verrou, avarie, partie reprise |
 | `eau-selection` | parcours d'eau sans local : une case par bateau, sélection par la case et par un vrai clic dans la vue, contour, état et passagers, embarquement inchangé, partie reprise et ancienne partie, cases au doigt |
 | `eau-reprise` | partie reprise avec des bateaux empilés (enregistrée ainsi, bateaux rallongés, local déplacé pendant une remise) : espacés, argent, heure et statistiques gardés ; partie saine inchangée ; partie rouverte deux fois pendant qu'un visiteur gagne sa place au quai : aucune place bloquée, parties abîmées réparées |

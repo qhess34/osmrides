@@ -50,7 +50,12 @@ const absent=o=>!!o.at&&o.at.d>=ATL.degage; // bateau sorti de l'eau (atelier.js
 const surLift=k=>bateaux.filter(o=>!absent(o)&&secAt((o.s-EAU.len/2+L)%L)===LIFTS[k]).length,capLift=k=>Math.max(1,Math.floor((LIFTS[k].s1-LIFTS[k].s0-.5)/(EAU.len+EAU.gap)));
 // tapis de la gare en deux parties quand il y a un local de maintenance (atelier.js) : amont (G.convoyeur) et devant le local (G.convoyeur2) ; un bateau est sur la seconde dès que son avant a passé la jonction
 const surAval=o=>!!ATL&&dans(o.s,(ATL.coupe+.03)%L,(STATION.s1+EAU.len)%L);
-const tapisAmont=()=>!G.estop&&G.convoyeur!==false,tapisAval=()=>ATL?!G.estop&&G.convoyeur2!==false:tapisAmont(),tapisDe=o=>surAval(o)?tapisAval():tapisAmont();
+/* Convoyeurs enchaînés (propriétaire, 31/12 : « lorsqu'un convoyeur est arrêté, en amont le suivant s'arrête aussi ») : un tapis, un lift ou un plateau s'arrête avec celui où il déverse ses bateaux, et repart avec lui ;
+   de proche en proche. Enchaînés : moins d'une place de bateau entre les deux, sinon les bateaux attendent sur l'eau et chacun reste indépendant. La commande du joueur (G.lifts, G.convoyeur, G.convoyeur2) ne change pas. */
+let CHAINE=null; // convoyeur -> suivant ; calculée au premier usage (PLATEAU se charge après cette couche)
+const apres=q=>{if(!CHAINE){const C=[...LIFTS,STATION&&typeGare()!=='canal'&&!EAU.arret?STATION:null].filter(Boolean);CHAINE=new Map(C.map(a=>[a,C.find(b=>b!==a&&aval(a.s1,b.s0)<EAU.len+EAU.gap)||null]));}return CHAINE.get(q)||null;};
+const suite=q=>{const p=apres(q);return !p||(p===STATION?tapisAmont():liftMarche(p));}; // le convoyeur suivant avance, ou il n'y en a pas
+const tapisAval=()=>!G.estop&&(ATL?G.convoyeur2:G.convoyeur)!==false&&suite(STATION),tapisAmont=()=>ATL?!G.estop&&G.convoyeur!==false&&tapisAval():tapisAval(),tapisDe=o=>surAval(o)?tapisAval():tapisAmont();
 const gareMarche=()=>tapisAmont()||tapisAval(),dansStation=()=>STATION?bateaux.filter(o=>!absent(o)&&dans((o.s-EAU.len/2+L)%L,STATION.s0,STATION.s1)).length:0;
 const dansCanton=(k,self)=>bateaux.filter(o=>o!==self&&!absent(o)&&(x=>x>.02&&x<=FREINS[k].long)(aval(FREINS[k].hp,o.s))).length,surFrein=k=>bateaux.filter(o=>!absent(o)&&dans(o.s,FREINS[k].s0,FREINS[k].hp)).length;
 // frein commandé par un script : ses capteurs décident seuls, sans compter les bateaux (propriétaire 29/12) ; en Manuel les scripts sont arrêtés, la règle ordinaire revient
@@ -61,7 +66,7 @@ let DEPARTS='cantons'; // relu à chaque pas (les scripts se chargent après cet
 const parScripts=()=>DEPARTS==='scripts'&&!scrCoupe();
 const voieLibre=(k,o)=>parScripts()||dansCanton(k,o)<FREINS[k].adm;
 const freinLache=(k,o)=>!G.estop&&(G.lacher[k]||G.freins[k]&&(c=>c!==undefined?c>0:!(G.zs&&G.zs['F'+(k+1)]))((G.zc||{})['F'+(k+1)]))&&voieLibre(k,o);
-const liftMarche=q=>{const k=LIFTS.indexOf(q);return !G.estop&&G.lifts[k]!==false&&!liftScript('Lift'+(k+1));};
+const liftMarche=q=>{const k=LIFTS.indexOf(q);return !G.estop&&G.lifts[k]!==false&&!liftScript('Lift'+(k+1))&&suite(q);};
 // tronçons nommés de la carte de l'éditeur : gare, freins, lifts (mêmes noms que le pupitre et les scripts)
 const tronconsNommes=()=>{const f=mkF(),pts=(a,b)=>{const n=Math.max(1,Math.ceil(aval(a,b)/1.5));return Array.from({length:n+1},(_,i)=>{frameAt((a+aval(a,b)*i/n)%L,f);return [+f.p.x.toFixed(2),+f.p.z.toFixed(2)];});};
   return FREINS.map((q,k)=>({id:'F'+(k+1),name:'Frein '+(k+1),pts:pts(q.s0,q.s1)})).concat(LIFTS.map((q,k)=>({id:'Lift'+(k+1),name:'Lift '+(k+1),pts:pts(q.s0,q.s1)})),STATION?[{id:'St',name:'Gare',pts:pts(STATION.s0,STATION.s1)}]:[]);};
