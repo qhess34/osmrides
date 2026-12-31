@@ -254,13 +254,14 @@ function laneDispatch(j){
   const r=inL.find(o=>o.ld>0&&fwdLim(o)-o.g>.05);if(r)return yardFwd(r); // entrée interrompue : elle reprend
   {const x=inL.find(o=>o.ld<0);if(x)return yardBack(x);} // sortie interrompue (arrêt d'urgence, freins de la zone porteuse) : elle reprend
   const e=VEHICULES.find(o=>!o.mv&&(TRAV?o.st==='garage'&&o.lane<0:atAnchor(o))),room=TRAV?!inL.length:inL.length<LANES[j].cap;
-  if(e&&room){const z=zoneDe(e);if(zK(z))return refuse('Freins de '+zName(z)+' serrés : relâchez-les pour que '+e.name+' entre dans '+N+'.');return yardFwd(e);}
+  if(e&&room){const z=zoneDe(e);if(LBK&&YZ!=='St'&&G.zm[z]&&G.zk[z]){const r=yardFwd(e);if(r)G.zk[z]=false;return r;} // aiguillage en amont : AVANCER enverrait le train vers la gare, l'ordre de la voie desserre donc lui-même
+    if(zK(z))return refuse('Freins de '+zName(z)+' serrés : AVANCER (ou AUTO) sur cette zone, puis '+e.name+' pourra entrer dans '+N+'.');return yardFwd(e);}
   // zone porteuse à un seul train (propriétaire, issue #11 : « sur la voie chariot il n'y a la place que pour un train ») : si elle porte déjà un train,
   // « Envoyer le train » ne fait jamais sortir le train garé ; il ne peut que faire entrer le train porté, et refuse si la voie est pleine
   const carried=e||(TRAV&&VEHICULES.find(o=>o.st==='garage'&&!inL.includes(o)&&(o.lane<0||onCar(o))));
   if(carried)return refuse(N+' : '+zName(CARR).toLowerCase()+' porte déjà un train ('+carried.name+')'+(e===carried?', voie pleine : il n\'y entre pas':'')+(inL.length?', aucun train ne sort de la voie.':'.'));
   if(inL.length){const t=inL.slice().sort((a,b)=>a.g-b.g)[0];
-    if(TRAV&&zK('RB'))return refuse('Freins de '+zName('RB').toLowerCase()+' serrés : aucun train ne sort de '+N+'.');
+    if(TRAV&&zK('RB'))return refuse('Freins de '+zName('RB').toLowerCase()+' serrés : aucun train ne sort de '+N+' (AVANCER sur cette zone les desserre).');
     return yardBack(t);}
   return refuse(N+' : aucun train à faire entrer ('+(TRAV?'aucun train sur le chariot':'aucun train vide arrêté '+ANCH_ON)+') ni à sortir.');
 }

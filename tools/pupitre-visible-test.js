@@ -1,7 +1,7 @@
 // Test de l'issue #67 (moteur 0.10.x) : node tools/pupitre-visible-test.js [zeus hourra oziris goudurix]
 // (NODE_PATH=$(npm root -g) pour Playwright ; JEU=… dépôt de jeu, défaut ../osmrides_parks ; moteur = celui de ce dépôt.) Ce que le pupitre commande se voit sur la carte :
 //  - lift : bouton marche grisé en AUTO, actif en MANU ; la phase visuelle des taquets (CHAINE.pv) avance quand la chaîne tourne, pas quand elle est arrêtée ;
-//  - freins d'une zone en MANU : FREIN change l'état dessiné des mâchoires (BZS[z].c) ; relâcher le rouvre (zone libre) ;
+//  - freins d'une zone en MANU : STOPPER change l'état dessiné des mâchoires (BZS[z].c) ; AVANCER le rouvre (zone libre) ;
 //  - roues de propulsion (zone à moteurs) : elles tournent (BZS[z].a) quand un train est entraîné dans la zone, pas quand il est arrêté freins serrés.
 const { chromium } = require('playwright');
 const path = require('path');
@@ -49,15 +49,15 @@ const ok = (name, c, info) => { if (!c) fails++; out.push((c ? 'ok   ' : 'FAIL '
         t.s = zz.r0 - TLEN - 40; t.v = 0;
         // train entraîné : dans la zone, freins relâchés, en marche
         G.zk[id] = false; t.s = (zz.r0 + zz.r1) / 2; t.v = 6; BZS[id].a = 0; fr(30); r.aMove = BZS[id].a;
-        act('zone', id + ':k'); fr(240); r.zk = zK(id); r.closed = BZS[id].c; // FREIN : mâchoires serrées, train arrêté
+        act('zone', id + ':stop'); fr(240); r.zk = zK(id); r.closed = BZS[id].c; // STOPPER : mâchoires serrées, train arrêté
         const a1 = BZS[id].a; fr(30); r.v = t.v; r.aStop = BZS[id].a - a1;
-        act('zone', id + ':k'); t.s = (zz.r0 + zz.r1) / 2; t.v = 6; fr(40); r.open = BZS[id].c; r.zk2 = zK(id);
+        act('zone', id + ':av'); t.s = (zz.r0 + zz.r1) / 2; t.v = 6; fr(40); r.open = BZS[id].c; r.zk2 = zK(id);
         act('zone', id + ':m'); res.push(r);
       }
       return res;
     });
     for (const r of z) {
-      ok(`${r.id} : FREIN en MANU serre les mâchoires dessinées`, r.zk && r.closed > .8, r);
+      ok(`${r.id} : STOPPER en MANU serre les mâchoires dessinées`, r.zk && r.closed > .8, r);
       ok(`${r.id} : relâché, les mâchoires s'ouvrent`, !r.zk2 && r.open < .5, r);
       if (r.drive) { ok(`${r.id} : roues tournent quand le train est entraîné`, r.aMove > 3, r); ok(`${r.id} : roues arrêtées freins serrés`, r.aStop < .05, r); }
     }
