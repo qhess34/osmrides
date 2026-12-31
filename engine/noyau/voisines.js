@@ -10,7 +10,10 @@ const VOISINES=[],VOISINES_REFUS=[]; // installées ; écartées, avec la raison
 (()=>{
   const src=(document.currentScript||{}).src,MIN_COMMUNS=3,LOIN=1000; // MIN_COMMUNS objets partagés au moins ; LOIN : m entre origines au-delà desquels une voisine n'est pas lue (ESTIMÉS)
   const lieu=typeof LIEUX!=='undefined'&&Array.isArray(LIEUX)&&SITE.type&&LIEUX.find(l=>l.type===SITE.type&&l.id===SITE.lieu);
-  if(!src||!lieu)return;
+  VOISINES.fini=true;if(!src||!lieu)return;VOISINES.fini=false; // fini : plus aucune voisine à venir (éditeur : jeu reconstruit montré une fois complet)
+  /* Éditeur : une reconstruction du jeu reprend les voisines déjà lues (sinon elles disparaissent puis reviennent une à une, 3 à 4 s). La page de l'éditeur offre GARDE {boite, lues} (editor/ed/rechargement.js) :
+     les cadres vivent dans sa page, lues[id] = {O (données), C, jeu, cadre} ou {non : raison du refus}. Jeu seul, page du lieu : pas de GARDE, rien ne change. */
+  const GARDE=(()=>{try{return /[?&]editeur=/.test(location.search)&&!/[?&]essai=1/.test(location.search)&&window.top!==window&&window.top.__t2zVoisines||null;}catch(e){return null;}})();
   const base=src.replace(/noyau\/[^/]*$/,''),dir='lieux/'+SITE.type+'/'+SITE.lieu+'/',moi=(/[?&]el=([a-z0-9-]+)/.exec(location.search)||[])[1]||SITE.id;
   const med=a=>a.sort((x,y)=>x-y)[a.length>>1];
   function calage(O){const M=new Map();for(const f of OSM.feats)if(f.id)M.set(f.id+'|'+f.p.length,f.p[0]);
@@ -24,7 +27,6 @@ const VOISINES=[],VOISINES_REFUS=[]; // installées ; écartées, avec la raison
     return O.cps.filter(q=>sol.has(c(q[0]+dx)+','+c(q[2]+dz))).length>=PART*O.cps.length;}
   const proche=id=>{const O=LIEU_D.origines||{},a=O[moi],b=O[id];return !a||!b||Math.hypot((b[0]-a[0])*111320,(b[1]-a[1])*111320*Math.cos(a[0]*Math.PI/180))<LOIN;}; // origines connues : évite de lire les attractions lointaines
   function installe(V,O){const C=V.C,[dx,dz]=V.d,ici=P=>P.map(q=>[q[0]-dx,q[1]-dz]);
-    C.fige();
     V.regle=()=>C.regle(ctx,{cam:{x:cam.x-dx,z:cam.z-dz,s:cam.s},DPR,roofA});
     V.pose=fn=>{V.regle();ctx.save();ctx.translate(dx,dz);fn();ctx.restore();};
     V.vis=vis=>(a,b,c,d)=>vis(a+dx,b+dx,c+dz,d+dz);
@@ -63,9 +65,11 @@ const VOISINES=[],VOISINES_REFUS=[]; // installées ; écartées, avec la raison
     if(immobile&&f&&(f.k!==T[0]||[T[1]-f.tx,T[2]-f.ty].some(v=>Math.abs(v-Math.round(v))>.02)))f.cle=null;
     figeDirect=false;try{figee(nom,cle,dessin);}finally{figeDirect=d;}}
   function lit(id,suite){
-    const f=document.createElement('iframe');f.style.display='none';f.setAttribute('aria-hidden','true');f.tabIndex=-1;let fini=false;
-    const fin=non=>{if(fini)return;fini=true;if(non){VOISINES_REFUS.push([id,String(non)]);f.remove();}setTimeout(suite,0);}; // non : raison du refus
-    f.srcdoc='<!DOCTYPE html><body>'; // même origine que la page, adresses relatives à la page, y compris sous file://
+    const lue=GARDE&&GARDE.lues[id];
+    if(lue){if(!lue.non)try{installe({id,d:calage(lue.O),C:lue.C,jeu:lue.jeu,cadre:lue.cadre},lue.O);}catch(e){VOISINES_REFUS.push([id,e.message]);}else VOISINES_REFUS.push([id,lue.non]);return suite();}
+    const doc=GARDE?GARDE.boite.ownerDocument:document,f=doc.createElement('iframe');f.style.display='none';f.setAttribute('aria-hidden','true');f.tabIndex=-1;let fini=false;
+    const fin=non=>{if(fini)return;fini=true;if(non){VOISINES_REFUS.push([id,String(non)]);if(GARDE)GARDE.lues[id]={non:String(non)};f.remove();}setTimeout(suite,0);}; // non : raison du refus
+    f.srcdoc='<!DOCTYPE html>'+(GARDE?'<base href="'+document.baseURI.replace(/[?#].*/,'')+'">':'')+'<body>'; // même origine que la page, adresses relatives à la page, y compris sous file://
     f.onload=()=>{const w=f.contentWindow,d=f.contentDocument;
       w.addEventListener('error',e=>{e.preventDefault();if(e.target===w)fin(e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno);},true); // script illisible : cadre retiré, aucune erreur dans la page
       const charge=(u,ok,ko)=>{const s=d.createElement('script');s.src=u;s.onload=()=>{if(!fini)ok();};s.onerror=ko||(()=>fin('fichier absent : '+u));d.body.appendChild(s);},val=n=>w.eval('typeof '+n+"!=='undefined'?"+n+':null');
@@ -73,12 +77,13 @@ const VOISINES=[],VOISINES_REFUS=[]; // installées ; écartées, avec la raison
         const moteur=()=>{if(!val('SITE'))return fin('configuration absente');
           d.body.innerHTML=window.T2Z_PAGE; // même page de jeu, jamais affichée (les scripts qu'elle contient ne s'exécutent pas ainsi)
           w.T2Z_VOISINE={tex:[TEXC,TEXDOC]}; // motifs des textures partagés avec la page
-          w.addEventListener('t2z-moteur-charge',()=>{try{const V={id,d:c,C:w.VOISINE,jeu:val('GAME')||{},cadre:f};if(!V.C)return fin('moteur incomplet');installe(V,O);fin();}catch(e){fin(e.message);}});
+          w.addEventListener('t2z-moteur-charge',()=>{try{const V={id,d:c,C:w.VOISINE,jeu:val('GAME')||{},cadre:f};if(!V.C)return fin('moteur incomplet');V.C.fige();installe(V,O);if(GARDE)GARDE.lues[id]={O,C:V.C,jeu:V.jeu,cadre:f};fin();}catch(e){fin(e.message);}});
           charge(base+'moteur.js',()=>{});};
         charge(dir+id+'.js',()=>charge(dir+id+'.game.js',moteur,moteur));});};
-    document.body.appendChild(f);}
+    if(GARDE)addEventListener('pagehide',()=>{if(!fini)f.remove();}); // jeu remplacé pendant la lecture : cadre abandonné
+    (GARDE?GARDE.boite:document.body).appendChild(f);}
   addEventListener('t2z-moteur-charge',()=>{const L=(lieu.elements||[]).map(e=>e.id).filter(id=>id!==moi&&/^[a-z0-9-]+$/.test(id)&&proche(id)); // l'une après l'autre, la partie déjà jouable
-    const suite=()=>{const id=L.shift();if(id)lit(id,suite);else dispatchEvent(new Event('t2z-voisines'));};setTimeout(suite,300);},{once:true});
+    const suite=()=>{const id=L.shift();if(id)lit(id,suite);else{VOISINES.fini=true;dispatchEvent(new Event('t2z-voisines'));}};if(GARDE&&L.some(id=>GARDE.lues[id]))suite();else setTimeout(suite,300);},{once:true});
   extension({nom:'voisines', // image du noyau (decor-image.js) : ombres (figées pendant un mouvement), sol des gares, objets triés
     dessin(e,D){if(!VOISINES.length)return;
       const tout=(vis,k)=>{for(const V of VOISINES)V.pose(()=>V.C.dessin(k,Object.assign({},D,{vis:V.vis(vis)})));};

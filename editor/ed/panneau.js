@@ -136,6 +136,7 @@ function etat() {
       'calcul auto'} ; travées : ${d.board ? d.board.depth + ' m' : 'calcul auto'} ; entrée de la file : ${d.queueEntry ?
       d.queueEntry.len + ' m à ' + d.queueEntry.ang + '°' : 'calcul auto'}.</div>`;
   if (reprise && reprise.complete === false) $('valBox').innerHTML += '<div class="warn">Géométrie modifiée : trains remis en gare et au garage, file vidée (heure, budget et statistiques repris).</div>';
-  $('valBox').innerHTML += essaiHTML(); essaiLie();
+  if (echec) $('valBox').innerHTML += '<div>' + echecHTML() + '</div>';
+  $('valBox').innerHTML += essaiHTML(); essaiLie(); echecLie();
   window.ED.dirty = dirty;
 }
