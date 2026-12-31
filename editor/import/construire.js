@@ -107,9 +107,13 @@
       if (0 < v && v < 200) return pyRound(v, 2); } return null; };
     const wnum = (t, k) => { const v = numTag(t[k || 'width']); return v != null && 0.3 < v && v < 20 ? v : null; }, westim = t => wnum(t, 'est_width');
     const iscov = t => TUNV.includes(t.tunnel) || t.covered === 'yes' || ['yes', 'corridor'].includes(t.indoor) || lay(t) < 0;
+    // fontaine : amenity=fountain, ou plan d'eau water=fountain ; un bâtiment reste un bâtiment. Tags utiles : TKEYS + fountain (type), diameter
+    const estFontaine = t => !t.building && (t.amenity === 'fountain' || t.natural === 'water' && t.water === 'fountain');
+    const tagsFontaine = t => { const g = {}; for (const k of TKEYS.concat('fountain', 'diameter')) if (k in t) g[k] = t[k]; return g; };
     function add(t, pp, closed, holes, src) {
       if ('demolished:building' in t) return; // bâtiment démoli (cadastre) : seul objet écarté exprès (propriétaire 3/12)
       let kind = isped(t) ? 'highway=pedestrian' :
+        !opt.sansNouveaux && closed && estFontaine(t) ? 'amenity=fountain' : // même objet quel que soit son étiquetage (engine/noyau/fontaines.js)
         'area:highway' in t ? (closed ? 'area:highway=' + t['area:highway'] : null) :
         (k => k ? k + '=' + t[k] : null)(!opt.sansNouveaux && t['roof:ridge'] === 'yes' && !t.building ? 'roof:ridge' : KEYS.find(k => k in t)); // faîtage roof:ridge=yes : versants des toits (engine/noyau/faitages.js) ; area:highway non piéton (service…) : aire au sol, non praticable (1/12 : importée, plus écartée)
       if (kind === 'natural=bare_rock') kind = 'natural=rock';
@@ -128,6 +132,7 @@
         if (!opt.sansNouveaux && kind.startsWith('building=') && t.amenity === 'shelter') g.amenity = 'shelter'; // abri ouvert aussi étiqueté building=* : le moteur le dessine en abri
         if (!opt.sansNouveaux && t.amenity === 'shelter' && 'shelter_type' in t) g.shelter_type = t.shelter_type; // pergola : toit de végétation (decor-batiments.js)
         if (Object.keys(g).length) f.t = g; }
+      if (!opt.sansNouveaux && kind === 'amenity=fountain') { const g = tagsFontaine(t); if (Object.keys(g).length) f.t = g; }
       if (!opt.sansNouveaux && closed && kind === 'barrier=hedge' && t.area === 'yes') f.t = Object.assign(f.t || {}, { area: 'yes' }); // haie en surface : massif plein
       feats.push(f);
     }
@@ -238,6 +243,9 @@
     if (!opt.sansNouveaux) for (const [i, t] of NTAG) if (t.attraction && inb(xy(i))) {
       const f = { k: 'attraction=' + t.attraction, n: t.name ?? null, c: 0n, p: [xy(i, 1)], id: NSRC(i)[0], v: NSRC(i)[1] }, g = {};
       for (const k of TKEYS) if (k in t) g[k] = t[k]; if (Object.keys(g).length) f.t = g; feats.push(f); }
+    if (!opt.sansNouveaux) for (const [i, t] of NTAG) if (estFontaine(t) && inb(xy(i))) { // fontaine relevée par un nœud : un objet à un seul point
+      const f = { k: 'amenity=fountain', n: t.name ?? null, c: 0n, p: [xy(i, 1)], id: NSRC(i)[0], v: NSRC(i)[1] }, g = tagsFontaine(t);
+      if (Object.keys(g).length) f.t = g; feats.push(f); }
     res.pois = [...NTAG].filter(([i, t]) => t.name && inb(xy(i))).map(([i, t]) => [xy(i, 1), t.name, ...NSRC(i)]);
     if (deco.length) res.deco = deco;
     const SRC = {}; SRC.track = C ? C.chain_ways.map(m => WSRC(m)) : null;

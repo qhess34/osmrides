@@ -60,6 +60,8 @@
                   une allée w72 layer 2 et une allée w73 sans niveau (loin de la voie) ; voies voisines OSM.others : une layer 1 en travers du lift, une sans niveau en travers du retour (OSM.othersLv [1, null])
      matieres     [tags…] un bâtiment w900… par objet de tags roof:* (matières vues du ciel, textures.js)
      eauArbres    un plan d'eau et trois arbres isolés au sud du circuit
+     fontaines    fontaines amenity=fountain au sud du circuit : nœuds dans un plan d'eau (n970), sur sa rive (n971), isolé (n972), contre un bâtiment (n973), diameter 6 et height 5 (n974), layer 2 (n975), splash_pad (n976),
+                  drinking (n977) ; contour w970 (material, îlot vide) ; contour w971 et son nœud n978 ; zone piétonne w973 avec un bassin (w974) entre deux allées ; bois w975 autour d'un contour (w976)
      haies        une haie droite est-ouest, une haie en L une haie fermée et un massif (area=yes) au sud du circuit
      cheminZone   deux zones piétonnes qui se chevauchent, traversées par une allée et une voie de service
      faitages     toits à faîtages d'OSM (roof:ridge=yes) : en travers, en L, en T, croupe, en Y sans roof:shape, plat
@@ -307,6 +309,16 @@ function construire(opt) {
     H('w190', [[40, 90], [60, 90]]); H('w191', [[70, 85], [80, 85], [80, 95]]); H('w192', [[90, 85], [100, 85], [100, 95], [90, 95], [90, 85]], true);
     H('w193', [[110, 85], [110, 95], [120, 95], [120, 85], [110, 85]], true); OSM.feats[OSM.feats.length - 1].t = { area: 'yes' };
   }
+  if (o.fontaines) { // fontaines (engine/noyau/fontaines.js)
+    const N = (id, x, z, t) => OSM.feats.push(Object.assign({ k: 'amenity=fountain', n: null, c: 0, p: [[x, z]], id, v: 1 }, t ? { t } : {})),
+      Z = (id, k, p, t, h) => OSM.feats.push(Object.assign({ k, n: null, c: 1, p, id, v: 1 }, t ? { t } : {}, h ? { h } : {}));
+    Z('w972', 'natural=water', rect(40, 70, 60, 90)); N('n970', 50, 80); N('n971', 60.4, 85); N('n972', 70, 75);
+    Z('w977', 'building=yes', rect(80, 70, 90, 80), { building: 'yes', height: '6' }); N('n973', 90.2, 75);
+    N('n974', 100, 75, { diameter: '6', height: '5' }); N('n975', 110, 75, { layer: '2' }); N('n976', 70, 85, { fountain: 'splash_pad' }); N('n977', 100, 85, { fountain: 'drinking' });
+    Z('w970', 'amenity=fountain', rect(110, 82, 120, 90), { material: 'concrete' }, [rect(114, 85, 116, 87).reverse()]); Z('w971', 'amenity=fountain', rect(124, 70, 134, 78)); N('n978', 127, 74);
+    Z('w973', 'highway=pedestrian', rect(40, 100, 70, 120), { area: 'yes' }); Z('w974', 'amenity=fountain', rect(52, 105, 58, 115));
+    for (const [id, a, b] of [['w978', 30, 40], ['w979', 70, 80]]) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[a, 110], [b, 110]], id, v: 1 });
+    Z('w975', 'natural=wood', rect(56, 46, 98, 66)); Z('w976', 'amenity=fountain', rect(68, 50, 90, 64)); }
   if (o.eauArbres) { // plan d'eau de 40 x 40 m et trois arbres isolés, dont deux voisins (eau et arbres vus du ciel, textures.js)
     OSM.feats.push({ k: 'natural=water', n: null, c: 1, p: rect(40, 70, 80, 110), id: 'w950', v: 1, t: { natural: 'water' } });
     OSM.trees = (OSM.trees || []).concat([[100, 90], [120, 90], [122, 91.5]]); }

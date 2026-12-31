@@ -141,6 +141,18 @@ Non pris en charge : `roof:edge`, `quadruple_saltbox`, `roof:slope:direction`, `
 - **Haies** (`barrier=hedge` ; `drawHaie`, `haieGeom`, propriétaire 30/12) : haie taillée, dessus feuillu, rive éclairée au nord-ouest, ombre au sol, contour irrégulier, bouts nets, contour calculé une fois. Contour fermé avec `area=yes` : massif plein (réimport nécessaire) ; sans `area` : haie qui suit le contour. OSM ne donne que le tracé : largeur 1,3 m, hauteur 1,5 m et teintes ESTIMÉES. Un alignement `natural=tree_row` garde le même dessin qu'une haie.
 - **Eau** (`TEX.water` : la même pour les plans d'eau et les attractions aquatiques, propriétaire 24/12 ; descente : voile d'écume en plus), **arbres** (`drawArbre` : houppiers types ESTIMÉS, OSM ne donne que l'emplacement ; ombres sans cumul), **sols** (`texture`, `carte.js` : taches fondues). Captures : `docs/img/eau-arbres-sols-avant-apres.jpg`, `docs/img/eau-commune-avant-apres.jpg`.
 
+## Fontaines (`engine/noyau/fontaines.js`, propriétaire 31/12)
+
+`amenity=fountain` (nœud ou contour ; import : `import-osm.md`), pour tous les types d'attraction :
+- **Contour OSM** : bassin à cette emprise (îlots compris). **Nœud** : bassin rond de `diameter` (sinon `width`) ; sans tag, 4 m de diamètre ESTIMÉ, réduit (1 m au moins) pour ne mordre ni bâtiment, ni eau, ni allée, ni voie.
+- **Dans un plan d'eau OSM, ou à moins de 0,8 m de sa rive** : le jet seul, jamais de bassin inventé. Nœud dans le contour d'une fontaine : c'est le jet de celle-ci.
+- `fountain=splash_pad|nozzle` : jets sortant du sol, sans bassin ; `drinking`, `bubbler`, `stone_block`… : petite vasque sans jet.
+- `height` = hauteur du jet, sinon ESTIMÉE (1,5 m ; 3 m dans un plan d'eau) ; `material`, `colour` = margelle, sinon pierre claire ESTIMÉE. Nombre de jets, écume, gouttes, ondes : ESTIMÉS. `FONTAINES[i].est` liste ce qui est estimé.
+- Ordre vertical : `layer` / `level` > 0 dans la liste triée commune ; sinon sur les sols, sous la file, les visiteurs et la voie. Masquée avec son niveau.
+- Coût : rien hors de la vue ; de loin, un reflet, puis rien ; ondes et gouttes de près seulement (moins de 0,1 ms par image).
+- Visiteurs : un bassin est un trou de la zone piétonne qui le contient (trajets de sortie) ; un chemin OSM qui traverse un bassin reste suivi. Aucun arbre de bois dedans.
+- Micro-test `fontaines` (option `fontaines`) ; capture `docs/img/fontaines.jpg`.
+
 ## Ordre vertical commun (propriétaire 27/11 et 1/12 : « layer sert juste à savoir les positions verticales »)
 
 **Décision 03/12 (audit du wiki OSM, propriétaire : « tranche »)** : deux écarts assumés avec le wiki, qui sont des conventions du projet et ne se changent pas sans accord du propriétaire. (1) Le wiki dit que `layer` n'ordonne que les croisements et que `level` sert aux étages ; le moteur garde l'ordre global (`layer`, sinon `level` > 0, sinon 0) car il rend les superpositions de parc lisibles et reste neutre sans niveau. (2) Le wiki demande `layer` négatif pour un tunnel ; le moteur lit ce cas (`layer<0`, `tunnel`, `covered`) et garde en plus la convention « galerie » : tunnel (`yes` ou `true`) avec `layer` positif, hors bâtiment et hors rocher, dessiné en galerie ouverte.

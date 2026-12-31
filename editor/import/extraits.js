@@ -43,12 +43,12 @@
     ['circuit', 'Circuit et tronçons de voie (tracé, repères, tunnels, niveaux, voies voisines)'],
     ['batiments', 'Bâtiments et toits (dont gare)'],
     ['chemins', 'Chemins, files, escaliers, entrées, barrières OSM'],
-    ['eau', 'Eau (plans d\'eau, cours d\'eau)'],
+    ['eau', 'Eau (plans d\'eau, cours d\'eau, fontaines)'],
     ['structures', 'Structures (tunnels, tranchées, ouvrages, quais railway=*)'],
     ['decor', 'Sol, végétation, rochers, arbres et points nommés'],
     ['tags', 'Attributs de traçabilité OSM (OSM.attrs : rôle, version) hors objets des autres catégories']];
   const catOfFeat = k => /^(building|roof:ridge=)/.test(k) ? 'batiments' :
-    /^highway=/.test(k) ? 'chemins' : /^(natural=water|waterway=|water=)/.test(k) ? 'eau' : /^(man_made=|railway=)/.test(k) ? 'structures' : 'decor';
+    /^highway=/.test(k) ? 'chemins' : /^(natural=water|waterway=|water=|amenity=fountain)/.test(k) ? 'eau' : /^(man_made=|railway=)/.test(k) ? 'structures' : 'decor';
   const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', trackNodes: 'circuit', gauge: 'circuit',
     levels: 'circuit', yardLv: 'circuit', movs: 'circuit', rebs: 'circuit', others: 'circuit', othersLv: 'circuit', deco: 'circuit',
     polys: 'batiments', ctl: 'batiments', paths: 'chemins', pathTags: 'chemins', stairs: 'chemins', widths: 'chemins', estWidths: 'chemins', doors: 'chemins', barriers: 'chemins',

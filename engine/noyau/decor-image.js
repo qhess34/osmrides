@@ -56,6 +56,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const p of LY.hedge)if(!p.up)drawHaie(p); // textures.js
   for(const r of [...new Set(UPR.concat(SOLR,FLR))].sort((a,b)=>a-b)){if(nivOff(r))continue;drawFloors(r);drawSolB(r);
     for(const u of UPS)if(u.r===r&&!u.it)SURF[u.c](u.e);} // surfaces au sol de rang > 0 : au-dessus de celles de rang inférieur (ordre vertical commun)
+  for(const o of FONTAINES)if(!o.rk&&!nivOff(0)&&vis(...o.bb))drawFontaine(o); // fontaines (fontaines.js) : sur les sols, sous la file, les visiteurs et la voie ; de rang > 0 : liste triée
   // file d'attente (allée réelle, barrières des deux côtés)
   // bordure de la file, sous le garde-corps (même dessin pour toutes les matières, propriétaire 31/12 : « des garde-corps qui traversent le chemin ») : trait d'ombre discret = sol de l'allée assombri (QEDGE_OMBRE, ESTIMÉ),
   // jamais un liseré brun qui se lirait comme une barrière en bois sous le garde-corps (propriétaire 10/12)
@@ -133,6 +134,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const b of BRIDGES)items.push({h:b.h,r:b.rk,br:b});
   for(const u of UPS)if(u.it)items.push({h:-1e9,r:u.r,up:u}); // surface de rang > 0 sur une voie de rang inférieur
   for(const u of QUP)items.push({h:-1e9,r:u.r,qup:u}); // sol de la file de rang > 0 sur une voie ou un quai de rang inférieur
+  for(const o of FONTAINES)if(o.rk&&vis(...o.bb))items.push({h:-1e9,r:o.rk,font:o}); // sur les sols de son rang, sous la voie de même rang
   const roofs=[...LY.bld.filter(b=>!b.un&&!b.ctl),...LY.bld.filter(b=>!b.un&&b.ctl)],
     decAbove=new Map; // toits dessinés après la voie (plus bas) ; décors images au-dessus de l'un d'eux : dessinés juste après le dernier toit qu'ils dépassent
   for(const d of decorList()){const i=decorImg(d.src),r=Math.hypot(d.w,decorH(d,i))/2;if(!i||!vis(d.x-r,d.x+r,d.z-r,d.z+r))continue;
@@ -146,6 +148,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
     if(nivObjet(o))continue; // niveau masqué (niveaux.js)
     if(o.vois){o.vois.trace(o.o,s);continue;} // attraction voisine (voisines.js)
     if(o.up){ctx.save();SURF[o.up.c](o.up.e);ctx.restore();if(o.up.c==='foot')pplOn(o.up.e.pts,(o.up.e.fw||FOOT_W)/2+.2);continue;}
+    if(o.font){drawFontaine(o.font);continue;}
     if(o.qup){drawQup(o.qup);continue;}
     if(o.oth){drawOthers(o.oth.ps);continue;}
     if(o.rock){drawRock(o.rock);continue;}

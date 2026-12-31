@@ -35,7 +35,7 @@ const nivVus=(pts,niv)=>{if(!NIVM.size||!niv)return [pts];const o=[];let r=[];pt
 const NIV_PRES=8; // m, ESTIMÉ
 const NIVEAUX=(()=>{const S=new Set([0].concat(fournit('niveauxVoie',[]))),pres=P=>(P||[]).some(q=>vrai('presDeLaVoie',q[0],q[1],NIV_PRES)||QWS.some(s=>Math.abs(s.x-q[0])<3&&Math.abs(s.z-q[1])<3)),
     add=(v,P)=>{if(v!=null&&!S.has(v)&&pres(P))S.add(v);};
-  for(const a of QWAYS)add(lvOf(a),a.p);for(const o of STAIRS)add(lvOf(o),o.p);for(const b of LY.bld)add(b.r,b.pts);for(const o of LY.str)add(o.lv,o.pts);for(const o of LY.part)add(o.rk,o.pts);for(const b of BRIDGES)add(b.rk,b.P);
+  for(const a of QWAYS)add(lvOf(a),a.p);for(const o of STAIRS)add(lvOf(o),o.p);for(const b of LY.bld)add(b.r,b.pts);for(const o of LY.str)add(o.lv,o.pts);for(const o of LY.part)add(o.rk,o.pts);for(const b of BRIDGES)add(b.rk,b.P);for(const o of FONTAINES)add(o.rk,[[o.x,o.z]]);
   return [...S].sort((a,b)=>a-b);})();
 const nivNom=n=>'Niveau '+String(n).replace('.',',').replace('-','−');
 const nivBoutons=()=>NIVEAUX.length<2?'':NIVEAUX.map(n=>`<button data-act="niveau" data-arg="${n}" title="N'afficher que le niveau ${n} (layer OSM), avec les autres niveaux allumés ; tout éteint : tout est affiché. Seul l'affichage change">${nivNom(n)}</button>`).join('');
