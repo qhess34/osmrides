@@ -203,7 +203,7 @@ function construire(opt) {
     OSM.stairs = [{ p: [[-18, 8], [-14, 8]], up: 1, w: 1, id: 'w170', v: 3, t: { surface: 'wood', layer: '1' } }, { p: [[-40, 50], [-30, 50]], up: 0, w: 1, id: 'w171', v: 1 }, { p: [[3, 14], [7, 14]], up: 0, w: 1, id: 'w173', v: 1 }, { p: [[-40, 60], [-30, 60]], up: 1, cv: 1, lv: -1, w: 1, id: 'w175', v: 1, t: { surface: 'wood', layer: '-1' } }];
     OSM.feats.push({ k: 'highway=steps', n: null, c: 0, cv: 1, p: [[-40, 60], [-30, 60]], id: 'w175', v: 1, t: { highway: 'steps', layer: '-1', surface: 'wood' } });
     A('w172', [[-35, 44], [-35, 56]], { width: '2', layer: '1' }); A('w174', [[-9, 14], [9, 14]], { width: '2', layer: '2' }); }
-  if (o.ajout) { OSM.stairs = (OSM.stairs || []).concat(o.ajout.stairs || []); OSM.feats.push(...(o.ajout.feats || [])); }
+  if (o.ajout) { OSM.stairs = (OSM.stairs || []).concat(o.ajout.stairs || []); OSM.feats.push(...(o.ajout.feats || [])); if (o.ajout.impWidths) OSM.impWidths = o.ajout.impWidths; }
   if (o.allecFile) OSM.feats.push({ k: 'highway=footway', n: null, c: 0, p: [[-16, 20], [-16, 14], [-16, 8]], id: 'w161', v: 1, t: { highway: 'footway' } }); // allée qui rejoint la file
   if (o.garageChemin) OSM.feats.push({ k: 'highway=service', n: null, c: 0, p: [[5, 8], [5, 16], [5, 24]], id: 'w130', v: 1, t: { highway: 'service' } }); // route OSM posée sur la voie de garage : jamais dessinée (ni route, ni allée)
   if (o.voies) { const V = (id, hw, P, t) => OSM.feats.push({ k: 'highway=' + hw, n: null, c: 0, p: P, id, v: 1, t: Object.assign({ highway: hw }, t) }), ln = z => [[-40, z], [-10, z]];

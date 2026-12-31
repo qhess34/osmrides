@@ -217,8 +217,16 @@
       if (pp.some(inb)) widths.push([wnum(t), pp, 'w' + wid, BigInt(w.v)]); }
       if (!opt.sansNouveaux && t.highway && t.est_width && n_.length > 1) { const pp = n_.map(i => xy(i, 1));
         if (pp.some(inb)) estWidths.push([westim(t) || 0, pp, 'w' + wid, BigInt(w.v)]); } }
+    let impWidths = []; // largeurs par défaut sans chevauchement (largeurs.js) : tout chemin ouvert dessiné, ni sous terre, ni couvert, ni fondu dans une zone piétonne
+    if (!opt.sansNouveaux) { const FILE = new Set((spec.queue_paths || []).flatMap(k => paths[k] == null ? [] : pathIds(paths[k]))), WE = new Map(steps.map(s => [s.id, s.w])), L = [];
+      const niv = t => { for (const k of ['layer', 'level']) if (t[k] != null) { const v = Math.min(...String(t[k]).split(';').map(parseFloat).filter(isFinite)); if (isFinite(v)) return v; } return 0; }; // comme lvOf (moteur)
+      for (const [wid, w] of WAY) { const t = tags(w), n_ = nds(w); if (!t.highway || n_.length < 2 || isped(t) || t.area === 'yes' || iscov(t) || lvl(t) < 0) continue;
+        const q = n_.map(i => xy(i, 2)); if (!q.some(inb) || q.filter(in_ped).length >= .8 * q.length) continue;
+        L.push({ id: 'w' + wid, hw: t.highway, p: q, nd: n_, r: niv(t), br: t.bridge != null && t.bridge !== 'no', file: FILE.has(wid), w: wnum(t) || westim(t) || 0, we: WE.get('w' + wid) }); }
+      const R = I.largeursImport(L), m = v => String(pyRound(v, 1)).replace('.', ',') + ' m'; impWidths = R.impWidths;
+      for (const [a, b, d] of R.reste) warn(`chemins qui se chevauchent encore (${a.w ? 'largeur OSM gardée' : 'largeur minimale atteinte'}) : ${a.id}${a.w ? ' (' + m(a.w) + ')' : ''} et ${b.id}${b.w ? ' (' + m(b.w) + ')' : ''}, axes à ${m(d)}`); }
     const res = {}; res.cps = C ? C.cpsOut : null;
-    if (widths.length) res.widths = widths; if (estWidths.length) res.estWidths = estWidths; if (steps.length) res.stairs = steps; if (doors.length) res.doors = doors; if (barriers.length) res.barriers = barriers;
+    if (widths.length) res.widths = widths; if (estWidths.length) res.estWidths = estWidths; if (impWidths.length) res.impWidths = impWidths; if (steps.length) res.stairs = steps; if (doors.length) res.doors = doors; if (barriers.length) res.barriers = barriers;
     if (C && C.tunnels.length) res.tunnels = C.tunnels; if (C && C.inversions.length) res.inversions = C.inversions;
     res.feats = feats; res.others = others;
     // niveau OSM des voies voisines (layer sinon level, non nul ; null sans niveau) -> OSM.othersLv, parallèle à OSM.others (ordre vertical commun, docs/ref/decor.md) ; absent si aucune n'en a. Nouveauté du portage JS
