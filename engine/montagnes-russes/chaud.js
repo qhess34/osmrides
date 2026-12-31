@@ -12,7 +12,7 @@
    Tout le reste (kind, car, trough, stopBack, plat, reste de yard, dropAfter, loadSide ; GAME.profile) : reconstruction. */
 const zcfgDe=(Zs,z)=>Object.assign({brake:true,drive:BI(z)>=0?'fwd':true},Zs&&Zs[z.replace(/\d+$/,'')],Zs&&Zs[z]); // ZCFG (zones.js) pour une valeur donnée de SITE.zones
 // Dessin des entraînements (voie-dessin.js BZ) : roues (une unité sur deux, u.ty) ou chaîne (BZ[].drv.type 'chain' : chaîne dessinée, patins seuls) ; moteurs ou entraînement changés à chaud.
-function reDrvDessin(){for(const b of BZ){const Z=ZONES.find(o=>o.id===b.id);if(!Z||b.lane!=null)continue;b.drive=!!Z.drive;b.drv=Z.drv;for(const u of b.us||[])u.ty=b.drive&&b.drv.type!=='chain'&&u.k%2===1;}}
+function reDrvDessin(){for(const b of BZ){const Z=ZONES.find(o=>o.id===b.id);if(!Z)continue;b.drive=!!Z.drive;b.drv=Z.drv;for(const u of b.us||[])u.ty=b.drive&&b.drv.type!=='chain'&&u.k%2===1;}}
 const zFixe=Z=>Object.assign({},Z.id==='St'?{brake:false}:{},Z.sec==='gar'?{brake:false,drive:false}:{});
 function reZones(av,ap){
   const Z1=ZONES.filter(Z=>Z.id!=='Lift');

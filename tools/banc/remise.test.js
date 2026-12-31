@@ -14,8 +14,9 @@ require('./lib.js').essai('remise', async ({ ouvrir, ok }) => {
     await page.locator('canvas').first().screenshot({ path: process.env.CAPTURE }); }
   await page.close();
   const p2 = await ouvrir({});
-  const q = await p2.evaluate(() => { for (let i = 0; i < 3; i++) render(1 / 30); return { fl: LY.bld.filter(b => b.fl).length, lanes: LANES.length }; });
+  const q = await p2.evaluate(() => { for (let i = 0; i < 3; i++) render(1 / 30); return { fl: LY.bld.filter(b => b.fl).length, lanes: LANES.length, fr: chunks.reduce((n, o) => n + o.bu.filter(u => LANES.some(l => dPl(u.x, u.z, l.path.filter(q => q.d > 20).map(q => [q.x, q.z])) < .3)).length, 0), bz: BZ.filter(b => /^L\d/.test(b.id)).length, circ: chunks.reduce((n, o) => n + o.bu.length, 0) }; });
   ok('voie de garage hors de tout bâtiment : aucun sol', q.lanes === 1 && q.fl === 0, q);
+  ok('voie de garage : rail nu, ni frein ni pneu inventé (31/12) ; ceux du circuit restent', q.fr === 0 && q.bz === 0 && q.circ > 0, q);
   await p2.close();
   const p3 = await ouvrir({ pont: true, structure: true });
   const t = await p3.evaluate(() => { for (let i = 0; i < 3; i++) render(1 / 30); return { fl: LY.bld.filter(b => b.fl).length, str: LY.str.length }; });

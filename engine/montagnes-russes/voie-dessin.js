@@ -133,7 +133,7 @@ function strip(sm){
   o.h=hs/n;o.inv=uy/n<0;const k=clamp(o.h/30,0,1); // o.inv : tronçon tête en bas (la poutre passe au-dessus des rails)o.col=BOB?`rgb(${lerp(TRO.lo[0],TRO.hi[0],k)|0},${lerp(TRO.lo[1],TRO.hi[1],k)|0},${lerp(TRO.lo[2],TRO.hi[2],k)|0})`:`rgb(${lerp(172,198,k)|0},${lerp(146,170,k)|0},${lerp(104,124,k)|0})`;
   return o;
 }
-const BZ=[],LCH=[]; // zones de freinage dessinées : {id, r0, r1, drive} ; LCH[j] : tronçon dessiné de la voie de garage j
+const BZ=[]; // zones de freinage dessinées : {id, r0, r1, drive}
 const grow=(o,e)=>{e=e!=null?e:CMAX+GAP+3;o.x0-=e;o.x1+=e;o.z0-=e;o.z1+=e;return o;}; // tronçons portés : visibles sur toute la course
 function buildChunks(){
   const iA=Math.round(SW_A/DS),iB=Math.round(SW_B/DS),cuts=new Set([iA,iB,N]);for(let i=0;i<N;i+=8)cuts.add(i);
@@ -158,9 +158,9 @@ function buildChunks(){
     if(!SG){const L0=line(0,R1-R0,0);L0.dev=1;const rb=strip(L0);rb.rb=1;rb.r=RK_YD;chunks.push(grow(rb));} // rail unique (SG) : le tronçon du circuit est le seul rail porté
     // Voies fixes dessinées jusqu'au bout du rail porté (issue #16, propriétaire : « pas continus ») : comme le circuit, la voie fixe s'arrête à 4 cm du rail du chariot
     // (u = R1-R0 ou 0) et le tablier passe dessous ; le jeu de la simulation (yard.laneGap, U_LANE) est inchangé, seul le dessin comble l'écart.
-    LANES.forEach((ln,j)=>{const o=strip(LREV?line(laneU(ln.end),-.04,ln.d):line(R1-R0+.04,ln.end,ln.d));o.r=RK_YD;LCH[j]=o;chunks.push(o);}); // yard.rev : voies en amont du chariot
+    LANES.forEach((ln,j)=>{const o=strip(LREV?line(laneU(ln.end),-.04,ln.d):line(R1-R0+.04,ln.end,ln.d));o.r=RK_YD;chunks.push(o);}); // yard.rev : voies en amont du chariot
   }else LANES.forEach((ln,j)=>{const GP=ln.path,gs=GP.map((q,i)=>{const a=GP[Math.max(0,i-1)],b=GP[Math.min(GP.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1;return {x:q.x,y:ST_Y,z:q.z,nx:-(b.z-a.z)/l,nz:(b.x-a.x)/l,i};});
-    const nl=LBK?Math.round(ln.link/.5):36,gl=gs.slice(0,nl+1);gl.dev=1;const sP=strip(gl);sP.lk=j+1;sP.r=RK_YD;LCH[j]=strip(gs.slice(nl));LCH[j].nl=nl;LCH[j].r=RK_YD;chunks.push(sP,LCH[j]);});
+    const nl=LBK?Math.round(ln.link/.5):36,gl=gs.slice(0,nl+1);gl.dev=1;const sP=strip(gl);sP.lk=j+1;sP.r=RK_YD;const o=strip(gs.slice(nl));o.r=RK_YD;chunks.push(sP,o);});
   // Voies décoratives (OSM.deco, tools/make_site.py, issue #33, propriétaire 20/11) : tronçons roller_coaster=track non reliés au circuit, dessinés comme la voie
   // du site (même kind), immobiles : aucun train, aucune zone, aucun frein ; posés à la hauteur de la gare (ESTIMÉ, OSM ne donne pas leur hauteur).
   for(const d of OSM.deco||[]){const P=d.p||d;if(!P||P.length<2)continue;const cum=[0];for(let k=1;k<P.length;k++)cum.push(cum[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));
@@ -183,15 +183,12 @@ function buildChunks(){
   BZ.push({id:ZF,r0:S_BRK+3,r1:TRAV?S_PRE+.4:S_HOLD});if(TRAV)BZ.push({id:ZR,r0:R0+.3,r1:R1-.3});if(PSB)BZ.push({id:ZP,r0:PSB_A+1,r1:S_PSB});
   if(TRAV&&!SG)BZ.push({id:'RB',r0:0,r1:0,car:1});
   for(const z of BZ){z.drive=!!zc(z.id).drive;z.drv=zc(z.id).drv;}
-  LANES.forEach((_,j)=>BZ.push({id:'L'+(j+1),lane:j,drive:true})); // voies de garage : freins et pneus (Dispatch) sur toute la voie, comme le circuit (issue #16 ; disposition ESTIMÉE)
+  // voies de garage : rail nu (propriétaire 31/12, Zeus w938337765) ; OSM n'y décrit ni frein ni pneu, rien n'est inventé
   const onDev=s=>!TRAV&&s>SW_A-1&&s<SW_B+1; // rien sur l'aiguillage lui-même (tronçon mobile)
   // chaîne d'entraînement d'une zone (propriétaire 11/12, zones.js drvCfg) : axe de la voie de r0 à r1, un tracé par tronçon (o.zch : [{z, P}]), posé pour toute zone du circuit (l'entraînement se change à chaud)
   const zChaine=z=>{let c=-1,P=null;for(let i=Math.round(z.r0/DS);i<=Math.round(z.r1/DS);i++){const ii=((i%N)+N)%N;if(onDev(ii*DS)){c=-1;continue;}const p=TR[ii].p;
     if(cOf[ii]!==c){if(P)P.lineTo(p.x,p.z);c=cOf[ii];P=new Path2D;P.moveTo(p.x,p.z);const o=chunks[c];(o.zch||(o.zch=[])).push({z,P});}else P.lineTo(p.x,p.z);}};
   for(const z of BZ){let k=0;const add=(o,u)=>{u.id=z.id;u.k=k;u.ty=z.drive&&!(z.drv&&z.drv.type==='chain')&&k%2===1;o.bu.push(u);(z.us||(z.us=[])).push(u);k++;}; // z.us : unités de la zone (moteurs changés à chaud : chaud.js)
-    if(z.lane!=null){const ln=LANES[z.lane],P=ln.path,o=LCH[z.lane];if(!o)continue; // voie : de son entrée (TRAV : U_LANE ; aiguillage : après le tronçon mobile) au heurtoir
-      for(let i=TRAV?0:o.nl+1;i<P.length-1;i+=3){const q=P[i];if(TRAV&&(q.d<U_LANE+.3||q.d>ln.end-.6))continue;const a=P[Math.max(0,i-1)],b=P[i+1],l=Math.hypot(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/l,tz=(b.z-a.z)/l;
-        add(o,{x:q.x,z:q.z,nx:-tz,nz:tx,tx,tz});}continue;}
     if(z.car){const rb=chunks.find(o=>o.rb);for(let u=.6;u<R1-R0-.3;u+=1.5)add(rb,{x:SW0.x+SW0.tx*u,z:SW0.z+SW0.tz*u,nx:-SW0.tz,nz:SW0.tx,tx:SW0.tx,tz:SW0.tz});continue;} // rail du chariot (pont droit à deux rails)
     zChaine(z); // chaîne d'entraînement possible de la zone (dessinée si son entraînement est une chaîne : dessin.js drawZChaines)
     for(let i=Math.round(z.r0/DS);i<Math.round(z.r1/DS);i+=3){const ii=((i%N)+N)%N;if(onDev(ii*DS))continue;const f=TR[ii],l=Math.hypot(f.R.x,f.R.z)||1,tl=Math.hypot(f.T.x,f.T.z)||1;
@@ -199,7 +196,7 @@ function buildChunks(){
 }
 buildChunks();
 // course des rails mobiles changée à chaud (chaud.js) : espace balayé, puis tronçons (poteaux hors de cet espace, étendue des tronçons portés) refaits comme au chargement
-function reChunks(){SWP.splice(0,SWP.length,...swpDe());chunks.length=BZ.length=LCH.length=0;buildChunks();}
+function reChunks(){SWP.splice(0,SWP.length,...swpDe());chunks.length=BZ.length=0;buildChunks();}
 const swz=o=>o.sw===1?raC():o.rb?devC()-GAP:o.lk?devC()-OFF[o.lk]:0; // déplacement des tronçons portés par le chariot (circuit, transfert vers la voie lk), le long de (SW0.vx, SW0.vz)
 const rotC=()=>Math.cos(Math.PI*clamp(devC()/(SW_D||1),0,1)); // appareil rotatif : cos θ, θ = 0 sur le circuit, π sur la voie
 const agCos=o=>agC(o.ag[2])*(o.ag[3]?-1:1); // branche portée par un aiguillage rotatif du circuit : 1 en place, -1 dessous
