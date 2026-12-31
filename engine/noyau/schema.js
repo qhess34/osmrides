@@ -5,13 +5,14 @@
 (function (inscrit) {
   inscrit(function (S) {
   const NL = { goal: [10, 20000], cams: 16, camS: [2, 60], xz: 5000, text: 160, label: 40, jobs: 16 };
-  const KEYS = ['goal', 'cams', 'text', 'strike', 'jobsites'];
+  const KEYS = ['goal', 'cams', 'text', 'strike', 'jobsites', 'supports']; // supports : false = supports de la voie ou du canal non dessinés
   const txt = (v, n) => typeof v === 'string' && v.trim() && v.length <= n && !/[\u0000-\u001f<>"\\]/.test(v);
   const pt = v => Array.isArray(v) && v.length === 2 && v.every(c => S.num(c, -NL.xz, NL.xz));
   const obj = v => v && typeof v === 'object' && !Array.isArray(v);
   S.sitePart({ keys: KEYS,
     validate(T, E, W, ctx) {
       if ('goal' in T && !(Number.isInteger(T.goal) && T.goal >= NL.goal[0] && T.goal <= NL.goal[1])) E.push('site.goal : entier de ' + NL.goal[0] + ' à ' + NL.goal[1] + ' passagers par heure');
+      if ('supports' in T && typeof T.supports !== 'boolean') E.push('site.supports : oui ou non');
       if ('cams' in T) {
         const C = T.cams;
         if (!obj(C)) E.push('site.cams : objet {<id>:{label, x, z, s}} attendu');
@@ -44,6 +45,7 @@
     },
     normalize(t, o) {
       if ('goal' in t) o.goal = t.goal;
+      if ('supports' in t) o.supports = t.supports;
       if ('cams' in t) { const q = {}; for (const id of Object.keys(t.cams)) { const c = t.cams[id], r = {}; if (c === null) { q[id] = null; continue; } if ('label' in c) r.label = c.label; for (const f of ['x', 'z']) if (f in c) r[f] = S.r2(c[f]); if ('s' in c) r.s = S.r2(c.s); q[id] = r; } o.cams = q; }
       if ('jobsites' in t) { const q = {}; for (const id of Object.keys(t.jobsites).sort()) q[id] = t.jobsites[id].map(S.r2); o.jobsites = q; }
     } });

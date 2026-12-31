@@ -68,7 +68,8 @@ const REBS=[],REBN=CPS.flatMap(c=>c.slice(4)).filter(t=>/^reb\d+$/.test(t)).map(
     for(const v of (OSM.inversions||[])){v.s0=mp(v.s0);v.s1=mp(v.s1);}
     for(const v of (OSM.elements||[])){v.s0=mp(v.s0);v.s1=mp(v.s1);}
   }
-  PROF.se=sAt.slice();PROF.eff=s=>{const o=PROF.s0,e=PROF.se,m=o.length;s=((s%PROF.L0)+PROF.L0)%PROF.L0;if(s>=o[m-1])return lerp(e[m-1],len,(s-o[m-1])/((PROF.L0-o[m-1])||1));let a=0,b=m-1;while(b-a>1){const k=(a+b)>>1;if(o[k]<=s)a=k;else b=k;}return lerp(e[a],e[b],(s-o[a])/((o[b]-o[a])||1));};
+  PROF.se=sAt.slice();PROF.inv=s=>{const o=PROF.s0,e=PROF.se,m=o.length;s=((s%len)+len)%len;let a=0,b=m-1;if(s>=e[m-1])return lerp(o[m-1],PROF.L0,(s-e[m-1])/((len-e[m-1])||1));while(b-a>1){const k=(a+b)>>1;if(e[k]<=s)a=k;else b=k;}return lerp(o[a],o[b],(s-e[a])/((e[b]-e[a])||1));}; // abscisse du jeu -> abscisse d'origine
+  PROF.eff=s=>{const o=PROF.s0,e=PROF.se,m=o.length;s=((s%PROF.L0)+PROF.L0)%PROF.L0;if(s>=o[m-1])return lerp(e[m-1],len,(s-o[m-1])/((PROF.L0-o[m-1])||1));let a=0,b=m-1;while(b-a>1){const k=(a+b)>>1;if(o[k]<=s)a=k;else b=k;}return lerp(e[a],e[b],(s-o[a])/((o[b]-o[a])||1));};
   Object.assign(TAG,tg);
   L=len;N=Math.round(L/.5);DS=L/N;
   for(const k of REBN)if(TAG['rsa'+k]<TAG['reb'+k]&&TAG['reb'+k]<TAG['rsr'+k])REBS.push({k,a:TAG['rsa'+k],r:TAG['reb'+k],b:TAG['rsr'+k]});

@@ -9,7 +9,7 @@ require('./lib.js').essai('frein-chaud', async ({ ouvrir, ok }) => {
   const r = await p.evaluate(() => { const g = TEX.__gen, n = JSON.parse(JSON.stringify(GM)); n.site = Object.assign({}, n.site, { zones: { B1: { drive: false }, [ZF]: { brake: false } } });
     const res = applyGame(n), B = BZ.find(o => o.id === 'B1'), Z = ZONES.find(z => z.id === 'B1'), F = ZONES.find(z => z.id === ZF);
     return { res, g: TEX.__gen === g, bd: BDRV[0], zd: !!Z.drive, av: !!document.getElementById('zB1_f'), frk: !!document.getElementById('z' + ZF + '_k'), fb: !!F.brake, ty: (B.us || []).some(u => u.ty), n: (B.us || []).length,
-      r2: applyGame(JSON.parse(JSON.stringify(Object.assign({}, GM, { site: Object.assign({}, GM.site, { zones: {} }) })))), av2: !!document.getElementById('zB1_f'), ty2: (B.us || []).some(u => u.ty) }; });
+      r2: applyGame(JSON.parse(JSON.stringify(Object.assign({}, GM, { site: Object.assign({}, GM.site, { zones: { B1: { drive: true } } }) })))), av2: !!document.getElementById('zB1_f'), ty2: (B.us || []).some(u => u.ty) }; });
   ok('moteurs et freins d\'une zone changés : appliqués à chaud, aucune reconstruction, aucune texture régénérée', r.res.reconstruire.length === 0 && r.res.chaud.includes('site.zones') && r.g, r);
   ok('le jeu reflète le changement (moteur, pupitre sans AVANCER ni FREIN, roues de propulsion retirées), puis rétabli', !r.bd && !r.zd && !r.av && !r.frk && !r.fb && r.n > 2 && !r.ty && r.r2.reconstruire.length === 0 && r.av2 && r.ty2, r);
   await p.close();

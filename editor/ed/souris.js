@@ -85,7 +85,7 @@ function hook() {
       setQe(Math.hypot(p[0] - Q.o[0], p[1] - Q.o[1]), deg(Math.atan2(p[1] - Q.o[1], p[0] - Q.o[0]))); // aperçu ; appliqué au lâcher (rechargement)
     } else if (drag.t === 'bord') { bordTire(drag, p, e.altKey); // aperçu ; appliquée au lâcher
     } else if (drag.t === 'qf') { setQf(p); // fin de file : même aperçu
-    } else if (secOf(drag.t)) { secOf(drag.t).drag(p, X); // section d'une couche (travées…)
+    } else if (secOf(drag.t)) { secOf(drag.t).drag(p, X, drag); // section d'une couche (travées…)
     } else if (drag.t === 'area') {
       const A = areaOvr();
       if (drag.m === 'move') A.pts = drag.a0.map(q => [R2(q[0] + dx), R2(q[1] + dz)]); else {
