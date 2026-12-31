@@ -35,7 +35,7 @@ function remousBouee(o,sec){const w=EAU.width/2;ctx.save();ctx.lineCap='round';
 /* Rivière à bouées (photo du propriétaire, 30/12) : eau agitée de petites vagues courtes, et poutre ronde en bois le long d'un mur comme guide (SITE.water.guide 'bois'). La photo ne dit pas où elle court : posée du côté
    extérieur des courbes, là où la bouée viendrait frotter (ESTIMÉ). */
 const GUIDE=(SITE.water||{}).guide==='bois';
-function vagues(o){const m=o.bassin?BASSIN.mur((o.s0+o.s1)/2):[0,0],W=o.bassin?m[1]-m[0]:EAU.channel,mi=(m[0]+m[1])/2,f=mkF(),pas=.62*Math.min(1,4/W);if(!o.bassin)trait(o.P.slice(0,-1),W,'rgba(74,132,124,.2)');if(cam.s<7)return;ctx.lineCap='round'; // de loin, les vagues ne se voient pas
+function vagues(o){const m=o.bassin?BASSIN.mur((o.s0+o.s1)/2):[0,0],W=o.bassin?m[1]-m[0]:EAU.channel,mi=(m[0]+m[1])/2,f=mkF(),pas=.62*Math.min(1,4/W);if(cam.s<7)return;ctx.lineCap='round'; // de loin, les vagues ne se voient pas
   for(const [k,c,l] of [[0,'rgba(208,226,222,.34)',.055],[1,'rgba(14,42,48,.22)',.07]]){ctx.strokeStyle=c;ctx.lineWidth=l;ctx.beginPath();
     for(let j=Math.ceil((o.s0-courant)/pas);j*pas+courant<o.s1;j++){const g=(Math.sin(j*127.1+k*31)*43758.5)%1,h=(Math.sin(j*311.7+k*17)*24634.6)%1;frameAt(j*pas+courant,f);const m=Math.hypot(f.R.x,f.R.z)||1,rx=f.R.x/m,rz=f.R.z/m,y=mi+g*W*.42,d=.2+.22*Math.abs(h),b=.1+.06*Math.sin(clock*2+j);
       ctx.moveTo(f.p.x+rx*(y-d),f.p.z+rz*(y-d));ctx.quadraticCurveTo(f.p.x+rx*y+f.T.x*b*2,f.p.z+rz*y+f.T.z*b*2,f.p.x+rx*(y+d),f.p.z+rz*(y+d));}ctx.stroke();}

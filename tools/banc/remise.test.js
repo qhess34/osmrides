@@ -20,5 +20,7 @@ require('./lib.js').essai('remise', async ({ ouvrir, ok }) => {
   const p3 = await ouvrir({ pont: true, structure: true });
   const t = await p3.evaluate(() => { for (let i = 0; i < 3; i++) render(1 / 30); return { fl: LY.bld.filter(b => b.fl).length, str: LY.str.length }; });
   ok('rail mobile (pont transbordeur) sur man_made=structure : structures dessinées comme avant, aucun sol de remise', t.fl === 0 && t.str === 2, t);
+  const w = await p3.evaluate(() => { const t = trains[1], o = Object.assign({}, t); chunks.forEach(c => { if (c.sw) c.r = 2; }); RK_SW = null; t.st = 'garage'; t.g = VL; const sur = rkHors(t, 0); t.g = LANES[0].end; const voie = rkHors(t, 0); Object.assign(t, o); return { sur, voie, yd: RK_YD }; });
+  ok('rail mobile sur une couche plus haute que les voies de garage : le train qu\'il porte passe au-dessus de lui (31/12)', w.sur === 2 && w.voie === w.yd, w);
   await p3.close();
 });

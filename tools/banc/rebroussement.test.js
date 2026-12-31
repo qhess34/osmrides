@@ -12,6 +12,9 @@ require('./lib.js').essai('rebroussement', async ({ ouvrir, ok }) => {
     R.ag = aiguillagesEd().map(a => [a.id, a.zone, a.hold, a.cur, a.len]); R.sens = [sens(1), sens(REBS[0].r + 5), sens(L - 1)]; R.lifts = scriptsEd().lifts.map(l => l.id); R.vides = chunks.filter(o => o.vide).length; R.br = chunks.filter(o => o.ag).length;
     R.caches = chunks.filter(o => o.ag && devHide(o)).every(o => o.ag[3] === 1); R.trains = trains.map(t => [t.st, +t.s.toFixed(1)]); return R; });
   ok('trajet déplié : deux butoirs, aller et retour confondus, aucune direction invalide', g.reb === 2 && !g.nan && g.ecart < .1, g);
+  const ang = await page.evaluate(() => { const A = mkF(), B = mkF(), d = (a, b) => { frameAt(a, A); frameAt(b, B); return Math.acos(Math.min(1, Math.max(-1, A.T.x * B.T.x + A.T.y * B.T.y + A.T.z * B.T.z))) * 180 / Math.PI; };
+    return REBS.map(q => [d(q.a - .25, q.a + .75), d(q.b - .75, q.b + .25)]); });
+  ok('chaque branche part de l\'aiguillage dans l\'axe de l\'impasse, sans angle (propriétaire, 31/12)', ang.flat().every(v => v < 8), ang);
   ok('deux aiguillages sur « Arrivée », retenus par le lift et par la zone d\'avant', g.ag.length === 2 && g.ag[0][1] === 'B1' && g.ag[0][2] === 'Lift' && g.ag[1][1] === 'B3' && g.ag[1][2] === 'B2' && g.ag.every(a => a[3] === 0), g.ag);
   ok('sens de marche : avant, arrière, avant ; second lift connu des scripts', g.sens.join() === '1,-1,1' && g.lifts.join() === 'Lift,Lift2', g);
   ok('dessin : retour d\'impasse jamais redessiné, seule la branche en place est montrée', g.vides > 2 && g.br >= 4 && g.caches, g);

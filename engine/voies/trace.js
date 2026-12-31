@@ -25,10 +25,15 @@ const REBS=[],REBN=CPS.flatMap(c=>c.slice(4)).filter(t=>/^reb\d+$/.test(t)).map(
   // dévers (°) déroulé : continu le long du circuit (vrilles : 0 → 720°, loopings : dévers ≈ 180° au sommet, voir editor/import-osm.js « inversions ») ; D = tours complets accumulés sur un tour de circuit
   const wr=a=>a-360*Math.round(a/360),BK=[CPS[0][3]||0];for(let i=1;i<n;i++)BK.push(BK[i-1]+wr((CPS[i][3]||0)-(CPS[i-1][3]||0)));
   const D=BK[n-1]+wr((CPS[0][3]||0)-(CPS[n-1][3]||0))-BK[0],cp=j=>{const m=((j%n)+n)%n,c=CPS[m];return [c[0],c[1],c[2],BK[m]+D*Math.floor(j/n)];};
+  /* Pointe d'un aiguillage d'impasse : chaque branche y part dans l'axe de l'impasse, comme une vraie voie, puis tourne (propriétaire, 31/12 : « les angles des aiguillages sont pointus »). i : point de la pointe,
+     j : son voisin dans l'impasse. Tangente de la spline imposée : axe × longueur du segment (points voisins fictifs, en plan seulement ; hauteurs et dévers inchangés). */
+  const POINTES=new Map;for(const k of REBN){const a=CPS.findIndex(c=>c.includes('rsa'+k)),b=CPS.findIndex(c=>c.includes('rsr'+k));if(a>=0)POINTES.set(a,[a+1,1]);if(b>=0)POINTES.set(b,[b-1,-1]);} // [voisin, sens de marche vers le voisin (1) ou depuis lui (-1)]
+  const versAxe=(i,p,q)=>{const o=POINTES.get(((i%n)+n)%n);if(!o)return null;const P=CPS[((i%n)+n)%n],V=CPS[o[0]],l=Math.hypot(V[0]-P[0],V[2]-P[2])||1,m=2*o[1]*Math.hypot(q[0]-p[0],q[2]-p[2])/l;return [(V[0]-P[0])*m,(V[2]-P[2])*m];};
   function spline(){ // spline de Catmull-Rom par les points de contrôle (hauteurs courantes de CPS) : points denses, abscisse de chaque point de contrôle, repères
     dense=[];tg={};sAt=[];len=0;prev=null;
     for(let i=0;i<n;i++){
       const p0=cp(i-1),p1=cp(i),p2=cp(i+1),p3=cp(i+2);
+      if(POINTES.size){const u=versAxe(i,p1,p2),v=versAxe(i+1,p1,p2);if(u){p0[0]=p2[0]-u[0];p0[2]=p2[2]-u[1];}if(v){p3[0]=p1[0]+v[0];p3[2]=p1[2]+v[1];}}
       for(let j=0;j<SUB;j++){
         const t=j/SUB,t2=t*t,t3=t2*t,q=[0,0,0,0];
         for(let k=0;k<4;k++) q[k]=.5*((2*p1[k])+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3);

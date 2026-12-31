@@ -5,6 +5,10 @@ require('./lib.js').essai('camera-suivi', async ({ ouvrir, ok }) => {
   const t = await (await ouvrir({})).evaluate(() => { const r = {}; act('speed', 0); r.b = trains.every(t => document.querySelector('#cams [data-arg=suivi' + t.i + ']').textContent === 'Suivre T' + (t.i + 1)); document.querySelector('#cams [data-arg=suivi1]').click(); r.f = cam.follow;
     ui(); r.on = document.querySelector('#cams [data-arg=suivi1]').classList.contains('on'); suivre(1); r.fin = cam.follow; return r; });
   ok('trains : un bouton « Suivre » par train, suivi puis arrêt', t.b && t.f === 1 && t.on && t.fin === -1, t);
+  { const p = await ouvrir({}), vise = i => p.evaluate(i => { act('speed', 0); cam.follow = -1; cam.g = null; cam.key = ''; const f = mkF(); carFrame(trains[i], 1, f); cam.x = f.p.x + 2; cam.z = f.p.z; cam.s = 20; render(.05); carFrame(trains[i], 1, f); const c = cv.getBoundingClientRect();
+      return [c.left + cv.clientWidth / 2 + (f.p.x - cam.x) * cam.s, c.top + cv.clientHeight / 2 + (f.p.z - cam.z) * cam.s]; }, i), lit = () => p.evaluate(() => { ui(); return [cam.follow, trSel]; });
+    const a = await vise(1); await p.mouse.click(...a); const u = await lit(); await p.evaluate(() => { cam.follow = -1; cam.key = ''; cam.g = null; trSel = -1; cam.x = 60; cam.z = 60; cam.s = 20; }); await p.mouse.click(...a); const v = await lit();
+    ok('clic sur un train de la carte : choisi au pupitre et suivi ; clic à côté : rien', u.join() === '1,1' && v.join() === '-1,-1', [u, v]); }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cam-')), browser = await pw.chromium.launch(), err = [];
   try { const eau = async water => { const p = await browser.newPage({ viewport: { width: 1000, height: 700 } }); p.on('pageerror', e => err.push(String(e.message).slice(0, 200)));
       await p.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(ecrireEau(fs.mkdtempSync(path.join(tmp, 's')), { water: Object.assign({ range: false }, water) })) + '&mode=career');

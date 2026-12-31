@@ -513,6 +513,8 @@ function drawSyn(){
 }
 
 // niveau d'un wagon (niveaux.js) : celui de la voie sous son milieu, voies hors circuit : RK_YD
+// rang de tri d'un wagon hors circuit : celui des voies de garage ; sur le rail mobile (pont transbordeur ou aiguillage), au moins celui de ce rail, qui peut être sur une couche plus haute (Pégase Express, propriétaire 31/12)
+let RK_SW=null;const rkHors=(t,k)=>{if(RK_SW==null){RK_SW=RK_YD;for(const o of chunks)if(o.sw)RK_SW=Math.max(RK_SW,o.r);}return (TRAV?onCar(t):t.g-(k+1)*CAR<YD.a)?RK_SW:RK_YD;};
 const nivCar=(t,k)=>t.st==='run'?lvAt(((carS(t,k)%L)+L)%L)||0:t.st==='station'?lvAt(S_ST)||0:RK_YD;
 /* ══════════ DESSIN DANS L'IMAGE DU NOYAU (engine/noyau/decor-*.js drawWorld) ══════════ */
 extension({nom:'montagnes-russes',
@@ -533,7 +535,7 @@ extension({nom:'montagnes-russes',
   const hI=s=>chunkH[Math.floor((((s%L)+L)%L)/DS)%N],rI=s=>chunkR[Math.floor((((s%L)+L)%L)/DS)%N];
   for(const t of trains){const ex=t.st==='run'&&zoneOf(t.s)==='course'&&t.v>9;t.arms=lerp(t.arms,ex?1:0,Math.min(1,dt*4));
     const cs=t.st==='run'?t.s:t.st==='station'?S_ST:null,D=cs!==null?sens(cs):1; // D : sens du wagon sur la voie (rebroussement)
-    for(let k=0;k<NCARS;k++){let h=INV?ST_Y-1.5:ST_Y+.05,r=RK_YD; // r : rang de tri du wagon = celui des tronçons qu'il recouvre (plusieurs : rp), voies hors circuit : RK_YD // garage : au niveau des voies ; coaster inversé (issue #16, OzIris) : wagon suspendu SOUS la poutre des voies et du rail du pont, comme sur le circuit
+    for(let k=0;k<NCARS;k++){let h=INV?ST_Y-1.5:ST_Y+.05,r=cs===null?rkHors(t,k):RK_YD; // r : rang de tri du wagon = celui des tronçons qu'il recouvre (plusieurs : rp), voies hors circuit : RK_YD // garage : au niveau des voies ; coaster inversé (issue #16, OzIris) : wagon suspendu SOUS la poutre des voies et du rail du pont, comme sur le circuit
       let rp=null;if(cs!==null){const sc=t.st==='run'?carS(t,k):cs-(k+.5)*CAR,U=[-.5,-.4,-.3,-.2,-.1,0,.1,.2,.3,.4,.5].map(u=>u*CAR),rs=U.map(u=>rI(sc+D*u)),r0=Math.min(...rs),hs=U.filter((u,i)=>rs[i]===r0).map(u=>hI(sc+D*u)),up=t.st==='run'&&frameAt(sc,_cf).U.y<0;
         // le wagon est dessiné APRÈS tous les tronçons qu'il recouvre (le plus haut des trois + 5 cm) : jamais recouvert par sa propre voie, ses freins, sa chaîne ;
         // suspendu (coaster inversé) : AVANT sa voie ; tête en bas (looping, vrille) : après, avec ses rails redessinés par-dessus (drawCar)

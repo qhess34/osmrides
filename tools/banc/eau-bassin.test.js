@@ -24,6 +24,8 @@ const { pw } = require('./lib.js'), { ecrireEau, BASSIN: B } = require('./eau.js
     ok('14 bouées, 15 min : dans l\'eau, hors de l\'îlot, sans se chevaucher ni se doubler', !m.sort && !m.ilot && m.d > 2.95 && !m.ordre, m);
     ok('elles dérivent sur la largeur du bassin et reviennent dans l\'axe avant le canal', m.y1 - m.y0 > 2.5 && !m.hors && m.saut < .35, m);
     const des = await a.evaluate(() => { render(.05); const T = TRONCONS.filter(o => o.bassin); return [T.length, T.every(o => o.t === 'canal'), BASSIN.bornes.length]; }); ok('dessin : le canal laisse la place au bassin', des[0] > 5 && des[1] && des[2] === 2, des);
+    const jo = await a.evaluate(() => TRONCONS.filter(o => o.joint).map(o => { const n = o.joint.length, bout = [o.joint[0], o.joint[n - 1]]; return bout.some(q => BASSIN.dedans(q.x, q.z)); }));
+    ok('raccord : le canal est prolongé dans le bassin, à l\'entrée et à la sortie (31/12)', jo.length >= 2 && jo.every(Boolean), jo);
     const serre = await ouvre('s', { water: { boats: 20 } }), ms = await serre.evaluate(() => { act('lift', 0); G.lifts[0] = false; let d = 9; for (let i = 0; i < 8000; i++) { step(.05); if (i % 5) continue; const P = bateaux.map(poseBateau); P.forEach((q, k) => { for (let j = 0; j < k; j++) d = Math.min(d, Math.hypot(q.x - P[j].x, q.z - P[j].z)); }); }
       const v = bateaux.filter(o => o.v < .01).length; G.lifts[0] = true; const s0 = bateaux.map(o => o.tours); for (let i = 0; i < 8000; i++) step(.05); return [d, v, bateaux.every((o, k) => o.tours > s0[k])]; });
     ok('lift arrêté : les bouées s\'accumulent sans se chevaucher, puis toutes repartent', ms[0] > 2.95 && ms[1] > 3 && ms[2], ms);

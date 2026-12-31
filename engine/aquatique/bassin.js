@@ -22,7 +22,8 @@ const BASSIN=(()=>{const K=OSM.polys||{},de=r=>Object.keys(K).filter(k=>r.test(k
   const lit=(V,s)=>{const u=(((s%L)+L)%L)/pas,i=Math.floor(u)%M,k=u-Math.floor(u);return V[i]+(V[(i+1)%M]-V[i])*k;};
   const libre=s=>{const t=T[Math.round((((s%L)+L)%L)/pas)%M];return t.b&&!t.tenu;};
   const bornes=[];T.forEach((t,i)=>{const p=T[(i-1+M)%M];if((t.b&&!t.tenu)!==(p.b&&!p.tenu))bornes.push(t.s);});
-  return {B,I,bornes,libre,borne:s=>[lit(lo,s),lit(hi,s)],mur:s=>{const u=(((s%L)+L)%L)/pas,i=Math.floor(u)%M,k=u-Math.floor(u),a=murs[i],q=murs[(i+1)%M];return [a[0]+(q[0]-a[0])*k,a[1]+(q[1]-a[1])*k];},hors,dedans};})();
+  const joints=T.filter((t,i)=>t.b!==T[(i-1+M)%M].b).map(t=>t.s); // le parcours entre dans un bassin ou en sort
+  return {B,I,bornes,joints,libre,borne:s=>[lit(lo,s),lit(hi,s)],mur:s=>{const u=(((s%L)+L)%L)/pas,i=Math.floor(u)%M,k=u-Math.floor(u),a=murs[i],q=murs[(i+1)%M];return [a[0]+(q[0]-a[0])*k,a[1]+(q[1]-a[1])*k];},hors,dedans};})();
 for(const o of bateaux){o.y=0;o.vy=0;}
 const milieu=o=>(o.s-EAU.len/2+L)%L;
 // courbure du parcours vers la droite (1/m), sur 3 m ; échelle : mètres parcourus sur l'eau par mètre d'abscisse, à l'écart y

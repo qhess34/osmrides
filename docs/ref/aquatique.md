@@ -67,6 +67,7 @@ En marche, sans arrêt ni barrière ni portillon (propriétaire, 23/12) : les ba
 - **Estimé** (OSM ne donne que les contours) : dérive au fil du courant, attirée par l'extérieur des virages, rebonds amortis sur les murs et entre bouées, vitesse de travers de 0,6 m/s au plus. Suite fixe : même partie, même trajet.
 - Avant un canal, un lift, un frein ou la gare, la largeur se resserre (0,5 m de côté par mètre) : les bateaux se remettent en file.
 - Dessin : eau et murs suivent les contours, ouverts là où le parcours entre et sort et entre deux bassins qui se touchent ; plus de canal de largeur fixe. Le bras derrière un îlot est dessiné mais pas parcouru.
+- Raccord avec un canal : le canal est prolongé de `JOINT` = 2 m (estimé) dans le bassin, sans muret dedans (31/12). Sa largeur est fixe (`EAU.channel`) : une bouche de bassin plus large fait un décrochement, à corriger dans OSM.
 - Sans bassin membre : rien ne change. Tous les types de bateaux peuvent s'en servir. Micro-test `eau-bassin`.
 
 ## Freins et cantons (propriétaire, 24/12)

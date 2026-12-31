@@ -130,4 +130,6 @@ extension({nom:'montagnes-russes',
   suivi(i){carFrame(trains[i],0,_cf);return _cf.p;}, // caméra « Suivre T<i> »
   surEcran:(x,y)=>inSynXY(x,y),
   clicEcran(x,y){if(!inSynXY(x,y))return;const h=SYN.hits.find(h=>Math.hypot(h.x-x,h.y-y)<=h.r);if(h)setCam('suivi'+h.i);}, // clic sur un train du synoptique : caméra qui le suit
+  // clic sur un train de la carte : comme sa case, choisi et suivi par la caméra (propriétaire, 31/12) ; de nouveau : ni l'un ni l'autre. Le wagon le plus proche l'emporte
+  clicCarte(x,z){let b=-1,m=Math.max(CAR/2,.9)+4/cam.s;for(const t of trains)for(let k=0;k<NCARS;k++){if(NIVM.size&&nivOff(nivCar(t,k)))continue;carFrame(t,k,_cf);const d=Math.hypot(_cf.p.x-x,_cf.p.z-z);if(d<m){m=d;b=t.i;}}if(b>=0)choisirTrain(b);},
   dessinEcran(){drawPosVue();drawSyn();}});

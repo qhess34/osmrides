@@ -1,6 +1,7 @@
 'use strict';
 /* ══════════ DESSIN VU DU CIEL : canal, tapis et planches des montées, descentes, bateaux, gerbes (docs/ref/aquatique.md) ══════════
    Aucun support, toit ni décor : la voie d'eau seule, et son ombre quand elle est en hauteur. Teintes sourdes, largeurs ESTIMÉES. */
+const JOINT=2; // m (ESTIMÉ)
 const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
   const bords=[0,L];for(const q of SECT){bords.push(q.s0,q.s1);}for(const q of ROUES)bords.push(q[0],q[1]);for(const d of DROPS)bords.push((d.s1+EAU.splash)%L);for(const l of NIV)bords.push(clamp(l[0],0,L),clamp(l[1],0,L));
   if(BASSIN)bords.push(...BASSIN.bornes);
@@ -16,7 +17,11 @@ const TRONCONS=(()=>{const out=[],W=EAU.channel,pas=.5;
         x0=Math.min(x0,f.p.x-W);x1=Math.max(x1,f.p.x+W);z0=Math.min(z0,f.p.z-W);z1=Math.max(z1,f.p.z+W);}
       const mid=(s0+s1)/2,q=secAt(mid),gerb=!q&&DROPS.some(d=>dans(mid,d.s1,(d.s1+EAU.splash)%L));
       out.push({s0,s1,P,h,hm,roues:ROUES.some(q=>mid>q[0]&&mid<q[1]),r:rangEau(mid),x0,x1,z0,z1,t:q?q.t:gerb?'splash':'canal',k:q?LIFTS.indexOf(q):-1,belt:q&&q.belt||'tapis',bassin:!q&&!gerb&&!!BASSIN&&BASSIN.libre(mid)});}}
+  // canal qui sort d'un bassin ou y entre : prolongé de JOINT m dans le bassin (joint, tracé P compris), le contour du bassin étant rarement d'équerre avec la voie
+  if(BASSIN)for(const o of out){if(o.bassin||BASSIN.libre((o.s0+o.s1)/2))continue;const pt=s=>{const f=frameAt((s+L)%L,mkF()),l=Math.hypot(f.R.x,f.R.z)||1;return {s,x:f.p.x,z:f.p.z,h:f.p.y,rx:f.R.x/l,rz:f.R.z/l};},a=BASSIN.joints.some(s=>Math.abs(s-o.s0)<.01),b=BASSIN.joints.some(s=>Math.abs(s-o.s1)<.01);
+    if(a||b)o.joint=(a?[pt(o.s0-JOINT),pt(o.s0-JOINT/2)]:[]).concat(o.P,b?[pt(o.s1+JOINT/2),pt(o.s1+JOINT)]:[]);}
   return out;})();
+let HORS_B=null;const horsBassin=()=>{if(!HORS_B){HORS_B=new Path2D;HORS_B.rect(-5e3,-5e3,1e4,1e4);for(const P of BASSIN.B)HORS_B.addPath(mkPath(P,true));}return HORS_B;};
 /* Supports d'un canal en hauteur (propriétaire 23/12) : une traverse et deux poteaux tous les SUP_PAS m, dès SUP_H m au-dessus du sol ; aucun dans la gare, sur un canal plus bas ni sur un chemin.
    Vu du ciel : les bouts de la traverse dépassent du canal ; l'ombre de chaque poteau relie son pied à l'ombre du canal. Pas, hauteur et tailles ESTIMÉS (OSM ne les donne pas). */
 const SUP_PAS=4,SUP_H=1,SUPPORTS=(()=>{const out=[],f=mkF(),e=EAU.channel/2+.45,ch=(OSM.feats||[]).filter(q=>/^highway=/.test(q.k)&&!q.c&&!q.br&&!(rangOf(lvOf(q))>0)).map(q=>q.p).concat(SITE.exit&&SITE.exit.path?[SITE.exit.path]:[],...((SITE.queue||{}).ways||[]));
@@ -51,7 +56,8 @@ function dessinCanal(o){if(o.bassin)return; // eau et murs du bassin (bassin.js)
   const W=EAU.channel,gare=o.t==='station'&&/^(tapis|planches)$/.test(typeGare()),lift=o.t==='lift'||gare,kf=o.t==='frein'?FREINS.findIndex(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)):-1,phG=ATL&&surAval({s:(o.s0+o.s1)/2})?tapisGare2:tapisGare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées et grandes barques : roues (typeGare)
   ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
   for(const q of o.sup){barre(q.x,q.z,q.rx,q.rz,q.e+.2,.42,'#4d4a44');barre(q.x,q.z,q.rx,q.rz,q.e+.14,.26,'#8a857a');} // traverses des supports
-  trait(o.P,W+.5,lift?'#6c675c':EAU.shape==='bouee'?'#a19d91':'#8c8779'); // murets de la goulotte
+  const mur=EAU.shape==='bouee'?'#a19d91':'#8c8779',plein=lift||o.t==='drop'||kf>=0&&/^(tapis|planches)$/.test(typeFrein(kf)),P=!plein&&o.joint||o.P,murets=f=>{if(P!==o.P){ctx.save();ctx.clip(horsBassin(),'evenodd');f();ctx.restore();}else f();}; // aucun muret dans un bassin
+  if(plein)trait(o.P,W+.5,lift?'#6c675c':mur);else murets(()=>{for(const c of [-1,1])trait(P,.3,mur,c*(W/2+.1));}); // murets de la goulotte ; de l'eau : les deux bords seulement, sinon un fil gris apparaît entre deux tronçons
   if(lift){
     if(gare)bande(o,typeGare(),phG);else bande(o,o.belt,tapis[o.k],LIFTS[o.k]);
     if(gare&&ATL&&Math.abs(o.s0-ATL.coupe)<.01){const p=o.P[0];barre(p.x,p.z,p.rx,p.rz,W*.47,.22,'#8f938f');} // plaque de jonction
@@ -62,7 +68,8 @@ function dessinCanal(o){if(o.bassin)return; // eau et murs du bassin (bassin.js)
   }else if(o.t==='drop'){trait(o.P,W,TEX.water);trait(o.P,W,'rgba(236,242,242,.2)');trait(o.P,W*.62,'rgba(236,242,242,.16)'); // même eau, blanchie par la vitesse (voile ESTIMÉ)
     ctx.setLineDash([1.4,1.1]);ctx.lineDashOffset=-(courant*4)%2.5-o.s0%2.5;
     for(const c of [-.26,0,.24])trait(o.P,.08,'rgba(230,238,238,.6)',c*W);ctx.setLineDash([]);
-  }else{trait(o.P,W,TEX.water); // même eau que les plans d'eau (propriétaire 24/12)
+  }else{trait(P,W,TEX.water);if(EAU.shape==='bouee')trait(P,W,'rgba(74,132,124,.2)'); // voile sur tout le tronçon, débord compris : sinon une bande sombre au raccord
+    // même eau que les plans d'eau (propriétaire 24/12)
     ctx.setLineDash([.7,2.3]);ctx.lineDashOffset=-((courant+o.s0)%3);
     if(EAU.shape!=='bouee')for(const c of [-.22,.27])trait(o.P,.07,'rgba(196,214,214,.42)',c*W);ctx.setLineDash([]);if(EAU.shape==='bouee')vagues(o);poutreGuide(o);
     if(kf>=0&&typeFrein(kf)==='roues')dessinRoues(o,FREINS[kf],rouesFr[kf]);else if(o.t==='station'&&typeGare()==='roues')dessinRoues(o,STATION,phG);
@@ -72,7 +79,7 @@ function dessinCanal(o){if(o.bassin)return; // eau et murs du bassin (bassin.js)
       const d=DROPS.find(d=>dans((o.s0+o.s1)/2,d.s1,(d.s1+EAU.splash)%L)),f=mkF();
       for(let s=o.s0;s<o.s1;s+=.45){const k=1-aval(d.s1,s)/EAU.splash;frameAt(s,f);
         const u=Math.sin(s*37.7+courant*.9)*W*.36;ctx.fillStyle=`rgba(226,234,232,${.45*Math.max(0,k)})`;ctx.beginPath();ctx.arc(f.p.x+f.R.x*u,f.p.z+f.R.z*u,.16+.22*k,0,7);ctx.fill();}}}
-  for(const c of [-1,1])trait(o.P,EAU.shape==='bouee'?.16:.1,EAU.shape==='bouee'?'#c6c1b3':'#b4ae9c',c*(W/2+.2)); // arête claire des murets
+  murets(()=>{for(const c of [-1,1])trait(P,EAU.shape==='bouee'?.16:.1,EAU.shape==='bouee'?'#c6c1b3':'#b4ae9c',c*(W/2+.2));}); // arête claire des murets
   ctx.restore();}
 // modèles de coque des bûches (SITE.water.boat.look, éditeur « Bateaux ») ; repère du bateau : x vers l'avant, mètres. menhir : pierre claire couchée sur un radeau de rondins, d'après une photo du propriétaire (23/12)
 const COQUES={menhir:function(ctx,b){
