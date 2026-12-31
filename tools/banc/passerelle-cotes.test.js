@@ -6,15 +6,15 @@ require('./lib.js').essai('passerelle-cotes', async ({ ouvrir, ok }) => {
   await essai({ passerelle: true, freins: true }, 'ancien (Lift:1) : une passerelle à droite', r => r.L.length === 1 && r.L[0] === 1);
   const nu = await essai({ passerelle: {}, freins: true }, 'zone non réglée : aucune passerelle inventée (31/12)', r => r.n === 0 && r.tw === 0);
   if (process.env.CAPTURE) { const pc = await ouvrir({ passerelle: { Lift: 'both' }, freins: true }); await pc.evaluate(() => { cam.follow = -1; cam.g = null; cam.x = 20; cam.z = 30; cam.s = 14; render(1 / 30); }); await pc.locator('canvas').first().screenshot({ path: process.env.CAPTURE, type: 'jpeg', quality: 60 }); await pc.close(); } // capture facultative : CAPTURE=<fichier.jpg>
-  await essai({ passerelle: { Lift: 'both' }, freins: true }, 'both : deux passerelles de côtés opposés, tour une seule fois', r => r.L.length === 2 && r.L[0] === -1 && r.L[1] === 1);
+  await essai({ passerelle: { Lift: 'both' }, freins: true }, 'both : deux passerelles de côtés opposés', r => r.L.length === 2 && r.L[0] === -1 && r.L[1] === 1);
   await essai({ passerelle: { Lift: 'left' }, freins: true }, 'left : une passerelle à gauche', r => r.L.length === 1 && r.L[0] === -1);
   await essai({ passerelle: { Lift: 'right' }, freins: true }, 'right : une passerelle à droite', r => r.L.length === 1 && r.L[0] === 1);
   await essai({ passerelle: { Lift: -1 }, freins: true }, '-1 : gauche (ancien)', r => r.L.length === 1 && r.L[0] === -1);
   await essai({ passerelle: { Lift: 'none' }, freins: true }, 'none : aucune sur le lift', r => r.L.length === 0);
-  const un = await essai({ passerelle: { Lift: 'none', B1: 'left' }, freins: true, montee: true }, 'B1 surélevée, left : une passerelle à gauche et une tour', r => r.B.length === 1 && r.B[0] === -1 && r.tw >= 1);
-  await essai({ passerelle: { Lift: 'none', B1: 'both' }, freins: true, montee: true }, 'B1 surélevée, both : deux côtés, mêmes tours qu\'un seul côté', r => r.B.length === 2 && r.B[0] === -1 && r.B[1] === 1 && r.tw === un.tw);
+  await essai({ passerelle: { Lift: 'none', B1: 'left' }, freins: true, montee: true }, 'B1 surélevée, left : une passerelle à gauche, aucun escalier inventé', r => r.B.length === 1 && r.B[0] === -1 && r.tw === 0);
+  await essai({ passerelle: { Lift: 'none', B1: 'both' }, freins: true, montee: true }, 'B1 surélevée, both : deux côtés', r => r.B.length === 2 && r.B[0] === -1 && r.B[1] === 1);
   await essai({ passerelle: { Lift: 'none', B1: 'none' }, freins: true, montee: true }, 'B1 surélevée, none : aucune', r => r.B.length === 0);
-  await essai({ passerelle: { Lift: 'none', B1: 'both' }, freins: true }, 'B1 au sol, both : deux passerelles sans tour', r => r.B.length === 2 && r.tw === 0);
+  await essai({ passerelle: { Lift: 'none', B1: 'both' }, freins: true }, 'B1 au sol, both : deux passerelles', r => r.B.length === 2 && r.tw === 0);
   await essai({ passerelle: { Lift: 'none', B1: 'right' }, freins: true }, 'B1 au sol, right : une passerelle à droite', r => r.B.length === 1 && r.B[0] === 1);
   await essai({ passerelle: { Lift: 'none', B1: 'none' }, freins: true }, 'B1 au sol, none : aucune', r => r.B.length === 0);
 await essai({ passerelle: { Lift: 'auto' }, freins: true }, 'auto : une passerelle, côté le plus dégagé', r => r.L.length === 1);

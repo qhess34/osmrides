@@ -23,6 +23,15 @@
   const YCATW = ['none', 'left', 'right', 'both']; // passerelle de service d'un rail mobile (yard.catwalks[<id de rail>]) : côté par rapport au sens de marche du rail (absent = aucune)
   const RAILS_CW = 40; // passerelles de rail au plus (ESTIMÉ)
   const CATW_SIDE = ['auto', 'none', 'left', 'right', 'both', 1, -1]; // passerelle de service par zone : côté (absent = aucune, 'auto' = côté le plus dégagé)
+  const ESC = ['ladder', 'straight', 'spiral'], ESC_N = 8; // escaliers de service d'une passerelle (escaliers.js) : types ; nombre au plus par passerelle (ESTIMÉ)
+  const escErr = (L, p, E) => { if (!Array.isArray(L) || L.length > ESC_N) return E.push(p + ' : liste de ' + ESC_N + ' escaliers au plus attendue');
+    L.forEach((o, i) => { const q = p + '[' + i + ']';
+      if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).some(k => !['s', 'type', 'side'].includes(k))) return E.push(q + ' : objet {s, type, side} attendu');
+      if (!S.num(o.s, 0, 1e4)) E.push(q + '.s : abscisse en m attendue');
+      if (!ESC.includes(o.type)) E.push(q + '.type : ' + ESC.join(', ') + ' attendu');
+      if ('side' in o && o.side !== 'left' && o.side !== 'right') E.push(q + '.side : left ou right attendu'); }); };
+  const escNorm = L => L.map(o => Object.assign({ s: S.r2(o.s), type: o.type }, 'side' in o ? { side: o.side } : {}));
+  const parZone = (o, f) => Object.fromEntries(Object.keys(o).sort((a, b) => (a === 'Lift' ? -1 : b === 'Lift' ? 1 : +a.slice(1) - +b.slice(1))).map(id => [id, f(o[id])])); // Lift, B1, B2…
   const ZKEYS = ['trim', 'launch', 'hold', 'stop', 'drive']; // par zone de freinage B<k> (toutes identiques, #57 point 4) : vitesse limite (trim.v), vitesse de lancement, temps d'arrêt, arrêt obligatoire, moteurs (engine/montagnes-russes/zones.js)
   const DRV = ['none', 'tyre', 'chain']; // entraînement : aucun (frein seul), roues de traction, chaîne (engine/montagnes-russes/zones.js drvCfg)
   // drive : oui / non (comportement d'avant), 'none' | 'tyre' | 'chain', ou {type, v, a} (vitesse m/s, accélération m/s²) ; rend le message d'erreur, '' si valide
@@ -159,12 +168,20 @@
       const C = T.catwalks;
       if (!C || typeof C !== 'object' || Array.isArray(C)) E.push('site.catwalks : objet {side:{…}} attendu');
       else {
-        for (const k of Object.keys(C)) if (k !== 'side' && k !== 'rails') E.push('site.catwalks.' + k + ' : clé refusée (seuls side et rails sont réglables ici)');
+        for (const k of Object.keys(C)) if (!['side', 'rails', 'stairs'].includes(k)) E.push('site.catwalks.' + k + ' : clé refusée (seuls side, rails et stairs sont réglables ici)');
         if ('rails' in C) { // passerelles posées sur un rail quelconque : [{s:[début, fin], side}], abscisses d'origine en m
           if (!Array.isArray(C.rails) || C.rails.length > RAILS_CW) E.push('site.catwalks.rails : liste de ' + RAILS_CW + ' passerelles au plus attendue');
           else C.rails.forEach((o, i) => { const p = 'site.catwalks.rails[' + i + ']';
-            if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).some(k => k !== 's' && k !== 'side')) E.push(p + ' : objet {s:[début, fin], side} attendu');
-            else { if (!Array.isArray(o.s) || o.s.length !== 2 || !o.s.every(v => S.num(v, 0, 1e4)) || o.s[0] === o.s[1]) E.push(p + '.s : [début, fin] en m attendu'); if (!['auto', 'left', 'right', 'both'].includes(o.side)) E.push(p + '.side : auto, left, right ou both attendu'); } }); }
+            if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).some(k => !['s', 'side', 'stairs'].includes(k))) E.push(p + ' : objet {s:[début, fin], side, stairs} attendu');
+            else { if (!Array.isArray(o.s) || o.s.length !== 2 || !o.s.every(v => S.num(v, 0, 1e4)) || o.s[0] === o.s[1]) E.push(p + '.s : [début, fin] en m attendu'); if (!['auto', 'left', 'right', 'both'].includes(o.side)) E.push(p + '.side : auto, left, right ou both attendu');
+              if ('stairs' in o) escErr(o.stairs, p + '.stairs', E); } }); }
+        if ('stairs' in C) { // escaliers des passerelles du lift et des zones de freinage
+          const D = C.stairs;
+          if (!D || typeof D !== 'object' || Array.isArray(D)) E.push('site.catwalks.stairs : objet {Lift, B1…} attendu');
+          else for (const id of Object.keys(D)) { const p = 'site.catwalks.stairs.' + id, m = /^B([1-9]\d?)$/.exec(id);
+            if (id !== 'Lift' && !m) { E.push(p + ' : seuls Lift et les zones de freinage B1, B2… sont réglables ici'); continue; }
+            if (m && Number.isInteger(ctx.blocs) && +m[1] > ctx.blocs) E.push(p + ' : cette attraction n\'a que les zones de freinage B1 à B' + ctx.blocs);
+            escErr(D[id], p, E); } }
         if ('side' in C) {
           const D = C.side;
           if (!D || typeof D !== 'object' || Array.isArray(D)) E.push('site.catwalks.side : objet {Lift, B1…} attendu');
@@ -214,7 +231,8 @@
           else if (key === 'maxRun' || key === 'loadSide') o[key] = v;
           else if (key === 'trains') o.trains = v.map(c => { const q = { name: c.name, col: String(c.col).toLowerCase(), col2: String(c.col2).toLowerCase(), wear: S.r2(c.wear) }; if (c.lane != null) q.lane = c.lane; return q; });
           else if (key === 'trough') { const q = {}; for (const f of SITE_KEYS.trough) if (f in v) q[f] = Array.isArray(v[f]) ? v[f].map(Math.round) : /^#/.test(v[f]) ? v[f].toLowerCase() : v[f]; o.trough = q; }
-          else if (key === 'catwalks') { const cw = {}; if (v.rails && v.rails.length) cw.rails = v.rails.map(q => ({ s: q.s.map(S.r2), side: q.side })); if (v.side && Object.keys(v.side).length) Object.assign(cw, { side: Object.fromEntries(Object.keys(v.side).sort((a, b) => (a === 'Lift' ? -1 : b === 'Lift' ? 1 : +a.slice(1) - +b.slice(1))).map(id => [id, v.side[id]])) }); if (Object.keys(cw).length) o.catwalks = cw; }
+          else if (key === 'catwalks') { const cw = {}; if (v.rails && v.rails.length) cw.rails = v.rails.map(q => Object.assign({ s: q.s.map(S.r2), side: q.side }, q.stairs && q.stairs.length ? { stairs: escNorm(q.stairs) } : {}));
+            if (v.side && Object.keys(v.side).length) cw.side = parZone(v.side, x => x); if (v.stairs && Object.keys(v.stairs).length) cw.stairs = parZone(v.stairs, escNorm); if (Object.keys(cw).length) o.catwalks = cw; }
           else if (key === 'zones') { const q = {}; for (const id of Object.keys(v).sort((a, b) => +a.slice(1) - +b.slice(1))) { const z = {}; for (const f of ZKEYS) if (f in v[id]) z[f] = f === 'trim' ? { v: S.r2(v[id].trim.v) } : f === 'drive' ? drvNorm(v[id].drive) : typeof v[id][f] === 'number' ? S.r2(v[id][f]) : v[id][f]; q[id] = z; } o.zones = q; }
           else if (key === 'station') { if ('drive' in v) o.station = { drive: drvNorm(v.drive) }; }
           else if (key === 'movs') { const q = {}; for (const id of Object.keys(v).sort()) { const R = v[id], r = {}; if (R.pos) r.pos = R.pos.map(x => ({ name: x.name, d: S.r2(x.d) })); if ('cw' in R) r.cw = R.cw; if ('start' in R) r.start = R.start; if (Object.keys(r).length) q[id] = r; } if (Object.keys(q).length) o.movs = q; }
@@ -241,6 +259,6 @@
   const TPAL = [['Noir', '#2a2a2c'], ['Anthracite', '#3a3a3e'], ['Gris', '#7a7f87'], ['Gris clair', '#cfd3da'], ['Blanc cassé', '#d9dde2'], ['Crème', '#cfc6ac'], ['Rouge sourd', '#9a2d28'], ['Bordeaux', '#6e2a30'],
     ['Orange sourd', '#b9672a'], ['Jaune sourd', '#d8a92a'], ['Sable', '#f2c14e'], ['Vert mousse', '#3f6b47'], ['Vert sapin', '#2d4f3c'], ['Turquoise', '#1c8a94'], ['Bleu sarcelle', '#17727c'],
     ['Bleu sourd', '#2c4f8c'], ['Bleu nuit', '#1f2f4d'], ['Violet sourd', '#5a3f6b'], ['Brun', '#6b4a32']];
-  Object.assign(S, { SK, SL, SITE_KEYS, ZKEYS, RAIL_IDS, TPAL }); S.LIM.depth = DEPTH; // panneaux de l'éditeur (engine/montagnes-russes/editeur.js)
+  Object.assign(S, { SK, SL, SITE_KEYS, ZKEYS, RAIL_IDS, TPAL, ESC_N }); S.LIM.depth = DEPTH; // panneaux de l'éditeur (engine/montagnes-russes/editeur.js)
   });
 })(typeof module !== 'undefined' && module.exports ? f => { module.exports = f; } : f => f(window.T2ZSchema));
