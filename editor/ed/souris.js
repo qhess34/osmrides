@@ -1,7 +1,7 @@
 'use strict';
 /* Sélection, poignées et gestes de souris. */
 // ── sélection et poignées ──
-function hit(p) {
+function hit(p, sansBord) { // sansBord : clic sans glisser, les bords à tirer ne comptent pas
   const s = E('cam').s, tol = Math.max(.35, 9 / s);
   if (sel && sel.t === 'gate') { const g = gates().find(x => x.key === sel.key);
     if (g && Math.hypot(p[0] - g.g.a[0], p[1] - g.g.a[1]) < tol) return { t: 'gate', key: g.key, m: 'a' };
@@ -17,7 +17,7 @@ function hit(p) {
   if (sel && sel.t === 'area') { const P = areaPts();
     for (let i = 0; i < P.length; i++) if (Math.hypot(p[0] - P[i][0], p[1] - P[i][1]) < tol) return { t: 'area', m: 'v' + i };
     const M = mids(P); for (let i = 0; i < M.length; i++) if (Math.hypot(p[0] - M[i][0], p[1] - M[i][1]) < tol * .8) return { t: 'area', m: 'm' + i }; }
-  { const b = bordHit(p); if (b) return b; } // bords du chemin choisi : largeur
+  if (!sansBord) { const b = bordHit(p); if (b) return b; } // bords du chemin choisi : largeur
   { const Q = qe(); if (Math.hypot(p[0] - Q.end[0], p[1] - Q.end[1]) < tol) return { t: 'qe', m: 'end' }; } // poignée au bout de l'entrée de la file
   { const V = viaEnd(); if (V && qf() && Math.hypot(p[0] - V.end[0], p[1] - V.end[1]) < tol) return { t: 'qf', m: 'end' }; } // losange de fin de file : avant le chemin qu'il termine
   const cache = E('nivVoieMasquee(' + p[0] + ',' + p[1] + ',' + tol + ')'); // voies toutes masquées sous le point (niveaux affichés) : aucune ne prend le clic
@@ -37,6 +37,11 @@ function hit(p) {
   if (quaiPolys().some(P => pipE(P, p[0], p[1]))) return { t: 'quai' }; // quai : fenêtre « Quai » (sol, portillons, zone d'attente), avant l'emprise de la gare
   return hb || null;
 }
+// sélection donnée par un objet touché (hit)
+const selDe = h => h.t === 'gate' ? { t: 'gate', key: h.key } :
+  secOf(h.t) ? Object.assign({}, h, { m: undefined }) :
+  h.t === 'bord' ? sel : h.t === 'qe' || h.t === 'qf' ? { t: h.t } : h.t === 'file' ? { t: 'file', w: h.w, all: !!(sel && sel.t === 'file' && sel.all && sel.w === h.w) } :
+  h.t === 'quai' ? { t: 'quai' } : h.t === 'area' ? { t: 'area', v: h.m[0] === 'v' ? +h.m.slice(1) : (sel && sel.t === 'area' ? sel.v : undefined) } : { t: 'room' };
 // position de rail sous la souris (crochet `survol` d'une section : clé de la position ou null) : surlignée par engine/voies/editeur-positions.js
 function survoler(h) { const d = h && secOf(h.t); if (window.T2ZPositions) window.T2ZPositions.survolCarte(d && d.survol ? d.survol(h, X) : null); }
 function hook() {
@@ -51,10 +56,7 @@ function hook() {
     e.stopImmediatePropagation(); e.preventDefault(); cv.setPointerCapture(e.pointerId);
     if (h.t === 'area' && /^m\d/.test(h.m)) { const A = areaOvr(), i = +h.m.slice(1), q = mids(A.pts)[i], sn = snap(q, e.altKey);
       A.pts.splice(i + 1, 0, sn ? sn.p : [R2(q[0]), R2(q[1])]); h.m = 'v' + (i + 1); snapped = sn; E('reBoard()'); } // milieu d'un bord : nouveau sommet (aimanté)
-    const prev = sel; sel = h.t === 'gate' ? { t: 'gate', key: h.key } :
-      secOf(h.t) ? Object.assign({}, h, { m: undefined }) :
-      h.t === 'bord' ? sel : h.t === 'qe' || h.t === 'qf' ? { t: h.t } : h.t === 'file' ? { t: 'file', w: h.w, all: !!(sel && sel.t === 'file' && sel.all && sel.w === h.w) } :
-      h.t === 'quai' ? { t: 'quai' } : h.t === 'area' ? { t: 'area', v: h.m[0] === 'v' ? +h.m.slice(1) : (sel && sel.t === 'area' ? sel.v : undefined) } : { t: 'room' };
+    const prev = sel; sel = selDe(h);
     if (h.t === 'room' && !migrated()) migrate(); // première modification de la salle : reprise de SITE.booth
     const r = h.t === 'room' ? GM().controlRooms[0] : null;
     drag = Object.assign({ p0: p, id: e.pointerId, moved: false, prev, r0: r && Object.assign({}, r) }, h);
@@ -106,7 +108,8 @@ function hook() {
     panelLite();
   }, true);
   cv.addEventListener('pointerleave', () => survoler(null));
-  const up = e => { if (!drag) return; e.stopImmediatePropagation(); e.preventDefault(); const d = drag; drag = null; snapped = null;
+  const up = e => { if (!drag) return; e.stopImmediatePropagation(); e.preventDefault(); let d = drag; drag = null; snapped = null;
+    if (d.t === 'bord' && !d.moved) { const h = hit(d.p0, true); if (h) { sel = selDe(h); d = Object.assign({}, d, h); if (h.t === 'room' && !migrated()) migrate(); } } // clic sur un bord sans le tirer : l'objet dessous (chemin voisin court)
     if ((d.t === 'qe' || d.t === 'qf') && d.moved) { reSel = { t: d.t }; reloadPreview(); return; }
     if (d.t === 'bord' && d.moved) { bordC = null; if (d.w && d.w !== R1(d.w0)) largPose(d.id, d.w); else panel(); return; }
     const sc = secOf(d.t);

@@ -32,6 +32,13 @@ module.exports = async C => {
       await sleep(150); await C.drag(p, g.c, g.d); await sleep(300); await pret(); const a1 = await un(w);
       ok(Math.abs(a1.w - a0.dessin - .6) < .12 && a1.src === 'editeur' && await ed(p, `ED.sel()&&ED.sel().w`) === w, `largeurs ${w} : bord tiré de 0,3 m : ${a0.dessin} → ${a1.w} m, toujours choisi`);
       await ouvre(w); await p.click(`[data-largo="${w}"]`); await sleep(200); await pret(); }
+    { // clic sans glisser dans la prise du bord du chemin choisi, sur un chemin voisin (Hourra w1580224121, 1 m de long) : le voisin s'ouvre
+      const c = await p.evaluate(() => { closeSel(); const W = ED.E('QWAYS'), s0 = sel; ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.s=9;0'); let r = null;
+        for (const a of W) { sel = { t: 'file', w: a.id }; bordC = null; for (const b of W) { if (r || a === b) continue; for (let i = 1; i < b.p.length; i++) for (const k of [.1, .3, .5, .7, .9]) { const q = [0, 1].map(j => b.p[i - 1][j] + (b.p[i][j] - b.p[i - 1][j]) * k);
+          if (!r && bordHit(q) && (pickWay(q, .5) || {}).id === b.id) r = { a: a.id, b: b.id, q }; } } if (r) break; }
+        if (r) { ED.E('cam').x = r.q[0]; ED.E('cam').z = r.q[1]; bordC = null; } else sel = s0; panel(); return r; });
+      await sleep(200); if (c) { const q = await ed(p, `ED.toScr(${c.q})`); await p.mouse.click(q[0], q[1]); await sleep(250); }
+      ok(c && await ed(p, `ED.modal()&&ED.sel().t==='file'&&ED.sel().w`) === c.b && !(await ways())[c.a], `largeurs : ${c ? c.a + ' choisi, clic sur son voisin ' + c.b + ' : fenêtre du voisin' : 'aucun voisin trouvé'}`); }
     await ouvre(allee); await saisir(allee, '99'); ok((await ways())[allee].w === S.LOOK.w[1], 'largeurs : saisie bornée à ' + S.LOOK.w[1] + ' m');
     await ouvre(allee); await p.click(`[data-largo="${allee}"]`); await sleep(200); await pret();
     // recopie des estimations, à la demande ; confirmation d'une seule ; retrait des autres
