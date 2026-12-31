@@ -43,6 +43,7 @@ function survoler(h) { const d = h && secOf(h.t); if (window.T2ZPositions) windo
 function hook() {
   const cv = E('cv');
   const pos = e => toW(e.clientX, e.clientY);
+  for (const [e, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) W.addEventListener(e, () => { appui = v; }, true); // geste en cours : rechargement.js occupe()
   W.addEventListener('pointerdown', e => {
     if (e.target !== cv || e.button > 0) return; vue = null; const p = pos(e);
     if (picking) { e.stopImmediatePropagation(); e.preventDefault(); const cb = picking; picking = null; cv.style.cursor = ''; cb([R2(p[0]), R2(p[1])]); return; }

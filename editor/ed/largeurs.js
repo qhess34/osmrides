@@ -5,8 +5,10 @@ const largs = () => { try { return E('largeursEd()') || []; } catch (e) { return
 const fr2 = v => String(R2(v)).replace('.', ',');
 // état affiché : [étiquette, classe, à vérifier]
 const LARG_ETAT = { editeur: ['modifiée', 't-mod', 0], osm: ['OSM', 't-osm', 0], osm_est: ['estimée (OSM)', 't-est', 1], import: ['estimée à l\'import', 't-est', 1], estimee: ['estimée, enregistrée', 't-est', 1], moteur: ['estimée', 't-est', 1] };
-// les largeurs sont posées au chargement du jeu : reconstruction discrète (apercu)
+// les largeurs sont posées au chargement du jeu : second jeu préparé derrière l'actuel, puis échange (apercu, rechargement.js)
 function largChange(fn) { siteUndo = JSON.stringify(draft()); lookChange(L => { if (!L.ways) L.ways = {}; fn(L.ways); }); reloadPreview(); }
+// largeurs réglées déjà dessinées par le jeu affiché (faux tant que le nouveau se prépare)
+const largPosees = () => E('largeursReglees(JSON.parse(GM_VU).look)===largeursReglees(GM.look)');
 const largPose = (id, w) => largChange(W => { const o = W[id] || (W[id] = {}); o.w = R2(clamp(w, S.LOOK.w[0], S.LOOK.w[1])); delete o.est; });
 function largOte(W, id) { const o = W[id]; if (!o) return; delete o.w; delete o.est; if (!Object.keys(o).length) delete W[id]; }
 // champ « Largeur » de la fenêtre d'un chemin ou d'un escalier
@@ -16,7 +18,7 @@ function largHTML(id) { const a = largs().find(q => q.id === id); if (!a) return
   return `<div class="note"><b>Largeur</b></div><div class="fld${mod ? ' mod' : ''}"><span>Largeur (m) <span class="tag ${cl}">${nom}</span></span><input type="number" data-larg="${esc(id)}" min="${S.LOOK.w[0]}" max="${S.LOOK.w[1]}" step="0.1" value="${R2(a.w)}" aria-label="Largeur en mètres"><span class="orig">ou tirer un bord du chemin sur la carte ; origine : ${esc(orig)}</span><button data-largo="${esc(id)}" ${mod ? '' :
     'disabled'} title="Revenir à la valeur d'origine (OSM si elle existe)">Origine</button></div>`
     + (averif ? `<div class="row"><button data-largc="${esc(id)}" title="Cette largeur est exacte : elle n'est plus marquée estimée">Confirmer cette largeur</button></div>` : '')
-    + (Math.abs(a.dessin - a.w) >= .1 ? `<p class="note">Dessinée à ${fr2(a.dessin)} m à cet endroit (place disponible, chemin ou quai voisin).</p>` : ''); }
+    + (largPosees() && Math.abs(a.dessin - a.w) >= .1 ? `<p class="note">Dessinée à ${fr2(a.dessin)} m à cet endroit (place disponible, chemin ou quai voisin).</p>` : ''); }
 /* Largeur réglée sur la carte (propriétaire 31/12) : les deux bords du chemin choisi se tirent, l'axe OSM ne bouge pas (l'autre bord suit) ; pas de 0,1 m, Alt : 0,01 m ; appliquée au lâcher. */
 let bordC = null; // w : largeur fixée (réglée, OSM), sinon celle qui est dessinée ; mesure du chemin choisi, relue au plus toutes les 300 ms (la couche d'édition est redessinée à chaque image)
 function bordSel() { if (!sel || sel.t !== 'file' || sel.all || !sel.w) return null; const t = Date.now();
