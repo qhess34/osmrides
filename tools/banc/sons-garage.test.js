@@ -30,4 +30,16 @@ require('./lib.js').essai('sons-garage', async ({ ouvrir, ok }) => {
     ok('pont (' + (pont === true ? 'un rail' : 'deux rails') + ') : retour dans la voie, desserrage puis serrage en bout de voie', b.cmd2 === true && b.entre === 'brakeOff' && b.fond === 'brakeOn' && b.fin[1] >= 0 && !b.fin[2], b);
     await p.close();
   }
+  // aiguillage branché sur une zone de freinage : en aval (frein de bloc B1), puis en amont (dernière zone, le train entre dans la voie en marche arrière) ; les freins de la zone se font entendre eux-mêmes, une fois
+  const Y = { slide: 3.4, side: -1, move: { v: 2.4, t: 3 } }, voie = (a, b) => [{ name: 'Garage', pts: [[a, -41], [b, -41]] }];
+  for (const [nom, opt] of [['en aval', { freins: true, yard: Object.assign({ at: 'B1', device: 'switch', a: .8, b: 6.4, lanes: voie(15, -7) }, Y) }],
+    ['en amont', { yard: Object.assign({ at: 'brake', device: 'switch', back: true, a: 9, b: 15, lanes: voie(33, 55) }, Y), jeu: { version: 1, site: { zones: { B1: { drive: true } } } } }]]) {
+    p = await ouvrir(opt, { width: 320, height: 240 }); await prepare(p);
+    const c = await p.evaluate(() => { const t = trains.find(o => o.st === 'garage'), r = { YZ, LBK }, note = f => { J.length = 0; f(); return ici(t); }, jusqua = f => { for (let i = 0; i < 600 && !f(); i++) va(.1); };
+      r.pos = demande(() => yardPos(1)); va(6); r.cmd = demande(() => laneDispatch(0)); r.depart = note(() => va(.5)); r.arrive = note(() => { jusqua(() => t.st === 'run'); va(.2); }); r.la = [t.st, t.v, +(t.s - ANCH).toFixed(2)];
+      r.cmd2 = demande(() => laneDispatch(0)); r.repart = note(() => va(.5)); r.bout = note(() => jusqua(() => !t.mv)); r.fin = [t.st, t.mv]; return r; });
+    ok('garage sur une zone de freinage, ' + nom + ' : desserrage en quittant la voie, serrage à l\'arrêt sur la zone', c.YZ !== 'St' && c.cmd === true && c.depart === 'brakeOff' && c.la[0] === 'run' && !c.la[1] && /^(brakeOff,)?brakeOn$/.test(c.arrive), c);
+    ok('garage sur une zone de freinage, ' + nom + ' : retour, desserrage de la zone puis serrage en bout de voie', c.cmd2 === true && c.repart === 'brakeOff' && c.bout === 'brakeOn' && c.fin[0] === 'garage' && !c.fin[1], c);
+    await p.close();
+  }
 });
