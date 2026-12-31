@@ -155,6 +155,7 @@
   // spec = fiche complète (même forme que lieux/<type>/<lieu>/<el>.fiche.json) ; notes = ce qui a été déduit ; todo = ce que l'utilisateur confirme (profil, repères forcés, zones keep, figures, physique, skip).
   /* Types d'attraction, déclarés par les couches du moteur dans engine/<couche>/import.js : I.types.push({…}), le premier est le type par défaut.
      id ('' : type par défaut, jamais écrit dans la fiche ; sinon spec.type), voie(t), gare(t), tag : étiquettes OSM ; circuit(K) : lecture du circuit (construire.js) ; creation : configuration de départ (editor/creation.js).
+     attractions : valeurs de attraction=* de ce type (relation sans voie : type reconnu quand même).
      Facultatifs : impasses, garage : déductions propres à la fiche ; polys : contours propres au type ; profilAuto : hauteurs estimées quand OSM n'en a pas. */
   I.types = I.types || []; I.typeDe = id => I.types.find(T => T.id === (id || ''));
   const typesDe = () => I.types;
@@ -166,6 +167,14 @@
     const E = new Set(M.flatMap(m => { const n = nd(m); return [n[0], n[n.length - 1]]; }));
     for (const [m, w] of WAY) if (!M.includes(m) && TY.voie(w.t) && TY.gare(w.t)) { const n = nd(m); if (n.length > 1 && E.has(n[0]) && E.has(n[n.length - 1])) return { gare: m, site: Object.assign({}, site, { mem: site.mem.concat([{ type: 'way', ref: m, role: '' }]) }) }; }
     return null;
+  }
+  // circuit ouvert : où il est coupé (bouts de voie qui ne touchent aucune autre voie membre) et voies de l'extrait qui touchent ces bouts sans être membres de la relation
+  function coupures(rc, MW, WAY, nd, TY) {
+    const n = new Map(), bouts = m => { const q = nd(m); return [q[0], q[q.length - 1]]; };
+    for (const m of rc) { const q = nd(m), b = bouts(m); for (const i of b) n.set(i, (n.get(i) || 0) + 1); for (const i of q.slice(1, -1)) n.set(i, (n.get(i) || 0) + 2); }
+    const libres = [...new Set(rc.flatMap(bouts))].filter(i => n.get(i) === 1), L = new Set(libres);
+    const hors = [...WAY.keys()].filter(m => !MW.includes(m) && TY.voie(WAY.get(m).t) && nd(m).length > 1 && nd(m).some(i => L.has(i)));
+    return (hors.length ? ' ; voies hors relation qui touchent un bout libre : ' + hors.map(m => 'w' + m).join(', ') : '') + (libres.length ? ' ; bouts libres : ' + libres.map(i => 'n' + i).join(', ') : '');
   }
   function deduceSpec(input, opt) {
     opt = opt || {};
@@ -197,7 +206,7 @@
       }
     };
     dfs(n0[n0.length - 1], new Set([start]), [start]);
-    if (!best) throw new Error('relation r' + site.id + ' : les tronçons ' + TY.tag + ' membres ne forment pas un circuit fermé autour de la gare w' + start);
+    if (!best) throw new Error('relation r' + site.id + ' : les tronçons ' + TY.tag + ' membres ne forment pas un circuit fermé autour de la gare w' + start + coupures(rc, MW, WAY, nd, TY));
     // impasses des rebroussements : membres de la relation qui mènent d'un demi-tour du circuit à un butoir
     const bn = []; for (const m of best) { let n = nd(m); if (bn.length && n[0] !== bn[bn.length - 1]) n = n.slice().reverse(); bn.push(...(bn.length ? n.slice(1) : n)); }
     const pl = i => { const q = NODE.get(i); return [q.lo * Math.cos(q.la * RAD), -q.la]; }, IMP = !TY.impasses ? [] : TY.impasses(rc.filter(m => !best.includes(m)), bn, nd, NTAG, pl);
@@ -277,11 +286,16 @@
       'aucune relation type=site ne contient les tronçons de la fiche');
     return debutGare(site, WAY, NODE);
   }
-  // Relations type=site d'un extrait (liste proposée dans l'éditeur) : id, nom, et si un tronçon roller_coaster=track membre est dans l'extrait
+  // Relations type=site d'un extrait (liste proposée dans l'éditeur) : id, nom, coaster (une voie membre d'un type déclaré est dans l'extrait) ; type : type déclaré, d'après les voies, sinon
+  // d'après attraction=* (null : inconnu) ; attraction : la relation décrit une attraction (voie, attraction=* ou tourism=attraction) ; valeur : attraction=* ; absents : membres (nœuds,
+  // chemins) hors de l'extrait ; emprise : [ouest, sud, est, nord] des membres présents (null : aucun)
   function siteRelations(input) {
-    const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]), { WAY, RELS } = index(els);
-    return RELS.filter(r => r.t.type === 'site').map(r => ({ id: r.id, name: r.t.name || null,
-      coaster: !!typeDeSite(r, WAY) })); // coaster : attraction jouable (tout type déclaré)
+    const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]), { NODE, WAY, RELS } = index(els);
+    return RELS.filter(r => r.t.type === 'site').map(r => { const V = typeDeSite(r, WAY), v = r.t.attraction || null, T = V || (v && typesDe().find(q => (q.attractions || []).includes(v))) || null;
+      const P = r.mem.flatMap(m => m.type === 'node' ? [m.ref] : m.type === 'way' && WAY.has(m.ref) ? WAY.get(m.ref).nd : []).map(i => NODE.get(i)).filter(Boolean), lo = P.map(q => q.lo), la = P.map(q => q.la);
+      return { id: r.id, name: r.t.name || null, coaster: !!V, type: T && { id: T.id, famille: T.famille, tag: T.tag }, attraction: !!(V || v || r.t.tourism === 'attraction'), valeur: v,
+        absents: r.mem.filter(m => m.type === 'way' ? !WAY.has(m.ref) : m.type === 'node' && !NODE.has(m.ref)).length,
+        emprise: P.length ? [Math.min(...lo), Math.min(...la), Math.max(...lo), Math.max(...la)] : null }; });
   }
   const TRAIN_KEY = /^(garage|switch|moving|circuit|gar[AB]|gar\d+|gS)$/, trainPaths = P => Object.keys(P).filter(k => TRAIN_KEY.test(k));
   function withAnswers(spec, ans) { // réponses confirmées par l'utilisateur (fiche partielle) : ses clés l'emportent, polys, paths, tags et phys se complètent clé par clé

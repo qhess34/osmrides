@@ -6,7 +6,7 @@
    Textes : vouvoiement, sans nom de fichier ni mot technique hors des lignes « Détails » repliées. Le navigateur télécharge depuis OSM (le serveur local peut être sans DNS) ; le serveur
    valide et écrit (editor/server.js). Aucun nom de lieu ni d'attraction ici. */
 (function () {
-  const T = window.T2ZEd, S = window.T2ZSchema, CR = window.CreationOSM, $ = id => document.getElementById(id), esc = T.esc, api = T.api;
+  const T = window.T2ZEd, S = window.T2ZSchema, CR = window.CreationOSM, SI = window.SitesOSM, $ = id => document.getElementById(id), esc = T.esc, api = T.api;
   const put = (u, b) => api(u, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }), post = (u, b) => api(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
   const ED = () => window.ED;
   let J = null, msg = {}, AL = {}, ouv = {}, term = {}; // J : GET /api/jeu ; msg : dernier message par lieu ; AL : alertes par lieu ; ouv : alertes dépliées ; term : « Terminer l'ajout » en cours (choix du type)
@@ -296,6 +296,7 @@
     return '<h4>À corriger dans OSM</h4>' + list.map(a => { const o = a.objet, ig = a.cle in ign;
       return `<div class="alerte g-${a.grav}${ig ? ' ign' : ''}" data-cle="${esc(a.cle)}"><span class="grav">${CR.GRAV[a.grav]}</span> <b>${esc(a.quoi)}</b>
         ${o ? `<div>Objet : ${o.nom ? '« ' + esc(o.nom) + ' » ' : ''}${{ way: 'chemin', node: 'point', relation: 'attraction OSM' }[o.type]} ${o.id} — <a href="${osmUrl(o)}" target="_blank" rel="noopener">ouvrir dans OSM</a>${ou === 'a' ? ' <button class="lien" data-hl="' + o.type + '/' + o.id + '">Voir sur la carte</button>' : ''}</div>` : ''}
+        ${a.autres && a.autres.length ? '<div>Aussi : ' + a.autres.map(q => '<a href="' + osmUrl(q) + '" target="_blank" rel="noopener">' + { way: 'chemin', node: 'point', relation: 'attraction OSM' }[q.type] + ' ' + (+q.id) + '</a>').join(', ') + '</div>' : ''}
         ${a.faire ? '<div>À faire : ' + esc(a.faire) + '</div>' : ''}
         <div class="row">${ig ? '<span class="note">Ignorée (' + esc(ign[a.cle]) + ')</span><button data-ret>Ne plus ignorer</button>' : '<button data-ign>Ignorer</button><span data-motifs hidden>' + MOTIFS.map(m => '<button data-motif="' + esc(m) + '">' + esc(m) + '</button>').join('') + '</span>'}</div>
         <details class="det"><summary>Détails</summary><code>${esc(a.detail)}</code></details></div>`; }).join('');
@@ -318,7 +319,11 @@
   async function analyser(rel, dit) {
     const parts = [await getJson(J.api, '/api/0.6/relation/' + rel + '/full.json')], rt = (parts[0].elements.find(e => e.type === 'relation' && e.id === rel) || {}).tags || {};
     let D; try { D = ImportOSM.deduceSpec(ImportOSM.mergeElements(parts), { rel }); }
-    catch (e) { const els = ImportOSM.mergeElements(parts); return { els, err: e, nom: rt.name, al: CR.alertes([e.message], els, rel) }; }
+    catch (e0) { try { // relation seule insuffisante : relue avec sa zone (gare ou voies voisines oubliées dans la relation, bouts de voie libres)
+      const bb = bboxOf(parts[0].elements); if (!bb) throw e0; dit('Téléchargement de la zone de l\'attraction…');
+      for (const u of ImportOSM.plan({ osm_bbox: bb }).urls) parts.push(await getJson(J.api, u));
+      D = ImportOSM.deduceSpec(ImportOSM.mergeElements(parts), { rel });
+    } catch (e) { if (/^\/api\/|Failed to fetch|NetworkError/.test(e.message)) throw e; const els = ImportOSM.mergeElements(parts); return { els, err: e, nom: rt.name, al: CR.alertes([e.message], els, rel) }; } }
     const pl = ImportOSM.plan(D.spec); let k = 0;
     for (const u of pl.urls) { dit('Téléchargement de la zone ' + (++k) + ' sur ' + pl.urls.length + '…'); parts.push(await getJson(J.api, u)); }
     const els = ImportOSM.mergeElements(parts); D = ImportOSM.deduceSpec(els, { rel });
@@ -444,18 +449,31 @@
   // ── assistant « Ajouter une attraction » (osmrides#54, #74) : 1 Trouver dans OSM, 2 Vérifier (aperçu avant / après, ce qui a été reconnu, type, alertes), 3 Ajouter au jeu ──
   //    fi = { lid, step, q, res, rel, nom, R (analyse), kind, kindLu, ans, ign, el, token, hl, msg, fait }
   let fi = null;
+  // attractions OSM du lieu (editor/sites.js), lues à l'ouverture de l'assistant et gardées par lieu ; l'affichage ne touche pas au champ de recherche
+  const zs = {};
+  const dejaLa = rel => { for (const L of J.lieux) for (const c of cartes(L)) if ((c.e.rel || c.f.rel) === rel) return { jeu: 'Déjà dans le jeu', todo: 'Déjà importée : « Terminer l\'ajout » sur sa carte', hors: 'Déjà importée, hors du jeu : « Remettre dans le jeu » sur sa carte' }[c.etat]; return null; };
+  function drawSites() { if (!fi || fi.step !== 1) return; const lid = fi.lid; SI.dessiner(document.querySelector('[data-assist] [data-asites]'), zs[lid], { esc, pris: dejaLa, choisir: chargerRel, relire: () => lireSites(lid) }); }
+  async function lireSites(lid) {
+    const L = lieuOf(lid), LL = L.lieu.lieu || {}, z = zs[lid] = { etat: 'lit' }; drawSites();
+    try { const r = await SI.lire({ rel: LL.rel, bbox: LL.bbox, origines: L.els.map(e => e.origin).filter(Boolean) }, u => getJson(J.api, u), t => { z.msg = t; if (zs[lid] === z) drawSites(); });
+      Object.assign(z, SI.analyse(r.els, LL.rel), { etat: 'ok', bbox: r.bbox }); }
+    catch (e) { z.etat = 'err'; z.msg = e.clair ? esc(e.message) : errLine(e); }
+    if (zs[lid] === z) { ED().sites = z; drawSites(); }
+  }
   const ETAPES = ['Trouver dans OSM', 'Vérifier', 'Ajouter au jeu'];
   function drawAssist() {
     const box = document.querySelector('section.lieu[data-l="' + fi.lid + '"] [data-assist]'); if (!box) return;
     const st = ETAPES.map((t, i) => `<li class="${i + 1 === fi.step ? 'cur' : i + 1 < fi.step ? 'fait' : ''}"><b>${i + 1}</b> ${t}${i + 1 < fi.step ? ' <span class="note">(fait)</span>' : ''}</li>`).join('');
     let h = `<div class="ahd"><h3>Ajouter une attraction</h3><button data-a="fermer">Fermer</button></div><ol class="etapes">${st}</ol>`;
-    if (fi.step === 1) h += `<p class="aide">Donnez le nom de l'attraction, son numéro d'attraction OSM, ou collez son adresse openstreetmap.org (attraction, tronçon de voie ou point de la carte).</p>
+    if (fi.step === 1) h += `<p class="aide">Choisissez une attraction du lieu, dans la liste ou sur la carte.</p><div data-asites></div>
+      <h4>Autre moyen</h4><p class="aide">Donnez le nom de l'attraction, son numéro d'attraction OSM, ou collez son adresse openstreetmap.org (attraction, tronçon de voie ou point de la carte).</p>
       <div class="row"><input id="aQ" type="text" size="40" autocomplete="off" value="${esc(fi.q)}" placeholder="Nom, numéro ou adresse OSM"><button data-a="chercher" class="go">Chercher</button></div>
       ${fi.res ? (fi.res.length ? '<p class="note">Choisissez l\'attraction :</p>' + fi.res.map(r => `<button class="choix" data-rel="${r.id}">« ${esc(r.name || 'sans nom')} » <span class="note">attraction OSM ${r.id}</span></button>`).join('') : '<p class="warn">Aucune attraction OSM trouvée : donnez son numéro, ou collez son adresse openstreetmap.org.</p>') : ''}`;
     else if (fi.step === 2) h += etape2();
     else h += etape3();
     h += `<p class="note" data-amsg>${fi.msg || ''}</p>`;
     box.innerHTML = h; bindAssist(box); if (fi.step === 2) cartesApercu();
+    if (fi.step === 1) { if (zs[fi.lid]) drawSites(); else lireSites(fi.lid); }
   }
   const bloquantes = () => (fi.R && fi.R.al || []).filter(a => a.grav === 'bloq' && !(a.cle in fi.ign));
   const pourquoiPas = () => fi.R && fi.R.err && !bloquantes().length ? 'les données ne peuvent pas être importées' : bloquantes().length ? bloquantes().length + ' alerte(s) bloquante(s) à corriger dans OSM (ou à ignorer)' : !fi.kind ? 'choisissez le type de montagnes russes' : !fi.token ? 'aperçu en cours' : '';
