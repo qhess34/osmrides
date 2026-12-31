@@ -100,7 +100,7 @@ extension({nom:'aquatique',
     if(!QUAI)return null;for(let u=0;u<=QUAI.long;u+=1)for(let la=-QUAI.gl-.9;la<=QUAI.allee+.5;la+=.6){const p=QUAI.at(u,la);if(dPl(p[0],p[1],pts)<.5)return rangEau(STATION.s0+QUAI.long/2);}return null;},
   actions:{auto(){G.auto=!G.auto;log(EAU.arret?(G.auto?'Opérateurs en automatique : '+(EAU.envoi?'envoi des visiteurs':'portillons')+' et départs.':'Opérateurs à vos ordres : '+(EAU.envoi?'Envoi':'Portillons')+' et Départ au pupitre.'):G.auto?'Opérateurs en automatique : ils font descendre et monter seuls.':'Opérateurs à vos ordres : Descente et Montée au pupitre.');},
     gates(){EAU.arret?portillons():ordre('descente');},depart(){EAU.arret?departEau():ordre('montee');},
-    tapisGare(){const m=!(G.convoyeur||ATL&&G.convoyeur2);if(m&&verrouTreuil())return log('Un bateau est au treuil : le tapis devant le local reste arrêté.','warn'); // commande centrale : les deux parties
+    tapisGare(){const m=(ATL?G.convoyeur2:G.convoyeur)===false;if(m&&verrouTreuil())return log('Un bateau est au treuil : le tapis devant le local reste arrêté.','warn'); // commande centrale : les deux parties
       G.convoyeur=G.convoyeur2=m;log((PLATEAU?'Plateau tournant ':'Tapis de la gare ')+(m?'en marche.':'arrêté.'));},
     tapisPartie(q){if(!ATL)return;if(q==='amont')G.convoyeur=!G.convoyeur;else{if(!G.convoyeur2&&verrouTreuil())return log('Un bateau est au treuil : le tapis devant le local reste arrêté.','warn');G.convoyeur2=!G.convoyeur2;}
       const m=q==='amont'?G.convoyeur:G.convoyeur2;log('Tapis '+(q==='amont'?'amont':'devant le local')+(m?' en marche.':' arrêté.'));},

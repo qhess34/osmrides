@@ -23,6 +23,12 @@ require('./lib.js').essai('eau-pannes', async ({ navigateur, ok, erreurs }) => {
   const v = await m.evaluate(() => { const r = {}, q = LIFTS[0]; r.pris = va(400, () => bateaux.some(o => occupe(o, q))); ui(); r.refus = $('bLiftRev1').disabled && !!$('bLiftRev1').title; act('job', 'liftRev1'); r.rien = !G.job; act('open'); act('evac'); r.libre = va(600, () => !bateaux.some(o => occupe(o, q)));
     act('job', 'liftRev1'); r.parti = !!G.job && !liftMarche(q); render(.05); va(31); r.neuf = !G.job && G.wear.lift1 < 5 && liftMarche(q); return r; });
   ok('révision refusée avec des passagers, sinon lift arrêté 30 s puis neuf', Object.values(v).every(Boolean), v);
+  // convoyeurs enchaînés (eau-convoyeurs) : la panne du plateau arrête aussi le lift qui y mène, sans le mettre en panne ; il repart avec lui
+  const ch = await page({ plateau: true }); await calme(ch); const c = await ch.evaluate(() => { const r = {}; if (!G.open) act('open'); const sur = () => bateaux.filter(o => secAt((o.s - EAU.len / 2 + L) % L) === LIFTS[0]);
+    va(200); va(600, () => sur().some(o => o.seats.some(Boolean))); tombeEnPanne('gare', 'x'); va(3); const o = sur().find(o => o.seats.some(Boolean)), s = o && o.s; va(20); ui();
+    r.lift = liftMarche(LIFTS[0]); r.fixe = !!o && o.s === s; r.bloque = !!o && immobilise(o); r.seul = enPanne().map(e => e.cle).join(); r.txt = [$('bLift0').textContent, $('bTapisG').textContent];
+    act('job', 'gareFix'); va(25); ui(); r.repart = liftMarche(LIFTS[0]) && gareMarche(); r.txt2 = $('bLift0').textContent; return r; });
+  ok('plateau en panne : le lift qui y mène attend, passagers bloqués, puis repart avec lui', !c.lift && c.fixe && c.bloque && c.seul === 'gare' && c.txt.join() === 'ATTEND,PANNE' && c.repart && c.txt2 === 'MARCHE', c);
   // tapis et plateau : gare arrêtée, personne ne monte ; sauvegarde pendant les travaux
   for (const [p, n] of [[m, 'tapis'], [plat, 'plateau']]) { const r = await p.evaluate(() => { const r = {}; if (!G.open) act('open'); va(200); va(300, () => bateaux.some(o => (u => u > 3 && u < QUAI.long - 6)(dansGare(o)))); tombeEnPanne('gare', 'x'); const a = G.plA; va(3); const S = bateaux.map(o => dansGare(o) == null ? null : o.s), n = G.plA; va(60);
       r.arret = bateaux.every((o, i) => S[i] == null || o.s === S[i]) && S.some(s => s != null); r.tourne = G.plA === n; r.chev = chev; act('job', 'gareFix'); va(2); return Object.assign(r, { save: [t2zSave.KEY, JSON.stringify(t2zSave.capture())] }); });

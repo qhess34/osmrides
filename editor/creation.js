@@ -61,11 +61,13 @@
   // Gravités : 'bloq' (l'attraction ne peut pas se jouer), 'corr' (jouable mais faux ou incomplet), 'info'
   const GRAV = { bloq: 'Bloquante', corr: 'À corriger', info: 'Info' };
   const objs = m => { const r = []; String(m).replace(/\b([nwr])(\d{1,12})\b/g, (x, t, id) => { r.push({ type: { n: 'node', w: 'way', r: 'relation' }[t], id: +id }); return x; }); return r; };
-  // règles : motif du message -> [code, gravité, ce qui ne va pas, ce qu'il faut poser ou corriger]
+  // règles : motif du message -> [code, gravité, ce qui ne va pas, ce qu'il faut poser ou corriger (texte, ou fonction du message)]
   const REGLES = [
-    [/ne forment pas un circuit fermé|circuit fermé/, 'circuit', 'bloq', 'Le circuit n\'est pas fermé : des tronçons de voie manquent ou ne se touchent pas.', 'Relier les tronçons par des nœuds communs et ajouter à la relation tous les tronçons roller_coaster=track du circuit.'],
-    [/aucun tronçon roller_coaster:track=station|aucune gare/, 'gare', 'bloq', 'Aucune gare : aucun tronçon de voie n\'est marqué comme gare.', 'Poser roller_coaster:track=station sur le tronçon de la gare.'],
-    [/aucune relation type=site|absente de l'extrait/, 'relation', 'bloq', 'L\'attraction OSM est introuvable ou n\'a aucun tronçon de voie.', 'Vérifier que la relation porte type=site et contient les tronçons roller_coaster=track.'],
+    [/ne forment pas un circuit fermé|circuit fermé/, 'circuit', 'bloq', 'Le circuit n\'est pas fermé : des tronçons de voie manquent ou ne se touchent pas.', m => { const hors = (/hors relation qui touchent un bout libre : ([w\d, ]+)/.exec(m) || [])[1], libres = (/bouts libres : ([n\d, ]+)/.exec(m) || [])[1], nb = t => t.replace(/[nw]/g, '').trim();
+      return hors ? 'Ajouter à la relation le ou les chemins ' + nb(hors) + ' : ils touchent la voie sans en être membres.' : libres ? 'La voie s\'arrête aux points ' + nb(libres) + ' : relier les tronçons par des nœuds communs, ou tracer le tronçon manquant et l\'ajouter à la relation.' :
+        'Relier les tronçons par des nœuds communs et ajouter à la relation tous les tronçons de voie du circuit.'; }],
+    [/aucun tronçon roller_coaster:track=station|aucun tronçon de gare|aucune gare/, 'gare', 'bloq', 'Aucune gare : aucun tronçon de voie n\'est marqué comme gare.', m => 'Poser ' + ((/\((\w+:track=station)\)/.exec(m) || [])[1] || 'roller_coaster:track=station') + ' sur le tronçon de la gare, membre de la relation.'],
+    [/aucune relation type=site|absente de l'extrait/, 'relation', 'bloq', 'L\'attraction OSM est introuvable ou n\'a aucun tronçon de voie.', 'Vérifier que la relation porte type=site et contient les tronçons de voie : ' + I.types.map(T => T.tag).join(' ou ') + '.'],
     [/plusieurs tronçons de gare/, 'gares', 'corr', 'Plusieurs tronçons marqués gare : le premier est pris comme départ.', 'Ne garder roller_coaster:track=station que sur la gare de départ.'],
     [/aucun bâtiment ne contient la gare/, 'batgare', 'corr', 'Aucun bâtiment autour de la gare : la gare n\'aura pas de toit.', 'Dessiner le bâtiment de la gare (building=*) autour du tronçon de gare.'],
     [/aucune file/, 'file', 'corr', 'Aucune file d\'attente : aucun chemin de la relation ne mène à un nœud entrance=main.', 'Ajouter les chemins de file (highway=footway, oneway=yes) à la relation et poser entrance=main où la file entre dans la gare.'],
@@ -91,7 +93,7 @@
       const [, code, grav, quoi, faire] = R || [null, 'autre', 'corr', '', 'Vérifier cet objet dans OSM.'];
       const ob = objs(m.replace(/^question : /, '')), o = ob[0] || (rel ? { type: 'relation', id: +rel } : null), e = o && by.get(o.type + o.id), cle = (code || 'autre') + ':' + (o ? o.type[0] + o.id : '-') + (R ? '' : ':' + m.slice(0, 40));
       if (seen.has(cle)) continue; seen.add(cle);
-      out.push({ cle, grav, objet: o && Object.assign({ nom: e && e.tags && e.tags.name || null }, o), autres: ob.slice(1, 6), quoi: quoi || m.replace(/^question : /, ''), faire, detail: m });
+      out.push({ cle, grav, objet: o && Object.assign({ nom: e && e.tags && e.tags.name || null }, o), autres: ob.slice(1, 6), quoi: quoi || m.replace(/^question : /, ''), faire: typeof faire === 'function' ? faire(m) : faire, detail: m });
     }
     const rang = { bloq: 0, corr: 1, info: 2 }; return out.sort((a, b) => rang[a.grav] - rang[b.grav]);
   }

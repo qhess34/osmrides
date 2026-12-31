@@ -18,6 +18,7 @@ module.exports = async (C) => {
     //   r9001 « Grand Huit d'Essai » : sans type dans OSM ; r9002 « Vol d'Essai » : material=wood ; r9003 « Défectueux » : sans lift (bloquante), file sans oneway (à corriger)
     const lat0 = 10.5, lon0 = 20.5, kx = 111320 * Math.cos(lat0 * Math.PI / 180),
       ll = q => ({ lat: +(lat0 - q[1] / 111320).toFixed(7), lon: +(lon0 + q[0] / kx).toFixed(7) });
+    { const ff = path.join(LA, id + '.fiche.json'), j = JSON.parse(fs.readFileSync(ff, 'utf8')); j.origin = [lat0, lon0]; fs.writeFileSync(ff, JSON.stringify(j)); } // attraction existante placée à côté des fausses : emprise du lieu
     const ATT = {}, attr = (rid, dx, name, o) => { const E = [], b = rid * 1000; let n = 0;
       const nd = (q, t) => { E.push(Object.assign({ type: 'node', id: b + (++n), version: 1 }, ll([q[0] + dx, q[1]]), t ? { tags: t } : {})); return b + n; };
       const way = (id, nodes, tags) => { E.push({ type: 'way', id: b + id, version: 1, nodes, tags }); return b + id; };
@@ -34,11 +35,14 @@ module.exports = async (C) => {
       const R = { type: 'relation', id: rid, version: 1, members: W.map(w => ({ type: 'way', ref: w, role: '' })), tags: { type: 'site', name } }; E.push(R);
         ATT[rid] = { E, R, st: b + 10, w: W }; };
     attr(9001, 0, 'Grand Huit d\'Essai', {}); attr(9002, 400, 'Vol d\'Essai', { wood: true }); attr(9003, 800, 'Défectueux', { nolift: true, noOneway: true });
+    ATT[9004] = { R: { type: 'relation', id: 9004, version: 1, members: [{ type: 'way', ref: 9001020, role: '' }], tags: { type: 'site', attraction: 'carousel', name: 'Manège d\'Essai' } } }; ATT[9004].E = [ATT[9004].R]; // type non pris en charge
+    let panne = true; // premier appel de la zone du lieu : OSM en panne
     const nid = 3e12, pk = [[-300, -300], [300, -300], [300, 300], [-300, 300]].map((q, i) => Object.assign({ type: 'node', id: nid + i, version: 1 }, ll(q))),
       PARC = { type: 'way', id: 9500, version: 1, nodes: pk.map(e => e.id).concat([nid]), tags: { leisure: 'theme_park', name: 'Parc d\'Essai' } };
     const all = () => Object.values(ATT).flatMap(a => a.E);
     const LOGF = [], FPI = 18795, js = o => JSON.stringify(Object.assign({ version: '0.6' }, o)),
       fk = require('http').createServer((q, r) => { const u = new URL(q.url, 'http://x'); LOGF.push(u.pathname + u.search);
+      if (panne && u.pathname === '/api/0.6/map.json') { panne = false; r.writeHead(503, { 'Access-Control-Allow-Origin': '*' }); return r.end(); }
       r.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }); let m;
       if (u.pathname === '/api/0.6/map.json') return r.end(js({ elements: all() }));
       if ((m = /^\/api\/0\.6\/relation\/(\d+)\/full\.json$/.exec(u.pathname)) && ATT[m[1]]) return r.end(js({ elements: ATT[m[1]].E }));
@@ -121,10 +125,28 @@ module.exports = async (C) => {
       // ── assistant : 1 Trouver (nom -> Nominatim -> tronçon -> attraction OSM), 2 Vérifier, 3 Ajouter au jeu ──
       await pj.click('[data-new="parc/asterix"]'); await pj.waitForSelector('[data-assist] #aQ');
       ok(/1 Trouver dans OSM/.test(await txt('[data-assist] ol.etapes li.cur')), 'assistant : étape 1 « Trouver dans OSM » affichée, étapes numérotées');
-      await pj.fill('#aQ', 'grand huit'); await pj.click('[data-a="chercher"]'); await pj.waitForSelector('[data-rel="9001"]', { timeout: 10000 });
+      // attractions OSM du lieu (editor/sites.js) : panne dite en clair puis Réessayer ; liste et carte liées ; clic = étape 2
+      await pj.waitForSelector('[data-asites] [data-relire]', { timeout: 20000 });
+      ok(/OSM ne répond pas/.test(await txt('[data-asites]')) && await pj.isVisible('#aQ'), 'assistant : OSM en panne : dit en clair, « Réessayer », recherche toujours possible');
+      await pj.fill('#aQ', 'en cours'); await pj.click('[data-asites] [data-relire]'); await pj.waitForSelector('[data-site="9001"]', { timeout: 20000 });
+      const et = i => pj.getAttribute(`[data-site="${i}"]`, 'data-etat'), ts = i => txt(`[data-site="${i}"]`);
+      ok(await et(9001) === 'prete' && await et(9002) === 'prete' && /bois/.test(await ts(9002)) && await et(9003) === 'manque' && /lift_hill/.test(await ts(9003)) &&
+        await et(9004) === 'non' && /non pris en charge \(attraction=carousel\)/.test(await ts(9004)) && !(await pj.$('[data-site="9004"] [data-rel]')) && await pj.inputValue('#aQ') === 'en cours',
+        'assistant : attractions du lieu lues dans OSM : prêtes (type déduit), incomplète (correction dite), type non pris en charge ; texte de recherche gardé');
+      const cs = await pj.locator('[data-scarte]').boundingBox(), im = () => ed(pj, `document.querySelector('[data-scarte]').toDataURL()`), sur = () => pj.$$eval('.site.sur', a => a.map(x => +x.dataset.site));
+      await pj.mouse.move(cs.x + 2, cs.y + 2); const i0 = await im(); await pj.hover('[data-site="9002"] b'); const i1 = await im();
+      ok(i0 !== i1 && (await sur()).join() === '9002', 'assistant : survol de la liste = attraction surlignée sur la carte');
+      let vu = null; for (let x = 4; x < cs.width && !vu; x += 6) for (const f of [.45, .5, .55]) { await pj.mouse.move(cs.x + x, cs.y + cs.height * f); if ((await sur())[0] === 9002) { vu = [cs.x + x, cs.y + cs.height * f]; break; } }
+      ok(vu, 'assistant : survol de la carte = ligne surlignée dans la liste');
+      if (vu) await pj.mouse.click(vu[0], vu[1]); await pj.waitForSelector('#aAp', { timeout: 30000 });
+      ok(/Vol d'Essai/.test(await txt('[data-assist]')) && /2 Vérifier/.test(await txt('[data-assist] ol.etapes li.cur')), 'assistant : clic sur la carte = attraction choisie, étape 2');
+      await pj.waitForFunction(() => window.ED.ficheView, null, { timeout: 30000 }); await pj.evaluate(() => { window.ED.ficheView = null; });
+      const nm = LOGF.filter(u => /map\.json/.test(u)).length; await pj.click('[data-a="fermer"]'); await pj.click('[data-new="parc/asterix"]'); await pj.waitForSelector('[data-site="9001"]');
+      ok(LOGF.filter(u => /map\.json/.test(u)).length === nm, 'assistant : rouvert : liste gardée, OSM pas relu');
+      await pj.fill('#aQ', 'grand huit'); await pj.click('[data-a="chercher"]'); await pj.waitForSelector('button.choix[data-rel="9001"]', { timeout: 10000 });
       ok(LOGF.some(u => /^\/search\?/.test(u)) && LOGF.includes('/api/0.6/way/' + ATT[9001].st + '/relations.json'),
         'assistant : recherche par nom : Nominatim puis attractions OSM du tronçon trouvé');
-      await pj.click('[data-rel="9001"]'); await pj.waitForSelector('#aAp', { timeout: 30000 });
+      await pj.click('button.choix[data-rel="9001"]'); await pj.waitForSelector('#aAp', { timeout: 30000 });
       await pj.waitForFunction(() => window.ED.ficheView && window.ED.ficheView.view && (window.ED.ficheView.view.token || window.ED.ficheView.view.error), null,
         { timeout: 30000 });
       const A1 = await ed(pj, 'ED.assistR'), t2 = await txt('[data-assist]');
@@ -174,6 +196,8 @@ module.exports = async (C) => {
       ok(k1 && AF()[nw].ignorees[k1] === 'Voulu ainsi' && /Ignorée \(Voulu ainsi\)/.test(await txt(row(nw))),
         'jeu : carte : alerte ignorée avec son motif, mémorisée dans le lieu');
       await pj.click(row(nw) + ' .alerte [data-ret]'); await idle(); ok(!AF()[nw].ignorees, 'jeu : carte : « Ne plus ignorer »');
+      await pj.click('[data-new="parc/asterix"]'); await pj.waitForSelector('[data-site="9001"]');
+      ok(await et(9001) === 'pris' && /Déjà dans le jeu/.test(await ts(9001)) && !(await pj.$('[data-site="9001"] [data-rel]')), 'assistant : attraction ajoutée : « Déjà dans le jeu », plus proposée'); await pj.click('[data-a="fermer"]');
       // attraction défectueuse par identifiant : bloquante (pas de lift), Ignorer / Ne plus ignorer, Vérifier à nouveau après correction dans OSM
       await pj.click('[data-new="parc/asterix"]'); await pj.fill('#aQ', '9003'); await pj.click('[data-a="chercher"]');
         await pj.waitForSelector('#aAp', { timeout: 30000 });

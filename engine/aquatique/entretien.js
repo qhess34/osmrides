@@ -36,7 +36,8 @@ function pasRevisionEau(dt){if(ATL||!QUAI||G.sandbox)return;const R=bateaux.filt
   for(const o of bateaux)if(aEntretenir(o)&&accessible(o))debutRevision(o,nomBateau(o),ENTRETIEN.duree,ENTRETIEN.prix);} // tous ceux que la gare tient, ensemble
 // gare à l'arrêt, opérateurs en automatique : un bateau hors service repart à vide ; pendant la fermeture, le bateau révisé laisse sa place au suivant
 const cedeLeQuai=o=>!o.seats.some(Boolean)&&!o.rev&&(horsExploitation()?!G.sandbox&&!aEntretenir(o)&&bateaux.some(b=>b!==o&&aEntretenir(b)):o.hs);
-const immobilise=o=>{const c=EQ_EAU.get(secAt((o.s-EAU.len/2+L)%L));return !!c&&equipArrete(c);}; // retenu par un équipement en panne
+const parEquip=q=>{const c=EQ_EAU.get(q),p=apres(q);return !!c&&equipArrete(c)||!!p&&parEquip(p);}; // arrêté par sa panne ou sa révision, ou par celle du convoyeur où il déverse (bateaux.js)
+const immobilise=o=>parEquip(secAt((o.s-EAU.len/2+L)%L)); // retenu par un équipement en panne
 extension({nom:'aquatique',
   step(dt){pasRevisionEau(dt);for(const o of bateaux)passageEquip(o);},
   revisionEnCours(){const o=bateaux.find(o=>o.rev>0);if(!o)return false;const u=dansGare(o);return u==null?false:QUAI.at(u,PLATEAU?EAU.width/2+.5:-(EAU.channel/2+.6));}, // place de l'équipe, au bord du bateau

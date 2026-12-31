@@ -158,5 +158,5 @@
     }
   };
 
-  I.types.push({ id: 'aquatique', famille: 'parcours d\'eau', voie: t => t.water_ride === 'track', gare: t => t['water_ride:track'] === 'station', tag: 'water_ride=track', circuit, polys, creation });
+  I.types.push({ id: 'aquatique', famille: 'parcours d\'eau', voie: t => t.water_ride === 'track', gare: t => t['water_ride:track'] === 'station', tag: 'water_ride=track', attractions: ['river_rafting', 'log_flume', 'flume_ride'], circuit, polys, creation });
 })(typeof module === 'object' && module.exports ? require('../../editor/import/socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));
