@@ -101,6 +101,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
       p=CL?mkCercle(CL):mkPath(f.p,c); // petit polygone quasi circulaire (colonne, pilier) : vrai cercle lisse (parties.js)
     if(c&&f.h)for(const h of f.h)p.addPath(mkPath(h,true));
     p.rk=rangOf(lvOf(f));p.pts=f.p;p.cl=c; // rang (layer / level > 0, ordre vertical commun : rangOf, carte.js), tracé et fermeture : surfaces de rang > 0 (UPS, plus bas) // anneaux intérieurs (lac dans une place…) : orientation opposée, trou
+    if(estFontaine(f))return; // fontaines.js
     if(k==='roof:ridge=yes')return; // faîtage : lu par roofGeom (faitages.js)
     if(k==='natural=water'||k==='landuse=reservoir'){if(c){LY.water.push(p);WATERPTS.push(f.p);}}
     else if(k.startsWith('waterway'))(c?LY.water:LY.canal).push(p);
@@ -179,7 +180,7 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     const n=Math.min(900,(x1-x0)*(z1-z0)/30);
     for(let i=0;i<n;i++){const x=rnd(x0,x1),z=rnd(z0,z1),r=rnd(2.4,4.8);
       if(!ctx.isPointInPath(f.p,x,z)||nearTrack(x,z,r+4.5)||LY.bld.some(b=>ctx.isPointInPath(b.p,x,z))||onPath(x,z,r*.7+.8)||ROCKP.some(P=>pipXZ(P,x,z))||
-        WATERPTS.some(P=>pipXZ(P,x,z)))continue;
+        WATERPTS.some(P=>pipXZ(P,x,z))||BASSINS.some(o=>pipXZ(o.P,x,z)))continue;
       trees.push({x,z,r});}
   }
   for(const q of OSM.trees)if(!nearTrack(q[0],q[1],6))trees.push({x:q[0],z:q[1],r:rnd(3,4.5)});

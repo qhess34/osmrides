@@ -43,7 +43,7 @@
   const MAT = { steel: 'acier', metal: 'métal', concrete: 'béton', wood: 'bois', brick: 'brique', stone: 'pierre' };
   const NAT = { 'man_made=structure': 'Structure', 'man_made=tunnel': 'Tunnel', 'man_made=pier': 'Ponton', 'man_made=excavation': 'Tranchée', 'railway=platform': 'Quai',
     'highway=footway': 'Chemin', 'highway=path': 'Chemin', 'highway=steps': 'Escalier',
-    'highway=pedestrian': 'Zone piétonne', 'highway=service': 'Voie de service', 'natural=water': 'Eau', 'waterway=canal': 'Canal', 'waterway=stream': 'Cours d\'eau',
+    'highway=pedestrian': 'Zone piétonne', 'highway=service': 'Voie de service', 'natural=water': 'Eau', 'amenity=fountain': 'Fontaine', 'waterway=canal': 'Canal', 'waterway=stream': 'Cours d\'eau',
       'waterway=river': 'Cours d\'eau', 'building=roof': 'Toit', 'amenity=shelter': 'Abri', 'landuse=grass': 'Pelouse', 'landuse=forest': 'Forêt',
     'natural=wood': 'Bois', 'natural=scrub': 'Broussailles', 'natural=rock': 'Rocher', 'barrier=wall': 'Mur', 'barrier=hedge': 'Haie', 'barrier=fence': 'Clôture',
       'amenity=parking': 'Parking' };
