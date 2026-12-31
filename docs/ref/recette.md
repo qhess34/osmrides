@@ -28,7 +28,7 @@ Sortie : une ligne par unité (PASS, FAIL, non testé), un tableau par domaine (
 
 Le banc d'essai et le reste tournent en deux files parallèles ; dans chaque file, une unité après l'autre ; un seul éditeur par port (8791 blocs, 8793 objets, 8794 gestes).
 
-**Instables** : une unité en échec est relancée une fois ; ce qui passe alors est « instable » (pas un échec) et compté dans `tools/recette-sortie/historique.json` (essais, instables, échecs par unité : le taux est affiché). Connus instables avant la recette : `mobile-hourra` / `mobile-oziris` (tap à l'écran de choix) : passés 1 fois sur 1 le 17/12 ; blocs `cameras` et `rechargement` de l'éditeur : échec CONSTANT (2 sur 2, pas instables), donc défauts connus. Une unité bloquée est arrêtée (7 min pour un bloc de l'éditeur, 15 min sinon).
+**Instables** : une unité en échec est relancée une fois ; ce qui passe alors est « instable » (pas un échec) et compté dans `tools/recette-sortie/historique.json` (essais, instables, échecs par unité : le taux est affiché). Connus instables avant la recette : `mobile-hourra` / `mobile-oziris` (tap à l'écran de choix) : passés 1 fois sur 1 le 17/12. Blocs `cameras` et `rechargement` de l'éditeur : en échec constant à la création de la recette, ils passent de nouveau (recette complète du 31/12) et ne sont plus des défauts connus. Une unité bloquée est arrêtée (7 min pour un bloc de l'éditeur, 15 min sinon).
 
 ## Données réelles figées
 
