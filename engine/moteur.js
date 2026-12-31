@@ -8,7 +8,7 @@
    du noyau suivis de ceux de chaque couche. Un fichier ajouté au moteur n'oblige pas à changer les jeux. */
 (function(){
   const base=document.currentScript.src.replace(/[^/]*$/,'');
-  const VERSION='0.33.0'; // version en préparation ou publiée : changée avec la note de version (docs/versions.md ; vérifiée par tools/banc/version.test.js)
+  const VERSION='0.33.1'; // version en préparation ou publiée : changée avec la note de version (docs/versions.md ; vérifiée par tools/banc/version.test.js)
   window.T2Z_VERSION=(/osmrides@([^/]+)\//.exec(base)||[])[1]||VERSION+' (locale)'; // chargé en ligne : la version demandée ; dossier local : celle du code
   if(!window.T2Z_VOISINE)window.T2Z_PAGE=document.body.innerHTML; // page d'origine, reprise par les cadres des attractions voisines (noyau/voisines.js)
   const ETAPES=['modele','reseau','personnes','interface','carte','decor','fin']; // modèle (voie, véhicules, zones d'attente déclarées par le type), réseau (garage, appareils, commande par zones, puis
