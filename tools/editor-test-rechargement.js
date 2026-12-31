@@ -3,7 +3,7 @@ const vuBloc = async (pg, q) => { await pg.evaluate(q => window.ED.montre(q), q)
 /* Bloc « rechargement » de tools/editor-test.js (propriétaire 07/12 : « ne pas rafraîchir la page lors des modifications sur l'éditeur ») : node tools/editor-test.js --seulement=rechargement
    (un seul éditeur à la fois, port 8791 ; dépôt de jeu jetable conseillé : JEU=<copie>). Pour chaque modification (horaires du lieu, étiquette, cadrage, nom et couleur d'un train, zone de freinage,
    barrière, entrée de la file, paramètre de l'attraction, décor image) : le jeu affiché n'est PAS rechargé (marqueur window.__vivant gardé, compteur de chargements du cadre inchangé) et
-   reflète le changement. Puis une modification qui exige une reconstruction (sous-type) : un seul chargement, image figée pendant le chargement, caméra, zoom, sélection et heure de jeu gardés. */
+   reflète le changement. Puis une modification qui exige une reconstruction (sous-type) : un seul chargement, ancien jeu affiché et réglable jusqu'à l'échange (bloc « echange »), caméra, zoom, sélection et heure de jeu gardés. */
 module.exports = async function rechargement(T) {
   const { browser, ROOT, BASE, startServer, stopServer, gp, ed, drag, sleep } = T, fs = require('fs'), path = require('path'), os = require('os');
   const id = 'goudurix', out = [], errors = []; let fail = 0; const ok = (c, m) => { out.push((c ? '' : 'FAIL ') + m); if (!c) fail++; };
@@ -67,17 +67,17 @@ module.exports = async function rechargement(T) {
     await p.mouse.click(qs[0] + 60, qs[1] + 40); await sleep(250); await esc();
     ok(await vivant() && (await ed(p, `ED.decors.list().length`)) === 1 && (await ed(p, `ED.E('GM.decors.length')`)) === 1, 'rechargement : décor image posé, dessiné par le jeu sans recharger');
 
-    // reconstruction (sous-type) : un seul chargement discret, image figée, caméra, zoom, sélection, heure de jeu gardés
+    // reconstruction (sous-type) : un seul chargement discret, jeu toujours affiché, caméra, zoom, sélection, heure de jeu gardés
     await ed(p, `ED.freins.show('${Z.id}')`); await sleep(200); await esc();
     await ed(p, `(()=>{const c=ED.E('cam');c.x+=3;c.z-=2;c.s=11.5;ED.E('G.time=700');})()`); const cam0 = await ed(p, `ED.E('({x:cam.x,z:cam.z,s:cam.s})')`);
     const k0 = await ed(p, `ED.E('SITE.kind')`), k1 = k0 === 'steel' ? 'wood' : 'steel';
-    await onglet('gen'); await change('#siteBox [data-p="kind"]', k1); const voile = await p.evaluate(() => !!document.getElementById('voile'));
+    await onglet('gen'); await change('#siteBox [data-p="kind"]', k1); const garde = await p.evaluate(() => ED.isReady() && !ED.ready); // l'ancien jeu reste affiché et réglable pendant que le nouveau se prépare
     await p.waitForFunction(n => window.ED.chargements() === n + 1 && window.ED.ready, n0, { timeout: 60000 }); await sleep(300);
     const cam1 = await ed(p, `ED.E('({x:cam.x,z:cam.z,s:cam.s})')`), st = await ed(p, `ED.E('({kind:SITE.kind,time:G.time,viv:window.__vivant})')`);
     ok(await ed(p, `(()=>{const C=Object.values(window.__t2zTexC||{});return C.length>0&&C.every(c=>c.ownerDocument===document);})()`), 'rechargement : textures du sol gardées par la page de l\'éditeur (créées par le cadre, le sol disparaissait après une reconstruction)');
-    ok(st.kind === k1 && voile && !(await p.evaluate(() => !!document.getElementById('voile'))) && Math.abs(cam1.x - cam0.x) < .01 && Math.abs(cam1.z - cam0.z) < .01 && Math.abs(cam1.s - cam0.s) < .01
+    ok(st.kind === k1 && garde && await p.evaluate(() => document.querySelectorAll('#stage iframe').length === 1) && Math.abs(cam1.x - cam0.x) < .01 && Math.abs(cam1.z - cam0.z) < .01 && Math.abs(cam1.s - cam0.s) < .01
       && (await ed(p, `ED.sel()&&ED.sel().t+':'+ED.sel().tab`)) === 'attr:gen' && await ed(p, `ED.modal()`) && st.time === 700 && (await ed(p, `ED.dernier.reconstruire.join()`)) === 'site.kind',
-      'rechargement : sous-type changé : reconstruction discrète (un chargement, image figée retirée ensuite), caméra, zoom, sélection (fenêtre « Attraction » rouverte) et heure de jeu gardés ' + JSON.stringify([cam0, cam1, st]));
+      'rechargement : sous-type changé : reconstruction discrète (un chargement, ancien jeu affiché jusqu\'à l\'échange), caméra, zoom, sélection (fenêtre « Attraction » rouverte) et heure de jeu gardés ' + JSON.stringify([cam0, cam1, st]));
     await p.close();
   } finally {
     await stopServer(); if (had != null) fs.writeFileSync(gp(id), had); else if (fs.existsSync(gp(id))) fs.unlinkSync(gp(id));

@@ -4,7 +4,8 @@
    stable, D2) ; salle de contrôle : GAME.controlRooms (0 ou 1 salle, D3) ; zone d'attente du quai d'embarquement : GAME.boardAreas (un polygone, D7) ; profondeur des travées d'attente : GAME.board={depth} (D8). Écriture : seulement par le serveur (editor/server.js), après diff et validation. */
 /* Les fichiers de editor/ed/ sont des scripts ordinaires chargés dans cet ordre par editor/index.html : leurs noms de premier niveau sont communs. */
 /* Éléments communs : état partagé, petits calculs, serveur, sections enfichables. */
-const S = window.T2ZSchema, $ = id => document.getElementById(id), fr = $('fr'), ov = $('ov'), oc = ov.getContext('2d');
+const S = window.T2ZSchema, $ = id => document.getElementById(id), ov = $('ov'), oc = ov.getContext('2d');
+let fr = $('fr'); // cadre du jeu affiché (remplacé par une reconstruction, rechargement.js)
 let lastEv = null, W = null, E = null, site = '', orig = { exists: false, text: '' }, sel = null, drag = null, ready = false, adding = null,
   snapped = null; // adding : nom du tronçon de la fourche où poser une barrière (clic du pivot)
 const deg = r => r * 180 / Math.PI, rad = d => d * Math.PI / 180, R2 = v => Math.round(v * 100) / 100, R1 = v => Math.round(v * 10) / 10;
