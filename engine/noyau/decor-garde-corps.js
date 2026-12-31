@@ -190,6 +190,14 @@ function drawSteps(st){ // même teinte et même bordure que le chemin prolongé
 }
 // sol d'un escalier : réglage de l'éditeur ou texture de SA surface OSM (LK.qw), sinon teinte de sa surface, sinon sol du chemin prolongé (file, allée) ; en intérieur, béton et non sable (propriétaire 30/12)
 const solEsc=(o,q)=>{const s=tagOf(o,'surface');return o.id&&LK.qw[o.id]||(s?solOf(s)||TEX.asph:q?LK.q:(o.int===undefined?o.int=enInterieur(o.p):o.int)?TEX.stone:TEX.sand);};
+// Escalier entre deux niveaux (propriétaire 31/12 : « assombris le côté de l'escalier de la partie qui n'est pas affichée ») : le bout qui mène à un niveau non affiché (couloir couvert caché, niveau éteint par
+// les boutons « Niveau n ») s'assombrit en dégradé, du bout jusqu'à ESC_OMBRE_L de la longueur ; escalier d'un seul niveau, ou niveau affiché : rien. Rend pour chaque bout 0 (affiché) à 1 (caché).
+const ESC_OMBRE=.85,ESC_OMBRE_L=.8; // ESTIMÉS
+const COVF_I=new Map(OSM.feats.filter(f=>f.cv).map((f,i)=>[f,i]));
+function escCache(o){const N=nivBouts(o),seul=lvOf(o)||0,n=N.map((b,i)=>b?(i===(o.top===0?0:1)?b[1]:b[0]):seul);if(n[0]===n[1])return [0,0];
+  return escBouts(o).map(B=>B.length?Math.min(...B.map(f=>nivOff(lvOf(f))?1:f.cv?covH(COVD[COVF_I.get(f)]):0)):0);}
+function ombreEsc(o){const H=escCache(o.o),P=o.P,n=P.length-1;H.forEach((h,i)=>{if(h<.02)return;const a=P[i?n:0],b=P[i?0:n],g=ctx.createLinearGradient(a[0],a[1],a[0]+(b[0]-a[0])*ESC_OMBRE_L,a[1]+(b[1]-a[1])*ESC_OMBRE_L);
+  g.addColorStop(0,`rgba(12,11,10,${ESC_OMBRE*h})`);g.addColorStop(1,'rgba(12,11,10,0)');ctx.strokeStyle=g;ctx.lineWidth=o.w-.14;ctx.stroke(o.base);});}
 function drawStep(o){ctx.lineCap='butt';const sol=solEsc(o.o,o.q);
     ctx.strokeStyle=o.q?LK.rail.edge:o.o.rkU||o.inSt?'rgba(12,14,18,.22)':'#a89a78';ctx.lineWidth=o.w+.3;ctx.stroke(o.base); // escalier relevé (o.o.rkU) ou dans la gare : ombre, pas de bordure de terre
     ctx.strokeStyle=o.q&&LK.rail.grain?LK.rail.c:'#3f434a';ctx.lineWidth=o.w+.04;
@@ -201,6 +209,7 @@ function drawStep(o){ctx.lineCap='butt';const sol=solEsc(o.o,o.q);
       for(const t of o.tr){const l=Math.hypot(t[2]-t[0],t[3]-t[1])||1,x=(t[3]-t[1])/l*k,z=(t[0]-t[2])/l*k;ctx.moveTo(t[0]+x,t[1]+z);ctx.lineTo(t[2]+x,t[3]+z);}ctx.stroke();}}
     else if(cam.s>3){lw(.07,.4);for(const t of o.tr){const c=Math.round(110+70*t[4]);ctx.strokeStyle=`rgb(${c},${c-4},${c-12})`;ctx.beginPath();ctx.moveTo(t[0],t[1]);
       ctx.lineTo(t[2],t[3]);ctx.stroke();}} // nez de marche, plus clairs vers le haut
+    ombreEsc(o);
 }
 function person(x,z,ci,ph,mv,helmet,hd){ // hd : orientation des épaules (visiteurs de la file face à leur marche, engine/queue.js qPlace), sinon ph
   if(cam.s<4.2){ctx.fillStyle=PAL[ci];const k=Math.max(.45,1.2/cam.s);ctx.fillRect(x-k/2,z-k/2,k,k);return;}

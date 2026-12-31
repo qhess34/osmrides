@@ -199,6 +199,16 @@ La salle (bâtiment OSM `OSM.ctl[i].id`, drapeau `b.ctl` posé à la constructio
 - Escalier sans `layer` : niveau du plus bas des chemins qu'il touche (nœud commun), ESTIMÉ. Exact dès que le `layer` est dans OSM.
 - File sur plusieurs étages superposés : deux visiteurs d'étages différents ne se bloquent pas (`nivEtage`).
 
+## Layer d'un escalier (propriétaire 31/12, OzIris)
+
+- **Règle : `layer` d'un escalier entre deux niveaux = celui du DESSUS, où il arrive en haut.** -1 vers 0 : `layer=0` ; 0 vers 1 : `layer=1` ; 1 vers 2 : `layer=2` ; -2 vers -1 : `layer=-1`. Ajouter `incline=up` (le way monte) ou `incline=down` (il descend).
+- Raison : l'escalier passe sous le niveau du haut avec le `layer` du bas (rang inférieur, ou couvert si `layer<0`) ; avec celui du haut il se voit en entier.
+- `layer<0` (ou `tunnel=yes`) : l'import le classe couvert (`cv`). S'il monte jusqu'au sol, seules ses dernières marches se voient, gare affichée : trémie (`MOUTHS`, seulement si l'escalier vient d'un niveau < 0, `o.bas`). S'il reste sous le sol : visible avec « Masquer la gare ».
+- **Côté non affiché assombri** (propriétaire 31/12) : escalier entre deux niveaux différents, le bout qui mène à un niveau non affiché (couloir couvert caché, niveau éteint par « Niveau n ») s'assombrit en dégradé (`escCache`, `ombreEsc` ; force et longueur ESTIMÉES). Les deux niveaux affichés : rien.
+- Haut d'un escalier (`o.top`) : `incline`, sinon le bout qui touche le chemin de niveau le plus élevé (`nivBouts`, chemin sans niveau = 0), sinon la géométrie (gare, porte, passerelle).
+- Après un changement dans OSM : écran « Jeu », « Mettre à jour depuis OSM », puis « Écrire ». Recharger la page ne relit pas OSM.
+- Micro-test `escalier-niveaux`.
+
 ## Étages : paliers et sortie (propriétaire 30/12 : « pourquoi y encore des chemins en terre et larges en etage ? »)
 
 - Un chemin court entre deux escaliers, en étage, sans `width` dans OSM : largeur de l'escalier (1 à 2 m, ESTIMÉ), béton, sans bordure de sable (`palier`, `decor-ordre.js`).
