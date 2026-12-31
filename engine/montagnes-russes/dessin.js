@@ -76,27 +76,26 @@ const RES_BARS=RES_PER==='row'||RES_PER==='group'?Array.from({length:RES_N},(_,b
 /* ══ Passerelles de service et escaliers d'évacuation (propriétaire, issue #7, générique) ══
    Le long du lift (S_LIFT0 → S_LIFT1) et de chaque zone de freinage SURÉLEVÉE (toutes, B1…Bm) : caillebotis + garde-corps extérieur,
    à la hauteur de la voie, dessinés juste sous leur tronçon (même ordre de profondeur). Rien là où la voie est au sol (moins de EL m au-dessus de la gare) ni en tunnel.
-   Lift : la passerelle est elle-même l'escalier (marches tous les 20 cm de montée), prolongée en descendant depuis lift0 jusqu'au sol (pied, 20 m au plus ; sinon tour
-   d'escalier au pied), paliers de repos tous les 6 m de montée (intermédiaires), palier au sommet. Frein surélevé : tour d'escalier (volées alternées de 2 m de montée,
-   vue du dessus : les deux dernières) à une extrémité ; frein collé au sommet du lift : même passerelle que le lift, pas de tour.
+   Lift : la passerelle est elle-même l'escalier (marches tous les 20 cm de montée), prolongée en descendant depuis lift0 jusqu'au sol (pied, 20 m au plus), paliers de repos tous les 6 m de montée (intermédiaires), palier au sommet. Frein collé au sommet du lift : même passerelle que le lift.
+   Escaliers d'évacuation : seulement s'ils sont réglés (SITE.catwalks.stairs, escaliers.js).
    Côté : SITE.catwalks.side[<zone>] : absent = automatique (le plus dégagé : ni quai / gare, ni autre voie, ni file) ; 1 ou 'right' = droite du sens de marche ;
-   −1 ou 'left' = gauche ; 'both' = les deux côtés (deux passerelles, tour d'escalier une seule fois, du côté le plus dégagé) ; 'none' = aucune ; 'auto' = automatique (annule un côté donné par SITE). Un choix explicite
+   −1 ou 'left' = gauche ; 'both' = les deux côtés (deux passerelles) ; 'none' = aucune ; 'auto' = automatique (annule un côté donné par SITE). Un choix explicite
    vaut aussi pour une zone au sol (il remplace l'automatique et ground:false). Coaster inversé : plancher unique, 'both' = comme l'automatique. Les tronçons portés par
    un rail mobile (rail A / rail B, aiguillage) n'ont jamais de passerelle de zone, quel que soit le choix : la leur se règle par rail (SITE.yard.catwalks, plus bas).
-   Zone de freinage AU SOL (hors gare) : passerelle au niveau de la voie, sans tour, sur le plus long tronçon libre (ni quai, ni gare,
+   Zone de freinage AU SOL (hors gare) : passerelle au niveau de la voie, sur le plus long tronçon libre (ni quai, ni gare,
    ni file, ni autre voie), 3 m au moins (issue #7, complément) ; SITE.catwalks.ground:false pour s'en passer.
    Voie en bois (WOODY, kind 'wood') : jamais de passerelle de service, ni de zone ni de rail mobile, quel que soit SITE.catwalks (la travée de 3 m, WOOD_DECK, en fait déjà office ; propriétaire 07/12).
-   SITE.catwalks=false : aucune passerelle (Zeus). Largeur W = 0,8 m, écart à la voie, paliers, tours : ESTIMÉS (aucun relevé). Ouvrages OSM (passerelle, escalier)
+   SITE.catwalks=false : aucune passerelle (Zeus). Largeur W = 0,8 m, écart à la voie, paliers : ESTIMÉS (aucun relevé). Ouvrages OSM (passerelle, escalier)
    déjà le long d'une zone : utilisés à la place (la zone n'est pas doublée). Itinéraire : décor seulement (pas encore suivi par les techniciens ni par une évacuation de train). */
 // Passerelles posées sur un rail quelconque du circuit (propriétaire 31/12) : SITE.catwalks.rails = [{s:[a, b], side}], abscisses d'ORIGINE (PROF : suivent un changement des hauteurs) ; bob : gouttière étroite dessous (TRF)
 const envers=i=>TR[((i%N)+N)%N].U.y<.3; // voie très penchée ou tête en bas : pas de passerelle
 function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
   const C=SITE.catwalks; // false : aucune passerelle de zone (Zeus) ; les passerelles des rails mobiles (SITE.yard.catwalks) ne dépendent que de leur propre choix
-  const cf=C||{},W=cf.w||.8,EL=cf.minH!=null?cf.minH:.8,FS=cf.side||{},walks=[],towers=[];
+  const cf=C||{},W=cf.w||.8,EL=cf.minH!=null?cf.minH:.8,FS=cf.side||{},walks=[];
   /* Coaster inversé (issue #20, propriétaire : « la passerelle en galvanisé est à remplacer par un sol en galvanisé sur toute la largeur ») : au lieu d'une passerelle
      latérale, plancher en caillebotis galvanisé SOUS la voie et le train suspendu, centré sur l'axe, garde-corps des deux côtés ; lift : marches sur toute la largeur.
-     Largeur FW = largeur du wagon + 2 × 0,3 m (SITE.catwalks.floorW pour la forcer), hauteur = voie − HANG (3 m sous le rail) : ESTIMÉES. Escaliers d'évacuation
-     (tours) inchangés, posés au-delà du bord du plancher. SITE.catwalks.floor:false : passerelle latérale comme les autres kinds. */
+     Largeur FW = largeur du wagon + 2 × 0,3 m (SITE.catwalks.floorW pour la forcer), hauteur = voie − HANG (3 m sous le rail) : ESTIMÉES.
+     Escaliers d'évacuation posés au-delà du bord du plancher. SITE.catwalks.floor:false : passerelle latérale comme les autres kinds. */
   const FL=INV&&cf.floor!==false,FW=cf.floorW||CW+.6,HANG=3,WW=FL?FW:W;
   const fr=i=>{i=((i%N)+N)%N;const f=TR[i],g=TR[(i+1)%N],l=Math.hypot(f.R.x,f.R.z)||1,tl=Math.hypot(g.p.x-f.p.x,g.p.z-f.p.z)||1;return {i,s:i*DS,x:f.p.x,y:f.p.y,z:f.p.z,nx:f.R.x/l,nz:f.R.z/l,tx:(g.p.x-f.p.x)/tl,tz:(g.p.z-f.p.z)/tl};};
   const half=s=>(BOB?DECKW/2*TRF(s):INV?Math.max(DECKW/2,CW/2):DECKW/2)+.15; // bord de la voie (ou du train suspendu) + 15 cm
@@ -119,28 +118,22 @@ function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
     const ch=norm(zn.rail?zn.side:FS[zn.id]);if(!zn.rail&&FS[zn.id]==null||ch==='none')continue; // OSM ne dit rien des passerelles : dessinées seulement si elles sont réglées (propriétaire 31/12) ; 'auto' : côté le plus dégagé
     let i0=ii(zn.a),i1=ii(zn.b);
     if(zn.lift){let k=0;while(k<40&&el(fr(i0))>.2&&!inTunS((i0-1)*DS)){i0--;k++;}zn.foot=el(fr(i0))>.2;} // pied du lift : la passerelle-escalier descend jusqu'au sol
-    else if(!zn.rail&&zn.a<=lift.b+4&&zn.a>=lift.b-2&&lift.ws){for(const w of lift.ws)w.i1=Math.max(w.i1,i1);continue;} // frein collé au sommet du lift : même passerelle
+    else if(!zn.rail&&zn.a<=lift.b+4&&zn.a>=lift.b-2&&lift.ws){for(const w of lift.ws){w.i1=Math.max(w.i1,i1);w.ids.push(zn.id);}continue;} // frein collé au sommet du lift : même passerelle
     if(!zn.lift){let run=null,cur=null;for(let i=i0;i<=i1;i++){if(onDev(fr(i).s)){cur=null;continue;}if(cur)cur.i1=i;else cur={i0:i,i1:i};if(!run||cur.i1-cur.i0>run.i1-run.i0)run=cur;} // tronçon porté par l'appareil exclu
       if(!run)continue;i0=run.i0;i1=run.i1;}
     const F=[];for(let i=i0;i<=i1;i++){const f=fr(i);f.ri=i;if(!inTunS(f.s)&&!envers(i))F.push(f);}
-    if(!F.length)continue;const low=!zn.lift&&Math.max(...F.map(el))<EL; // zone de freinage au niveau du sol (hors gare) : passerelle au sol, sans tour (issue #7, complément)
+    if(!F.length)continue;const low=!zn.lift&&Math.max(...F.map(el))<EL; // zone de freinage au niveau du sol (hors gare) : passerelle au sol (issue #7, complément)
     if(low&&cf.ground===false&&!ch||zn.lift&&Math.max(...F.map(el))<EL)continue;
     if(OSMW.some(P=>F.filter((f,k)=>k%4===0).filter(f=>dPl(f.x,f.z,P)<ed(f.s)+1).length>=F.length/8))continue; // ouvrage OSM le long de la zone : utilisé tel quel
     const best=()=>{let best=1e9,sd=1;for(const e of [1,-1]){let p=0;for(let k=0;k<F.length;k+=2){const f=F[k],c=at(f,e,FL?FW/2+W/2:half(f.s)+W/2);p+=pen(c[0],c[1],f.y,f.s,W/2+.2);}if(p<best-1e-6){best=p;sd=e;}}return sd;};
-    const sds=ch===1||ch===-1?[ch]:ch==='both'&&!FL?(b=>[b,-b])(best()):[best()]; // 'both' : deux passerelles (plancher du coaster inversé : un seul, déjà pleine largeur), la tour une seule fois
-    let first=true;
+    const sds=ch===1||ch===-1?[ch]:ch==='both'&&!FL?(b=>[b,-b])(best()):[best()]; // 'both' : deux passerelles (plancher du coaster inversé : un seul, déjà pleine largeur)
     for(const sd of sds){let j0=i0,j1=i1;
     if(low){ // au sol : seulement le plus long tronçon libre (ni quai ni gare, ni file, ni autre voie), 3 m au moins
       let run=null,cur=null;for(const f of F){const c=at(f,sd,half(f.s)+W/2),ok=FL?!pen(f.x,f.z,f.y,f.s,FW/2,1):!pen(c[0],c[1],f.y,f.s,W/2+.2)&&!pen(...at(f,sd,half(f.s)+W+.1),f.y,f.s,.1);
         if(ok){if(cur&&f.ri===cur.i1+1)cur.i1=f.ri;else cur={i0:f.ri,i1:f.ri};if(!run||cur.i1-cur.i0>run.i1-run.i0)run=cur;}else cur=null;}
       if(!run||(run.i1-run.i0)*DS<3)continue;j0=run.i0;j1=run.i1;}
-    const w={id:zn.id,sd,i0:j0,i1:j1,lift:!!zn.lift,rail:!!zn.rail,low};walks.push(w);if(zn.lift)(lift.ws=lift.ws||[]).push(w);
-    if((!zn.lift||zn.foot)&&first){first=false; // tour d'escalier : extrémité la plus dégagée (frein), ou pied du lift resté en hauteur
-      const ends=zn.lift?[[j0,1]]:[[j0,1],[j1,-1]];let tb=null;
-      for(const [ie,dir] of ends){const f=fr(ie),h=el(f);if(h<EL)continue;const nf=Math.max(1,Math.ceil(h/2)),run=nf>1?3.2:Math.max(1.2,h*1.6),TL=run+(nf>1?1.8:.9),TWd=nf>1?2*W+.1:W;
-        const d0=ed(f.s)+.1,o={x:f.x,z:f.z,y:f.y,h,r:chunkR[((ie%N)+N)%N],ux:f.tx*dir,uz:f.tz*dir,nx:f.nx*sd,nz:f.nz*sd,d0,TL,TW:TWd,nf,run};
-        let p=0;for(let u=0;u<=TL;u+=1)for(const v of [d0,d0+TWd])p+=pen(o.x+o.ux*u+o.nx*v,o.z+o.uz*u+o.nz*v,f.y,f.s,.3);if(!tb||p<tb.p)tb=Object.assign(o,{p});}
-      if(tb)towers.push(tb);}}}
+    const w={id:zn.id,ids:[zn.id],pied:!!zn.foot,sd,i0:j0,i1:j1,lift:!!zn.lift,rail:!!zn.rail,low};walks.push(w);if(zn.lift)(lift.ws=lift.ws||[]).push(w);
+    }}
   // géométrie dessinée : morceaux de 8 points (alignés sur les tronçons de voie, même hauteur de tri)
   for(const w of walks){w.segs=[];
     for(let a=w.i0;a<w.i1;a=(Math.floor(a/8)+1)*8){const b=Math.min(w.i1,(Math.floor(a/8)+1)*8),P=[],Q=[],R=[],tr=[],ld=[];
@@ -152,11 +145,6 @@ function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
       const yw=Math.max(0,ys/(b-a+1)-(FL?HANG:0)); // plancher sous la voie : trié à sa hauteur réelle (sous la poutre et le train suspendu, dessinés après), sinon à la hauteur de la voie
       w.segs.push({h:FL?yw-.01:chunkH[((Math.floor((a+b)/2)%N)+N)%N]-.01,r:chunkR[((Math.floor((a+b)/2)%N)+N)%N],y:yw,w:WW,fl:FL,c:mkPath(P),o:mkPath(Q),n:mkPath(R),Q,Rn:R,tr,ld,nx:fr(a).nx*w.sd,nz:fr(a).nz*w.sd});}
     const s=w.segs[w.segs.length-1];if(w.lift&&s){const f=fr(w.i1),c=at(f,w.sd,md(f.s));s.top=[c[0],c[1],f.tx,f.tz,f.nx*w.sd,f.nz*w.sd];}} // palier au sommet
-  for(const t of towers){const c=(u,v)=>[t.x+t.ux*u+t.nx*v,t.z+t.uz*u+t.nz*v],v0=t.d0-W/2-.1,v1=t.d0+t.TW;
-    t.poly=[c(-.2,v0),c(t.TL,v0),c(t.TL,v1),c(-.2,v1)];t.fl=[];const L0=t.nf>1?.9:0; // palier haut (jonction avec la passerelle), volées, palier bas
-    const nfl=Math.min(t.nf,2);for(let k=0;k<nfl;k++){const va=t.d0+k*(W+.1),vb=va+W,tr=[];for(let u=L0;u<=L0+t.run+1e-6;u+=.28)tr.push([...c(u,va),...c(u,vb),(k===0?1-(u-L0)/t.run:(u-L0)/t.run)]);
-      t.fl.push({p:[c(L0,va),c(L0+t.run,va),c(L0+t.run,vb),c(L0,vb)],tr});}
-    t.lands=t.nf>1?[[c(-.2,v0),c(L0,v0),c(L0,v1),c(-.2,v1)],[c(L0+t.run,t.d0),c(t.TL,t.d0),c(t.TL,v1),c(L0+t.run,v1)]]:[[c(-.2,v0),c(0,v0),c(0,t.d0+W),c(-.2,t.d0+W)]];}
   /* Rails mobiles (propriétaire 03/12 : « quand une passerelle est présente sur un rail mobile elle est solidaire et bouge avec lui ») : SITE.yard.catwalks = {<id de railsEd()> : 'left' | 'right' | 'both' | 'none'},
      côté par rapport au sens de marche du rail (sens du circuit ; tronçon en S : de l'aiguillage vers la voie) ; absent = aucune. Même géométrie, même hauteur et même style que les passerelles fixes
      (plancher pleine largeur sous la voie d'un coaster inversé), mais construite au repos du rail et DÉCALÉE à chaque image comme lui (railShift(id), engine/voies/appareil.js : chariot devC(), rail du circuit
@@ -175,7 +163,7 @@ function catwCalc(){ // aussi à chaud (GAME.site.catwalks : chaud.js)
       for(const f of G){const d=md(f.s!=null?f.s:f.k*DS);P.push(at(f,sd,d));Q.push(at(f,sd,d+WW/2));R.push(at(f,sd,d-WW/2));ys+=f.y;}
       const yw=Math.max(0,ys/G.length-(FL?HANG:0)),k0=G[0].k!=null?Math.floor((G[0].k+G[G.length-1].k)/2):0,hh=ref?ref.h:chunkH[((k0%N)+N)%N],rr=ref?ref.r:chunkR[((k0%N)+N)%N];
       yard.push({h:FL?yw-.01:hh-.01,r:rr,y:yw,w:WW,fl:FL,c:mkPath(P),o:mkPath(Q),n:mkPath(R),Q,Rn:R,tr:[],ld:[],yd:id});}}
-  return {walks,towers,W,yard};}
+  return Object.assign({walks,W,yard},escCalc(walks,{fr,ed,yp:f=>f.y-(FL?HANG:0),EL,W,FL,pen}));} // escaliers réglés (towers) : escaliers.js
 const CATW=catwCalc();
 const CW_GR='#5d605d',CW_RL='#a9aba5',CW_EDGE='#34373b'; // acier galvanisé terni (couleurs sourdes)
 const polyP=P=>{ctx.beginPath();P.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();};
@@ -192,16 +180,10 @@ function drawCatwalk(g){const W=g.w||CATW.W;ctx.save();ctx.lineCap='butt';ctx.li
   ctx.strokeStyle='rgba(0,0,0,.35)';lw(.09,.6);ctx.stroke(g.o);ctx.strokeStyle=CW_RL;lw(.05,.5);ctx.stroke(g.o); // garde-corps extérieur
   if(cam.s>7){ctx.fillStyle=CW_EDGE;for(const P of g.fl?[g.Q,g.Rn]:[g.Q])for(let i=0;i<P.length;i+=3)ctx.fillRect(P[i][0]-.05,P[i][1]-.05,.1,.1);} // potelets
   ctx.restore();}
-function drawTower(t){ctx.save();ctx.lineJoin='round';
-  polyP(t.poly);ctx.fillStyle='rgba(30,32,34,.5)';ctx.fill(); // vide de la cage (on voit les volées du dessous)
-  for(const L of t.lands){polyP(L);ctx.fillStyle=CW_GR;ctx.fill();}
-  for(const f of t.fl){polyP(f.p);ctx.fillStyle='#676a66';ctx.fill();if(cam.s>3){lw(.05,.4);for(const r of f.tr){const c=Math.round(80+60*r[4]);ctx.strokeStyle=`rgb(${c},${c+2},${c})`;ctx.beginPath();ctx.moveTo(r[0],r[1]);ctx.lineTo(r[2],r[3]);ctx.stroke();}}}
-  polyP(t.poly);ctx.strokeStyle='rgba(0,0,0,.35)';lw(.09,.6);ctx.stroke();ctx.strokeStyle=CW_RL;lw(.05,.5);ctx.stroke(); // garde-corps de la cage
-  ctx.restore();}
 function catwalkShadows(){ctx.save();ctx.lineCap='butt';
   for(const w of CATW.walks)for(const g of w.segs){ctx.lineWidth=g.w;ctx.save();ctx.translate(g.y*SHX,g.y*SHZ);ctx.stroke(g.c);ctx.restore();}
   for(const g of CATW.yard){const m=ydShift(g.yd);ctx.lineWidth=g.w;ctx.save();ctx.translate(g.y*SHX+m[0],g.y*SHZ+m[1]);ctx.stroke(g.c);ctx.restore();}
-  for(const t of CATW.towers){ctx.save();ctx.translate(t.y*SHX*.5,t.y*SHZ*.5);polyP(t.poly);ctx.fill();ctx.restore();}ctx.restore();}
+  for(const t of CATW.towers)escOmbre(t);ctx.restore();}
 function drawCar(t,k,shadow,part){ // part [u0, u1] : seule cette longueur du wagon (m depuis son centre, vers l'avant)
   carFrame(t,k,_cf);const p=_cf.p,a=Math.atan2(_cf.T.z,_cf.T.x),hl=CAR/2-.07,hw=CW/2;
   // vue du dessus : wagon raccourci sur une pente forte (|T| horizontal), aminci quand la voie pivote (|R| horizontal + hauteur de caisse vue de côté) ; tête en bas : on voit le dessous
@@ -557,12 +539,12 @@ extension({nom:'montagnes-russes',
           (rp=rp||[]).push({h:h===-99?h:INV&&!up?Math.min(...hq)-1.5:Math.max(...hq)+.05,r:q,t,k,part:[bord(I[0],I[0]-1),bord(I[I.length-1],I[I.length-1]+1)]});}}
       items.push({h,r,nv:NIVM.size?r||nivCar(t,k):r,t,k});if(rp)items.push(...rp);}}
   for(const u of TUN)items.push({h:u.h,r:u.r,tun:u});
-  for(const w of CATW.walks)for(const g of w.segs)items.push({h:g.h,r:g.r,cw:g});for(const g of CATW.yard)items.push({h:g.h,r:g.r,cw:g});for(const t of CATW.towers)items.push({h:t.y-.02,r:t.r,tw:t});if(LIP)items.push({h:ST_Y+.02,r:rkAt(S_ST),lip:1});
+  for(const w of CATW.walks)for(const g of w.segs)items.push({h:g.h,r:g.r,cw:g});for(const g of CATW.yard)items.push({h:g.h,r:g.r,cw:g});for(const t of CATW.towers)items.push({h:t.hd,r:t.r,tw:t});if(LIP)items.push({h:ST_Y+.02,r:rkAt(S_ST),lip:1});
   },
   dessinObjet(o,s){
     if(o.tun){drawTunnel(o.tun);return true;}
     if(o.cw){drawCatwalkYd(o.cw);return true;}
-    if(o.tw){drawTower(o.tw);return true;}
+    if(o.tw){drawEscalier(o.tw);return true;}
     if(o.lip){drawLip();return true;}
     if(o.t){const c=o.t.st==='run'?((carS(o.t,o.k)%L)+L)%L:null;if(c==null)drawCar(o.t,o.k,false,o.part);else sousEau(c-CAR/2,c+CAR/2,()=>drawCar(o.t,o.k,false,o.part));return true;}
     const fa=voieAlpha(o,s);

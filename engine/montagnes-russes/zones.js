@@ -76,11 +76,12 @@ function tZone(t){ // zone où se trouve un train
 function freinsEd(){const f=mkF(),niv=(a,b)=>{if(b<a)b+=L;const n=Math.max(2,Math.ceil(b-a));return Array.from({length:n+1},(_,i)=>lvAt((((a+(b-a)*i/n)%L)+L)%L)||0);}, // niveau de chaque point de pts (niveaux.js)
   pts=(a,b)=>{if(b<a)b+=L;const n=Math.max(2,Math.ceil(b-a)),P=[];for(let i=0;i<=n;i++){frameAt((((a+(b-a)*i/n)%L)+L)%L,f);P.push([+f.p.x.toFixed(2),+f.p.z.toFixed(2)]);}return P;};
   const Z=BLK.map((b,i)=>({id:'B'+(i+1),a:BZ0[i],b})).concat([{id:ZF,a:S_BRK!=null&&S_BRK<S_HOLD?S_BRK:S_HOLD-TLEN,b:TRAVF?S_PRE:S_HOLD}],PSB?[{id:ZP,a:PSB_A,b:S_PSB}]:[]);
+  const esc=id=>CATW.infos(id); // escaliers de service de la passerelle (escaliers.js)
   return {zones:Z.map(o=>{const C=ZONES.find(q=>q.id===o.id)||{},i=BI(o.id),R=i<0?ZRG(o.id):null;
-      return Object.assign(o,{name:C.name||o.id,pts:pts(o.a,o.b),niv:niv(o.a,o.b),raccord:o.id===YZ,
+      return Object.assign(o,{name:C.name||o.id,pts:pts(o.a,o.b),niv:niv(o.a,o.b),raccord:o.id===YZ,esc:esc(o.id),
         eff:i>=0?{trim:BTRIM[i],launch:BLAUNCH[i],stop:BSTOP[i],hold:BHOLD[i],drive:BDRV[i],drv:BDV[i]}:{trim:R.tr,launch:(l=>l&&R.tr?Math.min(l,R.tr):l)(+C.launch||0),stop:R.stop,hold:R.hold,drive:!!C.drive,drv:C.drv},
         def:i>=0?{trim:0,launch:0,stop:false,hold:0,drive:true}:{trim:o.id===ZP?4:6,launch:o.id===ZF&&PSB?4:6,stop:true,hold:1,drive:true}});}),
-    lift:S_LIFT0!=null&&S_LIFT1>S_LIFT0?{id:'Lift',name:'Lift',a:S_LIFT0,b:S_LIFT1,pts:pts(S_LIFT0,S_LIFT1),niv:niv(S_LIFT0,S_LIFT1),v:LIFT_V,type:LIFT.type,def:LIFT_DEF,vl:LIFT_VL,avance:LIFT_AVANCE,apres:LIFT_APRES}:null, // lift (propriétaire 08/12 : cliquable) : tronçon lu dans OSM, chaîne (exploitation.js, non réglable)
-    rails:railsCw().map((o,i)=>({id:'T'+i,name:'Passerelle '+(i+1),a:o.a,b:o.b,side:o.side,pts:pts(o.a,o.b),niv:niv(o.a,o.b)})), // passerelles posées sur un rail ordinaire (SITE.catwalks.rails)
+    lift:S_LIFT0!=null&&S_LIFT1>S_LIFT0?{id:'Lift',name:'Lift',esc:esc('Lift'),a:S_LIFT0,b:S_LIFT1,pts:pts(S_LIFT0,S_LIFT1),niv:niv(S_LIFT0,S_LIFT1),v:LIFT_V,type:LIFT.type,def:LIFT_DEF,vl:LIFT_VL,avance:LIFT_AVANCE,apres:LIFT_APRES}:null, // lift (propriétaire 08/12 : cliquable) : tronçon lu dans OSM, chaîne (exploitation.js, non réglable)
+    rails:railsCw().map((o,i)=>({id:'T'+i,name:'Passerelle '+(i+1),esc:esc('T'+i),a:o.a,b:o.b,side:o.side,pts:pts(o.a,o.b),niv:niv(o.a,o.b)})), // passerelles posées sur un rail ordinaire (SITE.catwalks.rails)
     drv:{def:DRV_DEF,vl:DRV_VL,al:DRV_AL}, // entraînement des zones et de la gare (drvCfg) : défauts et bornes
     gare:{id:'St',name:(ZONES.find(q=>q.id==='St')||{}).name||'Gare',drv:STDRV,pts:pts(S_ST-TLEN,S_ST),niv:niv(S_ST-TLEN,S_ST),poly:QUAI_OSM||(SITE.stationPoly&&SITE.stationPoly.length>2?SITE.stationPoly:null),osm:!!QUAI_OSM}};}

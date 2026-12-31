@@ -36,7 +36,7 @@ extension({nom:'montagnes-russes',chaud:{
   'site.trains':(a,v)=>{if(!Array.isArray(v)||!Array.isArray(a)||v.length!==trains.length||v.some((c,i)=>(c.lane||null)!==((a[i]||{}).lane||null)))return false;
     v.forEach((c,i)=>{const t=trains[i];t.name=c.name;t.col=c.col;t.col2=c.col2;if(c.wear!=null)t.wear=c.wear;});return true;},
   'site.zones':(a,v)=>reZones(a,v),
-  'site.catwalks':(a,v)=>{if(BOB&&JSON.stringify((a||{}).rails||[])!==JSON.stringify((v||{}).rails||[]))return false; // bob : la gouttière se rétrécit, voie à redessiner
+  'site.catwalks':(a,v)=>{const R=o=>JSON.stringify(((o||{}).rails||[]).map(q=>[q.s,q.side]));if(BOB&&R(a)!==R(v))return false; // bob : la gouttière se rétrécit, voie à redessiner
     Object.assign(CATW,catwCalc());return true;},
   'site.phys':()=>{for(const k of Object.keys(PH))delete PH[k];Object.assign(PH,PH_DEF,SITE.phys);VPROP=PH.vmin;return true;},
   'site.track':(a,v)=>{if(((a||{}).gauge||0)!==((v||{}).gauge||0))return false; // écartement : voie à redessiner
