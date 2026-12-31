@@ -17,6 +17,7 @@ const ESTIME={
   PATIENCE:[220,420],PAT_M:[.5,1,2,4,8,Infinity], // patience tirée à l'arrivée (joinQueue) et multiplicateurs (PAT_M, noyau/partie.js) : mêmes valeurs, micro-test estime-identite
   VMOY:9,         // ESTIMÉ : vitesse moyenne sur le circuit (m/s) = longueur / (tour − temps à quai) mesurés sur deux attractions (10,4 et 8,0 m/s, tools/lieu-ecart.js), pour une attraction jamais ouverte
   QUAI:26,        // ESTIMÉ : temps à quai d'un train (s : débarquement, embarquement, vérification) : moyenne des deux mêmes mesures (31 et 22 s)
+  VEAU:1.6,QUAI_EAU:12, // ESTIMÉ : m/s, courant par défaut (EAU.current, aquatique/bateaux.js) ; s, plus court intervalle entre deux bateaux d'un parcours d'eau jamais ouvert
   COURT:p=>12+1.2*p, // ESTIMÉ : s, plus court intervalle entre deux départs d'un train de p places (débit possible) ; 20 s mesurées avec 8 places (3 trains en ligne)
   VACCES:3.2,VFILE:4.5, // m/s : marche d'un arrivant sur l'accès (joinQueue) et avance dans une file libre (updateVisitors) : durée du trajet jusqu'au quai
   attente:e=>e.file+e.fileQ+e.route, // tous ceux qui attendent : en chemin vers le quai, dans la file, aux places d'attente
@@ -27,14 +28,15 @@ const ESTIME={
     const hourF=.6+.5*Math.max(0,Math.min(1,(time-open)/20,(close-time)/60)),wxF=wx==='storm'?.25:wx==='rain'?.6:1;
     return .42*crowd*hourF*wxF*(.5+sat/100)*Math.max(.1,1-n*ESTIME.PAS/long/Math.max(1,crowd*crowd))*dt;},
   // paramètres d'une attraction jamais ouverte, lus dans ses données (SITE, OSM, GAME facultatifs) : ESTIMÉ
-  fiche(S,O,GM){if(!S||!S.car)return null;const g=GM&&GM.site||{},car=Object.assign({},S.car,g.car),nt=Math.max(1,(g.trains||S.trains||[]).length);
+  fiche(S,O,GM){if(!S||!S.car&&!S.water)return null;const g=GM&&GM.site||{},e=S.water?Object.assign({},S.water,g.water):null,b=e&&Object.assign({seats:e.boat&&e.boat.shape==='bouee'?9:4},S.water.boat,g.water&&g.water.boat), // parcours d'eau : bateaux au lieu de trains
+      car=e?{n:1,seats:b.seats}:Object.assign({},S.car,g.car),nt=e?Math.max(1,e.boats||6):Math.max(1,(g.trains||S.trains||[]).length);
     const P=O&&Array.isArray(O.cps)?O.cps:[];let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1],P[i][2]-P[i-1][2]);
     const plen=Q=>{let l=0;for(let i=1;i<(Q||[]).length;i++)l+=Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]);return l;};
     const lf=((S.queue&&S.queue.parts)||[]).reduce((n,p)=>n+(p.pts?plen(p.pts):Math.max(plen(p.loop),plen(p.short))),0);
     const gar=Object.keys(O&&O.paths||{}).some(k=>/^(garage|gar[AB]|gar\d+|gS)$/.test(k)); // voies de garage : le moteur y range tous les trains sauf le premier
     const ap=(S.approach||[]).reduce((a,x)=>[a[0]+(x.w||1)*plen(x.pts),a[1]+(x.w||1)],[0,0]),trajet=(ap[1]?ap[0]/ap[1]:0)/ESTIME.VACCES+lf/ESTIME.VFILE;
-    const enLigne=gar?1:nt,tour=S.lap||(L>0?L/ESTIME.VMOY+ESTIME.QUAI:150); // 150 s : LAP_DEF du moteur
-    return {capacite:(car.n||1)*(car.seats||2),trajet,placesQuai:(car.n||1)*(car.seats||2),trains:nt,enLigne,tour,intervalle:Math.max(ESTIME.QUAI,tour/enLigne),prix:ESTIME.PRIX,longFile:lf>1?lf:30,risques:[],train:null,mesure:false};},
+    const enLigne=gar?1:nt,tour=S.lap||(L>0?e?L/(e.current||ESTIME.VEAU):L/ESTIME.VMOY+ESTIME.QUAI:150); // 150 s : LAP_DEF du moteur
+    return {capacite:(car.n||1)*(car.seats||2),trajet,placesQuai:(car.n||1)*(car.seats||2),trains:nt,enLigne,tour,intervalle:Math.max(e?ESTIME.QUAI_EAU:ESTIME.QUAI,tour/enLigne),prix:ESTIME.PRIX,longFile:lf>1?lf:30,risques:[],train:null,mesure:false};},
   neuf:()=>({ouvert:false,suspendu:false,vitesse:1,pannes:{},barrieres:{},fileOuverte:true,file:0,affluence:1,patience:1,usures:{},trains:[],
     fileQ:0,route:0,resteR:0,reste:0,resteAb:0,resteQ:0,resteF:0,salaire:0,prochain:0,k:0,arrivees:0,passagers:0,abandons:0,refoules:0,departs:0,recettes:0,recettesJour:0,jour:0}),
   // panne qui arrête les départs : panne en cours (pannes), défaut sur un train, usure au seuil d'arrêt (voie hors service)
@@ -75,7 +77,8 @@ const ESTIME={
         let g=W<80?.07:W<180?.04:.015;for(const r of p.risques||[])if(r.satSeuil!=null&&(e.usures[r.cle]||0)>r.satSeuil)g*=r.satFacteur;sat(g*n);
         if(!sb){const r=n*(p.prix||ESTIME.PRIX);B.income+=r;d.argent+=r;e.recettes+=r;e.recettesJour+=r;
           for(const r of p.risques||[]){const u=e.usures[r.cle]=Math.min(100,(e.usures[r.cle]||0)+r.parTour);if(r.panne&&!e.pannes[r.panne]&&ESTIME.tirage(r,u,a))e.pannes[r.panne]=true;}
-          const R=p.train;if(t&&R){t.usure=Math.min(100,t.usure+R.parTour);if(n>0&&!t.panne&&ESTIME.tirage(R,t.usure,a))t.panne=R.panne;if(t.usure>=R.hs)t.hs=true;}}}}
+          const R=p.train;if(t&&R){t.usure=Math.min(100,t.usure+R.parTour);if(n>0&&!t.panne&&ESTIME.tirage(R,t.usure,a)){if(R.panne)t.panne=R.panne;else t.hs=true;} // sans champ panne (bateaux) : hors service, il tourne à vide
+          if(t.usure>=R.hs)t.hs=true;}}}}
     // salaires : comme le moteur (SALAIRE par heure, prélevé en continu), seulement pour une attraction ouverte au public (plan §3)
     if(!sb&&e.ouvert){e.salaire+=dt*ESTIME.SALAIRE/3600;if(e.salaire>=1){const n=Math.floor(e.salaire);e.salaire-=n;d.argent-=n;B.costs+=n;}}
     return d;},

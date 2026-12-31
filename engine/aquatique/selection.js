@@ -16,7 +16,7 @@ const passagers=o=>{const n=o.seats.filter(s=>s&&s.on).length;return n?n+(n>1?' 
 const etatLocal=o=>o.at.e!=='stock'?'au treuil':o.at.k<0&&o.at.rev>0?'en réparation, encore '+Math.ceil(o.at.rev)+' s':o.at.rev>0?'stocké, à réviser':'au local, révisé';
 function selectionne(i){if(!bateaux[i])return;const o=bateaux[i];
   G.atelier.sel=choisi(o)?-1:i;if(!choisi(o))return;
-  log('Bateau '+(i+1)+' sélectionné'+(o.at?' : '+etatLocal(o)+'.':ATL?' (usure '+Math.round(o.wear)+' %'+(o.hs?', hors service':'')+') : les opérateurs n\'y font plus monter.':' : '+etatBateau(o).t+', '+passagers(o)+'.'));}
+  log('Bateau '+(i+1)+' sélectionné'+(o.at?' : '+etatLocal(o)+'.':ATL?' (usure '+Math.round(o.wear)+' %'+(o.hs?', hors service':'')+') : les opérateurs n\'y font plus monter.':' : '+etatBateau(o).t+', '+passagers(o)+usureBat(o)+'.'));}
 extension({nom:'aquatique',
   // case du pupitre : bateau sélectionné et suivi par la caméra (noyau/carte.js) ; de nouveau : ni l'un ni l'autre
   actions:{bateauSel(i){i=+i;const o=bateaux[i];if(!o)return;const suivi=cam.follow===i,les2=suivi&&choisi(o);if(les2||!choisi(o))selectionne(i);if(les2||!suivi)suivre(i);}},

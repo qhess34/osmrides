@@ -44,8 +44,10 @@ function sourcePlateau(o) {
     (o.acces != null ? ';\nOSM.stairs=[].concat(OSM.stairs||[],' + JSON.stringify({ p: [file[1], file[2]], up: 0, w: 2, id: 'w180', v: 1, t: { surface: 'asphalt', layer: String(o.acces) } }) + ')' : '') +
     ';\nSITE.stationPoly=OSM.polys.station;\nSITE.stationAt=[0,0,7];\nSITE.fade=[];\nSITE.paths=[];\nSITE.view=' + JSON.stringify({ x: 0, z: -30, w: 50, h: 110, bounds: [-40, 40, -90, 30] }) + ';\n';
 }
-function sourceEau(o = {}) {
-  if (o.plateau) return sourcePlateau(o);
+// pannes et usure tirées au hasard : seulement avec l'option pannes (les autres essais en carrière ne doivent pas dépendre d'une panne)
+const CALME = "addEventListener('t2z-moteur-charge',()=>{for(const e of EQUIPEMENTS){e.risque.p=0;G.wear[e.cle]=0;}ENTRETIEN.p=0;},{once:true});\n";
+function sourceEau(o = {}) { return (o.plateau ? sourcePlateau(o) : sourceBuches(o)) + (o.pannes ? '' : CALME); }
+function sourceBuches(o) {
   const P = parcours(), S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   const L = S[S.length - 1] + Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]);
   // profil (abscisse en fraction du tour, hauteur en m)
@@ -59,4 +61,14 @@ function sourceEau(o = {}) {
     ';\n' + gare(o) + niveaux(o) + 'SITE.view=' + JSON.stringify({ x: 26, z: -2, w: 70, h: 84, bounds: [-20, 72, -56, 52] }) + ';\n';
 }
 function ecrireEau(dossier, o) { fs.mkdirSync(dossier, { recursive: true }); const f = path.join(dossier, 'site.js'); fs.writeFileSync(f, sourceEau(o)); return f; }
-module.exports = { sourceEau, ecrireEau, BASSIN };
+// page ouverte sur un mini-site d'eau, prête à avancer par va(s, f) (s de jeu, arrêt dès que f() est vrai) ; chev : chevauchements de bateaux relevés ; save : [clé, partie] relue
+async function pageEau(navigateur, dossier, o, mode, erreurs, save) {
+  const p = await navigateur.newPage({ viewport: { width: 1000, height: 900 } }); p.on('pageerror', e => erreurs.push(String(e.message).slice(0, 200)));
+  if (save) await p.addInitScript(([k, d]) => localStorage.setItem(k, d), save);
+  await p.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(ecrireEau(fs.mkdtempSync(path.join(dossier, 's')), o)) + '&mode=' + mode);
+  await p.waitForFunction(() => window.G && window.t2zSave && typeof EQ_EAU !== 'undefined' && window.act, null, { timeout: 15000 });
+  await p.evaluate(() => { act('closeHelp'); act('speed', 0); G.wx.next = 1e6; window.requestAnimationFrame = () => 0; window.chev = 0;
+    window.va = (s, f) => { for (let i = 0; i < s * 20; i++) { step(.05); if (f && f()) return true; if (i % 10) continue; for (const o of bateaux) if (!absent(o)) for (const q of bateaux) if (q !== o && !absent(q) && aval(o.s, q.s) < EAU.len - .05) chev++; } return false; }; });
+  return p;
+}
+module.exports = { sourceEau, ecrireEau, pageEau, BASSIN };

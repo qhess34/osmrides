@@ -35,7 +35,7 @@ const sortieMoyeu=()=>{const X=SITE.exit.path,T=SITE.exit.door?[SITE.exit.door,.
 const videP=o=>o.seats.every(s=>!s);
 function pasPlateau(dt){
   for(const o of bateaux){const u=dansGare(o);
-    if(u==null){if(o.monte&&!videP(o))G.stats.disp++;o.monte=o.descendu=false;if(G.plB===o.i)G.plB=-1;continue;}
+    if(u==null){if(o.monte&&!videP(o))departBateau();o.monte=o.descendu=false;if(G.plB===o.i)G.plB=-1;continue;}
     if(!gareMarche())continue; // plateau arrêté : ni descente ni montée ; ceux qui sont dessus finissent leur trajet
     if(G.auto&&!o.descendu&&u>=QUAI.sD&&u<QUAI.sM-4)o.descendu=true;
     if(o.descendu&&!o.monte&&u<QUAI.sM-1)pasSortie(o);

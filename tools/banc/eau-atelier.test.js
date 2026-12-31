@@ -8,7 +8,7 @@ const path = require('path'), fs = require('fs'), os = require('os'), { pw } = r
       await p.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(ecrireEau(fs.mkdtempSync(path.join(tmp, 's')), { water: Object.assign({ range: false, boats: 14 }, atelier ? { atelier } : {}) })) + '&mode=' + (mode || 'career'));
       await p.waitForFunction(() => window.G && window.t2zSave && typeof QUAI !== 'undefined' && typeof ATL !== 'undefined', null, { timeout: 15000 }); return p; };
     const AT = { x: .6, z: -15, angle: 90, w: 9, d: 4, places: 3 };
-    const init = () => { act('closeHelp'); act('speed', 0); G.wx.next = 1e6; window.chev = 0; window.hasard = .99; const u = useBateau; useBateau = o => { const m = Math.random; Math.random = () => hasard; u(o); Math.random = m; };
+    const init = () => { ENTRETIEN.p = .35; act('closeHelp'); act('speed', 0); G.wx.next = 1e6; window.chev = 0; window.hasard = .99; const u = useBateau; useBateau = o => { const m = Math.random; Math.random = () => hasard; u(o); Math.random = m; };
       window.va = (s, f) => { for (let i = 0; i < s * 20; i++) { step(.05); if (f && f()) return true; if (i % 10) continue; for (const o of bateaux) if (!absent(o)) for (const q of bateaux) if (q !== o && !absent(q) && aval(o.s, q.s) < EAU.len - .05) chev++; } return false; }; };
     const p = await ouvrir(AT), z2 = await ouvrir(Object.assign({}, AT, { z: -17 })), sans = await ouvrir(null), sb = await ouvrir(AT, 'sandbox');
     const c1 = await p.evaluate(() => aval(STATION.s0, ATL.coupe)), c2 = await z2.evaluate(() => aval(STATION.s0, ATL.coupe));
@@ -39,7 +39,7 @@ const path = require('path'), fs = require('fs'), os = require('os'), { pw } = r
     ok('partie reprise : bateau au local et usure gardés', g.garde, g); ok('révision : usure remise à zéro', g.rev && g.neuf, g); ok('remise refusée tapis en marche, puis dans une place libre, tapis verrouillé', g.refus && g.place && g.parti && g.verrou, g);
     ok('le bateau remis repart sans chevauchement', g.pose && g.tapis && g.chev === 0 && await p.evaluate(() => chev) === 0, g); ok('avarie : bateau hors service, il tourne à vide', g.hs && g.hsVide, g);
     for (const [q, n] of [[sans, 'sans local'], [sb, 'bac à sable']]) { await q.evaluate(init); const u = await q.evaluate(() => { act('open'); va(400); return { w: Math.max(...bateaux.map(o => o.wear)), hs: bateaux.some(o => o.hs), n: G.stats.riders, b: !!$('bAtS') && !!$('bTapA'), t: Math.max(...bateaux.map(o => o.tours)) }; });
-      ok(n + ' : aucune usure, treuil au pupitre seulement avec un local, le service continue', u.w === 0 && !u.hs && u.n > 0 && u.t > 0 && u.b === (n !== 'sans local'), u); }
+      ok(n + ' : usure en carrière seulement, treuil au pupitre seulement avec un local, le service continue', (u.w > 0) === (n === 'sans local') && !u.hs && u.n > 0 && u.t > 0 && u.b === (n !== 'sans local'), u); }
     const px = await p.evaluate(() => { cam.g = null; cam.follow = -1; cam.key = ''; cam.x = ATL.x; cam.z = ATL.z; cam.s = 20; for (let i = 0; i < 40; i++) render(.05); const k = cv.width / VW, a = 3, b = 1.75, t = ATL.ang, X = ATL.x + Math.cos(t) * a - Math.sin(t) * b, Z = ATL.z + Math.sin(t) * a + Math.cos(t) * b; return [...ctx.getImageData((VW / 2 + (X - cam.x) * cam.s) * k, (VH / 2 + (Z - cam.z) * cam.s) * k, 1, 1).data].slice(0, 3); });
     ok('sol du local dessiné (béton gris)', Math.max(...px) - Math.min(...px) < 30 && px[0] > 60, px);
     ok('aucune erreur de page', !errors.length, errors.slice(0, 3));
