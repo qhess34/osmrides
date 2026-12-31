@@ -187,6 +187,9 @@ function drawQup(u){const ew=LK.rail.ew,sol=id=>LK.qw[id]||LK.q,
   const vus=new Set;for(const [P,w] of u.P)pplOn(P,w/2+.1,v=>vus.has(v)||dessousQup(u,v)||!vus.add(v));} // vus : une seule fois au raccord d'un chemin et d'un escalier
 let OSMQB=[],QWS=[],QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[];
   const QMIDS=[],QW_MAX=2.2,QW_MIN=.9; // let : recalculés par reFile
+// Un seul garde-corps entre deux chemins seulement quand leurs bords se touchent (propriétaire 31/12, La Trace du Hourra : « ils doivent rester le long des chemins et fusionner si les chemins se touchent ») ;
+// écart des bords plus petit que QR_GAP (m, ESTIMÉ : la largeur adaptée laisse 0,25 m, deux mains courantes s'y confondent)
+const QR_GAP=.35;
 function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY0])]).filter(P=>P.length>1),S=[];
   L0.forEach((P,pi)=>{for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/.5));
     for(let k=i>1?1:0;k<=n;k++)S.push({x:a[0]+(b[0]-a[0])*k/n,z:a[1]+(b[1]-a[1])*k/n,tx:(b[0]-a[0])/(l||1),tz:(b[1]-a[1])/(l||1),pi,w:QW_MAX});}});
@@ -221,7 +224,8 @@ function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY
     reGates(); // barrières sur les bordures dessinées (engine/queue.js)
   // ... sauf sur un passage (propriétaire, OzIris B2, 2026-11-17) : milieu recouvert par une autre allée (raccourci, jonction) ou par un tronçon transversal de la même allée.
   // Plus d'exclusion à 3,5 m des pointes de fourche : deux jambes d'une même boucle collées jusqu'à leur fourche gardent leur clôture jusqu'au passage.
-  for(const q of S){if(!q.mid)continue;const m=q.mid,cx=Math.floor(m[0]/3),cz=Math.floor(m[1]/3);let on=false;
+  for(const q of S){if(!q.mid)continue;if(Math.hypot(q.bo.x-q.x,q.bo.z-q.z)-(q.w+q.bo.w)/2>QR_GAP){q.mid=null;continue;} // bords écartés : chaque chemin garde le sien
+    const m=q.mid,cx=Math.floor(m[0]/3),cz=Math.floor(m[1]/3);let on=false;
     for(let i=-1;i<=1&&!on;i++)for(let j=-1;j<=1&&!on;j++)for(const o of G.get((cx+i)+','+(cz+j))||[]){if(o===q||o===q.bo||autreNiveau(o.wid,q.wid,q.x,q.z))continue;
       if((o.pi!==q.pi&&o.pi!==q.bo.pi||Math.abs(o.tx*q.tx+o.tz*q.tz)<.7)&&Math.hypot(o.x-m[0],o.z-m[1])<o.w/2+.05){on=true;break;}}
     if(on)q.mid=null;}

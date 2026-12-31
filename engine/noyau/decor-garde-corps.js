@@ -1,6 +1,6 @@
 'use strict';
 /* Garde-corps et clôtures de la file, marches, personnes. */
-const QR_GAP=1,QR_JOIN=1,QRUNS=[];let QPCS=[]; // QPCS : morceaux de garde-corps tracés ({R : points}), pour les tests
+const QR_JOIN=1,QRUNS=[];let QPCS=[]; // QPCS : morceaux de garde-corps tracés ({R : points}), pour les tests
 let QUG=new Path2D,QUGP=[];
 // Bout d'une clôture de séparation QRAIL là où les deux allées collées se séparent (propriétaire, OzIris, 2026-11-18 : « il manque le garde-corps ici ») : si son bout
 // donne sur le sol commun des deux allées (les deux allées continuent en se touchant, coin d'un virage), la clôture est prolongée sur la ligne à égale distance des deux
@@ -68,7 +68,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
     for(const g of SEG){if(g.ug!==ug||x<g.x0||x>g.x1||z<g.z0||z>g.z1||skip&&(g.a===skip||g.b===skip||autreNiveau(g.b.wid,skip.wid,x,z))||s2&&(g.a===s2.a||g.b===s2.b||g.a===s2.b||g.b===s2.a))continue;
     const t=clamp(((x-g.a.x)*g.dx+(z-g.a.z)*g.dz)/(g.l*g.l),0,1);
     if(Math.hypot(g.a.x+g.dx*t-x,g.a.z+g.dz*t-z)<g.h-.02)return g;}return null;};
-  // jambe parallèle du côté e dont le bord est à moins de QR_GAP du bord de q (QR_GAP = 1 m, ESTIMÉ : couloir trop étroit pour servir) : {ad = écart des axes, k}
+  // jambe parallèle du côté e dont le bord est à moins de QR_GAP du bord de q (decor-file.js : bords qui se touchent) : {ad = écart des axes, k}
   // un escalier a ses propres garde-corps : jamais de clôture partagée avec lui (propriétaire 31/12, Menhir Express : clôture au milieu de l'herbe entre deux escaliers)
   const esc=q=>/^marches /.test(q&&q.wid||'');
   const partner=(q,nx,nz)=>{let best=null;if(esc(q))return null;
@@ -139,7 +139,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
     [4,QSIDE0,QSIDEP0]])for(const e of [1,-1]){let R=null,mode=0;const out=()=>{if(R&&R.length>1)emit(R,Pa,Pp,3,k===3);R=null;};
     for(let i=0;i<S.length;i++){const q=S[i],nx=-q.tz*e,
       nz=q.tx*e; // k = 3 : allées souterraines (zone piétonne ou gare), tracées dans QUG ; k = 4 : reste de la file (hors zone piétonne et gare), même garde-corps, QSIDE0 (issue #45)
-      if((k===3?!q.ug||!q.side:k===4?q.ug||q.side||q.cv:q.ug||q.side!==k||q.cv)||q.nf&&q.nf[e]||R&&(S[i-1].pi!==q.pi||S[i-1].ug!==q.ug)){out();continue;}
+      if((k===3?!q.ug:k===4?q.ug||q.side||q.cv:q.ug||q.side!==k||q.cv)||q.nf&&q.nf[e]||R&&(S[i-1].pi!==q.pi||S[i-1].ug!==q.ug)){out();continue;}
       // angle du chemin : le garde-corps passe par le coin des deux bords (onglet) ; demi-tour : deux coins (carré), le garde-corps ne coupe plus le virage
       const o=S[i+1],co=o&&o.pi===q.pi?o.tx*q.tx+o.tz*q.tz:1,ext=o&&(nx*o.tx+nz*o.tz)<0;
       let d=q.w/2+.05,x=q.x+nx*d,z=q.z+nz*d,md=1,p=PT[e][i],x2=null,z2=0;
