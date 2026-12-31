@@ -19,8 +19,8 @@ module.exports = async function entrainement(T) {
     // zone de freinage
     await ed(p, `ED.freins.show('${z.id}')`); await sleep(300);
     const opts = await p.evaluate(() => [...document.querySelectorAll('#selBox [data-fb="drive"]')].map(b => b.dataset.v + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join());
-    ok(await ed(p, 'ED.modal()') && opts === 'none,tyre*,chain' && await p.locator('#selBox [data-fr="dv"]').count() === 1 && await p.locator('#selBox [data-fr="da"]').count() === 1 && !(await p.$('#selBox input[type=number],#selBox input[type=text]')),
-      `${z.name} : fenêtre : « Entraînement » Aucun / Roues de traction / Lift à chaîne (roues d'origine), curseurs de vitesse et d'accélération, aucun champ à saisir (${opts})`);
+    ok(await ed(p, 'ED.modal()') && opts === 'auto*,none,tyre,chain' && await p.locator('#selBox [data-fr="dv"]').count() === 1 && await p.locator('#selBox [data-fr="da"]').count() === 1 && !(await p.$('#selBox input[type=number],#selBox input[type=text]')),
+      `${z.name} : fenêtre : « Entraînement » Non précisé / Aucun / Roues de traction / Lift à chaîne, curseurs de vitesse et d'accélération, aucun champ à saisir (${opts})`);
     await btn('chain'); let e = await eng(z.id);
     ok((await site()).zones[z.id].drive === 'chain' && e.drv.type === 'chain' && e.drv.v === 3 && e.bd === 'chain' && !e.ty && await ed(p, `ED.chargements()`) === n0 && await ed(p, 'ED.modal()'),
       `${z.name} : « Lift à chaîne » écrit (drive 'chain'), 3 m/s par défaut (ESTIMÉ), chaîne dessinée à la place des roues, appliqué à chaud, fenêtre gardée`);
@@ -31,11 +31,11 @@ module.exports = async function entrainement(T) {
     await btn('none'); e = await eng(z.id);
     ok((await site()).zones[z.id].drive === false && e.drv.type === 'none' && !e.drive && !(await p.locator('#selBox [data-fr="dv"]').count()) && await ed(p, `ED.chargements()`) === n0, `${z.name} : « Aucun (frein seul) » écrit (drive false), plus de curseur ni de moteurs, à chaud`);
     await p.click('#selBox #bFRev'); await sleep(400); e = await eng(z.id);
-    ok(!(await site()).zones && e.drv.type === 'tyre' && e.drv.v === 0 && e.ty, `${z.name} : « Origine » : roues d'origine (sans vitesse réglée), roues redessinées`);
+    ok(!(await site()).zones && e.drv.type === 'tyre' && e.drv.v === 0 && !e.ty, `${z.name} : « Origine » : aucun choix : comportement d'origine, plus aucune roue dessinée (rien d'inventé, 31/12)`);
     await p.keyboard.press('Escape'); await sleep(150);
     // gare
     await ed(p, `ED.freins.show('St')`); await sleep(300);
-    ok((await p.textContent('#mSelT')) === 'Attraction' && await ed(p, `ED.sel().tab`) === 'gare' && await p.locator('#selBox [data-fb="drive"]').count() === 3 && await p.isVisible('#selBox [data-fr="stopBack"]'), 'gare : fenêtre « Attraction », onglet « Gare » (14/12) : liste « Entraînement » à côté de l\'arrêt avant la fin de la gare');
+    ok((await p.textContent('#mSelT')) === 'Attraction' && await ed(p, `ED.sel().tab`) === 'gare' && await p.locator('#selBox [data-fb="drive"]').count() === 4 && await p.isVisible('#selBox [data-fr="stopBack"]'), 'gare : fenêtre « Attraction », onglet « Gare » (14/12) : liste « Entraînement » à côté de l\'arrêt avant la fin de la gare');
     await btn('tyre'); await curseur('dv', 3); e = await eng('St');
     ok(JSON.stringify((await site()).station) === '{"drive":{"type":"tyre","v":3}}' && e.st.type === 'tyre' && e.st.v === 3 && await ed(p, `ED.chargements()`) === n0 && (await p.textContent('#mSelT')) === 'Attraction',
       'gare : roues de traction à 3 m/s écrites (GAME.site.station.drive), appliquées à chaud (STDRV), fenêtre gardée');
