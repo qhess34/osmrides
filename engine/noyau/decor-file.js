@@ -80,7 +80,7 @@ function trapAllee(p,P,w){const N=[];if(P.length<2||p.int)return [P,N];let R=P.m
     finir(l,(a,q,d0,d1)=>N.push(...tranches({x:a[0],z:a[1],w:v+(w-v)*d0/l},{x:q[0],z:q[1],w:v+(w-v)*Math.min(1,d1/l)},.08)));if(fin)R.reverse();}
   return [R,N];}
 function stairWidths(S){
-  for(const o of STAIRS){const on=S.filter(q=>q.x>o.x0&&q.x<o.x1&&q.z>o.z0&&q.z<o.z1&&dPl(q.x,q.z,o.p)<.3),qw=on.length?Math.min(...on.map(q=>q.w)):0;
+  for(const [i,o] of STAIRS.entries()){const on=S.filter(q=>q.x>o.x0&&q.x<o.x1&&q.z>o.z0&&q.z<o.z1&&dPl(q.x,q.z,o.p)<.3&&!autreNiveau('marches '+i,q.wid,q.x,q.z)),qw=on.length?Math.min(...on.map(q=>q.w)):0;
     const E=[o.p[0],o.p[o.p.length-1]],bw=BRIDGE_DEF.filter(b=>E.some(e=>[b.P[0],b.P[b.P.length-1]].some(q=>Math.hypot(q[0]-e[0],q[1]-e[1])<1.5))).map(b=>b.w);
     if(o.ow===undefined)o.ow=o.w||0;{const g=largeurDe(o);o.w=g.src==='editeur'?g.w:qw||g.w||o.ow||Math.min(EXIT_STW,...bw);if(g.src==='editeur')o.wMax=0;}if(o.app)o.w=Math.min(o.w,APPW);if(o.wMax)o.w=Math.min(o.w,o.wMax);o.qs=on;}
   for(const o of STAIRS)for(let i=1;i<o.p.length;i++){const a=o.p[i-1],b=o.p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;

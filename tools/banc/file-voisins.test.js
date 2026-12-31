@@ -11,6 +11,8 @@ require('./lib.js').essai('file-voisins', async ({ ouvrir, ok }) => {
   let r = await essai(0, 2);
   ok('autres niveaux : garde-corps complet, chemin non couvert', r.n === 0 && r.cv === 0, r);
   ok('bout libre : coupé droit, rien en travers', r.bout === 0, r);
+  const e = await ouvrir({ fileEtages: true, ajout: { stairs: [{ p: [[-20, 8], [-20, 3]], up: 1, w: 1.4, id: 'w199', v: 1, t: { layer: '3' } }] } }), f = await e.evaluate(() => STEPD.map(d => [d.o.id, d.q])); await e.close();
+  ok('escalier d\'un autre niveau au-dessus de la file : pas un escalier de la file', f.some(d => d[0] === 'w199' && !d[1]) && f.some(d => d[0] === 'w191' && d[1]), f);
   r = await essai(1, 1);
   ok('même niveau : l\'escalier coupe toujours le garde-corps', r.n > 0, r);
 });
