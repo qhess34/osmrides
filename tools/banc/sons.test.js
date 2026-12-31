@@ -3,7 +3,7 @@
    Freins : empreinte relevée sur le moteur d'avant (0.27.0), même graine. Autres sons : niveaux, saturation, silence en pause et son coupé, distance, vitesse, météo, boucles refermées, coût. */
 const fs = require('fs'), os = require('os'), path = require('path');
 const { ecrireEau } = require('./eau.js'), E = require('./ecoute.js');
-const EMPREINTE = [[.0349, .0349], [.00118, .00118], [.01424, .01772], [.00013, .00015], [.00412, .00032], [.00007, .00001], [.0491, .04911], [.00467, .00467]];
+const FORT = 2, EMPREINTE = [[.0349, .0349], [.00118, .00118], [.01424, .01772], [.00013, .00015], [.00412, .00032], [.00007, .00001], [.0491, .04911], [.00467, .00467]].map(q => q.map(v => v * FORT)); // volume doublé (propriétaire, 31/12), timbre d'avant
 const FENETRES = [[.1, .6], [.6, 1.2], [2, 2.1], [2.1, 2.6], [3.5, 3.7], [3.7, 4.2], [5, 5.3], [5.3, 6]];
 const freins = (t, k) => { G.speed = 1; cam.s = 18; cam.g = null; if (k === 2) { semer(7); sfx.brake(); } if (k === 40) { semer(8); sfx.brakeOn(cam.x + 3, cam.z); }
   if (k === 70) { semer(9); sfx.brakeOff(cam.x - 20, cam.z + 4); } if (k === 100) { semer(10); sfx.brakeOn(); sfx.brakeOff(); sfx.brake(); } };
@@ -33,7 +33,7 @@ require('./lib.js').essai('sons', async ({ ouvrir, ok, navigateur, erreurs }) =>
   fs.rmSync(tmp, { recursive: true, force: true });
   const niv = (x, F) => F.map(q => [0, 1].map(c => +E.efficace(x[c], ...q).toFixed(5))), pareil = (e, R) => e.every((q, i) => q.every((v, c) => Math.abs(v - R[i][c]) <= .00002 + R[i][c] * .01));
   const e = niv(f.x, FENETRES), l = niv(o.x, F_GARDES);
-  ok('freins : même rendu que le moteur d\'avant', pareil(e, EMPREINTE), e);
+  ok('freins : timbre d\'avant, deux fois plus fort', pareil(e, EMPREINTE), e);
   ok('lapbars et signal de départ : son d\'origine', pareil(l, GARDES), l);
   const g = t.x[0], fini = x => x.every(c => c.every(Number.isFinite));
   ok('un tour de train : roulement, cliquetis du lift et cris entendus', t.voix.roulement === 1 && t.N.cri > 0 && t.N.liftClick > 0, [t.voix, t.N]);

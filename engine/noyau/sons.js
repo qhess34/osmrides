@@ -3,7 +3,7 @@
    Son coupé par défaut (bouton Son). Tout est synthétisé : échantillons calculés par MATIERES_SON (sons-matieres.js) et filtres Web Audio. Trois sortes de sons :
    - voix continues (roulement, chaîne, eau, foule, pluie…) : décrites à chaque image par update(dt, o), créées à la demande, éteintes en fondu puis supprimées ;
    - sons brefs (cri, gerbe, bouton…) : joue(nom, …), une variante au hasard ;
-   - freins (brake, brakeOn, brakeOff) : rendu d'origine, conservé à l'identique (propriétaire, 25/12 : « à l'exception des bruits de freins ») ; ils ont leur propre sortie, hors du limiteur.
+   - freins (brake, brakeOn, brakeOff) : timbre d'origine, conservé (volume doublé le 31/12, FORT ; propriétaire, 25/12 : « à l'exception des bruits de freins ») ; ils ont leur propre sortie, hors du limiteur.
    Autres rendus d'origine gardés à sa demande (29/12) : roulement acier et bois, lift à roues, cliquetis du lift à chaîne (sans son bruit continu), lapbars, signal de départ, foule.
    Le reste passe par un limiteur (jamais de saturation) et se tait en fondu en pause, fenêtre d'aide ouverte ou page cachée ; le contexte audio est alors suspendu (aucun calcul).
    sfx.N (compteurs) : espion pour les tests (appels même sans contexte audio). Volumes, distances et timbres ESTIMÉS. */
@@ -80,8 +80,9 @@ const sfx=(()=>{
      Roulement et mécanique : exc = aspérités lues à la vitesse v (matière écrite en mètres à v0 m/s) à travers les résonances fixes de la voie res [type, Hz, Q, volume] ;
      grave(v), chant(v) : bruit filtré [Hz, volume] ou [Hz, Q, volume] ; moteur(v) : ronflement [Hz, volume]. Fonds : lit = matière jouée deux fois à des vitesses un peu différentes, à gauche
      et à droite : la boucle ne revient jamais à l'identique ; filtre [type, Hz, Q]. n : volume de la voix ; wet : part réverbérée. */
+  const FORT=2; // roulement des trains et freins montés à la demande du propriétaire (31/12 : « pas assez fort ») : + 6 dB (ESTIMÉ), timbre inchangé
   const VOIX={
-    bob:{exc:'joints',v0:10,res:[['bandpass',140,2,.6],['bandpass',330,3,.4]],grave:v=>[80+17*v,1],chant:v=>[215+4*v,2,1],n:1.2,wet:.3},
+    bob:{exc:'joints',v0:10,res:[['bandpass',140,2,.6],['bandpass',330,3,.4]],grave:v=>[80+17*v,1],chant:v=>[215+4*v,2,1],n:1.2*FORT,wet:.3},
     tapis:{exc:'rouleaux',v0:1.4,res:[['bandpass',105,2,.9],['bandpass',255,2,.7],['bandpass',640,3,.4]],grave:()=>[120,.6],moteur:v=>[49+v,.07],n:.38,wet:.3},
     planches:{exc:'lattes',v0:1.4,res:[['bandpass',205,3,.9],['bandpass',470,4,.9],['bandpass',980,4,.7],['bandpass',1750,3,.4]],grave:()=>[130,.4],moteur:v=>[49+v,.06],n:.5,wet:.35},
     // sons d'origine préférés aux nouveaux (propriétaire, 29/12) : bruit filtré [type, Hz, Q], scie : moteur [Hz selon v] ; hors du limiteur, distance réglée comme les freins (spat)
@@ -138,11 +139,11 @@ const sfx=(()=>{
     if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=S.p;g.connect(p);o=p;}o.connect(master);const w=ac.createGain();w.gain.value=wet;o.connect(w);w.connect(verb);}
   function nb(t,type,f,q,vol,att,dur,dst){const s=ac.createBufferSource();s.buffer=noise;const fl=ac.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=ac.createGain();
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(fl);fl.connect(g);g.connect(dst);s.start(t,Math.random()*1.5);s.stop(t+dur+.05);return fl;}
-  function air(x,z,vol,dur){ // relâchement d'air comprimé : souffle aigu à attaque nette, deux bandes, queue qui s'éteint
-    const t=ac.currentTime+.005,bus=ac.createGain();out(bus,x,z,.35);const f=nb(t,'highpass',vr(2600,.15),.7,vol,.006,dur,bus);f.frequency.setValueAtTime(vr(3400,.1),t);f.frequency.exponentialRampToValueAtTime(1800,t+dur);
+  function air(x,z,vol,dur,k){ // relâchement d'air comprimé : souffle aigu à attaque nette, deux bandes, queue qui s'éteint
+    const t=ac.currentTime+.005,bus=ac.createGain();if(k)bus.gain.value=k;out(bus,x,z,.35);const f=nb(t,'highpass',vr(2600,.15),.7,vol,.006,dur,bus);f.frequency.setValueAtTime(vr(3400,.1),t);f.frequency.exponentialRampToValueAtTime(1800,t+dur);
     nb(t,'bandpass',vr(6200,.12),1.4,vol*.6,.004,dur*.7,bus);nb(t,'bandpass',vr(900,.2),2,vol*.15,.01,dur*.4,bus);}
-  function clack(x,z,vol){ // action mécanique : impact bref, trois résonances métalliques, coup sourd
-    const t=ac.currentTime+.005,bus=ac.createGain();out(bus,x,z,.6);nb(t,'bandpass',vr(1900,.15),.9,vol,.0015,.03,bus);
+  function clack(x,z,vol,k){ // action mécanique : impact bref, trois résonances métalliques, coup sourd
+    const t=ac.currentTime+.005,bus=ac.createGain();if(k)bus.gain.value=k;out(bus,x,z,.6);nb(t,'bandpass',vr(1900,.15),.9,vol,.0015,.03,bus);
     for(const f of [vr(870,.08),vr(2330,.08),vr(3720,.08)])nb(t,'bandpass',f,vr(28,.2),vol*.5,.001,vr(.18,.3),bus);
     knock(t,vr(115,.1),vol*.8,.07,bus);}
   function knock(t,f,vol,dur,dst){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f*1.6,t);o.frequency.exponentialRampToValueAtTime(f,t+dur*.3);
@@ -157,7 +158,7 @@ const sfx=(()=>{
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);}
   function frottement(){ // entrée en zone de freinage
     const t=ac.currentTime,s=ac.createBufferSource();s.buffer=noise;s.loop=true;const fl=ac.createBiquadFilter();fl.type='highpass';fl.frequency.value=3200;fl.Q.value=.7;const g=ac.createGain();
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.06);g.gain.exponentialRampToValueAtTime(.0001,t+1.1);s.connect(fl);fl.connect(g);g.connect(master);s.start(t,Math.random());s.stop(t+1.1+.1);}
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.06);g.gain.exponentialRampToValueAtTime(.0001,t+1.1);const k=ac.createGain();k.gain.value=FORT;s.connect(fl);fl.connect(g);g.connect(k);k.connect(master);s.start(t,Math.random());s.stop(t+1.1+.1);}
 
   /* ── Annonces au micro (noyau/annonces.js) : carillon, puis voix française de l'appareil, ambiance baissée ──
      La voix ne passe pas par Web Audio : ni effet de haut-parleur, ni placement, et sa qualité dépend de l'appareil. Sans voix française : carillon seul (le texte est au journal). */
@@ -185,8 +186,8 @@ const sfx=(()=>{
     audible:nom=>[...voix.keys()].includes(nom), // voix en cours (tests)
     toggle(){muted=!muted;if(ac)master.gain.value=muted?0:.8;if(muted)finAnnonce();init();if(muted)endors();return muted;},
     brake(){if(vit())frottement();},
-    brakeOff(x,z){N.brakeOff++;if(vit())air(x,z,vr(.22,.2),vr(.45,.2));},   // frein qui se desserre : relâchement d'air
-    brakeOn(x,z){N.brakeOn++;if(vit())clack(x,z,vr(.3,.15));},              // frein qui se serre : claquement métallique
+    brakeOff(x,z){N.brakeOff++;if(vit())air(x,z,vr(.22,.2),vr(.45,.2),FORT);},   // frein qui se desserre : relâchement d'air
+    brakeOn(x,z){N.brakeOn++;if(vit())clack(x,z,vr(.3,.15),FORT);},              // frein qui se serre : claquement métallique
     bell(){N.depart++;if(vit()){note(880,.12,.6,0);note(1320,.08,.7,.14);}}, // départ : deux notes
     resAir(x,z){N.resAir++;if(vit())air(x,z,vr(.16,.2),.55);}, // sécurités : air relâché 0,5 s avant l'ouverture
     resClose(x,z){N.resClose++;if(vit())cremaillere(x,z);}, // sécurités qui se ferment : cliquetis rapide
@@ -211,7 +212,7 @@ const sfx=(()=>{
       if(!p){marche(false);if(ac.currentTime-depuis>2.5)endors();return;} // les derniers freins ont le temps de s'éteindre
       reveille();marche(true);if(cran)cliquet(L,LS.gain*FORT_CLIQUET);if((pasT+=dt)<.05)return;const pas=pasT;pasT=0; // 20 réglages par seconde suffisent, les fondus font le reste
       const S=(o.sources||[]).slice();
-      if(o.rumble>.004)S.push({id:'roulement',type:'roulement',n:o.rumble});
+      if(o.rumble>.004)S.push({id:'roulement',type:'roulement',n:o.rumble*FORT});
       if(on&&L.roue)S.push({id:'liftR',type:'pneus',v:L.v,n:LS.gain,x:L.x,z:L.z});
       if(o.wind>.003)S.push({id:'course',type:'course',n:Math.min(1,o.wind*2.2),f:350+3600*o.wind});
       for(const q of S)q.E=ecoute(q.x,q.z);

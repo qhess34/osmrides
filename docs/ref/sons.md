@@ -2,7 +2,7 @@
 
 Quand la lire : ajouter ou régler un son, une plainte sur un son, ou un nouveau type d'attraction qui doit se faire entendre.
 
-Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exception des bruits de freins les autres sons ne sont pas réalistes ». **Les bruits de freins (`sfx.brake`, `brakeOn`, `brakeOff`) lui conviennent : leur rendu ne change pas** (empreinte vérifiée par le micro-test `sons`).
+Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exception des bruits de freins les autres sons ne sont pas réalistes ». **Les bruits de freins (`sfx.brake`, `brakeOn`, `brakeOff`) lui conviennent : leur rendu ne change pas** (empreinte vérifiée par le micro-test `sons`). **31/12 : « le son des trains qui roulent et des freins n'est pas assez fort »** : roulement (acier, bois, bob) et freins montés de 6 dB (`FORT`, ESTIMÉ), timbre inchangé.
 
 **Écoute du propriétaire, 29/12** : sons **d'origine** gardés pour le roulement acier et bois, le lift à roues, les lapbars, le signal de départ et la foule ; **aucun son de portillons** ; lift à chaîne : **seulement les cliquetis d'origine**, aucun bruit continu ; tout le reste validé dans sa nouvelle version. Ne pas « améliorer » de nouveau ces sons sans sa demande.
 

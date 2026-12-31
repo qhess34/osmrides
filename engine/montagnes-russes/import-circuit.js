@@ -160,6 +160,18 @@
       pts[i] = [0, 1].map(c => leger[i][c] * (1 - w) + pts[i][c] * w); }
     for (const [a, b] of DROIT) { const q = brut[Math.min(b - 1, n - 1)], o = brut[a + 1], l = dist(o, q); // points du tronçon et un point de chaque côté, sur sa droite
       for (let i = a; i <= Math.min(b, n - 1); i++) { const t = (i - a - 1) * (L0 / n) / l; pts[pmod(i, n)] = [o[0] + (q[0] - o[0]) * t, o[1] + (q[1] - o[1]) * t]; } }
+    // Virage qui bute sur une droite (propriétaire, 31/12, Zeus : « un soucis avec ce rail ») : la droite, prolongée d'un point, coupait le virage par un angle.
+    // Au-delà de CASSE degrés entre deux points (ESTIMÉ), le raccord devient une courbe tangente à la droite et au tracé lissé ; ailleurs rien ne change.
+    const CASSE = 12, capA = (i, j) => { const u = pts[pmod(i, n)], v = pts[pmod(j, n)]; return Math.atan2(v[1] - u[1], v[0] - u[0]); };
+    for (const [a, b] of DROIT) for (const [d0, sg] of [[Math.min(b, n - 1), 1], [a, -1]]) {
+      let casse = 0; for (let d = -1; d < 3; d++) { const q = capA(d0 + sg * d, d0 + sg * (d + 1)) - capA(d0 + sg * (d - 1), d0 + sg * d); casse = Math.max(casse, Math.abs(Math.atan2(Math.sin(q), Math.cos(q))) * 180 / Math.PI); }
+      if (casse < CASSE) continue;
+      const m = RAC + 1, P = pts[pmod(d0, n)], Q = pts[pmod(d0 + sg * m, n)], c0 = capA(d0 - sg, d0), c1 = capA(d0 + sg * m, d0 + sg * (m + 1)), l = dist(P, Q);
+      const U = [Math.cos(c0) * l, Math.sin(c0) * l], V = [Math.cos(c1) * l, Math.sin(c1) * l];
+      for (let d = 1; d < m; d++) { const t = d / m, t2 = t * t, t3 = t2 * t;
+        pts[pmod(d0 + sg * d, n)] = [0, 1].map(c => (2 * t3 - 3 * t2 + 1) * P[c] + (t3 - 2 * t2 + t) * U[c] + (3 * t2 - 2 * t3) * Q[c] + (t3 - t2) * V[c]); }
+      p(`  raccord courbe ${sg > 0 ? 'après' : 'avant'} la droite s=${S(pmod(d0, n)).toFixed(1)} (cassure de ${casse.toFixed(0)}°)`);
+    }
     // impasse : la voie d'OSM telle quelle, la même à l'aller et au retour ; raccordée au tracé lissé de part et d'autre de l'aiguillage
     for (const [a, , b] of RB) { for (const [d0, sg] of [[b, 1], [a, -1]]) for (let d = 1; d <= RAC; d++) { const i = pmod(d0 + sg * d, n), w = d / (RAC + 1); pts[i] = [0, 1].map(c => (leger[i][c] * (1 - w)) + pts[i][c] * w); }
       for (let i = a; i <= b; i++) pts[i] = brut[i].slice(); }
