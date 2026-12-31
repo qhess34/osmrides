@@ -126,6 +126,15 @@ ok(I.mergeElements([{ elements: [{ type: 'way', id: 5, version: 1 }] }, { elemen
   ok(L(a.estWidths) === '2.4,w21,1' && a.widths === undefined && L(b.widths) === '2,w21,1' && L(b.estWidths) === '2.4,w21,1' && L(c.estWidths) === '0,w21,1' && O.estWidths === undefined
     && I.build(avec({ est_width: '2.4' }), FICHE, { sansNouveaux: true }).res.estWidths === undefined, 'est_width importée à part (OSM.estWidths), aussi à côté de width, 0 si illisible'); }
 
+// largeurs par défaut contre les chevauchements (OSM.impWidths, editor/import/largeurs.js) : allée à 2 m de la file ; width d'OSM gardée et signalée ; niveaux différents, ancien format : rien ; réimport et aperçu
+{ const avec = (t, f) => { const E = extrait(); Object.assign(E.elements.find(e => e.id === 21).tags, f); for (const [i, x] of [[4101, -30], [4102, -10]]) E.elements.push(Object.assign({ type: 'node', id: i, version: 1 }, ll(x, -22)));
+    E.elements.push({ type: 'way', id: 410, version: 1, nodes: [4101, 4102], tags: Object.assign({ highway: 'footway' }, t) }); return E; }, L = R => (R || []).map(o => [Number(o[0]), o[1], o[2]].join()).join('|');
+  const A = I.build(avec(), FICHE), w = I.build(avec({ width: '3' }, { width: '2' }), FICHE), T = I.text(A.res), sm = JSON.stringify(I.summary(t1, A.res));
+  ok(L(A.res.impWidths) === '1.3,w21,w410|1.3,w410,w21' && !A.warnings.length && O.impWidths === undefined && L(I.parseData(T).impWidths) === L(A.res.impWidths), 'allée trop proche de la file : largeur par défaut des deux ' + L(A.res.impWidths));
+  ok(w.res.impWidths === undefined && w.warnings.some(m => /se chevauchent encore \(largeur OSM gardée\) : w21 \(2 m\) et w410 \(3 m\)/.test(m)) && L(w.res.widths.map(q => [q[0], q[2], ''])) === '2,w21,|3,w410,', 'width d\'OSM jamais changée, chevauchement signalé ' + w.warnings.join());
+  ok(I.build(avec({ layer: '1' }), FICHE).res.impWidths === undefined && I.build(avec(), FICHE, { sansNouveaux: true }).res.impWidths === undefined, 'autre niveau, ancien format : aucune largeur calculée');
+  ok(/largeur estimée à l'import w410 : 1,3 m \(pour ne pas chevaucher w21\)/.test(sm) && I.merge(t1, A, ['eau']).impWidths === undefined && L(I.merge(t1, A, ['chemins']).impWidths) === L(A.res.impWidths), 'aperçu lisible, catégorie « Chemins » du réimport'); }
+
 // ── 3. fiche d'import à un seul endroit : la ligne de commande refuse l'ancien emplacement tools/specs/<el>.json (l'éditeur le migre, editor-test.js « serveur ») ──
 { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'import-osm-')), sp = path.join(tmp, 'tools', 'specs'), ex = path.join(tmp, 'x.json'); fs.mkdirSync(sp, { recursive: true });
   fs.writeFileSync(path.join(sp, 'x.json'), FICHE); fs.writeFileSync(ex, JSON.stringify(extrait())); let code = 0, err = '';

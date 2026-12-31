@@ -51,7 +51,7 @@
     /^highway=/.test(k) ? 'chemins' : /^(natural=water|waterway=|water=|amenity=fountain)/.test(k) ? 'eau' : /^(man_made=|railway=)/.test(k) ? 'structures' : 'decor';
   const KEYCAT = { cps: 'circuit', tunnels: 'circuit', inversions: 'circuit', elements: 'circuit', stations: 'circuit', ele: 'circuit', trackNodes: 'circuit', gauge: 'circuit',
     levels: 'circuit', yardLv: 'circuit', movs: 'circuit', rebs: 'circuit', others: 'circuit', othersLv: 'circuit', deco: 'circuit',
-    polys: 'batiments', ctl: 'batiments', paths: 'chemins', pathTags: 'chemins', stairs: 'chemins', widths: 'chemins', estWidths: 'chemins', doors: 'chemins', barriers: 'chemins',
+    polys: 'batiments', ctl: 'batiments', paths: 'chemins', pathTags: 'chemins', stairs: 'chemins', widths: 'chemins', estWidths: 'chemins', impWidths: 'chemins', doors: 'chemins', barriers: 'chemins',
       trees: 'decor', pois: 'decor', attrs: 'tags' };
   const SRCCAT = { track: 'circuit', others: 'circuit', paths: 'chemins', polys: 'batiments', trees: 'decor' };
   const TKEYS = ['height', 'min_height', 'building:levels', 'roof:shape', 'roof:orientation', 'roof:height', 'roof:angle', 'roof:colour', 'roof:direction',
