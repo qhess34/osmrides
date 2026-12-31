@@ -321,8 +321,8 @@ const server = http.createServer(async (req, res) => {
     const rel = path.normalize(p.endsWith('/') ? p + 'index.html' : p).replace(/^([/\\])+/, '');
     const base = /^(editor|engine)[/\\]/.test(rel) ? LIB : ROOT, f = path.resolve(base, rel); // éditeur et moteur : ceux de cette version
     if (!f.startsWith(base + path.sep) || /\.local\.json$/.test(f) || rel.split(/[/\\]/).some(s => s.startsWith('.')) || rel.split(/[/\\]/)[0] === 'node_modules') return send(res, 404, 'introuvable', 'text/plain');
-    if (rel === path.join('editor', 'index.html')) { // types d'attraction des couches (engine/<couche>/import.js), chargés avec l'import
-      const T = dirs(path.join(LIB, 'engine')).filter(d => fs.existsSync(path.join(LIB, 'engine', d, 'import.js'))).map(d => '<script src="/engine/' + d + '/import.js"></script>').join('\n');
+    if (rel === path.join('editor', 'index.html')) { // types d'attraction des couches (engine/<couche>/import*.js), chargés avec l'import
+      const T = IMP.fichiersTypes.map(f => '<script src="/engine/' + f + '"></script>').join('\n');
       const page = fs.readFileSync(f, 'utf8').replace('<script src="import-osm.js"></script>', m => T + '\n' + m);
       res.writeHead(200, Object.assign({ 'Content-Type': TYPES['.html'], 'Content-Length': Buffer.byteLength(page) }, SEC)); return res.end(req.method === 'HEAD' ? undefined : page);
     }

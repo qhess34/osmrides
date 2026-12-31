@@ -97,7 +97,7 @@ Options du constructeur (toutes fausses par défaut) : `railMobile` (rail mobile
 | `abri-sous-voie` | abri sur un chemin couvert, sous la voie selon son `layer` ; option `abriSousVoie` | propriétaire 30/12 (Pégase Express) |
 | `escalier-quai` | escalier de sortie posé sur le quai, selon son `layer` ; option `escalierQuai` | propriétaire 30/12 (Pégase Express) |
 | `ecartement` | écartement des rails d'une voie acier (`SITE.track.gauge`) ; option `ecartement` | propriétaire 30/12 (Pégase Express) |
-| `niveaux-affiches` | boutons « Niveau n » : un par niveau présent, affichage seul (partie inchangée), pas de clic sur un objet masqué ; option `fileCroise` | propriétaire 30/12 |
+| `niveaux-affiches` | boutons « Niveau n » : un par niveau présent, allumé = seul affiché, affichage seul (partie inchangée), pas de clic sur un objet masqué ; option `fileCroise` | propriétaire 30/12 |
 | `rang-file` | chemin de la file `layer=1` qui croise la voie sans `layer` (option `fileCroise`) : dessiné au-dessus d'elle, prend le clic ; à rang égal, la voie reste au-dessus |
 | `escalier-matiere` | escalier OSM (option `escaliers`) : cliquable comme un chemin, l'objet dessiné au-dessus prend le clic ; matière lue dans `surface`, réglée par `GAME.look.ways`, retour à l'origine ; marches visibles pour chaque matière |
 | `barriere-continue` | garde-corps de la file sans trou, angles fermés, allée d'un autre rang dessous (option `fileCroise`) ; à rang égal, seul le passage de l'allée reste ouvert |

@@ -9,10 +9,10 @@ function parcours(o) { // vitesse la plus basse du haut du lift au frein (roulem
   return min;
 }
 for (const [nom, lift1, fin] of [['petit circuit', 45, 385], ['grand circuit', 140, 1150]]) {
-  const o = I.estimateProfile(T({ lift0: 23, lift1, brk: fin }), fin + 10, 0), H = o.profile.map(q => q[1]);
+  const o = I.types[0].estimateProfile(T({ lift0: 23, lift1, brk: fin }), fin + 10, 0), H = o.profile.map(q => q[1]);
   ok(o.h >= 3 && o.h <= .5 * (lift1 - 23) && Math.max(...H) === o.h, `${nom} : lift de ${o.h} m, pente de 50 % au plus`);
   ok(H[0] === 0 && H[H.length - 1] === 0 && H[2] < H[1] && H[2] > 0, `${nom} : gare et frein au niveau 0, descente sans bosse`);
   ok(parcours(o) >= 4, `${nom} : le train ne descend pas sous 4 m/s (${parcours(o).toFixed(1)})`);
 }
-ok(I.estimateProfile(T({ brk: 300 }), 320, 0) === null, 'sans lift : pas de profil estimé');
+ok(I.types[0].estimateProfile(T({ brk: 300 }), 320, 0) === null, 'sans lift : pas de profil estimé');
 console.log(fails ? 'FAIL (' + fails + ')' : 'PASS'); process.exit(fails ? 1 : 0);

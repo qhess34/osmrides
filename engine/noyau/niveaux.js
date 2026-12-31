@@ -1,10 +1,11 @@
 'use strict';
 /* Niveaux affichés (propriétaire 30/12, Pégase Express : « il y a beaucoup des layers, regarde pour ajouter des boutons pour masquer des niveaux individuellement »). */
-/* Un bouton de carte par niveau OSM (layer, sinon level) présent autour de l'attraction : voie, file, sortie, escaliers, bâtiments, structures, passerelles. Masquer un niveau retire de l'IMAGE tout ce qui
+/* Un bouton de carte par niveau OSM (layer, sinon level) présent autour de l'attraction : voie, file, sortie, escaliers, bâtiments, structures, passerelles. Aucun allumé : tout est montré. Un ou plusieurs allumés :
+   seulement ces niveaux (propriétaire 31/12 : « plutôt en affichant un niveau plutôt qu'en le masquant ») ; éteindre le dernier remontre tout. Un niveau masqué retire de l'IMAGE tout ce qui
    est à ce niveau (sans tag : niveau 0), ombres et visiteurs compris ; le paysage (herbe, eau, arbres, zones piétonnes, sol des bâtiments) reste. La simulation ne lit jamais NIVM : trains, file et
    barrières continuent. Non sauvegardé. L'éditeur n'accepte aucun clic sur un objet masqué (cheminA, escA, nivVoieMasquee, nivVus).
    Le type donne : niveauxVoie() (niveaux de sa voie), niveauxA(x, z, d) (niveaux de ses voies à moins de d du point), niveauGare() ; ses objets triés portent nv (niveau exact) quand il diffère de r (rang). */
-const NIVM=new Set; // niveaux masqués
+const NIVV=new Set,NIVM=new Set; // niveaux choisis (boutons allumés) ; niveaux masqués : tous les autres, aucun sans choix
 const nivOff=n=>NIVM.size>0&&NIVM.has(n||0);
 const nivObjet=o=>nivOff(o.nv!=null?o.nv:o.r); // objet de la liste triée ; nv 'tous' : jamais masqué en bloc
 const nivGare=()=>NIVM.size>0&&nivOff(fournit('niveauGare',0));
@@ -37,7 +38,7 @@ const NIVEAUX=(()=>{const S=new Set([0].concat(fournit('niveauxVoie',[]))),pres=
   for(const a of QWAYS)add(lvOf(a),a.p);for(const o of STAIRS)add(lvOf(o),o.p);for(const b of LY.bld)add(b.r,b.pts);for(const o of LY.str)add(o.lv,o.pts);for(const o of LY.part)add(o.rk,o.pts);for(const b of BRIDGES)add(b.rk,b.P);
   return [...S].sort((a,b)=>a-b);})();
 const nivNom=n=>'Niveau '+String(n).replace('.',',').replace('-','−');
-const nivBoutons=()=>NIVEAUX.length<2?'':NIVEAUX.map(n=>`<button data-act="niveau" data-arg="${n}" title="Masquer ou montrer tout ce qui est au niveau ${n} (layer OSM) ; seul l'affichage change">${nivNom(n)}</button>`).join('');
-function uiNiveaux(){for(const b of document.querySelectorAll('#cams button[data-act=niveau]')){const n=+b.dataset.arg,k=NIVM.has(n);b.classList.toggle('on',k);b.setAttribute('aria-pressed',k);b.textContent=nivNom(n)+(k?' masqué':'');}}
-function nivBascule(n){n=+n;if(!NIVEAUX.includes(n))return;if(NIVM.has(n))NIVM.delete(n);else NIVM.add(n);reNiveaux();}
+const nivBoutons=()=>NIVEAUX.length<2?'':NIVEAUX.map(n=>`<button data-act="niveau" data-arg="${n}" title="N'afficher que le niveau ${n} (layer OSM), avec les autres niveaux allumés ; tout éteint : tout est affiché. Seul l'affichage change">${nivNom(n)}</button>`).join('');
+function uiNiveaux(){for(const b of document.querySelectorAll('#cams button[data-act=niveau]')){const n=+b.dataset.arg,k=NIVV.has(n);b.classList.toggle('on',k);b.setAttribute('aria-pressed',k);}}
+function nivBascule(n){n=+n;if(!NIVEAUX.includes(n))return;if(NIVV.has(n))NIVV.delete(n);else NIVV.add(n);NIVM.clear();if(NIVV.size)for(const m of NIVEAUX)if(!NIVV.has(m))NIVM.add(m);reNiveaux();}
 camBoutons(); // les boutons de carte sont posés avant le décor : refaits une fois les niveaux connus

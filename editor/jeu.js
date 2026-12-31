@@ -336,7 +336,7 @@
   const strip = a => ({ cle: a.cle, grav: a.grav, objet: a.objet, autres: a.autres, quoi: String(a.quoi).slice(0, 400), faire: String(a.faire).slice(0, 400), detail: String(a.detail).slice(0, 400) });
 
   // ── « Terminer l'ajout » d'une attraction importée sans réglages de jeu : type lu dans OSM (sinon choisi), configuration générée, ajout au menu ──
-  const typesHTML = (kind, attr, L) => '<div class="types">' + (L || CR.TYPES).map(t => `<button class="type${t.kind === kind ? ' sel' : ''}" ${attr}="${t.kind}" aria-pressed="${t.kind === kind}" title="${esc(t.aide)}"><svg viewBox="0 0 80 60" width="80" height="60" aria-hidden="true">${t.svg}</svg><span>${esc(t.nom)}</span></button>`).join('') + '</div>';
+  const typesHTML = (kind, attr, L) => '<div class="types">' + L.map(t => `<button class="type${t.kind === kind ? ' sel' : ''}" ${attr}="${t.kind}" aria-pressed="${t.kind === kind}" title="${esc(t.aide)}"><svg viewBox="0 0 80 60" width="80" height="60" aria-hidden="true">${t.svg}</svg><span>${esc(t.nom)}</span></button>`).join('') + '</div>';
   function termHTML(k) { const t = term[k];
     return `<div class="term">${t.lu ? '<p class="note">Type lu dans OSM : <b>' + esc(CR.nomType(t.kind)) + '</b> (' + esc(t.lu) + ').</p>' : '<p class="note">' + (t.msg || 'Le type de montagnes russes n\'est pas dans OSM : choisissez-le.') + '</p>'}
       ${typesHTML(t.kind, 'data-kind', CR.pour(t.type).TYPES)}<div class="row"><button class="go" data-tgo ${t.kind ? '' : 'disabled'}>Ajouter au jeu</button></div></div>`; }
@@ -344,7 +344,7 @@
     const L = lieuOf(lid), f = L.els.find(x => x.id === id) || {}, k = lid + '/' + id; term[k] = { kind: null };
     if (f.rel) try { const els = (await getJson(J.api, '/api/0.6/relation/' + f.rel + '/full.json')).elements, rel = els.find(e => e.type === 'relation' && e.id === f.rel) || {},
       mem = new Set((rel.members || []).filter(m => m.type === 'way').map(m => m.ref)), ways = els.filter(e => e.type === 'way' && mem.has(e.id) && e.tags);
-      const a = (ImportOSM.types || []).find(T => ways.some(w => T.voie(w.tags))), K = CR.pour(a && a.id), Ty = K.typeDepuisOSM(els, f.rel, ways.filter(w => w.tags.roller_coaster === 'track').map(w => w.id));
+      const a = (ImportOSM.types || []).find(T => ways.some(w => T.voie(w.tags))), K = CR.pour(a && a.id), Ty = K.typeDepuisOSM(els, f.rel, ways.filter(w => a && a.voie(w.tags)).map(w => w.id));
       term[k].type = K.id;
       if (Ty.kind) Object.assign(term[k], { kind: Ty.kind, lu: Ty.lu }); } catch (e) { term[k].msg = 'OSM ne répond pas : choisissez le type.'; }
     render();

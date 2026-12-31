@@ -57,7 +57,7 @@ function requete(base, meth, u, corps) {
 async function creer(base, a, ancien) {
   const els = fixture(a, ancien), D = I.deduceSpec(els, { rel: a.rel }), lid = LIEU.join('/'), el = a.id + (ancien ? '-ancien' : '');
   const spec = Object.assign({}, D.spec, { site_rel: +D.site.id }, D.site.name ? { site_name: D.site.name } : {});
-  const ty = CR.typeDepuisOSM(els, a.rel, spec.track_ways), kind = ty.kind || a.kind;
+  const ty = CR.pour(spec.type).typeDepuisOSM(els, a.rel, spec.track_ways), kind = ty.kind || a.kind;
   let r = await requete(base, 'POST', '/api/import/' + lid + '/' + el + '/fiche-apercu?nouveau=1', { elements: els, spec });
   if (r.code !== 200) throw new Error(el + ' : aperçu de la fiche refusé (' + r.code + ' ' + (r.j.error || r.t).slice(0, 200) + ')');
   r = await requete(base, 'POST', '/api/import/' + lid + '/' + el + '/fiche-ecrire?nouveau=1', { token: r.j.token });

@@ -153,9 +153,11 @@
   // ── Fiche d'import déduite de la relation type=site (osmrides#54, docs/ref/import-osm.md) ──
   // Entrée : extrait qui contient la relation et ses membres (relation/<id>/full.json). Sortie : { spec, site, notes, todo }.
   // spec = fiche complète (même forme que lieux/<type>/<lieu>/<el>.fiche.json) ; notes = ce qui a été déduit ; todo = ce que l'utilisateur confirme (profil, repères forcés, zones keep, figures, physique, skip).
-  // Types d'attraction : montagnes russes, puis ceux que les couches déclarent (engine/<couche>/import.js : {id, voie(t), gare(t), tag, circuit(K), creation})
-  const COASTER = { id: '', voie: t => t.roller_coaster === 'track', gare: t => t['roller_coaster:track'] === 'station', tag: 'roller_coaster=track' };
-  const typesDe = () => [COASTER].concat(I.types || []);
+  /* Types d'attraction, déclarés par les couches du moteur dans engine/<couche>/import.js : I.types.push({…}), le premier est le type par défaut.
+     id ('' : type par défaut, jamais écrit dans la fiche ; sinon spec.type), voie(t), gare(t), tag : étiquettes OSM ; circuit(K) : lecture du circuit (construire.js) ; creation : configuration de départ (editor/creation.js).
+     Facultatifs : impasses, garage : déductions propres à la fiche ; polys : contours propres au type ; profilAuto : hauteurs estimées quand OSM n'en a pas. */
+  I.types = I.types || []; I.typeDe = id => I.types.find(T => T.id === (id || ''));
+  const typesDe = () => I.types;
   const typeDeSite = (site, WAY) => typesDe().find(T => site.mem.some(m => m.type === 'way' && WAY.has(m.ref) && T.voie(WAY.get(m.ref).t)));
   // gare oubliée dans la relation : aucun membre n'est une gare, mais un tronçon de gare de l'extrait touche un tronçon membre -> relation complétée en mémoire, à corriger dans OSM
   function avecGare(site, WAY, NODE, TY) {
@@ -196,9 +198,9 @@
     };
     dfs(n0[n0.length - 1], new Set([start]), [start]);
     if (!best) throw new Error('relation r' + site.id + ' : les tronçons ' + TY.tag + ' membres ne forment pas un circuit fermé autour de la gare w' + start);
-    // impasses des rebroussements (circuit.js) : membres de la relation qui mènent d'un demi-tour du circuit à un butoir
+    // impasses des rebroussements : membres de la relation qui mènent d'un demi-tour du circuit à un butoir
     const bn = []; for (const m of best) { let n = nd(m); if (bn.length && n[0] !== bn[bn.length - 1]) n = n.slice().reverse(); bn.push(...(bn.length ? n.slice(1) : n)); }
-    const pl = i => { const q = NODE.get(i); return [q.lo * Math.cos(q.la * RAD), -q.la]; }, IMP = TY.id ? [] : I.impasses(rc.filter(m => !best.includes(m)), bn, nd, NTAG, pl);
+    const pl = i => { const q = NODE.get(i); return [q.lo * Math.cos(q.la * RAD), -q.la]; }, IMP = !TY.impasses ? [] : TY.impasses(rc.filter(m => !best.includes(m)), bn, nd, NTAG, pl);
     if (IMP.length) notes.push('circuit à rebroussement : ' + IMP.map(q => 'aiguillage n' + q.noeud + ', impasse ' + q.ways.map(m => 'w' + m).join(', ')).join(' ; '));
     const boucle = best, track = best.concat(...IMP.map(q => q.ways)), off = rc.filter(m => !track.includes(m));
     if (off.length) notes.push('tronçons de voie membres hors circuit (voies décoratives ou de garage, lues par les règles génériques) : ' + off.map(m => 'w' + m).join(', '));
@@ -229,7 +231,7 @@
     notes.push(...Q.notes); todo.push(...Q.todo);
     if (Object.keys(paths).length) spec.paths = paths;
     if (Q.queue_paths.length) spec.queue_paths = Q.queue_paths;
-    const Y = TY.id ? { questions: [], yard: null } : I.deduceYard({ WAY, NTAG, MW, track, nd, pxz, spec, paths, notes, todo }); if (Object.keys(paths).length) spec.paths = paths;
+    const Y = !TY.garage ? { questions: [], yard: null } : TY.garage({ WAY, NTAG, MW, track, nd, pxz, spec, paths, notes, todo }); if (Object.keys(paths).length) spec.paths = paths;
     const TP = trainPaths(paths); if (TP.length) spec.train_paths = TP; // voies de train, séparées des chemins piétons (file : queue_paths ; le reste de paths : allées, sortie) // garage et aiguillage (avant la zone : ils y entrent)
     const all = []; for (const m of track.concat(...Object.values(paths).map(v => [].concat(v).map(String))).concat((spec.polys || {}).station ? [String(spec.polys.station)] :
       [])) for (const i of nd(m)) all.push(pxz(i));
@@ -242,7 +244,7 @@
     spec.level = 0; spec.flat = [0, 0]; spec.profile = [[0, 0]];
     if (PE && PE.profile) { spec.profile = PE.profile; spec.level = PE.level; spec.flat = PE.flat; }
     if (PE) { notes.push(...PE.notes); todo.push(...PE.todo); }
-    if (!TY.id && (!PE || !PE.profile)) { spec.profile_auto = true; todo.push('profil en hauteur ESTIMÉ depuis le lift et le frein tant que les nœuds de voie n\'ont pas « ele » ; à corriger dans l\'éditeur (Hauteurs du circuit)'); }
+    if (TY.profilAuto && (!PE || !PE.profile)) { spec.profile_auto = true; todo.push('profil en hauteur ESTIMÉ depuis le lift et le frein tant que les nœuds de voie n\'ont pas « ele » ; à corriger dans l\'éditeur (Hauteurs du circuit)'); }
     todo.push('à confirmer dans l\'éditeur si besoin : repères forcés (tags, roles), zones keep, figures (inversions), physique (phys), clés écartées (skip)');
     notes.unshift('relation r' + site.id + ' « ' + (site.t.name || '?') + ' » : circuit de ' + track.length + ' tronçon(s) depuis la gare w' + start);
     return { spec, site: { id: site.id, name: site.t.name || null }, notes, todo, warnings, questions: questions.concat(Y.questions), yard: Y.yard };
@@ -252,7 +254,7 @@
   // type=site qui contient le premier d'entre eux (ordre de la relation, comme deduceSpec). Coordonnées du nœud telles qu'OSM (7 décimales), sans arrondi. Ne bouge pas quand OSM
   // est complété à côté (chemins, bâtiments, autres tronçons, ordre des membres, tronçon de gare redécoupé) ; seul un déplacement de ce nœud la change.
   function debutGare(site, WAY, NODE, TY) {
-    TY = TY || typeDeSite(site, WAY) || COASTER; site = (avecGare(site, WAY, NODE, TY) || { site }).site;
+    TY = TY || typeDeSite(site, WAY) || I.typeDe(); site = (avecGare(site, WAY, NODE, TY) || { site }).site;
     const nd = id => WAY.get(id).nd.filter(r => NODE.has(r)),
       st = site.mem.filter(m => m.type === 'way' && WAY.has(m.ref) && TY.voie(WAY.get(m.ref).t) &&
       TY.gare(WAY.get(m.ref).t) && nd(m.ref).length > 1).map(m => m.ref);
@@ -290,5 +292,13 @@
     if (o.paths) { const TP = trainPaths(o.paths); if (TP.length) o.train_paths = TP; }
     return o;
   }
-  Object.assign(I, { plan, deduceQueues, profileFromEle, deduceSpec, origineOSM, siteRelations, TRAIN_KEY, withAnswers });
+  function needed(els, spec, max) { // compléments : tronçons de la fiche absents (way/<id>/full), multipolygones coupés par la zone (relation/<id>/full)
+    const W = new Set(), urls = []; for (const e of els) if (e.type === 'way') W.add(String(e.id));
+    const ids = (spec.track_ways || []).concat(Object.values(spec.paths || {}).flat(), Object.values(spec.polys || {}), spec.drop_ways || []).map(String);
+    for (const m of [...new Set(ids)]) if (!W.has(m)) urls.push('/api/0.6/way/' + m + '/full.json');
+    for (const e of els) if (e.type === 'relation' && e.tags && e.tags.type === 'multipolygon' &&
+      (e.members || []).some(m => m.type === 'way' && !W.has(String(m.ref)))) urls.push('/api/0.6/relation/' + e.id + '/full.json');
+    return urls.slice(0, max || 40);
+  }
+  Object.assign(I, { plan, needed, deduceQueues, profileFromEle, deduceSpec, origineOSM, siteRelations, TRAIN_KEY, withAnswers });
 })(typeof module === 'object' && module.exports ? require('./socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));

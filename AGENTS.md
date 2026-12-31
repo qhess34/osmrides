@@ -29,8 +29,8 @@ Aucune dépendance, aucun serveur pour le jeu : `file://`, sans `fetch` ni modul
 | `engine/moteur.js` | point d'entrée : charge le noyau puis les couches de `SITE.extensions` (manifeste `extension.js`), étape par étape (`docs/ARCHITECTURE.md` D14) |
 | `engine/noyau/` | commun à tous les jeux : inscription des couches (`base.js`), scripts et capteurs (`scripts.js`), son (`sons.js`, `docs/ref/sons.md`), carte, visiteurs, file, zone d'attente, météo, partie, sauvegarde |
 | `engine/voies/` | mécanique partagée sans dessin : tracé, abscisse `s`, cantonnement facultatif, zones d'attente et arrêt, garage, aiguillage et pont transbordeur, commande par zones (le type déclare ses zones : `reseau.js`) ; éditeur des hauteurs et des rails |
-| `engine/montagnes-russes/` | propre au type : physique, lift, freins, zones de freinage déclarées à `voies/`, quai à portillons, pupitre, tout le dessin ; `schema.js`, `editeur.js` (sections de l'éditeur) |
-| `editor/` | éditeur local (`editor/README.md`) : sert `editor/` et `engine/` d'ici, `jeu.html` et `lieux/` du dépôt de jeu (`T2Z_ROOT`) ; page : `editor/ed/*.js` ; import OSM : `editor/import/*.js` |
+| `engine/montagnes-russes/` | propre au type : physique, lift, freins, zones de freinage déclarées à `voies/`, quai à portillons, pupitre, tout le dessin ; `schema.js`, `editeur.js` (sections de l'éditeur), `import.js`, `import-*.js` (lecture d'OSM et création, jamais chargés par le jeu) |
+| `editor/` | éditeur local (`editor/README.md`) : sert `editor/` et `engine/` d'ici, `jeu.html` et `lieux/` du dépôt de jeu (`T2Z_ROOT`) ; page : `editor/ed/*.js` ; import OSM, partie commune : `editor/import/*.js` (chaque type déclare la sienne) |
 | `tools/adopter.sh`, `tools/integrer.sh` | adopter une version dans un dépôt de jeu ; intégrer une branche (à préférer à un agent) |
 | `tools/rendu-identique.js`, `tools/couper-lignes.js` | prouver qu'un remaniement ne change aucun pixel ; couper les longues lignes sans changer le code |
 | `tools/jeu/compose.yaml`, `tools/editeur.sh` | lancer l'éditeur d'une version depuis un dépôt de jeu |

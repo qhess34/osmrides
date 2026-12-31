@@ -1,5 +1,5 @@
 'use strict';
-/* Garage et aiguillage déduits de la relation, compléments à télécharger. Partie de editor/import-osm.js (Node : require ; navigateur : self.ImportOSMParts). */
+/* Montagnes russes : garage et aiguillage déduits de la relation. Déclaré à l'import par import.js (chargement : import-circuit.js). */
 (function (I) {
   const { DEG } = I; // des fichiers chargés avant
   // ── Garage et aiguillage déduits des tronçons de la relation type=site (osmrides#54, #65 ; docs/ref/import-osm.md, « Garage et aiguillage ») ──
@@ -100,13 +100,5 @@
     if (yard) yard.ways = Object.fromEntries(Object.entries(paths).filter(([k]) => /^(garage|switch|gar[AB]|gar\d+|gS)\d*$/.test(k)));
     return { yard, questions };
   }
-  function needed(els, spec, max) { // compléments : tronçons de la fiche absents (way/<id>/full), multipolygones coupés par la zone (relation/<id>/full)
-    const W = new Set(), urls = []; for (const e of els) if (e.type === 'way') W.add(String(e.id));
-    const ids = (spec.track_ways || []).concat(Object.values(spec.paths || {}).flat(), Object.values(spec.polys || {}), spec.drop_ways || []).map(String);
-    for (const m of [...new Set(ids)]) if (!W.has(m)) urls.push('/api/0.6/way/' + m + '/full.json');
-    for (const e of els) if (e.type === 'relation' && e.tags && e.tags.type === 'multipolygon' &&
-      (e.members || []).some(m => m.type === 'way' && !W.has(String(m.ref)))) urls.push('/api/0.6/relation/' + e.id + '/full.json');
-    return urls.slice(0, max || 40);
-  }
-  Object.assign(I, { deduceYard, needed });
-})(typeof module === 'object' && module.exports ? require('./socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));
+  I.MR = Object.assign(I.MR || {}, { deduceYard });
+})(typeof module === 'object' && module.exports ? require('../../editor/import/socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));

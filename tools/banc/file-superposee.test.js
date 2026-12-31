@@ -5,7 +5,7 @@ require('./lib.js').essai('file-superposee', async ({ ouvrir, ok }) => {
   const r = await page.evaluate(() => {
     act('speed', 0); G.open = true; let col = 0, part = 0, faux = 0; const vus = new Set;
     for (let i = 0; i < 6000; i++) { step(.05); if (i % 20) continue; const Q = G.queue.filter(v => v.mode === 'q'); for (const v of Q) vus.add(v.lv | 0);
-      { act('niveau', 1); const m = Q.filter(nivV), haut = v => nivFileA(v.e, v.e.len - v.r)[1] === 1; act('niveau', 1); faux += Q.filter(v => v.e && haut(v) !== m.includes(v)).length; if (m.length && m.length < Q.length) part++; } // tout au long de la partie : à un instant donné, tous peuvent être à l'étage
+      { act('niveau', 0); const m = Q.filter(nivV), haut = v => nivFileA(v.e, v.e.len - v.r)[1] === 1; act('niveau', 0); faux += Q.filter(v => v.e && haut(v) !== m.includes(v)).length; if (m.length && m.length < Q.length) part++; } // tout au long de la partie : à un instant donné, tous peuvent être à l'étage
       for (let a = 0; a < Q.length; a++) for (let b = 0; b < a; b++) if ((Q[a].lv | 0) === (Q[b].lv | 0) && Math.hypot(Q[a].x - Q[b].x, Q[a].z - Q[b].z) < QPW) col++; }
     const Q = G.queue.filter(v => v.mode === 'q'), sur = Q.some(a => Q.some(b => (a.lv | 0) !== (b.lv | 0) && Math.hypot(a.x - b.x, a.z - b.z) < QPW));
     return { n: Q.length, col, vus: [...vus], sur, part, faux, esc: nivEsc(STAIRS[0]), bout: Q.some(v => v.x > -8) };

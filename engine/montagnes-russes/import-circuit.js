@@ -1,18 +1,8 @@
 'use strict';
-/* Lecture du circuit : chaîne des tronçons, profil, gare, rails mobiles. Partie de editor/import-osm.js (Node : require ; navigateur : self.ImportOSMParts). I.x : défini dans un fichier chargé après, lu à l'appel. */
+/* Montagnes russes lues dans OSM (docs/ref/import-osm.md) : chaîne des tronçons, impasses, profil, gare, lifts, rails mobiles, profil estimé. Déclaré à l'import par import.js.
+   Chargé par editor/import-osm.js (Node) ou par la page de l'éditeur, après editor/import/ (I : parties communes), jamais par le jeu. */
 (function (I) {
-  const { fsum, pyFloat, pyRound, pyRoundInt, pmod, pysum, DEG, hyp, isIntLit } = I; // des fichiers chargés avant
-  // ── « ele » des nœuds de voie, commun à tous les types (montagnes russes ici, parcours d'eau dans engine/aquatique/import.js) ; chain : nœuds du circuit fermé (le premier répété à la fin) ──
-  const fnum = x => pyFloat(String(x == null ? 'None' : x).replace(/,/g, '.').replace(/m/g, '').trim());
-  const lusEle = (chain, cumr, NTAG) => { const R = []; for (let i = 0; i < chain.length - 1; i++) { const e = fnum((NTAG.get(chain[i]) || {}).ele); if (e != null) R.push([cumr[i], e]); } return R; }; // [[s au sol, altitude], …]
-  // altitude de la hauteur 0 : fiche (ele_ground), sinon médiane des nœuds de la gare (jusqu'à finGare), qui est à la hauteur level ; null = aucune référence
-  function solEle(ELE, finGare, level, spec, warn) {
-    if (spec.ele_ground != null) return spec.ele_ground;
-    const st = ELE.filter(([a]) => a <= finGare + .5).map(q => q[1]).sort((a, b) => a - b); if (st.length) return st[Math.floor(st.length / 2)] - level;
-    warn(ELE.length + ' nœuds de voie ont « ele » mais aucune référence du sol (fiche ele_ground, ou ele sur un nœud de la gare) : ignorés'); return null; }
-  // nœuds de voie (#74, renvoi de « ele » vers OSM, docs/ref/editeur.md) : [s du moteur, 'n<id>', version, ele lue (m) ou null, 1 = nœud du tronçon de gare de départ]
-  const noeudsVoie = (chain, sDe, gare, NODE, NTAG) => chain.slice(0, -1).map((i, k) => [pyRound(sDe(k), 1), 'n' + i, BigInt(NODE.get(i).v || 0), fnum((NTAG.get(i) || {}).ele), gare.has(i) ? 1n : 0n]);
-
+  const { fsum, pyFloat, pyRound, pyRoundInt, pmod, pysum, DEG, hyp, isIntLit, fnum, lusEle, solEle, noeudsVoie } = I;
   /* Impasses d'un circuit à rebroussement (docs/ref/import-osm.md « Circuit à rebroussement ») : une suite de tronçons qui part d'un nœud du circuit et finit au butoir
      (railway=buffer_stop), là où le circuit fait demi-tour sur place (plus de 90° entre l'arrivée et le départ). ways : tous les tronçons de voie ; boucle : nœuds de la
      boucle fermée, sans impasse. -> [{noeud, ways: [aiguillage … butoir], nodes: [idem]}], dans l'ordre de la boucle. */
@@ -353,5 +343,5 @@
       P.push([r(A), level, 'lin'], [r(B), r(level + h), 'lin']); if (reb) P.push([r(de), r(level + h), 'lin']); P.push([r(de + Math.min(30, D / 3)), r(level + .45 * h), 'lin'], [r(fin), level, 'lin']); });
     return { h: P.reduce((m, q) => Math.max(m, q[1]), 0) - level, flat: [T.get('lift0'), P[P.length - 1][0]], profile: P.concat([[r(L0), level]]) };
   }
-  Object.assign(I, { impasses, circuit, estimateProfile, lusEle, solEle, noeudsVoie });
-})(typeof module === 'object' && module.exports ? require('./socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));
+  I.MR = Object.assign(I.MR || {}, { impasses, circuit, estimateProfile });
+})(typeof module === 'object' && module.exports ? require('../../editor/import/socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));

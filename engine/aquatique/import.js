@@ -73,7 +73,7 @@
     const roues = i => T[(i + n) % n]['water_ride:track'] === 'wheeled'; let nr = 0;
     for (let i = 0; i < n; i++) if (roues(i) && (!i || !roues(i - 1))) { let j = i; while (j + 1 < n && roues(j + 1)) j++;
       (debutVoie[i] = debutVoie[i] || []).push('r' + nr + 'a'); (finVoie[(j + 1) % n] = finVoie[(j + 1) % n] || []).push('r' + nr++ + 'b'); }
-    // « ele » des nœuds de voie (lecture commune, editor/import/circuit.js) : hauteur exacte aux nœuds relevés ; entre deux, l'écart avec l'estimation est réparti selon la distance, ce qui garde
+    // « ele » des nœuds de voie (lecture commune, editor/import/voie.js) : hauteur exacte aux nœuds relevés ; entre deux, l'écart avec l'estimation est réparti selon la distance, ce qui garde
     // la forme estimée (ESTIMÉ). Gare : reste plate. dN : distance de chaque nœud, estN : sa hauteur estimée
     const noeuds = chaine.flatMap(c => c.slice(0, -1)).concat(chaine[0][0]), dN = [0], estN = [H[n - 1]], hGare = H[0];
     chaine.forEach((c, i) => { const h0 = H[(i + n - 1) % n], tot = long(c) || 1; let f = 0; for (let j = 0; j + 1 < c.length; j++) { const l = dist(xy(c[j]), xy(c[j + 1])); f += l; dN.push(dN[dN.length - 1] + l); estN.push(h0 + (H[i] - h0) * f / tot); } });
@@ -151,14 +151,12 @@
       if (T) (T.kind ? ok : av).push(T.kind ? 'Bateaux lus dans OSM (' + T.lu + ').' : 'Type de bateaux absent d\'OSM : à choisir ci-dessous.');
       return { ok, av }; },
     // S : configuration commune (editor/creation.js : gare, file, sortie, emprise, caméras) ; ici ce qui est propre à l'eau
-    ajuste(S, o) {
-      let L = 0; const C = o.cps; for (let i = 1; i < C.length; i++) L += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]);
-      for (const k of ['car', 'trains', 'phys', 'plat', 'catwalks', 'yard', 'stopBack']) delete S[k];
-      S.extensions = ['aquatique']; S.water = { boat: { shape: o.kind }, boats: Math.max(3, Math.round(L / 40)) };
-      return { lu: ['parcours, montées et descentes'], est: ['bateaux (' + S.water.boats + '), places, vitesses et hauteurs ESTIMÉS'] };
+    ajuste(S, { cps: C, kind, lu, est }) {
+      let L = 0; for (let i = 1; i < C.length; i++) L += Math.hypot(C[i][0] - C[i - 1][0], C[i][2] - C[i - 1][2]);
+      S.extensions = ['aquatique']; S.water = { boat: { shape: kind }, boats: Math.max(3, Math.round(L / 40)) };
+      lu.unshift('parcours, montées et descentes'); est.unshift('bateaux (' + S.water.boats + '), places, vitesses et hauteurs ESTIMÉS'); est.push('limites, cadrage et caméras ESTIMÉS');
     }
   };
 
-  I.types = I.types || [];
   I.types.push({ id: 'aquatique', famille: 'parcours d\'eau', voie: t => t.water_ride === 'track', gare: t => t['water_ride:track'] === 'station', tag: 'water_ride=track', circuit, polys, creation });
 })(typeof module === 'object' && module.exports ? require('../../editor/import/socle.js') : (self.ImportOSMParts = self.ImportOSMParts || {}));

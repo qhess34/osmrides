@@ -1,7 +1,7 @@
 'use strict';
 /* Construction de `const OSM` depuis l’extrait et la fiche : circuit puis décor. Partie de editor/import-osm.js (Node : require ; navigateur : self.ImportOSMParts). I.x : défini dans un fichier chargé après, lu à l'appel. */
 (function (I) {
-  const { mergeElements, parseRaw, plain, index, RAD, pyFloat, pyRound, hyp, isIntLit, circuit, fsum, TKEYS, pmod, DEG } = I; // des fichiers chargés avant
+  const { mergeElements, parseRaw, plain, index, RAD, pyFloat, pyRound, hyp, isIntLit, fsum, TKEYS, pmod, DEG } = I; // des fichiers chargés avant
   function build(input, specIn, opt) {
     opt = opt || {};
     const els = Array.isArray(input) && input.length && input[0] && input[0].type ? input : mergeElements([input]);
@@ -23,12 +23,12 @@
     // ── circuit ──
     let C = null;
     const K = { track, WAY, NODE, NTAG, nds, W, tags, xy, dist, spec, specRaw, TUNV, levelInt, lvOfWay, p,
-      warn }; // ce que la lecture du circuit (circuit.js) reprend d'ici
+      warn }; // ce que la lecture du circuit (engine/<couche>/import*.js) reprend d'ici
     // fiche d'une attraction ajoutée depuis sa relation type=site (site_rel) : si ses tronçons ne forment plus un circuit (tronçons redécoupés ou ajoutés dans OSM depuis
     // l'ajout, Vol d'Icare 07/12 : rail moving w1590758112 tracé après coup), la liste des tronçons est relue dans la relation (même règle que deduceSpec) ; B.fiche = fiche à jour
     let fiche = null;
-    const lire = spec.type ? (((I.types || []).find(t => t.id === spec.type) || {}).circuit) : circuit;
-    if (spec.type && !lire) warn('type d\'attraction inconnu de cet éditeur : ' + spec.type);
+    const lire = (I.typeDe(spec.type) || {}).circuit;
+    if (!lire) warn('type d\'attraction inconnu de cet éditeur : ' + spec.type);
     if (!spec.base && lire) try { C = lire(K); } catch (e) {
       if (!(e instanceof Missing || e instanceof Stop)) throw e;
       let D = null; if (Number.isInteger(spec.site_rel)) try { D = I.deduceSpec(els, { rel: spec.site_rel, origin: spec.origin }).spec; } catch (e2) { }
