@@ -1,9 +1,10 @@
 'use strict';
 /* Annonces au micro (propriétaire 25/12 ; docs/ref/sons.md) : textes exacts, déclencheurs, une seule fois, muettes si le son est coupé, arrêtées par la pause. Synthèse vocale simulée. */
 const fs = require('fs'), os = require('os'), path = require('path'), { ecrireEau } = require('./eau.js');
-const EVAC = 'Chers visiteurs, suite à un incident sur l\'attraction, nous devons la fermer. Merci d\'évacuer la file d\'attente. Veuillez nous excuser pour la gêne occasionnée.';
-const PANNE = 'Chers visiteurs, l\'attraction est momentanément arrêtée, pour votre sécurité, veuillez rester assis dans les embarcations.';
-const REPRISE = 'Chers visiteurs, l\'attraction redémarre. Merci de rester bien assis dans les embarcations. Nous vous remercions de votre patience.';
+const NOM = 'Banc d\'essai'; // SITE.title du banc : dit dans chaque annonce (propriétaire 31/12)
+const EVAC = 'Chers visiteurs, suite à un incident sur l\'attraction ' + NOM + ', nous devons la fermer. Merci d\'évacuer la file d\'attente. Veuillez nous excuser pour la gêne occasionnée.';
+const PANNE = 'Chers visiteurs, l\'attraction ' + NOM + ' est momentanément arrêtée, pour votre sécurité, veuillez rester assis dans les embarcations.';
+const REPRISE = 'Chers visiteurs, l\'attraction ' + NOM + ' redémarre. Merci de rester bien assis dans les embarcations. Nous vous remercions de votre patience.';
 // voix simulée ; sans image ni minuterie réelle : avance(s) fait vivre le jeu et l'horloge ensemble
 const simule = voix => { window.dits = []; window.coupe = 0;
   Object.assign(window.speechSynthesis, { getVoices: () => voix ? [{ lang: 'en-US', localService: true }, { lang: 'fr-FR', localService: true }] : [{ lang: 'en-US', localService: true }], speak: u => { if (u.text) { dits.push(u.text); window.phrase = u; } }, cancel: () => { window.coupe++; } });
@@ -40,8 +41,8 @@ require('./lib.js').essai('annonces', async ({ ouvrir, ok, navigateur, erreurs }
   const v = await (await page(false, true)).evaluate(bloque); ok('sans voix française : carillon seul et texte au journal', v.dits === 0 && v.n === 1 && v.j === 1, v);
   const w = await navigateur().newPage(); w.on('pageerror', x => erreurs.push(String(x.message))); await w.goto('file://' + path.join(__dirname, 'banc.html') + '?site=' + encodeURIComponent(ecrireEau(tmp, { boats: 6 })) + '&mode=sandbox'); await w.waitForFunction(() => window.G && window.t2zSave && typeof LIFTS !== 'undefined');
   await w.evaluate(simule, true); await w.evaluate(outils);
-  const b = await w.evaluate(() => { act('closeHelp'); act('mute'); G.speed = 1; act('estop'); avance(5); const r = { vide: dits.length }; act('estop'); bateaux[0].seats[0] = { ci: 1, on: true }; avance(1); act('estop'); avance(8); r.dits = dits.slice(); phrase.onend(); act('estop'); avance(3); r.reprise = dits[1]; return r; });
-  ok('bateaux : arrêt d\'urgence avec passagers à bord', b.vide === 0 && b.dits.length === 1 && b.dits[0] === PANNE && b.reprise === REPRISE, b);
+  const b = await w.evaluate(() => { act('closeHelp'); act('mute'); G.speed = 1; act('estop'); avance(5); const r = { vide: dits.length }; act('estop'); bateaux[0].seats[0] = { ci: 1, on: true }; avance(1); act('estop'); avance(8); r.dits = dits.slice(); phrase.onend(); act('estop'); avance(3); r.reprise = dits[1]; r.nom = SITE.title; return r; });
+  ok('bateaux : arrêt d\'urgence avec passagers à bord', b.vide === 0 && b.dits.length === 1 && b.dits[0] === PANNE.replace(NOM, b.nom) && b.reprise === REPRISE.replace(NOM, b.nom), b);
   const d = await w.evaluate(() => { const o = bateaux[0]; bateaux.forEach(q => q.seats.fill(null)); o.seats[0] = { ci: 1, on: true }; phrase.onend(); dits.length = 0; let s = 0; while (s < L && [0, 5, 10, 15].some(k => secAt((s + k) % L))) s += 1; bateaux.forEach((q, i) => { q.s = (s + L - i * (EAU.len + EAU.gap + .5)) % L; q.v = EAU.current; }); const j = journal(); act('estop'); avance(2); const v = o.v, n = journal() - j; avance(2); return { v, n, dits: dits.slice() }; });
-  ok('bateaux : annonce dès l\'arrêt d\'urgence, même si le bateau occupé dérive encore', d.dits[0] === PANNE && d.n === 1 && d.v > .05, d); fs.rmSync(tmp, { recursive: true, force: true });
+  ok('bateaux : annonce dès l\'arrêt d\'urgence, même si le bateau occupé dérive encore', d.dits[0] === PANNE.replace(NOM, b.nom) && d.n === 1 && d.v > .05, d); fs.rmSync(tmp, { recursive: true, force: true });
 });

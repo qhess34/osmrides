@@ -41,7 +41,7 @@ Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exceptio
 
 ## Annonces au micro
 
-Propriétaire, 25/12 ; textes mot pour mot dans `engine/noyau/annonces.js` (`ANNONCES`), les mêmes pour les trains et les bateaux.
+Propriétaire, 25/12 ; textes mot pour mot dans `engine/noyau/annonces.js` (`ANNONCES`), les mêmes pour les trains et les bateaux. Chacune nomme l'attraction (propriétaire, 31/12) : « l'attraction <`SITE.title`> » ; sans titre, « l'attraction ».
 
 | Annonce | Déclencheur |
 |---|---|

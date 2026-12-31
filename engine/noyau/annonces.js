@@ -5,10 +5,11 @@
    - panne : la couche du type répond vrai à passagersBloques() (véhicule occupé immobilisé par une panne ou l'arrêt d'urgence), une fois par arrêt, redite toutes les ANN_REPETE s réelles ;
    - reprise (propriétaire, 29/12) : fin d'un arrêt annoncé, plus de panne ni d'arrêt d'urgence ; une fois ;
    - à la main (propriétaire, 29/12) : rangée « Annonces au micro » du pupitre (act 'annonce', clé), qui dit seulement le texte : elle n'arrête, ne relance et n'évacue rien. */
+const ANN_NOM='l\'attraction'+(SITE.title?' '+SITE.title:''); // nom de l'attraction (propriétaire, 31/12)
 const ANNONCES={
-  evacuation:'Chers visiteurs, suite à un incident sur l\'attraction, nous devons la fermer. Merci d\'évacuer la file d\'attente. Veuillez nous excuser pour la gêne occasionnée.',
-  panne:'Chers visiteurs, l\'attraction est momentanément arrêtée, pour votre sécurité, veuillez rester assis dans les embarcations.',
-  reprise:'Chers visiteurs, l\'attraction redémarre. Merci de rester bien assis dans les embarcations. Nous vous remercions de votre patience.'};
+  evacuation:'Chers visiteurs, suite à un incident sur '+ANN_NOM+', nous devons la fermer. Merci d\'évacuer la file d\'attente. Veuillez nous excuser pour la gêne occasionnée.',
+  panne:'Chers visiteurs, '+ANN_NOM+' est momentanément arrêtée, pour votre sécurité, veuillez rester assis dans les embarcations.',
+  reprise:'Chers visiteurs, '+ANN_NOM+' redémarre. Merci de rester bien assis dans les embarcations. Nous vous remercions de votre patience.'};
 const ANN_REPETE=90,ANN_DELAI=1.5; // s : entre deux rappels ; immobilisation confirmée avant de parler (ESTIMÉS)
 const ANN={dit:'',arret:false,file:[],panne:0,dite:false,rappel:0}; // dit : dernière annonce prise par le micro ; file : annonces qui attendent le micro ; panne : durée de l'immobilisation ; dite : déjà annoncée pour cet arrêt ; arret : arrêt annoncé, reprise pas encore dite
 const annonceAuMicro=k=>{if(!sfx.muted()&&!ANN.file.includes(k))ANN.file.push(k);}; // son coupé : jamais dite plus tard
