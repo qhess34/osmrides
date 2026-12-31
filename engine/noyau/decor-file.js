@@ -119,13 +119,15 @@ let QUP=[];
 // Chemin de la file (ou escalier : 'marches i') sous chaque point S (wid), et niveaux : deux chemins de rangs différents SANS nœud commun à moins de NIV_R de l'endroit (x, z) se croisent l'un au-dessus de l'autre (propriétaire 23/12,
 // Menhir Express : passerelle layer=1 sur une allée layer=0) : ni carrefour, ni allées collées, ni garde-corps commun (buildRails).
 const segFile=(a,b)=>{const x=(a.x+b.x)/2,z=(a.z+b.z)/2,k=STAIRS.findIndex(o=>dPl(a.x,a.z,o.p)<.1&&dPl(b.x,b.z,o.p)<.1);return k>=0?'marches '+k:qWayAt(x,z);}; // escalier : dessin propre (drawStep)
-let NIVF=new Map;const nivFile=id=>{if(!NIVF.has(id)){const m=/^marches (\d+)$/.exec(id||''),o=m?STAIRS[+m[1]]:QWAYS.find(a=>a.q&&a.id===id);NIVF.set(id,o?{r:m?rangOf(lvOf(o)):o.rk||0,p:o.p,v:new Map}:null);}return NIVF.get(id);};
+let NIVF=new Map;const nivFile=id=>{if(!NIVF.has(id)){const m=/^marches (\d+)$/.exec(id||''),o=m?STAIRS[+m[1]]:QWAYS.find(a=>a.id===id);NIVF.set(id,o?{r:m?rangOf(lvOf(o)):o.rk||0,p:o.p,v:new Map}:null);}return NIVF.get(id);};
 const NIV_R=3; // m, ESTIMÉ : au-delà, les deux chemins peuvent se rejoindre plus loin (file qui repasse sous elle-même)
 const autreNiveau=(i,j,x,z)=>{if(!i||!j||i===j)return false;const a=nivFile(i),b=nivFile(j);if(!a||!b||a.r===b.r)return false;
   if(!a.v.has(j))a.v.set(j,a.p.filter(m=>b.p.some(n=>Math.hypot(m[0]-n[0],m[1]-n[1])<.1)));return !a.v.get(j).some(m=>Math.hypot(m[0]-x,m[1]-z)<NIV_R);};
 function widFile(S){NIVF=new Map;S.forEach((q,i)=>{const o=S[i-1]&&S[i-1].pi===q.pi?S[i-1]:S[i+1]&&S[i+1].pi===q.pi?S[i+1]:q;q.wid=segFile(q,o);});
   S.forEach((q,i)=>{const a=S[i-1],b=S[i+1];if(a&&b&&a.pi===q.pi&&b.pi===q.pi&&a.wid===b.wid&&autreNiveau(q.wid,a.wid,q.x,q.z))q.wid=a.wid;});} // croisement : l'autre chemin est aussi près, on garde le sien
 const qupA=q=>QUP.length&&!q.cv&&!q.ug?QUP.find(u=>u.ids.has(q.wid)):null;
+// bout i d'un chemin de la file qu'aucun autre chemin ne touche (débouché sur le quai, pied d'escalier) : coupé droit, sans arrondi ni bordure en travers (propriétaire 31/12)
+const boutLibre=(S,q,i)=>!S.some((o,j)=>(o.pi!==q.pi||Math.abs(j-i)>4)&&!surEsc(o)&&Math.abs(o.x-q.x)<q.w/2&&Math.abs(o.z-q.z)<q.w/2&&!autreNiveau(o.wid,q.wid,q.x,q.z));
 function qupCalc(S){QUP=[];const br=new Set(OSM.feats.filter(f=>f.br).map(f=>f.id)),W=new Map(QWAYS.filter(a=>a.q&&a.rk>0&&!br.has(a.id)).map(a=>[a.id,a]));
   const R=new Map,mid=(a,b)=>{const i=segFile(a,b);return i!==b.wid&&autreNiveau(i,b.wid,b.x,b.z)?b.wid:i;};
   // ... ou qui passe au-dessus d'un autre chemin de la file (autreNiveau)
@@ -145,6 +147,7 @@ function qupCalc(S){QUP=[];const br=new Set(OSM.feats.filter(f=>f.br).map(f=>f.i
         for(const [e,f,id] of [[P[0],P[1],T.W[0][1]],
           [P[P.length-1],P[P.length-2],T.W[T.W.length-1][1]]])if(!suite(e)){const o=STAIRS.find(o=>[o.p[0],o.p[o.p.length-1]].some(m=>Math.hypot(m[0]-e[0],m[1]-e[1])<.3)),
             lo=o?Math.hypot(o.p[0][0]-o.p[o.p.length-1][0],o.p[0][1]-o.p[o.p.length-1][1]):0; // bout carré glissé sous l'escalier : jamais plus long que lui (propriétaire 31/12 : barre en travers au pied d'un escalier court)
+          const n=o?-1:S.findIndex(q=>Math.hypot(q.x-e[0],q.z-e[1])<.05);if(n>=0&&boutLibre(S,S[n],n))continue;
           u.B.push([e[0],e[1],w,id,o?Math.atan2(e[1]-f[1],e[0]-f[0]):null,Math.min(w/2,lo*.6)]);}}T=null;};
     for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i],id=a.pi!==b.pi||a.cv&&b.cv?'':mid(a,b),w=Math.min(a.w,b.w);
       if(!u.ids.has(id)||id.startsWith('marches ')){finT();continue;}
@@ -226,14 +229,18 @@ function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY
   {const GS=allGates().filter(g=>g&&g.h&&g.a&&g.b),
     dSeg=(m,h,e)=>{const dx=e[0]-h[0],dz=e[1]-h[1],l=dx*dx+dz*dz||1e-9,t=clamp(((m[0]-h[0])*dx+(m[1]-h[1])*dz)/l,0,1);return Math.hypot(h[0]+dx*t-m[0],h[1]+dz*t-m[1]);};
     for(const q of S)if(q.mid&&GS.some(g=>Math.hypot(q.mid[0]-g.h[0],q.mid[1]-g.h[1])<.6||dSeg(q.mid,g.h,g.a)<.35||dSeg(q.mid,g.h,g.b)<.35))q.mid=null;}
-  for(const q of S)q.cv=COV.some(P=>onPl(q,P,
-    .3)); // tronçon couvert (le long du chemin couvert, pas en travers : onPl) : dessiné seulement avec le couloir (gare masquée) ; garde-corps : buildRails (après les escaliers)
+  const cvId=OSM.feats.filter(f=>f.cv).map(f=>f.id); // couloir couvert d'un autre niveau qui longe le chemin (Pégase Express, propriétaire 31/12) : il ne le couvre pas
+  for(const q of S)q.cv=COV.some((P,i)=>onPl(q,P,
+    .3)&&!autreNiveau(cvId[i],q.wid,q.x,q.z)); // tronçon couvert (le long du chemin couvert, pas en travers : onPl) : dessiné seulement avec le couloir (gare masquée) ; garde-corps : buildRails (après les escaliers)
   qupCalc(S);qwjCalc(S);
   return qwpTrace(S);} // [largeur, tracé, id du chemin OSM]
 // sols de la file par largeur et par chemin, sans ceux des niveaux masqués (niveaux.js)
 function qwpTrace(S){const nv=typeof NIVM!=='undefined'&&NIVM.size;
   // contre un couloir couvert, qui prolonge le chemin : bout droit, jamais arrondi par-dessus lui (4e élément : tracé continu à bouts droits, un peu plus long que l'arrondi du reste)
   const D=new Set;S.forEach((q,i)=>{for(const d of [1,-1]){const n=S[i+d],m=S[i-d];if(!q.cv||!n||!n.cv||n.pi!==q.pi||!m||m.pi!==q.pi||m.cv)continue;let l=0;for(let k=i;S[k-d]&&S[k-d].pi===q.pi&&l<q.w/2+.6;k-=d){l+=ecartFile(S[k],S[k-d]);D.add(d>0?k:k+1);}}});
+  // bout libre ou pied d'un escalier : droit aussi, la bordure ne referme pas le passage
+  S.forEach((q,i)=>{for(const d of [1,-1]){const n=S[i+d];if(surEsc(q)||n&&n.pi===q.pi&&!surEsc(n)||!boutLibre(S,q,i))continue;
+    let l=0;for(let k=i;S[k-d]&&S[k-d].pi===q.pi&&!surEsc(S[k-d])&&l<q.w/2+.6;k-=d){l+=ecartFile(S[k],S[k-d]);D.add(d>0?k:k+1);}}});
   const by=new Map;for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i],dr=D.has(i);if(a.pi!==b.pi||a.cv&&b.cv||nv&&nivOff(nivWay(b.wid)))continue;
     const id=solFile(a,b),T=tranches(a,b,.05);
     for(const t of T){const w=T.length>1?Math.round(t[4]*50)/50:Math.round(t[4]*10)/10,k=w+'|'+id+(dr?'|d':'');if(!by.has(k))by.set(k,[w,new Path2D,id,dr]);const g=by.get(k),P=g[1];if(!dr||g.x!==t[0]||g.z!==t[1])P.moveTo(t[0],t[1]);P.lineTo(t[2],t[3]);g.x=t[2];g.z=t[3];}}

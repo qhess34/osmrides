@@ -75,8 +75,9 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
     for(const g of SEG){if(g.ug!==q.ug||esc(g.a)||esc(g.b)||autreNiveau(g.b.wid,q.wid,q.x,q.z)||q.x<g.x0-2||q.x>g.x1+2||q.z<g.z0-2||q.z>g.z1+2||g.a.pi===q.pi&&Math.abs(g.a.k-q.k)<4||Math.abs(g.tx*q.tx+g.tz*q.tz)<.7)continue;
       const t=((q.x-g.a.x)*g.dx+(q.z-g.a.z)*g.dz)/(g.l*g.l);if(t<-.05||t>1.05)continue;const fx=g.a.x+g.dx*t-q.x,fz=g.a.z+g.dz*t-q.z,ad=fx*nx+fz*nz;
       if(ad<.6||Math.abs(fx*q.tx+fz*q.tz)>.35*ad||ad>q.w/2+g.h+QR_GAP)continue;if(!best||ad<best.ad)best={ad,k:g.a.k,g};}return best;};
-  const polys=LANDS.concat(LANDG.map(L=>L.p)),SDR=STAIRS.filter(o=>o.p.length>1);
-  const blocked=(x,z,ug)=>inLand([x,z],0)||polys.some(P=>pipXZ(P,x,z))||inMouth(x,z)||SDR.some(o=>dPl(x,z,o.p)<(o.w||1)/2)||
+  // wid : chemin de la file bordé ; un escalier (et son palier) d'un autre niveau, sans nœud commun, ne coupe pas son garde-corps (Pégase Express, propriétaire 31/12)
+  const polys=LANDS.map(p=>[p]).concat(LANDG.map(L=>[L.p,'marches '+STAIRS.indexOf(L.o)])),SDR=STAIRS.map((o,i)=>[o,'marches '+i]).filter(e=>e[0].p.length>1);
+  const blocked=(x,z,ug,wid)=>inLand([x,z],0,o=>autreNiveau('marches '+STAIRS.indexOf(o),wid,x,z))||polys.some(([P,i])=>pipXZ(P,x,z)&&!(i&&autreNiveau(i,wid,x,z)))||inMouth(x,z)||SDR.some(([o,i])=>dPl(x,z,o.p)<(o.w||1)/2&&!autreNiveau(i,wid,x,z))||
     !ug&&( // travées (couche du type) et zone d'attente : niveau du quai seulement
     vrai('horsGardeCorps',x,z)||BAREA&&pipA(BAREA,x,z)); // ni dans la zone d'attente éditée (GAME.boardAreas)
   // m[2] = point de la file (S) du garde-corps : la partie qui borde un chemin dessiné à son rang (QUP) est tracée avec lui (au-dessus de la voie), le reste dans Pa (clôture de séparation dans la gare : QSIDE2, sinon le sol de la gare la recouvrait) ; point commun aux deux (pas de trou)
@@ -94,7 +95,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
      (fourche, bout de file), ni une allée raccordée (QJ), ni un palier, un escalier, une travée ou la zone d'attente (blocked). joindre() : bout de garde-corps raccordé au garde-corps le plus proche
      (changement de tracé au bord de la gare ou d'une zone piétonne, garde-corps partagé, clôture de séparation, chemins qui partagent un nœud) à moins de QR_JOIN + la demi-largeur de l'allée. */
   const libre=(a,b,ug,wid)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(l/.12));for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;
-      if(inAlley(x,z,{ug:!!ug,wid})||blocked(x,z,ug)||QJ.pts.some(o=>dPl(x,z,o.P)<o.w/2))return false;}return true;};
+      if(inAlley(x,z,{ug:!!ug,wid})||blocked(x,z,ug,wid)||QJ.pts.some(o=>dPl(x,z,o.P)<o.w/2))return false;}return true;};
   const joindre=()=>{const L=PCS.concat(OSMQB.map(b=>({R:b.P,ug:false,osm:1}))),fait=new Set;
     PCS.forEach((p,pi)=>{for(const deb of [1,0]){if(fait.has(pi+','+deb))continue;
       const R=p.R,m=deb?R[0]:R[R.length-1],lim=QR_JOIN+(m[2]?m[2].w/2:.5);let bd=lim,bq=null,bk=null,bo=null;
@@ -114,7 +115,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
     QPCS=[];for(const p of PCS){let l=0;for(let i=1;i<p.R.length;i++)l+=Math.hypot(p.R[i][0]-p.R[i-1][0],p.R[i][1]-p.R[i-1][1]);
       if(p.lie||l>=1.5){QPCS.push(p);emit0(p.R,p.Pa,p.Pp,p.every);}}};
   // clôture entre deux allées collées (propriétaire, 2026-11-16) : main courante sur poteaux, tracée à mi-distance des axes ; hors allées souterraines (COVD.ug), paliers, escaliers, travées
-  {const runs=[];let r=null;for(let i=0;i<S.length;i++){const q=S[i];if(!q.mid||esc(q)||esc(q.bo)||q.ug!==q.bo.ug||blocked(q.mid[0],q.mid[1],q.ug)){r=null;continue;}
+  {const runs=[];let r=null;for(let i=0;i<S.length;i++){const q=S[i];if(!q.mid||esc(q)||esc(q.bo)||q.ug!==q.bo.ug||blocked(q.mid[0],q.mid[1],q.ug,q.wid)){r=null;continue;}
     const m=[q.mid[0],q.mid[1],q];const pr=S[i-1];
       if(r&&pr&&pr.mid&&pr.pi===q.pi&&pr.ug===q.ug&&Math.hypot(pr.mid[0]-q.mid[0],pr.mid[1]-q.mid[1])<1.2){r.push(m);r.q.push(q);}else{runs.push(r=[m]);r.q=[q];}}
     for(const R of runs){if(R.length<4)continue;
@@ -147,7 +148,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
           else if(ext){x+=q.tx*d;z+=q.tz*d;x2=q.x+(n2x-o.tx)*d;z2=q.z+(n2z-o.tz)*d;}}
         if(inAlley(x,z,q)){if(!R)continue;R.att=1;
           continue;}} // dans une autre allée (coin intérieur, jonction) : pas de point ; le tracé reprend après le coin s'il ne traverse aucune allée (libre), sinon c'est un passage
-      if(!md||blocked(x,z,q.ug)){out();continue;}
+      if(!md||blocked(x,z,q.ug,q.wid)){out();continue;}
       if(R&&(R.att||md!==mode)){const a=R[R.length-1];if(Math.hypot(a[0]-x,a[1]-z)>QR_JOIN+q.w||!libre(a,[x,z],q.ug,q.wid))out();else R.att=0;}
       mode=md;(R||(R=[])).push([x,z,q]);if(x2!=null)R.push([x2,z2,q]);}
     out();}
