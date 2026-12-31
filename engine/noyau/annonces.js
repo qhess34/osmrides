@@ -20,7 +20,7 @@ function pasAnnonces(dt){ // à chaque pas de simulation ; durées en secondes r
     if(!ANN.dite){if(ANN.panne>=ANN_DELAI){ANN.dite=ANN.arret=true;ANN.rappel=ANN_REPETE;ANN.file=ANN.file.filter(k=>k!=='reprise');annoncer('panne');}}
     else if((ANN.rappel-=r)<=0){ANN.rappel=ANN_REPETE;annonceAuMicro('panne');}}
   else{ANN.panne=0;if(ANN.dite){ANN.dite=false;ANN.file=ANN.file.filter(k=>k!=='panne');}
-    if(ANN.arret&&!G.estop&&!G.liftBroken&&!G.brakeFault){ANN.arret=false;annoncer('reprise');}}
+    if(ANN.arret&&!G.estop&&!enPanne().length){ANN.arret=false;annoncer('reprise');}}
   if(sfx.muted())ANN.file.length=0;else if(ANN.file.length&&sfx.annonce(ANNONCES[ANN.file[0]]))ANN.dit=ANN.file.shift();
 }
 /* Boutons du pupitre, dans leur propre section, tout en bas : ils n'agissent sur rien. Ajoutés par le moteur : ils marchent avec toute page de jeu. */
@@ -29,7 +29,7 @@ const ANN_B=[['panne','bAnnPanne','amber','INTER.','Interruption','Annoncer que 
   ['evacuation','bAnnEvac','amber','FERM.','Fermeture','Redire l\'annonce de fermeture et d\'évacuation de la file (n\'évacue personne : bouton « Évacuer la file »)']];
 {const z=$('deskZones');if(z)z.insertAdjacentHTML('afterend','<div class="dsec"><span>Annonces au micro</span></div><div class="deskrow">'+
   ANN_B.map(([k,id,c,t,n,x])=>`<div class="ctl"><button class="pb sq ${c}" id="${id}" data-act="annonce" data-arg="${k}" title="${x}">${t}</button><div class="plate">${n}</div></div>`).join('')+'</div>');}
-const annonceImpossible=k=>k==='reprise'&&!!(G.estop||G.liftBroken||G.brakeFault);
+const annonceImpossible=k=>k==='reprise'&&!!(G.estop||enPanne().length);
 const annonceEnCours=k=>ANN.file.includes(k)||ANN.dit===k&&sfx.micro(); // en attente du micro, ou en train d'être dite
 function annonceMain(k){if(!Object.hasOwn(ANNONCES,k)||annonceImpossible(k)||annonceEnCours(k))return;
   if(k==='panne'){ANN.file=ANN.file.filter(q=>q!=='reprise');if(vrai('passagersBloques')){ANN.dite=ANN.arret=true;ANN.rappel=ANN_REPETE;}} // vaut l'annonce automatique de cet arrêt : pas dite deux fois

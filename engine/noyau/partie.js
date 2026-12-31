@@ -63,7 +63,7 @@ const objectif=()=>SITE.goal>0?SITE.goal:Math.round(debitPossible()*OBJ_PART/10)
 function step(dt){
   const m=dt*ESTIME.HORLOGE;if(!HOTE){G.time+=m;if(G.time>=T_CLOSE)G.time-=T_CLOSE-T_OPEN;}G.played=(G.played||0)+m;
   if(!G.sandbox){G.wage=(G.wage||0)+dt*WAGE/3600;if(G.wage>=1){const n=Math.floor(G.wage);G.wage-=n;pay(n);}}
-  if(G.sandbox)appel('bacASable'); // bac à sable : ni usure ni panne (chaque couche remet les siennes à zéro)
+  if(G.sandbox){bacASableEquip();appel('bacASable');} // bac à sable : ni usure ni panne (chaque couche remet les siennes à zéro)
   updateWeather(dt);updateVisitors(dt);evacTick(dt);appel('step',dt);pasAnnonces(dt); // couches : quai, véhicules…
   pasDebit(dt);
   if(G.job){G.job.rem-=dt;if(G.job.rem<=0)finishJob();}

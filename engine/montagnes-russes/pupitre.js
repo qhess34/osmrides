@@ -54,7 +54,6 @@ const yATitre=p=>`${RAN} (rail du circuit) : ${RAP?'« '+RA_NM[p]+' »'+(p?', au
 const yBoutons=()=>{$('yPos').innerHTML=POS_ORDER.map(p=>`<button class="pb sq sm blue" id="y${posId(p)}" data-act="pos" data-arg="${p}" title="${DEVN} : ${(POSN[p]&&POSN[p]!==posId(p)?'« '+POSN[p]+' », ':'')+(p===PG?'position G, rail de garage sur le circuit':p>=PX0?'position sans voie en face':p?'position voie '+p+' ('+LANES[p-1].name+')':'position P, circuit')}">${posId(p)}</button>`).join('');};yBoutons();
 $('yName').textContent=DEVN;
 if(RM)$('yPos').parentElement.insertAdjacentHTML('beforebegin','<div class="ctl"><div class="pair">'+[0,1].map(p=>`<button class="pb sq sm blue" id="yA${p}" data-act="ra" data-arg="${p}" title="${yATitre(p)}">${p?'E':'C'}</button>`).join('')+'</div><div class="plate">'+RAS+'<br><span id="yAState"></span></div></div>');
-$('trackName').textContent=SITE.trackName||'Voie';
 
 /* Bouton de position d'un rail mobile (appareil du garage, rail du circuit, rails mobiles) sous la souris ou au focus clavier : ses rails surlignés sur la carte à cette position ; aucune commande. */
 function rePupitreRails(){yBoutons();$('mvDesk').innerHTML=mvLignes();if(RM)for(const p of [0,1])$('yA'+p).title=yATitre(p);posVue=null;} // positions changées à chaud (chaud.js)
@@ -109,9 +108,6 @@ extension({nom:'montagnes-russes',
     $('yAState').textContent=raMoving()?'En mouvement':(G.ra.pos?'Retiré':'Sur le circuit')+(raLock()?' — verrouillé':'');}
   for(const r of MVR)posEtat('mv',r,mvSt(r),mvLock(r),r.pos.map(q=>q.name));for(const r of AIG)posEtat('ag',r,agSt(r),agLock(r),r.pos);
   {const o=devLock();$('yState').textContent=devMoving()?'En mouvement vers '+posId(G.dev.to):'En place sur '+posId(G.dev.pos)+(o?' — verrouillé':'');}
-  bar('wChain',G.wear.chain);bar('wTrack',G.wear.track);bar('wBrake',G.wear.brake);
-  for(const [id,k] of [['bLiftFix','liftFix'],['bChainRev','chainRev'],['bTrackRev','trackRev'],['bBrakeFix','brakeFix'],['bBrakeRev','brakeRev']])
-    $(id).disabled=!!G.job||!JOBS[k].ok();
   },
   enCours(){const s=trains.find(o=>o.st==='station'),R=[]; // boutons dont l'action est en cours (engine/noyau/interface.js)
     if(G.gatesOpen?G.gate<1:G.gate>0)R.push('bGate'); // portillons en mouvement (ou retenus par un visiteur qui les franchit)
