@@ -130,6 +130,8 @@
     const kind = SKIND();
     return [...SF.phys.map(f => fieldHTML(f, kind)), '<p class="note">Bornes sûres : roulement 0 à 0,3 ; traînée 0 à 0,01 ; vitesse minimale 1 à 6 m/s (ESTIMÉES). Les valeurs de SITE sont des réglages de jeu, pas des mesures.</p>'].join('');
   }
+  const garee = () => { try { const V = X.E('typeof garageEd==="function"?garageEd():null'); return V && V[0]; } catch (e) { return null; } }; // première voie de garage du jeu, sinon rien
+  const garageBouton = () => garee() ? '<div class="row"><button id="bTGar" title="Fenêtre de la voie de garage : vitesses, durée de la manœuvre, noms">Régler le garage</button></div>' : ''; // onglet ouvert par un clic sur un train, qui peut cacher la voie
   // ── autres réglages de SITE (osmrides#53) : appareil de voie (onglet « Garage » et fenêtre du rail mobile), côté du quai (fenêtre du quai) ──
   const fx = v => v == null ? '—' : String(Math.round(v * 100) / 100).replace('.', ',');
   const ev = k => { try { return E('SITE.' + k); } catch (e) { return undefined; } };
@@ -166,12 +168,13 @@
         A[i][f] = v; putTrains(A); }); }
     const bw = B.querySelector('#bTWrite'); if (bw) bw.onclick = () => putTrains(trains(), true); // migration explicite : trains de SITE écrits tels quels
     for (const el of B.querySelectorAll('[data-tdel]')) el.onclick = () => { const A = trains(); A.splice(+el.dataset.tdel, 1); putTrains(A); };
+    const bg = B.querySelector('#bTGar'); if (bg) bg.onclick = () => { const v = garee(); X.setSel({ t: 'rails', id: 'voie', nom: v.name }); X.openSel(); };
     const ba = B.querySelector('#bTAdd'); if (ba) ba.onclick = () => { if (trains().length >= tMax()) { panel(); return; } const A = trains(), l = A[A.length - 1], c = Object.assign({}, l, { name: 'Train ' + (A.length + 1), wear: 30 }); delete c.lane; A.push(c); putTrains(A); };
   }
   const piece = (id, titre, ordre, si, html) => ({ id, titre, ordre, si, html, bind: el => bindSite(el) });
   T2ZEditeur.section({ id: 'secSite',
     onglets(x) { X = x; const kind = SKIND();
-      return [piece('gen', 'Général', 10, true, genHTML), piece('train', 'Train', 20, true, trainHTML), piece('trains', 'Trains', 30, true, trainsHTML),
+      return [piece('gen', 'Général', 10, true, genHTML), piece('train', 'Train', 20, true, () => trainHTML() + garageBouton()), piece('trains', 'Trains', 30, true, trainsHTML),
         piece('look', 'Apparence', 40, kind === 'inverted' || kind === 'steel' || kind === 'bob', lookHTML), piece('phys', 'Physique', 50, true, physHTML),
         Object.assign(piece('garage', 'Garage', 60, !!ev('yard'), garageHTML), { hors: true }) /* appareil de voie : dans sa propre fenêtre (clic sur le rail mobile ou l'appareil, propriétaire 15/12), plus un onglet de « Attraction » */, Object.assign(piece('quai', 'Quai', 90, true, quaiSideHTML), { hors: true })].concat(FE() && FE().gare ? [{ id: 'gare', titre: 'Gare', ordre: 70, si: true, html: () => gareHTML(FE().gare), bind: () => fBind('St') }] : []); },
     contexte(x) { X = x; const c = { trainMax: tMax() }; try { c.depthMax = E('boardDepth().max'); c.blocs = E('BLK.length+1+(PSB?1:0)'); c.blk = E('BLK.length'); c.lanes = E('LANES.length'); } catch (e) { } return c; } }); // validation : nombre de trains au plus, borne des travées (selon le quai), zones de freinage (toutes ; blk : suivies d'un canton)
@@ -309,7 +312,11 @@
     const bd = $('bFDepth'); if (bd) bd.onclick = () => { X.setSel({ t: 'depth' }); X.openSel(); };
   }
   function fShow(id) { const z = fZone(id); if (!z) return; const m = z.pts[Math.floor(z.pts.length / 2)]; X.focus(m[0], m[1]); if (id === 'St') return X.attr('gare'); X.setSel({ t: 'freins', id }); panel(); X.openSel(); } // gare : fenêtre « Attraction », onglet « Gare »
+  // train visible sous le clic, garage compris (propriétaire, 31/12) ; dans une zone de freinage, un lift ou la gare, l'objet garde le clic (gare : même fenêtre, onglet « Gare »).
+  // La voie de garage cachée par un train se règle depuis sa fenêtre : bouton « Régler le garage »
+  const trainSous = (p, tol) => { const i = E(`(()=>{let b=-1,m=Math.max(1.1,${tol * .6});for(const t of trains)for(let k=0;k<NCARS;k++){if(NIVM.size&&nivOff(nivCar(t,k)))continue;const f=carFrame(t,k,mkF())||0,q=f.p||[];const d=Math.hypot(q.x-(${p[0]}),q.z-(${p[1]}));if(d<m){m=d;b=t.i;}}return b;})()`); return i; };
   T2ZEditeur.section({ id: 'freins',
+    hit(p, tol, x) { X = x; const F = FE(); if (!F || trainSous(p, tol) < 0) return; const w = Math.max(tol, 1.2); if (F.zones.concat(F.lift || [], F.gare || []).some(z => z.pts && nearL(z.pts, p, w))) return; return { t: 'freins', id: 'Train', m: 't', p }; },
     hitBas(p, tol, x) { X = x; const F = FE(); if (!F) return; const w = Math.max(tol, 1.2), vu = z => E('nivVus')(z.pts, z.niv).some(R => nearL(R, p, w)); // niveau masqué : pas de clic (engine/noyau/niveaux.js) // priorité la plus basse : après les poignées, barrières, salle, zone d'attente
       for (const z of F.zones) if (vu(z)) return { t: 'freins', id: z.id, m: 'z', p };
       if (F.lift && vu(F.lift)) return { t: 'freins', id: 'Lift', m: 'l', p };

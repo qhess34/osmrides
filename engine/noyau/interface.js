@@ -1,5 +1,6 @@
 'use strict';
 /* ══════════ INTERFACE : en-tête, journal, boutons communs (le pupitre propre au type : appel('ui')) ══════════ */
+{const z=$('side');if(z)z.insertAdjacentHTML('beforeend','<small class="legal" id="versionMoteur" style="display:block;margin-top:6px"></small>');const v=$('versionMoteur');if(v)v.textContent='Version '+(window.T2Z_VERSION||'inconnue');} // bas du menu de droite (propriétaire, 31/12)
 {const r=$('hWx'),b=r&&r.closest('.stat');if(b&&!$('hDebit'))b.insertAdjacentHTML('beforebegin','<div class="stat" title="Passagers transportés par heure réelle, sur les 10 dernières minutes">Débit <b id="hDebit">0/h</b></div>');}
 /* Actions temporaires (propriétaire, 24/12 : boutons qui clignotent tant que leur action est en cours). Chaque couche déclare enCours() : ids des boutons dont l'action est en cours (entrées
    vides ignorées), lus dans l'état du jeu à chaque affichage : fin d'action, arrêt d'urgence et partie reprise compris. Le noyau pose seul la classe `mv` et l'état annoncé (aria).

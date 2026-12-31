@@ -22,8 +22,10 @@ const SURF={footA:p=>{ctx.fillStyle=TEX.sand;ctx.fill(p);},lawn:p=>{ctx.fillStyl
     aire:p=>{ctx.fillStyle=p.sc||TEX.asph;ctx.fill(p);if(p.att)drawAtt(ctx,p);if(p.ed){ctx.strokeStyle='rgba(40,32,20,.55)';lw(.12,.8);ctx.stroke(p);}},
     water:p=>{ctx.strokeStyle='#b8ad8c';lw(1.6,1);ctx.fillStyle=TEX.water;ctx.stroke(p);ctx.fill(p);},canal:p=>{ctx.strokeStyle=TEX.water;ctx.lineWidth=5;ctx.stroke(p);},
   pier:p=>{ctx.fillStyle='#9a7b55';ctx.fill(p);},road:p=>{horsPieton(()=>roadEdge(p));roadFill(p);},
-  foot:p=>{if(p.quai&&!solRegle(p))return;if(p.pal)return palier(p);const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap=p.int?'butt':'round';ctx.strokeStyle='#a89a78';ctx.lineWidth=w+.6;
-    if(!p.int)horsPieton(()=>ctx.stroke(p));ctx.strokeStyle=footFill(p);ctx.lineWidth=w;ctx.stroke(p);},
+  foot:p=>{if(p.quai&&!solRegle(p))return;if(p.pal)return palier(p);const w=p.fw||(p.fw=footW(p.pts));ctx.lineCap=p.int?'butt':'round';
+    if(!p.trap){const [R,N]=trapAllee(p,p.pts,w);p.trap=[[w,N.length?mkPath(R):p]].concat(N.map(q=>[q[4],mkPath([[q[0],q[1]],[q[2],q[3]]])]));} // trapèze vers un chemin ou un escalier plus étroit
+    const T=k=>{for(const [l,q] of p.trap){ctx.lineWidth=l+k;ctx.stroke(q);}};
+    ctx.strokeStyle='#a89a78';if(!p.int)horsPieton(()=>T(.6));ctx.strokeStyle=footFill(p);T(0);},
   hedge:p=>drawHaie(p)};
 /* Allée en intérieur (propriétaire 30/12, OzIris, sortie : « j'ai encore un chemin de terre en intérieur ») : tout son tracé est dans un bâtiment OSM qui a un sol (b.fl) ou sur le sol du quai (rangQuaiSous du type). Elle garde sa surface, sans liseré
    de terre ni bouts ronds (p.int). Posée sur le quai sans passer au-dessus d'une voie, c'est le sol du quai (p.quai) : rien à dessiner, sauf une matière choisie dans l'éditeur (solRegle). */
@@ -41,22 +43,37 @@ function palier(p){ctx.save();ctx.translate(PAL_OMBRE,PAL_OMBRE);ctx.fillStyle='
 // dans la bande de demi-largeur d le long de P, bouts coupés droit
 const dansBande=(x,z,P,d)=>P.some((b,i)=>{const a=P[i-1];if(!a)return false;const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l;return u>-.1&&u<l+.1&&Math.abs((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/l<d;});
 const PAL_OMBRE=.16; // m, ESTIMÉ
-function palierGeom(p,E){const h=p.fw/2,P=p.pts.map(q=>[q[0],q[1]]),n=P.length;
+function palierGeom(p,E){const h=p.fw/2,H=p.ws,bord=(P,s)=>H?offL(P,1).map((q,i)=>[P[i][0]+(q[0]-P[i][0])*s*H[i]/2,P[i][1]+(q[1]-P[i][1])*s*H[i]/2]):offL(P,h*s),P=p.pts.map(q=>[q[0],q[1]]),n=P.length;
   // direction du palier à un bout (0 : début, 1 : fin), vers l'extérieur
-  const dir=k=>{const a=P[k?n-1:0],b=P[k?n-2:1],l=Math.hypot(a[0]-b[0],a[1]-b[1])||1;return [(a[0]-b[0])/l,(a[1]-b[1])/l];},D=[dir(0),dir(1)],plus=[0,0];
+  const dir=k=>{const a=P[k?n-1:0],b=P[k?n-2:1],l=Math.hypot(a[0]-b[0],a[1]-b[1])||1;return [(a[0]-b[0])/l,(a[1]-b[1])/l];},D=[dir(0),dir(1)],flanc=[null,null];
   for(const o of E)for(const f of [0,1]){const S=o.p,e=S[f?S.length-1:0],g=S[f?S.length-2:1],k=[0,1].find(k=>Math.hypot(P[k?n-1:0][0]-e[0],P[k?n-1:0][1]-e[1])<.3);if(k==null)continue;
     const l=Math.hypot(g[0]-e[0],g[1]-e[1])||1,c=Math.abs((g[0]-e[0])*D[k][0]+(g[1]-e[1])*D[k][1])/l;if(c>.7)continue; // dans le prolongement : bout à bout
-    plus[k]=Math.max(plus[k],(o.w||1.5)/2); // en travers : le palier va jusqu'au flanc de l'escalier, l'escalier s'arrête à son bord
+    // en travers : le palier va jusqu'au flanc extérieur de l'escalier et en suit la direction (propriétaire 31/12 : bouts décalés de leurs escaliers) ; l'escalier s'arrête à son bord
+    {const u=[(g[0]-e[0])/l,(g[1]-e[1])/l],s=-u[1]*D[k][0]+u[0]*D[k][1]>0?1:-1,q=(o.w||1.5)/2;if(!flanc[k]||q>flanc[k].q)flanc[k]={q,u,p:[e[0]-u[1]*q*s,e[1]+u[0]*q*s]};}
     const d=STEPD.find(q=>q.o===o),t=Math.min(l*.8,h);if(!d||f===o.top&&LANDC.some(q=>q.o===o))continue;const R=d.P.slice(),i=f?R.length-1:0;R[i]=[e[0]+(g[0]-e[0])/l*t,e[1]+(g[1]-e[1])/l*t];Object.assign(d,marches(o,R));}
-  P[0]=[P[0][0]+D[0][0]*plus[0],P[0][1]+D[0][1]*plus[0]];P[n-1]=[P[n-1][0]+D[1][0]*plus[1],P[n-1][1]+D[1][1]*plus[1]];
-  const C=offL(P,h).concat(offL(P,-h).reverse());p.dalle=mkPath(C,true);p.gc=new Path2D;
-  const X=E.map(o=>[(STEPD.find(q=>q.o===o)||{P:o.p}).P,(o.w||1.5)/2]).concat(LY.foot.filter(f=>f.id&&f.id!==p.id&&f.rk>0&&f.pts&&f.pts.length>1&&[p.pts[0],p.pts[n-1]].some(q=>dPl(q[0],q[1],f.pts)<.3)).map(f=>[f.pts,(f.fw||FOOT_W)/2]));
+  const G=bord(P,1),R=bord(P,-1);
+  for(const k of [0,1]){const f=flanc[k],d=D[k];if(f)for(const L of [G,R]){const c=L[k?n-1:0],q=d[0]*f.u[1]-d[1]*f.u[0],t=((f.p[0]-c[0])*f.u[1]-(f.p[1]-c[1])*f.u[0])/q;L[k?n-1:0]=[c[0]+d[0]*t,c[1]+d[1]*t];}}
+  const C=G.concat(R.reverse());p.dalle=mkPath(C,true);p.gc=new Path2D;
+  const X=E.map(o=>[(STEPD.find(q=>q.o===o)||{P:o.p}).P,(o.w||1.5)/2]).concat(LY.foot.filter(f=>f.id&&f.id!==p.id&&f.rk>0&&f.pts&&f.pts.length>1&&[p.pts[0],p.pts[n-1]].some(q=>dPl(q[0],q[1],f.pts)<.3)).map(f=>[f.pts,(f.fw||FOOT_W)/2]),
+    p.couloir?QWAYS.filter(a=>a.id!==p.id&&[p.pts[0],p.pts[n-1]].some(q=>dPl(q[0],q[1],a.p)<.3)).map(a=>[a.p,a.hw+.15]):[]); // couloir couvert : ouvert aussi vers les chemins au sol qui le prolongent
   let on=false;for(let i=0;i<C.length;i++){const a=C[i],b=C[(i+1)%C.length],m=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.05));
     for(let k=0;k<=m;k++){const x=a[0]+(b[0]-a[0])*k/m,z=a[1]+(b[1]-a[1])*k/m,v=!X.some(q=>dansBande(x,z,q[0],q[1]-.02));if(v)on?p.gc.lineTo(x,z):p.gc.moveTo(x,z);on=v;}}}
 for(const p of LY.foot){if(!(p.rk>0)||!p.id||p.cl)continue;const a=QWAYS.find(o=>o.id===p.id);if(!a)continue;const lg=largeurDe(a).w; // largeur réglée ou lue dans OSM (largeurs.js), gardée telle quelle
   const E=STAIRS.filter(o=>o.p.length>1&&[o.p[0],o.p[o.p.length-1]].some(e=>dPl(e[0],e[1],a.p)<.3));if(!E.length)continue;
   p.pal=E;p.fw=lg||clamp(Math.max(...E.map(o=>o.w||0)),PAL_MIN,EXIT_STW);a.hw=p.fw/2+.08;a.lg={w:p.fw};}
 for(const p of LY.foot)if(p.pal){palierGeom(p,p.pal);p.pal=1;}
+// Couloir couvert au bout d'un escalier (sous la gare) : même palier (propriétaire 31/12, Pégase Express : « encore un souci d'affichage dans l'angle »), jusqu'au flanc de l'escalier, garde-corps ouverts
+COVD.forEach((c,i)=>{const P=COV[i];if(P.length<2||c.stp||STAIRS.some(o=>o.id&&o.id===c.id))return;
+  const E=STAIRS.filter(o=>o.p.length>1&&[o.p[0],o.p[o.p.length-1]].some(e=>[P[0],P[P.length-1]].some(q=>Math.hypot(e[0]-q[0],e[1]-q[1])<.3)));
+  // largeurs point par point : celles de la file (trapèzes compris), sinon la largeur de l'allée, resserrée vers un escalier plus étroit dans son prolongement
+  let T=c.q?QWS.filter(q=>onPl(q,P,.1)):[];if(T.some((q,i)=>i&&(q.pi!==T[0].pi||ecartFile(T[i-1],q)>.8)))T=[];
+  if(!T.length){const f=LY.foot.find(f=>f.id&&f.id===c.id),w=f?f.fw||(f.fw=footW(f.pts)):c.w;c.w=w;
+    P.forEach((q,j)=>{const a=P[j-1];if(!a){T.push({x:q[0],z:q[1],w});return;}const l=Math.hypot(q[0]-a[0],q[1]-a[1]),n=Math.max(1,Math.ceil(l/.5));for(let k=1;k<=n;k++)T.push({x:a[0]+(q[0]-a[0])*k/n,z:a[1]+(q[1]-a[1])*k/n,w});});
+    for(const fin of [0,1]){const e=fin?T[T.length-1]:T[0],v=fin?T[T.length-2]:T[1],l=ecartFile(v,e)||1;for(const o of E){const s=Math.hypot(o.p[0][0]-e.x,o.p[0][1]-e.z)<.3?[o.p[0],o.p[1]]:[o.p[o.p.length-1],o.p[o.p.length-2]];
+      if(Math.hypot(s[0][0]-e.x,s[0][1]-e.z)<.3&&((e.x-v.x)*(s[1][0]-s[0][0])+(e.z-v.z)*(s[1][1]-s[0][1]))/l/(Math.hypot(s[1][0]-s[0][0],s[1][1]-s[0][1])||1)>.7)e.w=Math.min(e.w,o.w||1.5);}}
+    T.forEach(q=>{q.pi=0;});resserre(T);}
+  const varie=T.some(q=>Math.abs(q.w-T[0].w)>.05);if(!E.length&&!varie)return;
+  const g=varie?{id:c.id,pts:T.map(q=>[q.x,q.z]),fw:Math.max(...T.map(q=>q.w)),ws:T.map(q=>q.w)}:{id:c.id,pts:P,fw:T[0].w};g.couloir=1;palierGeom(g,E);c.dalle=g.dalle;c.gc=g.gc;});
 const UPS=(()=>{const U=[],dn=P=>{const o=[];
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
   for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}if(P.length)o.push(P[P.length-1]);return o;};

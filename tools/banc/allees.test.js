@@ -11,4 +11,10 @@ require('./lib.js').essai('allees', async ({ ouvrir, ok }) => {
   const p2 = await ouvrir({ trace: [[60, 60], [60, 70], [60, 80], [60, 90]], objets: [f('w950', [[60, 60], [60, 70]]), f('w951', [[60, 70], [60, 80]], { bridge: 'yes', layer: '1' }, 1)] });
   const d = await p2.evaluate(() => LY.foot.map((q, i) => [q.id || '', q.sf || '', LY.footP[i]]).filter(q => q[2][0][0] === 60).map(q => [q[0], q[1], q[2][0][1], q[2][q[2].length - 1][1]].join())); await p2.close();
   ok('tracé de plusieurs ways : rien en double, rien au sol sous la passerelle', d.sort().join(' ') === ',,80,90 w950,asphalt,60,70', d);
+  // tôle et caillebotis galvanisé (propriétaire, 31/12) : lus dans OSM (surface=metal, metal_grid), sur un chemin et sur une passerelle, réglables et renvoyés vers OSM
+  const p3 = await ouvrir({ objets: [f('w960', [[60, 60], [60, 70]], { surface: 'metal' }), f('w961', [[64, 60], [64, 70]], { surface: 'metal_grid' }), f('w962', [[68, 60], [68, 70]], { surface: 'metal_grid', bridge: 'yes' }, 1), f('w963', [[72, 60], [72, 70]], { bridge: 'yes', surface: undefined }, 1), f('w964', [[76, 60], [76, 70]], { surface: 'asphalt', bridge: 'yes' }, 1), f('w965', [[80, 60], [80, 70]], { surface: 'gravel', bridge: 'yes' }, 1)] });
+  const m = await p3.evaluate(() => { render(1 / 30); const g = floorTex('galva', FLOOR_DEF.galva, 0, false), t = floorTex('metal', FLOOR_DEF.metal, 0, false), b = id => solPasserelle(BRIDGES.find(q => q.id === id));
+    const r = [solEtat('w960').m, solEtat('w961').m, LK.qw.w960 === t, LK.qw.w961 === g, b('w962') === g, b('w963') === TEX.stone, b('w964') === floorTex('asphalt', FLOOR_DEF.asphalt, 0, false), b('w965') === '#a39b8a', solEtat('w964').m === 'asphalt']; GM.look = { ways: { w960: { tex: 'galva' }, w963: { tex: 'metal' } } }; look(); return r.concat(LK.qw.w960 === g, b('w963') === t); }); await p3.close();
+  ok('tôle et caillebotis galvanisé : OSM puis réglage, chemin et passerelle', m.join() === 'metal,galva' + ',true'.repeat(9), m);
+  const S = require('../../engine/noyau/surfaces.js'); ok('renvoi vers OSM : metal, metal_grid', S.SURF_ENVOI.metal === 'metal' && S.SURF_ENVOI.galva === 'metal_grid');
 });

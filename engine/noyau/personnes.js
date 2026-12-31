@@ -73,6 +73,18 @@ const QSTART=(()=>{const p0=QS.parts[0]&&QS.parts[0].pts;if(!p0||p0.length<2)ret
   QS.link=(QS.link||[]).concat(lead.filter((q,n)=>n||!QS.link||!QS.link.length||Math.hypot(q[0]-QS.link[QS.link.length-1][0],q[1]-QS.link[QS.link.length-1][1])>.05));
   QS.lead=lead;QS.entry0=B;QS.parts[0].pts=[B].concat(rest);return {side:1};})();
 let ENTRY0=QS.entry0||QS.parts[0].pts[0];
+/* Fin de la file réglée dans l'éditeur (losange vert glissé, propriétaire 31/12) : GAME.queueEnd={x, z} remplace le point où les visiteurs quittent la file pour le quai (bout du dernier
+   tronçon, puis SITE.board.via). Trajet coupé à l'endroit le plus proche du point (reculé), sinon gardé entier (avancé), puis raccord droit jusqu'à lui. Au plus QFIN_MAX m de la fin d'origine. */
+const QFIN_MAX=20; // m, même borne que l'éditeur (ESTIMÉE)
+const QFIN=(()=>{const p=QS.parts[QS.parts.length-1],P=p&&p.pts,B=SITE.board;if(!P||P.length<2||!B)return null;
+  const V=(B.via||[]).filter((q,i)=>i||Math.hypot(q[0]-P[P.length-1][0],q[1]-P[P.length-1][1])>.05),T=P.concat(V),F=T[T.length-1],o=[+F[0].toFixed(2),+F[1].toFixed(2)],g=GM.queueEnd,R={o,max:QFIN_MAX,game:false};
+  if(!g||!isFinite(g.x)||!isFinite(g.z))return R;
+  let x=+g.x,z=+g.z;const d=Math.hypot(x-o[0],z-o[1]);if(d>QFIN_MAX){x=o[0]+(x-o[0])*QFIN_MAX/d;z=o[1]+(z-o[1])*QFIN_MAX/d;}
+  const E=[+x.toFixed(2),+z.toFixed(2)];let k=1,u=0,bd=1e9;for(let i=1;i<T.length;i++){const a=T[i-1],b=T[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1e-9))),e=Math.hypot(a[0]+dx*t-x,a[1]+dz*t-z);if(e<=bd){bd=e;k=i;u=t;}}
+  if(k===1&&u<.05)u=.05; // le tronçon garde son premier point et une longueur
+  const a=T[k-1],b=T[k],C=u>.999?b:[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u],N=T.slice(0,k).concat(Math.hypot(C[0]-a[0],C[1]-a[1])>.05?[C]:[]),L=N[N.length-1];if(Math.hypot(L[0]-E[0],L[1]-E[1])>.05)N.push(E);
+  const n=k<P.length||!V.length?N.length:P.length;p.pts=N.slice(0,n);B.via=n<N.length?N.slice(n):[N[N.length-1]];R.game=true;return R;})(); // copies : les chemins OSM ne bougent pas
+const queueEnd=()=>QFIN&&Object.assign({},QFIN,{o:QFIN.o.slice()}); // éditeur : fin d'origine, borne, réglée ou non
 function pathPos(P,C,d,o,side){
   d=clamp(d,0,C[C.length-1]);let i=1;while(i<C.length-1&&C[i]<d)i++;
   const a=P[i-1],b=P[i],k=(d-C[i-1])/((C[i]-C[i-1])||1),dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;

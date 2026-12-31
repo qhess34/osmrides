@@ -139,7 +139,7 @@ extension({nom:'aquatique',
       bande=(a,b,c)=>{ctx.beginPath();for(let u=0;u<=long+.01;u+=1){const p=at(u,a);u?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);}for(let u=long;u>=-.01;u-=1){const p=at(u,b);ctx.lineTo(p[0],p[1]);}
         ctx.closePath();ctx.fillStyle=c;ctx.fill();};
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-    if(e==='gare'){if(PLATEAU){ctx.restore();return;} // planchers des deux quais, au niveau de la gare, et passage depuis le bout de la file
+    if(e==='gare'){if(PLATEAU||nivGare()){ctx.restore();return;} // planchers des deux quais, au niveau de la gare, et passage depuis le bout de la file
       const Q=SEG_OUT.P,acces=BAREA&&BVIA.e?[Q[Q.length-1],...BVIA.pre.map(p=>[p[0],p[2]]),BVIA.e]:[Q[Q.length-1],at(QUAI.entree,allee)];ctx.lineCap='butt';ctx.strokeStyle='#aaa598'; // bout droit contre le sol de la file
       ctx.lineWidth=1.6;ctx.beginPath();
       acces.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();

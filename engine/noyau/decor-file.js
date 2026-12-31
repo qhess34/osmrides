@@ -45,13 +45,40 @@ function horsZones(P){if(!ZPIET.length)return [P];const out=[];let run=[],n=0;co
 const footW=P=>{let w=0;if(OSMW.length)for(const r of P||[]){const v=osmWAt(r[0],r[1]);if(v)w=w?Math.min(w,v):v;}
   return w?+(w+FOOT_MARGE).toFixed(2):FOOT_W;}; // largeur dessinée d'une allée
 const footGroups=()=>{if(FOOT_G)return FOOT_G;const g=new Map;
-  LY.foot.forEach((p,i)=>{if(p.up)return;const w=p.fw||footW(LY.footP[i]),k=w+'|'+(p.id||'')+'|'+(p.sf||'')+(p.int?'|i':''),t=QJ.trim.get(i);if(!g.has(k))g.set(k,[w,new Path2D,p,new Path2D]);
-  g.get(k)[1].addPath(t?mkPath(t):p);const H=horsZones(t||LY.footP[i]);for(const q of H)g.get(k)[3].addPath(H.length===1&&q===(t||LY.footP[i])&&!t?p:mkPath(q));}); /* t : bout coupé au bord de la file (juncCalc) */
+  LY.foot.forEach((p,i)=>{if(p.up)return;const w0=p.fw||footW(LY.footP[i]),t=QJ.trim.get(i),P0=t||LY.footP[i],[R,N]=trapAllee(p,P0,w0); // t : bout coupé au bord de la file (juncCalc) ; N : trapèze vers un chemin plus étroit
+    const pose=(w,P,q0)=>{const k=w+'|'+(p.id||'')+'|'+(p.sf||'')+(p.int?'|i':'');if(!g.has(k))g.set(k,[w,new Path2D,p,new Path2D]);const o=g.get(k);o[1].addPath(q0||mkPath(P));
+      const H=horsZones(P);for(const q of H)o[3].addPath(H.length===1&&q===P&&q0?q0:mkPath(q));};
+    pose(w0,N.length?R:P0,N.length||t?null:p);for(const q of N)pose(+q[4].toFixed(2),[[q[0],q[1]],[q[2],q[3]]]);});
   return FOOT_G=[...g.values()];}; // allées restées dans la passe au sol (p.up : UPS) : [largeur, tracé entier, allée (sol : footFill), tracé hors des zones piétonnes]
 // sol d'une allée : correction de l'éditeur ou texture de SA surface OSM (GAME.look.ways[id], OSML.ways : LK.qw), sinon teinte de sa surface (SURF_OSM), sinon sable (origine du moteur, sans surface)
 const footFill=p=>(p&&p.id&&LK.qw[p.id])||(p&&p.sf?solOf(p.sf)||TEX.asph:p&&p.int?TEX.stone:TEX.sand); // sans surface, en intérieur : béton
 const solRegle=p=>{const w=p&&p.id&&GM.look&&GM.look.ways&&GM.look.ways[p.id];return !!(w&&(w.tex||w.col));}; // matière choisie dans l'éditeur (GAME.look.ways), pas celle lue dans OSM
 const osmWAt=(x,z,k='w')=>{let w=0;for(const o of OSMW)if(o[k]&&x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<.35)w=w?Math.min(w,o[k]):o[k];return w;};
+/* Trapèze entre deux largeurs (propriétaire 31/12 : « quand il y a deux largeurs différentes, faire un trapèze pour adapter la largeur entre chemins »). Un chemin de la file sans largeur connue, court
+   (TRAP_MAX), entre deux largeurs différentes passe de l'une à l'autre sur toute sa longueur ; sinon le plus large se resserre à l'approche du plus étroit (TRAP_PENTE m de largeur par mètre), jamais
+   l'escalier, qui garde la sienne. Dessin en tranches fines (tranches) ; garde-corps, visiteurs et barrières suivent q.w. TRAP_MAX, TRAP_PENTE : ESTIMÉS. */
+const TRAP_MAX=12,TRAP_PENTE=.6,surEsc=q=>/^marches /.test(q&&q.wid||''),ecartFile=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
+function trapezes(S){const fixe=q=>q.ow>0||surEsc(q);
+  for(let i=0;i<S.length;i++){if(fixe(S[i]))continue;let j=i,l=0;while(S[j+1]&&S[j+1].pi===S[i].pi&&!fixe(S[j+1])){l+=ecartFile(S[j],S[j+1]);j++;}
+    const a=S[i-1],b=S[j+1];if(a&&b&&a.pi===S[i].pi&&b.pi===a.pi&&Math.abs(a.w-b.w)>.05&&l<=TRAP_MAX){const t=l+ecartFile(a,S[i])+ecartFile(S[j],b);let d=0;for(let k=i;k<=j;k++){d+=ecartFile(S[k-1],S[k]);S[k].w=a.w+(b.w-a.w)*d/t;}}
+    i=j;}}
+function resserre(S){const f=(a,b)=>{if(a&&b&&a.pi===b.pi&&!surEsc(b))b.w=Math.min(b.w,a.w+TRAP_PENTE*Math.max(.05,ecartFile(a,b)));};
+  for(let i=1;i<S.length;i++)f(S[i-1],S[i]);for(let i=S.length-1;i>0;i--)f(S[i],S[i-1]);}
+// tronçon a -> b de largeurs différentes : tranches [x, z, x, z, largeur] assez fines pour un bord droit
+function tranches(a,b,pas){const n=Math.min(24,Math.ceil(Math.abs(a.w-b.w)/pas));if(n<2)return [[a.x,a.z,b.x,b.z,Math.min(a.w,b.w)]];
+  return Array.from({length:n},(_,k)=>[a.x+(b.x-a.x)*k/n,a.z+(b.z-a.z)*k/n,a.x+(b.x-a.x)*(k+1)/n,a.z+(b.z-a.z)*(k+1)/n,a.w+(b.w-a.w)*(k+.5)/n]);}
+// allée du décor : bout qui touche un seul autre chemin ou escalier, plus étroit -> [reste du tracé, [tranches]]
+function trapAllee(p,P,w){const N=[];if(P.length<2||p.int)return [P,N];let R=P.map(q=>[q[0],q[1]]);
+  const finir=(l,f)=>{let d=0;while(R.length>1){const a=R[0],c=R[1],m=Math.hypot(c[0]-a[0],c[1]-a[1]),u=Math.min(1,(l-d)/(m||1e-9)),q=[a[0]+(c[0]-a[0])*u,a[1]+(c[1]-a[1])*u];if(f)f(a,q,d,d+m*u);d+=m*u;if(u<1||d>=l-1e-6){R[0]=q;break;}R.shift();}}; // retire l m au début de R
+  for(const fin of [0,1]){const e=p.pts[fin?p.pts.length-1:0],b=P[fin?P.length-1:0];if(Math.hypot(e[0]-b[0],e[1]-b[1])>.05)continue;
+    const long=()=>R.reduce((n,q,i)=>i?n+Math.hypot(q[0]-R[i-1][0],q[1]-R[i-1][1]):0,0);
+    if(COVD.some((c,i)=>c.q&&c.id!==p.id&&[COV[i][0],COV[i][COV[i].length-1]].some(q=>Math.hypot(q[0]-e[0],q[1]-e[1])<.05))){if(fin)R.reverse();finir(Math.min(w/2+.3,long()*.45));if(fin)R.reverse();continue;} // prolongée par un couloir couvert : l'arrondi s'arrête à lui
+    const bout=v=>Math.min(...[v[0][0],v[0][v[0].length-1]].map(q=>Math.hypot(q[0]-e[0],q[1]-e[1])));
+    const V=[...STAIRS.map(o=>[o.p,(o.w||1.5)+.1,1.5]),...LY.foot.filter(f=>f!==p&&f.pts&&f.pts.length>1&&!f.int&&(!p.id||f.id!==p.id)).map(f=>[f.pts,f.fw||footW(f.pts),.15])].filter(v=>v[0].some(q=>Math.hypot(q[0]-e[0],q[1]-e[1])<.15)||bout(v)<v[2]); // allée arrêtée un peu avant son escalier : comptée
+    if(V.length!==1||bout(V[0])>=V[0][2])continue;const v=V[0][1]+TRAP_PENTE*bout(V[0]);if(v>w-.1)continue;
+    const l=Math.min((w-v)/TRAP_PENTE,long()*.45);if(fin)R.reverse();
+    finir(l,(a,q,d0,d1)=>N.push(...tranches({x:a[0],z:a[1],w:v+(w-v)*d0/l},{x:q[0],z:q[1],w:v+(w-v)*Math.min(1,d1/l)},.08)));if(fin)R.reverse();}
+  return [R,N];}
 function stairWidths(S){
   for(const o of STAIRS){const on=S.filter(q=>q.x>o.x0&&q.x<o.x1&&q.z>o.z0&&q.z<o.z1&&dPl(q.x,q.z,o.p)<.3),qw=on.length?Math.min(...on.map(q=>q.w)):0;
     const E=[o.p[0],o.p[o.p.length-1]],bw=BRIDGE_DEF.filter(b=>E.some(e=>[b.P[0],b.P[b.P.length-1]].some(q=>Math.hypot(q[0]-e[0],q[1]-e[1])<1.5))).map(b=>b.w);
@@ -116,10 +143,12 @@ function qupCalc(S){QUP=[];const br=new Set(OSM.feats.filter(f=>f.br).map(f=>f.i
     const pts=L=>L.map(q=>[q.x,q.z]),finL=()=>{if(L&&L.length>1)T.W.push([mkPath(pts(L)),L.id]);L=null;},
       finT=()=>{finL();if(T&&T.length>1){const P=pts(T),w=T.w;u.W.push([w,mkPath(P),T.W]);u.P.push([P,w]);
         for(const [e,f,id] of [[P[0],P[1],T.W[0][1]],
-          [P[P.length-1],P[P.length-2],T.W[T.W.length-1][1]]])if(!suite(e))u.B.push([e[0],e[1],w,id,
-          STAIRS.some(o=>[o.p[0],o.p[o.p.length-1]].some(m=>Math.hypot(m[0]-e[0],m[1]-e[1])<.3))?Math.atan2(e[1]-f[1],e[0]-f[0]):null]);}T=null;};
+          [P[P.length-1],P[P.length-2],T.W[T.W.length-1][1]]])if(!suite(e)){const o=STAIRS.find(o=>[o.p[0],o.p[o.p.length-1]].some(m=>Math.hypot(m[0]-e[0],m[1]-e[1])<.3)),
+            lo=o?Math.hypot(o.p[0][0]-o.p[o.p.length-1][0],o.p[0][1]-o.p[o.p.length-1][1]):0; // bout carré glissé sous l'escalier : jamais plus long que lui (propriétaire 31/12 : barre en travers au pied d'un escalier court)
+          u.B.push([e[0],e[1],w,id,o?Math.atan2(e[1]-f[1],e[0]-f[0]):null,Math.min(w/2,lo*.6)]);}}T=null;};
     for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i],id=a.pi!==b.pi||a.cv&&b.cv?'':mid(a,b),w=Math.min(a.w,b.w);
       if(!u.ids.has(id)||id.startsWith('marches ')){finT();continue;}
+      const R=tranches(a,b,.05);if(R.length>1){finT();for(const t of R){const P=[[t[0],t[1]],[t[2],t[3]]],tr=mkPath(P);u.W.push([t[4],tr,[[tr,id]]]);u.P.push([P,t[4]]);}continue;}
       if(T&&Math.abs(T.w-w)>.05)finT();if(!T){T=[a];T.w=w;T.W=[];}T.push(b);if(L&&L.id!==id)finL();if(!L){L=[a];L.id=id;}L.push(b);}finT();
     for(const o of STAIRS)if(o.rkU===u.r)u.P.push([o.p,o.w||1.5]);}} // escaliers de ce rang (dessin propre, drawStep) : leurs visiteurs sont redessinés avec ceux des chemins
 // Limite entre deux matières de la file : droite, en travers de l'allée (propriétaire 23/12), jamais le bout arrondi d'un tracé sur l'autre. QWJ : un élément par point où plusieurs
@@ -143,15 +172,15 @@ function drawQwj(k,ombre){ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';con
 function dessousQup(u,v){if(!v.e)return false;const cx=Math.sin(v.hd),cz=-Math.cos(v.hd);let w='',bd=1.2,id=null,b=1e9;
   for(const q of QWS){if(SEGS[q.pi]!==v.e)continue;const d=Math.hypot(q.x-v.x,q.z-v.z)+1-Math.abs(q.tx*cx+q.tz*cz);if(d<bd){bd=d;w=q.wid;}}
   if(!w||u.ids.has(w))return false;for(const i of u.ids){const n=nivFile(i),d=n?dPl(v.x,v.z,n.p):1e9;if(d<b){b=d;id=i;}}return autreNiveau(id,w,v.x,v.z);}
-function drawQup(u){const m=LK.rail===RAILM.metal,ew=LK.rail.ew,sol=id=>LK.qw[id]||LK.q,
+function drawQup(u){const ew=LK.rail.ew,sol=id=>LK.qw[id]||LK.q,
   trace=(k,col)=>{for(const [w,P,W] of u.W){ctx.lineWidth=w+k;ctx.strokeStyle=col||sol(W[0][1]);ctx.stroke(P);
   if(!col&&W.length>1)for(const [q,id] of W.slice(1)){ctx.strokeStyle=sol(id);ctx.stroke(q);}}
-    for(const [x,z,w,id,an] of u.B){ctx.fillStyle=col||sol(id);
-      if(an!=null){const h=(w+k)/2;ctx.save();ctx.translate(x,z);ctx.rotate(an);ctx.fillRect(0,-h,h,2*h);ctx.restore();continue;}ctx.beginPath();ctx.arc(x,z,(w+k)/2,0,7);
+    for(const [x,z,w,id,an,lo] of u.B){ctx.fillStyle=col||sol(id);
+      if(an!=null){const h=(w+k)/2;ctx.save();ctx.translate(x,z);ctx.rotate(an);ctx.fillRect(0,-h,lo,2*h);ctx.restore();continue;}ctx.beginPath();ctx.arc(x,z,(w+k)/2,0,7);
       ctx.fill();}};
-  ctx.save();ctx.lineCap='butt';ctx.lineJoin='miter';if(m)trace(ew);trace(ew,m?QEDGE_OMBRE:LK.rail.edge);trace(0);for(const o of STEPD)if(o.o.rkU===u.r&&!(NIVM.size&&nivOff(nivEsc(o.o))))drawStep(o);
+  ctx.save();ctx.lineCap='butt';ctx.lineJoin='miter';trace(ew);trace(ew,QEDGE_OMBRE);trace(0);for(const o of STEPD)if(o.o.rkU===u.r&&!(NIVM.size&&nivOff(nivEsc(o.o))))drawStep(o);
     ctx.lineCap='round';ctx.lineJoin='round';
-  if(m&&u.rl0p.length)railDraw(u.rl0,u.rl0p,1,1);if(u.rlp.length)railDraw(u.rl,u.rlp,1,1);ctx.restore();
+  if(u.rl0p.length)railDraw(u.rl0,u.rl0p,1,1);if(u.rlp.length)railDraw(u.rl,u.rlp,1,1);ctx.restore();
   const vus=new Set;for(const [P,w] of u.P)pplOn(P,w/2+.1,v=>vus.has(v)||dessousQup(u,v)||!vus.add(v));} // vus : une seule fois au raccord d'un chemin et d'un escalier
 let OSMQB=[],QWS=[],QSIDE=new Path2D,QSIDEP=[],QSIDE0=new Path2D,QSIDEP0=[],QSIDE2=new Path2D,QSIDEP2=[],QRAIL=new Path2D,QRAILP=[];
   const QMIDS=[],QW_MAX=2.2,QW_MIN=.9; // let : recalculés par reFile
@@ -182,8 +211,8 @@ function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY
       if(i>=0){let j=i;while(j<S.length&&S[j].pi===S[i].pi&&S[j].side&&!S[j].ow)j++;
         const w=j<S.length&&S[j].pi===S[i].pi?S[j].w:S[i].w; // 1re largeur de l'allée hors zone piétonne / gare (sinon celle de l'entrée)
         for(let k=i;k<j;k++)S[k].w=w;for(const q of S)if(q.ext)q.w=w;}}}
-  stairWidths(S);
-  appel('degagement',S);
+  stairWidths(S);trapezes(S);
+  appel('degagement',S);resserre(S);
   QWS=S;
   qwAt=(x,z)=>{let bd=1e9,w=2.2;for(const q of S){const d=Math.abs(q.x-x)+Math.abs(q.z-z);if(d<bd){bd=d;w=q.w;}}return w;};
     reGates(); // barrières sur les bordures dessinées (engine/queue.js)
@@ -203,9 +232,11 @@ function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY
   return qwpTrace(S);} // [largeur, tracé, id du chemin OSM]
 // sols de la file par largeur et par chemin, sans ceux des niveaux masqués (niveaux.js)
 function qwpTrace(S){const nv=typeof NIVM!=='undefined'&&NIVM.size;
-  const by=new Map;for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(a.pi!==b.pi||a.cv&&b.cv||nv&&nivOff(nivWay(b.wid)))continue;
-    const w=Math.round(Math.min(a.w,b.w)*10)/10,id=solFile(a,b),k=w+'|'+id;if(!by.has(k))by.set(k,[w,new Path2D,id]);const P=by.get(k)[1];
-    P.moveTo(a.x,a.z);P.lineTo(b.x,b.z);}
+  // contre un couloir couvert, qui prolonge le chemin : bout droit, jamais arrondi par-dessus lui (4e élément : tracé continu à bouts droits, un peu plus long que l'arrondi du reste)
+  const D=new Set;S.forEach((q,i)=>{for(const d of [1,-1]){const n=S[i+d],m=S[i-d];if(!q.cv||!n||!n.cv||n.pi!==q.pi||!m||m.pi!==q.pi||m.cv)continue;let l=0;for(let k=i;S[k-d]&&S[k-d].pi===q.pi&&l<q.w/2+.6;k-=d){l+=ecartFile(S[k],S[k-d]);D.add(d>0?k:k+1);}}});
+  const by=new Map;for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i],dr=D.has(i);if(a.pi!==b.pi||a.cv&&b.cv||nv&&nivOff(nivWay(b.wid)))continue;
+    const id=solFile(a,b),T=tranches(a,b,.05);
+    for(const t of T){const w=T.length>1?Math.round(t[4]*50)/50:Math.round(t[4]*10)/10,k=w+'|'+id+(dr?'|d':'');if(!by.has(k))by.set(k,[w,new Path2D,id,dr]);const g=by.get(k),P=g[1];if(!dr||g.x!==t[0]||g.z!==t[1])P.moveTo(t[0],t[1]);P.lineTo(t[2],t[3]);g.x=t[2];g.z=t[3];}}
   return [...by.values()].sort((a,b)=>b[0]-a[0]);}
 let QWP=qwpCalc();
 // postes de maintenance : SITE.jobsites relu à l'usage (couche du lieu et GAME.site appliquées : base.js fusionSite, applique.js fusionCle)

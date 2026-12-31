@@ -536,7 +536,7 @@ extension({nom:'montagnes-russes',
       for(const o of chunks)if(!(fg&&fixe(o))&&!nivObjet(o)&&vis(o.x0,o.x1,o.z0,o.z1)&&!devHide(o)){const k=swPush(o);omb(o);if(k)ctx.restore();}
       for(const t of trains)for(let k=0;k<NCARS;k++)if(!(NIVM.size&&nivOff(nivCar(t,k)))&&!inTun(((carS(t,k))%L+L)%L))drawCar(t,k,true);
       if(CATW.walks.length||CATW.towers.length||CATW.yard.length){if(e==='ombresSurToit')catwalkShadows();else{ctx.save();ctx.fillStyle=ctx.strokeStyle=`rgba(12,28,14,${.26*dry})`;catwalkShadows();ctx.restore();}}} // passerelles de service (aucune sur Zeus : rien ne change)
-    else if(e==='gare'){drawStationFloor(s);} // garage, sol de la gare et des quais
+    else if(e==='gare'){if(!nivGare())drawStationFloor(s);} // garage, sol de la gare et des quais
     else if(e==='portillons')drawGates();
     else if(e==='quai')drawStationPeople();}, // personnes du quai : au-dessus de la voie et des trains
   objets(items,dt,vis){ // voie + trains, triés par hauteur avec les rochers et passerelles du noyau

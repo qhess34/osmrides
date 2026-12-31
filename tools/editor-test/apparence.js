@@ -17,9 +17,9 @@ module.exports = async (C, { id, ok, errors }) => {
       const b = await ed(pg, `document.querySelectorAll('#mSel .fld.mod').length`); await pg.keyboard.press('Escape'); return a + b; };
     await openF(pl); const nf = await ed(pl, `document.querySelectorAll('#mSel .fld [data-l]').length`); await openQ(pl);
       const nq = await ed(pl, `document.querySelectorAll('#mSel .fld [data-l]').length`);
-    ok(nf === 3 && nq === 3 && await nMod(pl) === 0 &&
+    ok(nf === 4 && nq === 3 && await nMod(pl) === 0 &&
       await ed(pl, `ED.E('((OSML.queue&&OSML.queue.tex&&OSML.queue.tex!=="concrete")?LK.q!==TEX.stone:LK.q===TEX.stone)&&LK.pf===PLAT_COL&&LK.rail===RAILM[OSML.rail||"metal"]&&LK.gate===null')`),
-      'apparence : fenêtres de la file (3 réglages) et du quai (3), sans réglage, rendu d\'origine (ou valeurs OSM, issue #46)');
+      'apparence : fenêtres de la file (4 réglages) et du quai (3), sans réglage, rendu d\'origine (ou valeurs OSM, issue #46)');
     await ed(pl, `ED.E('window.__mk=1')`);
     const chg = async (sel, v) => { await pl.selectOption(sel, v); await sleep(250); };
     await openF(pl); await chg('#mSel select[data-l="ways.*.tex"]', 'deck');

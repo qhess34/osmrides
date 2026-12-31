@@ -31,6 +31,12 @@ const qeEnd = (Q, v) => { const t = rad(v.ang); return [Q.o[0] + Math.cos(t) * v
 function setQe(len, ang, now) { const Q = qe(); GM().queueEntry = { len: R2(clamp(len, 0, Q.max)), ang: R1(((ang % 360) + 540) % 360 - 180) };
   if (now) { reSel = { t: 'qe' }; reloadPreview(); } }
 function revertQe() { if (!qeEd()) return; delete GM().queueEntry; reSel = { t: 'qe' }; reloadPreview(); }
+// fin de la file (losange vert) : GAME.queueEnd={x, z}, glissée ; appliquée au lâcher (la file change : reconstruction)
+const qf = () => E('queueEnd()'), qfEd = () => !!(GM().queueEnd && typeof GM().queueEnd === 'object');
+function setQf(p) { const Q = qf(), d = Math.hypot(p[0] - Q.o[0], p[1] - Q.o[1]), k = d > Q.max ? Q.max / d : 1;
+  GM().queueEnd = { x: R2(Q.o[0] + (p[0] - Q.o[0]) * k), z: R2(Q.o[1] + (p[1] - Q.o[1]) * k) }; }
+const qfChemin = () => { const V = viaEnd(), w = V && pickWay(V.end, 1); return w || null; }; // chemin sous le losange (un chemin court est caché par lui)
+function revertQf() { if (!qfEd()) return; delete GM().queueEnd; reSel = { t: 'qf' }; reloadPreview(); }
 const SNAP_PX = 11, viaEnd = () => { try { return E('boardViaEnd()'); } catch (e) { return null; } };
 function snap(q, alt) { if (alt) return null; const V = viaEnd(); if (!V) return null; const s = E('cam').s; let best = null, bd = SNAP_PX;
   for (const [t, k] of [[V.end, 'end'], [V.edges[0], 'edge'], [V.edges[1], 'edge']]) { const d = Math.hypot(q[0] - t[0], q[1] - t[1]) * s;

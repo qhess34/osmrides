@@ -31,9 +31,9 @@ function osmFile(S){OSMQB=[];for(const b of OSMBAR){b.t.off=false;if(!S.length||
     const R=[];for(let i=0;i<b.P.length;i++){const a=b.P[i],c=b.P[i+1];if(!c){R.push(a);break;}const n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/.4));
       for(let k=0;k<n;k++)R.push([a[0]+(c[0]-a[0])*k/n,a[1]+(c[1]-a[1])*k/n]);}
     const Pa=new Path2D,Pp=[];R.forEach((m,j)=>{if(j)Pa.lineTo(m[0],m[1]);else Pa.moveTo(m[0],m[1]);if(j%3===0||j===R.length-1)Pp.push(m);});
-    b.t.off=true;OSMQB.push({P:b.P,Pa,Pp,mat:String(b.m||'').split(';')[0].trim().toLowerCase(),
+    b.t.off=true;OSMQB.push({P:b.P,Pa,Pp,col:b.col,mat:String(b.m||'').split(';')[0].trim().toLowerCase(),
       w:b.w});}} // matière résolue au dessin (osmRailM) : OSM_RAIL et RAILM sont déclarés plus bas
-function osmRailM(b){const gl=GM.look&&GM.look.rail,v=OSM_RAIL[b.mat]||(b.w?'stone':null);return gl||!v?null:RAILM[v];}
+function osmRailM(b){const gl=GM.look&&GM.look.rail,v=OSM_RAIL[b.mat]||(b.w?'stone':null);return gl||!v?null:teinteRail(RAILM[v],LK.railCol||colOf(b.col));}
 /* Raccord des allées à la file (propriétaire 10/12 : « chemin mal relié ») : une allée du décor qui rejoint la file (nœud sur l'axe, comme dans OSM) passait SOUS la bordure de
    la file (trait sombre en travers de la jonction), sous son garde-corps, et son bout arrondi dépassait de l'autre côté de l'allée de file. Pour chaque allée qui n'est pas elle-même
    une allée de la file (moins de 80 % de ses points à moins de 1,6 m de l'axe) : bout dans la file coupé au bord de la file (QJ.trim, footGroups) ; portion à moins de la
@@ -69,8 +69,10 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
     const t=clamp(((x-g.a.x)*g.dx+(z-g.a.z)*g.dz)/(g.l*g.l),0,1);
     if(Math.hypot(g.a.x+g.dx*t-x,g.a.z+g.dz*t-z)<g.h-.02)return g;}return null;};
   // jambe parallèle du côté e dont le bord est à moins de QR_GAP du bord de q (QR_GAP = 1 m, ESTIMÉ : couloir trop étroit pour servir) : {ad = écart des axes, k}
-  const partner=(q,nx,nz)=>{let best=null;
-    for(const g of SEG){if(g.ug!==q.ug||autreNiveau(g.b.wid,q.wid,q.x,q.z)||q.x<g.x0-2||q.x>g.x1+2||q.z<g.z0-2||q.z>g.z1+2||g.a.pi===q.pi&&Math.abs(g.a.k-q.k)<4||Math.abs(g.tx*q.tx+g.tz*q.tz)<.7)continue;
+  // un escalier a ses propres garde-corps : jamais de clôture partagée avec lui (propriétaire 31/12, Menhir Express : clôture au milieu de l'herbe entre deux escaliers)
+  const esc=q=>/^marches /.test(q&&q.wid||'');
+  const partner=(q,nx,nz)=>{let best=null;if(esc(q))return null;
+    for(const g of SEG){if(g.ug!==q.ug||esc(g.a)||esc(g.b)||autreNiveau(g.b.wid,q.wid,q.x,q.z)||q.x<g.x0-2||q.x>g.x1+2||q.z<g.z0-2||q.z>g.z1+2||g.a.pi===q.pi&&Math.abs(g.a.k-q.k)<4||Math.abs(g.tx*q.tx+g.tz*q.tz)<.7)continue;
       const t=((q.x-g.a.x)*g.dx+(q.z-g.a.z)*g.dz)/(g.l*g.l);if(t<-.05||t>1.05)continue;const fx=g.a.x+g.dx*t-q.x,fz=g.a.z+g.dz*t-q.z,ad=fx*nx+fz*nz;
       if(ad<.6||Math.abs(fx*q.tx+fz*q.tz)>.35*ad||ad>q.w/2+g.h+QR_GAP)continue;if(!best||ad<best.ad)best={ad,k:g.a.k,g};}return best;};
   const polys=LANDS.concat(LANDG.map(L=>L.p)),SDR=STAIRS.filter(o=>o.p.length>1);
@@ -112,7 +114,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
     QPCS=[];for(const p of PCS){let l=0;for(let i=1;i<p.R.length;i++)l+=Math.hypot(p.R[i][0]-p.R[i-1][0],p.R[i][1]-p.R[i-1][1]);
       if(p.lie||l>=1.5){QPCS.push(p);emit0(p.R,p.Pa,p.Pp,p.every);}}};
   // clôture entre deux allées collées (propriétaire, 2026-11-16) : main courante sur poteaux, tracée à mi-distance des axes ; hors allées souterraines (COVD.ug), paliers, escaliers, travées
-  {const runs=[];let r=null;for(let i=0;i<S.length;i++){const q=S[i];if(!q.mid||q.ug!==q.bo.ug||blocked(q.mid[0],q.mid[1],q.ug)){r=null;continue;}
+  {const runs=[];let r=null;for(let i=0;i<S.length;i++){const q=S[i];if(!q.mid||esc(q)||esc(q.bo)||q.ug!==q.bo.ug||blocked(q.mid[0],q.mid[1],q.ug)){r=null;continue;}
     const m=[q.mid[0],q.mid[1],q];const pr=S[i-1];
       if(r&&pr&&pr.mid&&pr.pi===q.pi&&pr.ug===q.ug&&Math.hypot(pr.mid[0]-q.mid[0],pr.mid[1]-q.mid[1])<1.2){r.push(m);r.q.push(q);}else{runs.push(r=[m]);r.q=[q];}}
     for(const R of runs){if(R.length<4)continue;
@@ -135,7 +137,7 @@ function buildRails(){const S=QWS;if(!S.length)return;QJ=juncCalc();
   for(const [k,Pa,Pp] of [[1,QSIDE,QSIDEP],[2,QSIDE2,QSIDEP2],[3,QUG,QUGP],
     [4,QSIDE0,QSIDEP0]])for(const e of [1,-1]){let R=null,mode=0;const out=()=>{if(R&&R.length>1)emit(R,Pa,Pp,3,k===3);R=null;};
     for(let i=0;i<S.length;i++){const q=S[i],nx=-q.tz*e,
-      nz=q.tx*e; // k = 3 : allées souterraines (zone piétonne ou gare), tracées dans QUG ; k = 4 : reste de la file (hors zone piétonne et gare), même garde-corps, dessiné en métal seulement (QSIDE0, issue #45)
+      nz=q.tx*e; // k = 3 : allées souterraines (zone piétonne ou gare), tracées dans QUG ; k = 4 : reste de la file (hors zone piétonne et gare), même garde-corps, QSIDE0 (issue #45)
       if((k===3?!q.ug||!q.side:k===4?q.ug||q.side||q.cv:q.ug||q.side!==k||q.cv)||q.nf&&q.nf[e]||R&&(S[i-1].pi!==q.pi||S[i-1].ug!==q.ug)){out();continue;}
       // angle du chemin : le garde-corps passe par le coin des deux bords (onglet) ; demi-tour : deux coins (carré), le garde-corps ne coupe plus le virage
       const o=S[i+1],co=o&&o.pi===q.pi?o.tx*q.tx+o.tz*q.tz:1,ext=o&&(nx*o.tx+nz*o.tz)<0;
@@ -190,7 +192,7 @@ function drawSteps(st){ // même teinte et même bordure que le chemin prolongé
 const solEsc=(o,q)=>{const s=tagOf(o,'surface');return o.id&&LK.qw[o.id]||(s?solOf(s)||TEX.asph:q?LK.q:(o.int===undefined?o.int=enInterieur(o.p):o.int)?TEX.stone:TEX.sand);};
 function drawStep(o){ctx.lineCap='butt';const sol=solEsc(o.o,o.q);
     ctx.strokeStyle=o.q?LK.rail.edge:o.o.rkU||o.inSt?'rgba(12,14,18,.22)':'#a89a78';ctx.lineWidth=o.w+.3;ctx.stroke(o.base); // escalier relevé (o.o.rkU) ou dans la gare : ombre, pas de bordure de terre
-    ctx.strokeStyle='#3f434a';ctx.lineWidth=o.w+.04;
+    ctx.strokeStyle=o.q&&LK.rail.grain?LK.rail.c:'#3f434a';ctx.lineWidth=o.w+.04;
       ctx.stroke(o.base); // garde-corps des deux côtés (bande tracée avec le chemin : pas de croisement dans les virages serrés)
     ctx.strokeStyle=sol;ctx.lineWidth=o.w-.14;ctx.stroke(o.base);
     ctx.strokeStyle='rgba(0,0,0,.06)';ctx.stroke(o.base);

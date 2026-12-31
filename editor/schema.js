@@ -4,7 +4,7 @@
 (function (root) {
   const HEAD = '// Données du jeu écrites par l\'éditeur T2Z (editor/, docs/ARCHITECTURE.md D1-D3) : priorité sur SITE (lieux/<type>/<lieu>/<el>.js).\n'
     + '// Le corps est du JSON strict : à modifier de préférence avec l\'éditeur (docker compose up -d, http://127.0.0.1:8787/).\n';
-  const KNOWN = ['version', 'barriers', 'controlRooms', 'boardAreas', 'queueEntry', 'look']; // plus les sections des couches (SECTIONS)
+  const KNOWN = ['version', 'barriers', 'controlRooms', 'boardAreas', 'queueEntry', 'queueEnd', 'look']; // plus les sections des couches (SECTIONS)
   // Sections de GAME propres à un type d'attraction (docs/ARCHITECTURE.md D14) : déclarées par engine/<couche>/schema.js, section({cle, normalize(v), validate(v, E, W, ctx)}).
   const SECTIONS = {};
   function section(def) { SECTIONS[def.cle] = def; if (!KNOWN.includes(def.cle)) KNOWN.push(def.cle); }
@@ -165,7 +165,7 @@
   const textCat = C => CAT_HEAD + 'const TYPES = ' + JSON.stringify(C.types.map(t => ({ id: t.id, nom: t.nom.trim() })), null, 2) + ';\nconst LIEUX = '
     + JSON.stringify(C.lieux.map(l => ({ type: l.type, id: l.id, nom: l.nom.trim(), ...(l.img ? { img: l.img } : {}), elements: l.elements.map(e => Object.assign({ id: e.id, nom: e.nom.trim() }, e.rel ? { rel: e.rel } : {}, e.resume ? { resume: e.resume.trim() } : {}, e.img ? { img: e.img } : {})) })), null, 2) + ';\n';
   // GAME.look (issue #45, D11) : apparence de la file et des quais ; textures et matériaux générés par le moteur (engine/render.js mkLook).
-  const LOOK = { tex: ['concrete', 'asphalt', 'sand', 'pavers', 'deck'], rail: ['metal', 'wood', 'stone'], w: [0.5, 15] }; // w : largeur d'un chemin ou d'un escalier (m)
+  const LOOK = { tex: ['concrete', 'asphalt', 'sand', 'pavers', 'deck', 'metal', 'galva'], rail: ['metal', 'wood', 'stone'], w: [0.5, 15] }; // w : largeur d'un chemin ou d'un escalier (m)
   const LIM = { xz: 5000, ang: 720, len: [0.2, 20], size: [0.5, 40], rooms: 1, barriers: 500, areas: 1, pts: [3, 64], qeLen: [0, 30], qeAng: 360, local: 60 }; // qeLen / qeAng : entrée de file (issue #39), longueur en m (même borne que le moteur, QE_MAX) et orientation en degrés // depth (travées) : engine/montagnes-russes/schema.js
 
   const HEX = /^#[0-9a-fA-F]{6}$/, RGBA = /^rgba\(\d{1,3},\d{1,3},\d{1,3},(0|1|0?\.\d{1,3})\)$/;
@@ -188,11 +188,13 @@
         o.boardAreas = g.boardAreas.map(a => ({ id: a.id, pts: a.pts.map(p => [r2(p[0]), r2(p[1])]) }));
       } else if (k === 'queueEntry') {
         o.queueEntry = { len: r2(g.queueEntry.len), ang: r1(g.queueEntry.ang) };
+      } else if (k === 'queueEnd') {
+        o.queueEnd = { x: r2(g.queueEnd.x), z: r2(g.queueEnd.z) };
       } else if (k === 'look') {
         o.look = {}; const L = g.look;
         for (const f of ['queue', 'plat']) if (L[f]) { const q = {}; if (L[f].col) q.col = String(L[f].col).toLowerCase(); if (L[f].tex) q.tex = L[f].tex; if (Object.keys(q).length) o.look[f] = q; }
         if (L.ways) { const W = {}; for (const id of Object.keys(L.ways).sort()) { const q = {}; if (L.ways[id].col) q.col = String(L.ways[id].col).toLowerCase(); if (L.ways[id].tex) q.tex = L.ways[id].tex; if (L.ways[id].w) { q.w = r2(L.ways[id].w); if (L.ways[id].est === true) q.est = true; } if (Object.keys(q).length) W[id] = q; } if (Object.keys(W).length) o.look.ways = W; } // sol par chemin de file OSM (issue #45)
-        if (L.rail) o.look.rail = L.rail; if (L.gate) o.look.gate = String(L.gate).toLowerCase(); if (L.roof) o.look.roof = String(L.roof).toLowerCase();
+        if (L.rail) o.look.rail = L.rail; if (L.railCol) o.look.railCol = String(L.railCol).toLowerCase(); if (L.gate) o.look.gate = String(L.gate).toLowerCase(); if (L.roof) o.look.roof = String(L.roof).toLowerCase();
       } else if (SECTIONS[k]) o[k] = SECTIONS[k].normalize(g[k]);
       else o[k] = g[k]; // clé inconnue (lot futur) : conservée telle quelle
     }
@@ -296,8 +298,16 @@
         if (!num(Q.ang, -LIM.qeAng, LIM.qeAng)) E.push('queueEntry.ang : orientation de -' + LIM.qeAng + ' à ' + LIM.qeAng + ' degrés');
       }
     }
+    if ('queueEnd' in g) { // fin de la file : point où les visiteurs la quittent pour le quai
+      const Q = g.queueEnd;
+      if (!Q || typeof Q !== 'object' || Array.isArray(Q)) E.push('queueEnd : objet {x, z} attendu');
+      else {
+        for (const k of Object.keys(Q)) if (k !== 'x' && k !== 'z') E.push('queueEnd : clé inconnue ' + k);
+        for (const k of ['x', 'z']) if (!num(Q[k], -LIM.xz, LIM.xz)) E.push('queueEnd.' + k + ' : nombre attendu (m)');
+      }
+    }
     for (const k of Object.keys(SECTIONS)) if (k in g) SECTIONS[k].validate(g[k], E, W, ctx || {}); // sections des couches
-    if ('look' in g) { // apparence (issue #45) : {queue:{col, tex}, plat:{col, tex}, rail, gate, roof}, chaque clé facultative
+    if ('look' in g) { // apparence (issue #45) : {queue:{col, tex}, plat:{col, tex}, rail, railCol, gate, roof}, chaque clé facultative
       const L = g.look;
       if (!L || typeof L !== 'object' || Array.isArray(L)) E.push('look : objet attendu');
       else for (const k of Object.keys(L)) {
@@ -321,6 +331,7 @@
               else if (f === 'w') { if (!num(q.w, LOOK.w[0], LOOK.w[1])) E.push('look.ways.' + id + '.w : largeur en m attendue (' + LOOK.w.join(' à ') + ')'); }
               else if (f === 'est') { if (typeof q.est !== 'boolean' || q.est && !('w' in q)) E.push('look.ways.' + id + '.est : vrai attendu, avec une largeur w'); } // largeur estimée par le moteur, à vérifier
               else E.push('look.ways.' + id + ' : clé inconnue ' + f); } } }
+        else if (k === 'railCol') { if (typeof v !== 'string' || !HEX.test(v)) E.push('look.railCol : couleur #rrggbb attendue'); }
         else if (k === 'gate') { if (typeof v !== 'string' || !HEX.test(v)) E.push('look.gate : couleur #rrggbb attendue'); }
         else if (k === 'roof') { if (typeof v !== 'string' || !HEX.test(v)) E.push('look.roof : couleur #rrggbb attendue'); } // toit du bâtiment de la gare (issue #46)
         else E.push('look : clé inconnue ' + k);
@@ -361,12 +372,12 @@
 
   // ── Écarts GAME ↔ OSM.attrs (issue #46, D12) : ce que l'éditeur pourrait renvoyer vers OSM. Pur (serveur et interface). Un réglage absent de GAME = valeur OSM : aucun écart.
   // attrs = OSM.attrs (import OSM, editor/import-osm.js : [{role, id, v, l, t, h}]) ; ctx.plats = polygones [[x, z], …] du quai calculé (proposition de création, décochée par défaut dans l'interface).
-  // Correspondances : textures du jeu <-> surface OSM (concrete, asphalt, sand <-> compacted | fine_gravel, pavers <-> paving_stones | sett, deck <-> wood), matériau des garde-corps <-> material.
+  // Correspondances : textures du jeu <-> surface OSM (concrete, asphalt, sand <-> compacted | fine_gravel, pavers <-> paving_stones | sett, deck <-> wood, metal <-> metal, galva <-> metal_grid), matériau des garde-corps <-> material.
   // Table unique des surfaces (engine/noyau/surfaces.js, chargée aussi par le moteur) : SURF_IN = surface OSM -> texture du jeu, SURF_OUT = texture -> surface renvoyée
   const SF = typeof SURF_OSM !== 'undefined' ? { SURF_OSM, SURF_ENVOI } : typeof require === 'function' ? require('../engine/noyau/surfaces.js') : { SURF_OSM: {}, SURF_ENVOI: {} };
   const SURF_OUT = SF.SURF_ENVOI, SURF_IN = Object.fromEntries(Object.entries(SF.SURF_OSM).filter(([, e]) => e.tex).map(([k, e]) => [k, e.tex]));
   const MAT_IN = { metal: 'metal', steel: 'metal', iron: 'metal', wood: 'wood', stone: 'stone', brick: 'stone', concrete: 'stone' };
-  const OSM_TAGS = { queue: ['surface', 'colour'], plat: ['surface', 'colour'], rail: ['material'], roof: ['roof:colour'], stair: ['surface', 'colour'], tunnel: ['material'], node: ['ele'], way: ['width', 'est_width'] }; // clés que l'envoi peut écrire, par rôle
+  const OSM_TAGS = { queue: ['surface', 'colour'], plat: ['surface', 'colour'], rail: ['material', 'colour'], roof: ['roof:colour'], stair: ['surface', 'colour'], tunnel: ['material'], node: ['ele'], way: ['width', 'est_width'] }; // clés que l'envoi peut écrire, par rôle
   // Matière des tunnels (#74, D12) : valeurs OSM de material connues de la table commune du moteur (ROOF_MAT, engine/noyau/carte.js), libellés français ; GAME.tunnels[<id OSM>] = {material}
   const TUN_MAT = [['concrete', 'béton'], ['stone', 'pierre'], ['brick', 'brique'], ['wood', 'bois'], ['steel', 'acier'], ['metal', 'métal'], ['iron', 'fer'], ['glass', 'verre'], ['plaster', 'enduit']];
   const TUN_ID = /^[wr][1-9]\d{0,14}$/, ELE_TXT = /^-?\d{1,4}(\.\d)?$/;
@@ -385,6 +396,7 @@
       if (cl && hexOf(a, 'colour') !== cl.toLowerCase()) push(a, 'colour', (a.t || {}).colour, cl.toLowerCase()); }
     tex('plat', L.plat);
     if (L.rail) for (const a of A) if (a.role === 'rail' && MAT_IN[(a.t || {}).material] !== L.rail) push(a, 'material', (a.t || {}).material, L.rail);
+    if (L.railCol) for (const a of A) if (a.role === 'rail' && hexOf(a, 'colour') !== L.railCol.toLowerCase()) push(a, 'colour', (a.t || {}).colour, L.railCol.toLowerCase());
     if (L.roof) for (const a of A) if (a.role === 'roof' && hexOf(a, 'roof:colour') !== L.roof.toLowerCase()) push(a, 'roof:colour', (a.t || {})['roof:colour'], L.roof.toLowerCase());
     // escaliers (ctx.stairs = OSM.stairs dessinés [{id, v, t, q (de la file)}]) : même réglage que les chemins, renvoyé sur CE way
     for (const o of (ctx && ctx.stairs) || []) { const w = W[o.id] || {}, g = (o.q && L.queue) || {}, a = { role: 'stair', id: o.id, v: o.v, t: o.t || {} }, tx = w.tex || g.tex, cl = w.col || g.col;

@@ -25,7 +25,7 @@ function figee(nom,cle,dessin){const T=figeT,W=cv.width,H=cv.height,s=cam.s;
   if(Math.abs(r-1)<1e-6){r=1;ox=Math.round(ox);oy=Math.round(oy);}
   ctx.save();ctx.setTransform(r,0,0,r,ox,oy);ctx.drawImage(f.c,0,0);ctx.restore();FIGE_COPIE=[r,ox,oy];}
 function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : application à chaud, issue #45)
-  hideA=lerp(hideA,G.hideSt?0:1,Math.min(1,dt*5));if(hideA<.004)hideA=0;
+  hideA=lerp(hideA,G.hideSt||nivGare()?0:1,Math.min(1,dt*5));if(hideA<.004)hideA=0;
   const s=cam.s,x0=cam.x-VW/2/s,x1=cam.x+VW/2/s,z0=cam.z-VH/2/s,z1=cam.z+VH/2/s,vis=(a,b,c,d)=>a<x1&&b>x0&&c<z1&&d>z0,dry=1-wet*.8,
     D={s,dt,dry,vis}; // D : passé aux dessins du type (appel('dessin', étape, D))
   ctx.setTransform(DPR*s,0,0,DPR*s,DPR*(VW/2-cam.x*s),DPR*(VH/2-cam.z*s));
@@ -57,22 +57,21 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
   for(const r of [...new Set(UPR.concat(SOLR,FLR))].sort((a,b)=>a-b)){if(nivOff(r))continue;drawFloors(r);drawSolB(r);
     for(const u of UPS)if(u.r===r&&!u.it)SURF[u.c](u.e);} // surfaces au sol de rang > 0 : au-dessus de celles de rang inférieur (ordre vertical commun)
   // file d'attente (allée réelle, barrières des deux côtés)
-  // bordure de la file : bois et pierre = la bordure est la clôture (sa matière) ; métal (garde-corps dessiné dessus) : trait d'ombre discret = sol de l'allée assombri (QEDGE_OMBRE, ESTIMÉ),
+  // bordure de la file, sous le garde-corps (même dessin pour toutes les matières, propriétaire 31/12 : « des garde-corps qui traversent le chemin ») : trait d'ombre discret = sol de l'allée assombri (QEDGE_OMBRE, ESTIMÉ),
   // jamais un liseré brun qui se lirait comme une barrière en bois sous le garde-corps (propriétaire 10/12)
-  ctx.lineCap='round';{const m=LK.rail===RAILM.metal;horsPieton(()=>{
-    for(const [w,P,id] of QWP){ctx.lineWidth=w+LK.rail.ew;ctx.strokeStyle=m?LK.qw[id]||LK.q:LK.rail.edge;ctx.stroke(P);if(m){ctx.strokeStyle=QEDGE_OMBRE;ctx.stroke(P);}}
-    if(m)drawQwj(LK.rail.ew,QEDGE_OMBRE);
-    });}
+  ctx.lineCap='round';horsPieton(()=>{
+    for(const [w,P,id,dr] of QWP){ctx.lineCap=dr?'butt':'round';ctx.lineWidth=w+LK.rail.ew;ctx.strokeStyle=LK.qw[id]||LK.q;ctx.stroke(P);ctx.strokeStyle=QEDGE_OMBRE;ctx.stroke(P);}
+    drawQwj(LK.rail.ew,QEDGE_OMBRE);
+    });
   ctx.lineCap='butt';for(const [w,P,e] of nivOff(0)?[]:QJ.stubs){const T=()=>{ctx.strokeStyle=footFill(e);ctx.lineWidth=w;ctx.stroke(P);};if(solRegle(e))T();else horsPieton(T);} // dans une zone piétonne, la zone est le sol (OzIris, propriétaire 31/12 : carré gris au bout de la file)
     ctx.lineCap='round'; // allées raccordées : sable par-dessus la bordure, sous le sol de la file (QJ)
-  for(const [w,P,id] of QWP){ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;
-    ctx.stroke(P);} // largeur adaptée (QWP), sol du chemin OSM (GAME.look.ways) sinon sol des allées
+  for(const [w,P,id,dr] of QWP){ctx.lineCap=dr?'butt':'round';ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;
+    ctx.stroke(P);}ctx.lineCap='round'; // largeur adaptée (QWP), sol du chemin OSM (GAME.look.ways) sinon sol des allées
   drawQwj(0); // limites droites entre matières
   if(QRAILP.length)railDraw(QRAIL,QRAILP,1.2,1); // barrières entre allées collées : ombre, main courante, poteaux (matériau GAME.look.rail, issue #45)
   for(const b of nivOff(0)?[]:OSMQB)railDraw(b.Pa,b.Pp,1.2,1,osmRailM(b)); // barrières OSM le long de la file (matière OSM), à la place du garde-corps du moteur
   drawQSide(QSIDE,QSIDEP); // barrières de délimitation de la file (zones piétonnes)
-  if(LK.rail===RAILM.metal)drawQSide(QSIDE0,
-    QSIDEP0); // métal : même garde-corps sur tout le reste de la file (propriétaire 23/11, issue #45) ; bois et pierre : bordure seule
+  drawQSide(QSIDE0,QSIDEP0); // même garde-corps sur tout le reste de la file (propriétaire 23/11, issue #45)
   // barrières de la file : vantail métallique pivotant sur un poteau en bordure de chemin
   ctx.lineCap='butt';
   drawSteps(false);drawMouths(false);
@@ -97,19 +96,20 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
       ctx.restore();}} // ombres des décors images (silhouette)
   }
   // sol de la gare, voie de garage
-  appel('dessin','gare',D);drawLands(s);drawSteps(true);drawMouths(true);drawQSide(QSIDE2,QSIDEP2);if(!nivGare()){drawBooth(s);
+  appel('dessin','gare',D);if(!nivGare())drawLands(s);drawSteps(true);drawMouths(true);drawQSide(QSIDE2,QSIDEP2);if(!nivGare()){drawBooth(s);
     appel('dessin','portillons',D);} // garage, sol de la gare, portillons : couche du type
   if(COVD.some(c=>covH(c)<.97)){ctx.save(); // couloir couvert (sous la gare, souterrain, sous un rocher) : vu SEULEMENT quand la gare est masquée (sous un simple toit effaçable : dès que le toit s'efface, c.rf)
-    ctx.lineCap='butt';for(const c of COVD){if(c.stp||NIVM.size&&nivOff(c.nv()))continue;ctx.globalAlpha=1-covH(c);ctx.strokeStyle=c.q?LK.rail.edge:'#2b2824';ctx.lineWidth=c.w+.3;
+    ctx.lineCap='butt';for(const c of COVD){if(c.stp||NIVM.size&&nivOff(c.nv()))continue;ctx.globalAlpha=1-covH(c);if(c.dalle){ctx.fillStyle=solCouloir(c);ctx.fill(c.dalle);ctx.strokeStyle=c.q&&LK.rail.grain?LK.rail.c:'#3f434a';lw(.12,.7);ctx.stroke(c.gc);continue;}
+      ctx.strokeStyle=c.q?LK.rail.edge:'#2b2824';ctx.lineWidth=c.w+.3;
       ctx.stroke(c.p);} // murs : côtés seulement (bouts droits)
-    for(const c of COVD){if(c.stp||NIVM.size&&nivOff(c.nv()))continue;ctx.globalAlpha=1-covH(c);ctx.strokeStyle=c.q?LK.q:TEX.sand;ctx.lineWidth=c.w;
+    for(const c of COVD){if(c.stp||c.dalle||NIVM.size&&nivOff(c.nv()))continue;ctx.globalAlpha=1-covH(c);ctx.strokeStyle=solCouloir(c);ctx.lineWidth=c.w;
       ctx.stroke(c.p); // sol : même teinte que le chemin extérieur
       ctx.strokeStyle='rgba(20,18,14,.07)';for(const t of c.tr)ctx.stroke(t);} // ombre du couvert, progressive depuis chaque bout
     for(const e of STEPD){const h=e.cv?stH(e.o):1,c=COVD[e.o.cvi];if(h<=.5&&c&&!c.stp&&!(NIVM.size&&nivOff(nivEsc(e.o)))){ctx.globalAlpha=1-h;drawStep(e);}} // couloir qui est un escalier : ses marches et sa matière par-dessus le sol du couloir
     ctx.globalAlpha=1-hideA;
     if(QUGP.length)railDraw(QUG,QUGP,1,0); // garde-corps des allées souterraines (lot 22) : gare masquée seulement
     ctx.lineCap='round';
-    for(const q of COVL){const g=ctx.createRadialGradient(q[0],q[1],0,q[0],q[1],1.3);g.addColorStop(0,'rgba(255,232,170,.42)');g.addColorStop(1,'rgba(255,232,170,0)');
+    for(const q of COVL){if(NIVM.size&&nivOff(q[2].nv()))continue;const g=ctx.createRadialGradient(q[0],q[1],0,q[0],q[1],1.3);g.addColorStop(0,'rgba(255,232,170,.42)');g.addColorStop(1,'rgba(255,232,170,0)');
       ctx.fillStyle=g;ctx.fillRect(q[0]-1.3,q[1]-1.3,2.6,2.6);} // éclairage discret (plafonniers)
     ctx.restore();}
   // personnages

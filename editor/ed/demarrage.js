@@ -22,7 +22,7 @@ const X = { E: s => E(s), GM: () => GM(), S, $, esc, clamp, R2, api, site: () =>
 // Accès pour les tests (tools/editor-test.js) : rien de plus que ce que fait l'interface.
 window.ED = { ready: false, secs: () => SECS.map(d => d.id), isReady: () => ready, E: s => E(s),
   toScr: (x, z) => { const f = fr.getBoundingClientRect(), p = toScr(x, z); return [f.left + p[0], f.top + p[1]]; }, gates: () => gates(), rooms: () => rooms(),
-  area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), snapped: () => snapped, draft: () => draft(), site: () => site,
+  area: () => areaPts(), areaEd: () => areaEd(), viaEnd: () => viaEnd(), snapPx: SNAP_PX, qe: () => qe(), qf: () => qf(), snapped: () => snapped, draft: () => draft(), site: () => site,
   sel: () => sel, adding: () => adding, refresh: () => panel(), modal: () => mOpen, chargements: () => nCharge, hit: (x, z) => hit([x, z]), quais: () => quaiPolys(),
   openSel: () => openSel(), closeSel: () => closeSel(), attr: tab => attrOpen(tab), onglets: () => onglets().map(t => t.id), bloc: id => blocOuvrir(id),
   // fenêtre d'un objet, comme après un clic sur la carte (carte centrée dessus) : 'file', 'quai', 'room' ou une sélection {t, id…}, avec le point à viser

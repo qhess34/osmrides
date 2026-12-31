@@ -77,6 +77,7 @@ const nCs = () => LOG.filter(l => l.p === '/api/0.6/changeset/create').length;
     ok(d.filter(x => x.id === 'w100' && x.key === 'surface' && x.from === 'asphalt' && x.to === 'compacted').length === 1, 'asphalte -> sable : surface=compacted proposée');
     ok(!d.some(x => x.id === 'w101'), 'fine_gravel = sable : pas d\'écart');
     ok(!d.some(x => x.role === 'rail' || x.role === 'roof'), 'matériau et toit identiques : pas d\'écart');
+    ok(S.osmDiff({ look: { railCol: '#4F6B4A' } }, attrs, { plats }).map(x => x.id + x.key + x.to).join() === 'w102colour#4f6b4a', 'teinte des garde-corps : colour proposée sur la barrière');
     ok(!d.some(x => x.role === 'track'), 'couleur de la voie : jamais renvoyée vers OSM');
     const cr = d.filter(x => x.type === 'create'); ok(cr.length === 1 && cr[0].tags.surface === 'wood' && cr[0].tags.colour === '#8a6c4c' && cr[0].tags['area:highway'] === 'footway' && cr[0].tags.covered === 'yes', 'création du polygone du quai proposée (surface=wood, colour)');
     d = S.osmDiff({ look: { queue: { col: '#808080' }, roof: '#112233' } }, attrs, { plats });

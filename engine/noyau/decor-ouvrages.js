@@ -13,7 +13,7 @@ const dPoly=dPl; // engine/queue.js
 const BRIDGES=BRIDGE_DEF.map(b=>{const on=QWS.filter(q=>dPl(q.x,q.z,b.P)<.3);if(on.length)b.w=Math.max(1,Math.min(...on.map(q=>q.w)));const {P,w,h,ty}=b;
   const rk=rangOf(lvOf(b.f)),rt=fournit('rangMinSous',null,P,false,
     w/2+2); // rang de la passerelle et de la voie franchie (ordre vertical commun) : le rang décide, la hauteur départage à rang égal
-  return {P,id:b.f.id,w,h,rk,deck:mkPath(P),rl:mkPath(offL(P,w/2)),rr:mkPath(offL(P,-w/2)),over:ty>=0&&h>ty||rt!=null&&rk>rt};}); // hauteur : BRIDGE_DEF (engine/queue.js)
+  return {P,id:b.f.id,sf:tagOf(b.f,'surface'),w,h,rk,deck:mkPath(P),rl:mkPath(offL(P,w/2)),rr:mkPath(offL(P,-w/2)),over:ty>=0&&h>ty||rt!=null&&rk>rt};}); // hauteur : BRIDGE_DEF (engine/queue.js)
 // Passerelle hors de la file : cliquable et réglable en largeur comme un chemin (même forme que QWAYS, à part : son sol est le tablier, sans matière réglable)
 const PONTS=BRIDGES.filter(b=>b.id&&!QWAYS.some(a=>a.id===b.id)).map(b=>{const f=BRIDGE_DEF.find(d=>d.f.id===b.id).f;return {id:b.id,v:f.v,p:b.P,l:+b.P.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-b.P[i][0],q[1]-b.P[i][1]),0).toFixed(1),
   t:Object.assign({},f.t),k:f.k.slice(8),rk:b.rk,q:false,hw:b.w/2,lg:{w:b.w-.3},pont:1};});
@@ -27,8 +27,9 @@ const trimPl=(P,d)=>{const C=[0];for(let i=1;i<P.length;i++)C.push(C[i-1]+Math.h
 // qui passe dans l'emprise de la gare (c.ug) n'a AUCUN repère tant que la gare est affichée (ni pointillé, ni visiteurs) ; seul « Masquer la gare » le montre.
 const COVSG=SITE.stationPoly||[];
 const COVN=OSM.feats.filter(f=>f.cv).map(f=>{const o=STAIRS.find(o=>o.id&&o.id===f.id);return ()=>o?nivEsc(o):lvOf(f)||0;}); // niveau de chaque chemin couvert (niveaux.js)
+const COVI=OSM.feats.filter(f=>f.cv).map(f=>f.id);
 const COVD=COV.map((P,i)=>{const on=QWS.filter(q=>onPl(q,P,.3));
-  return {p:mkPath(P),nv:COVN[i],ug:COVLV[i]<0&&COVSG.length>2&&P.some(q=>pipXZ(COVSG,q[0],q[1])),w:on.length?Math.min(...on.map(q=>q.w)):1.9,q:on.length>0,
+  return {p:mkPath(P),id:COVI[i],nv:COVN[i],ug:COVLV[i]<0&&COVSG.length>2&&P.some(q=>pipXZ(COVSG,q[0],q[1])),w:on.length?Math.min(...on.map(q=>q.w)):1.9,q:on.length>0,
   tr:[.4,.8,1.2].map(d=>trimPl(P,d)).filter(Boolean)};});
 const COVB=COVD.map((c,i)=>{const P=COV[i];let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
   for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}const r=c.w/2+.45;
@@ -73,6 +74,7 @@ const SOLB=(()=>{const out=[],B=LY.bld.filter(b=>b.pts&&!b.st&&!b.canopy),PART=O
 const FLR=[...new Set(LY.bld.filter(b=>b.fl&&b.r>0).map(b=>b.r))]; // rangs > 0 portant un sol de bâtiment (drawFloors)
 function drawSolB(r){let n=0;for(const s of SOLB)if(s.rk===r&&!(r>0&&nivOff(r))){const a=1-s.h();if(a<.02)continue;if(!n++){ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';}
   ctx.globalAlpha=a;ctx.strokeStyle=s.col;ctx.lineWidth=s.w||(s.w=s.wf());ctx.stroke(s.path);}if(n)ctx.restore();}
+const solCouloir=c=>LK.qw[c.id]||(c.q?LK.q:TEX.sand);
 const covH=c=>c.rf?Math.min(hideA,roofA):hideA; // 1 = couloir caché, 0 = montré
 const inCov=(x,z)=>COVB.some((o,i)=>x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&dPl(x,z,o.P)<o.r&&covH(COVD[i])>=.5); // personne dans un couloir couvert encore caché
 // visiteur de la file (issue #29, OzIris 1580105935) : dans un couloir couvert seulement si le tronçon de son allée où il se tient EST un morceau de ce couloir (ses deux
@@ -81,8 +83,8 @@ const segCov=e=>e._cv||(e._cv=e.P.map((b,i)=>{if(!i)return [];const a=e.P[i-1];
   return COV.map((P,k)=>dPl(a[0],a[1],P)<.3&&dPl(b[0],b[1],P)<.3&&dPl((a[0]+b[0])/2,(a[1]+b[1])/2,P)<.3?k:-1).filter(k=>k>=0);}));
 const inCovQ=v=>{const e=v.e;if(!e||!e.C||e.P.length<2)return inCov(v.x,v.z);const d=e.len-v.r;let i=1;while(i<e.C.length-1&&e.C[i]<d)i++;
   return segCov(e)[i].some(k=>covH(COVD[k])>=.5);};
-const COVL=[];for(const P of COV){let acc=1.2;
-  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);for(;acc<=l;acc+=3.5)COVL.push([a[0]+(b[0]-a[0])*acc/l,a[1]+(b[1]-a[1])*acc/l]);
+const COVL=[];for(const [i0,P] of COV.entries()){let acc=1.2;
+  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);for(;acc<=l;acc+=3.5)COVL.push([a[0]+(b[0]-a[0])*acc/l,a[1]+(b[1]-a[1])*acc/l,COVD[i0]]);
   acc-=l;}} // plafonniers des couloirs couverts
 // Hauteur ESTIMÉE du rocher : voie en tunnel dessous (OSM.tunnels / SITE.tunnels, prolongés jusqu'aux bords du rocher) la plus haute + 2,2 m ; si une voie SANS tunnel
 // le traverse, elle passe PAR-DESSUS : rocher = voie du dessus la plus basse − 0,9 m (au moins voie du dessous + 1,6 m) ; sans voie : 3 m ; SITE.rocks[k]={h} force.
@@ -126,8 +128,10 @@ function drawRock(r){
     ctx.strokeStyle='rgba(40,35,28,.85)';lw(.22,.8);ctx.beginPath();ctx.moveTo(x0+nx*(hw+.2),z0+nz*(hw+.2));ctx.lineTo(x0-nx*(hw+.2),z0-nz*(hw+.2));
       ctx.stroke();}ctx.restore(); // linteau sombre dans la roche
 }
+// tablier d'une passerelle : même règle que les chemins (réglage de l'éditeur, sinon surface et colour d'OSM : LK.qw) ; surface sans texture : sa teinte ; sans surface : béton (ESTIMÉ)
+const solPasserelle=b=>LK.qw[b.id]||(b.sf?solOf(b.sf)||TEX.asph:QIDS.has(b.id)?LK.q:TEX.stone);
 function drawBridge(b){
-  ctx.strokeStyle='#57534b';ctx.lineWidth=b.w+.35;ctx.stroke(b.deck);ctx.strokeStyle=TEX.stone;ctx.lineWidth=b.w;ctx.stroke(b.deck); // tablier béton
+  ctx.strokeStyle='#57534b';ctx.lineWidth=b.w+.35;ctx.stroke(b.deck);ctx.strokeStyle=solPasserelle(b);ctx.lineWidth=b.w;ctx.stroke(b.deck); // tablier
   ctx.strokeStyle='rgba(0,0,0,.12)';ctx.lineWidth=b.w*.5;ctx.stroke(b.deck);
   ctx.strokeStyle='#3d4148';lw(.12,.7);ctx.stroke(b.rl);ctx.stroke(b.rr); // garde-corps
   ctx.strokeStyle='rgba(220,224,228,.45)';lw(.05,.4);ctx.stroke(b.rl);ctx.stroke(b.rr);

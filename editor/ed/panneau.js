@@ -29,6 +29,9 @@ function selHTML() {
     return `<div><b>Entrée de la file</b> ${qeEd() ? '<span class="tag t-ovr">réglée</span>' :
     '<span class="tag t-est">calcul auto</span>'}</div><div class="note">${qeTxt(Q)} Glisser la poignée (rond bleu) sur la carte pour déplacer le point d'entrée.</div><div class="row"><button id="bQeAutoM" ${qeEd() ?
     '' : 'disabled'}>Revenir au calcul auto</button></div>`; }
+  if (sel.t === 'qf') return `<div><b>Fin de la file</b> ${qfEd() ? '<span class="tag t-ovr">réglée</span>' :
+    '<span class="tag t-est">d\'après OSM</span>'}</div><div class="note">Point où les visiteurs quittent la file pour le quai. Glisser le losange vert sur la carte pour l'avancer ou le reculer (${qf().max} m au plus depuis la fin d'origine).</div><div class="row"><button id="bQfAutoM" ${qfEd() ?
+    '' : 'disabled'}>Revenir à la fin d'origine</button>${qfChemin() ? `<button id="bQfChemin" title="Fenêtre du chemin qui finit ici">Régler le chemin</button>` : ''}</div>`;
   if (sel.t === 'area') {
     const Ps = areaPts(), v = sel.v != null && sel.v < Ps.length ? sel.v : null;
     return `<div><b>Zone d'attente du quai</b> ${areaEd() ? '<span class="tag t-ovr">éditée</span>' :
@@ -88,6 +91,8 @@ function bindSel() {
   const bv = $('bDelVtx'); if (bv) bv.onclick = () => delVertex(sel.v);
   const ba = $('bAreaAuto'); if (ba) ba.onclick = revertArea;
   const bq = $('bQeAutoM'); if (bq) bq.onclick = revertQe;
+  const bf = $('bQfAutoM'); if (bf) bf.onclick = revertQf;
+  const bc = $('bQfChemin'); if (bc) bc.onclick = () => { sel = { t: 'file', w: qfChemin().id }; panel(); openSel(); };
   if (sel && (sel.t === 'file' || sel.t === 'quai')) bindLook($('selBox'));
   if (sel && (sel.t === 'file' || sel.t === 'larg')) largBind($('selBox'));
   if (sel && sel.t === 'quai') ongletBind('quai', $('selBox'));

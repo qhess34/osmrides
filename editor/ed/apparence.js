@@ -2,7 +2,7 @@
 /* Apparence de la file et du quai (GAME.look). */
 // ── apparence de la file et du quai (issue #45, D11) : GAME.look = {queue:{col, tex}, plat:{col, tex}, rail, gate} ; le moteur relit GAME.look à chaque image
 // (engine/render.js look()) : appliqué à chaud, sans recharger le cadre. Clé absente = rendu d'origine (TEX.stone, PLAT_COL, garde-corps métal, portillons vert / rouge).
-const TEXN = { concrete: 'béton', asphalt: 'asphalte', sand: 'sable stabilisé', pavers: 'pavés', deck: 'platelage bois' },
+const TEXN = { concrete: 'béton', asphalt: 'asphalte', sand: 'sable stabilisé', pavers: 'pavés', deck: 'platelage bois', metal: 'tôle métallique', galva: 'caillebotis galvanisé' },
   RAILN = { metal: 'métal', wood: 'bois', stone: 'pierre (muret)' };
 function lookChange(fn) { const M = GM(); if (!M.look || typeof M.look !== 'object') M.look = {}; fn(M.look); const L = M.look;
   for (const k of ['queue', 'plat']) if (L[k] && !Object.keys(L[k]).length) delete L[k];
@@ -71,7 +71,8 @@ function fileHTML(s) {
   const rdef = O.rail || 'metal';
   h.push('<div class="note"><b>Garde-corps et barrières de file</b></div>',
     fldL('rail', 'Matériau', `<select data-l="rail">${S.LOOK.rail.map(r => `<option value="${r}"${r === (L.rail || rdef) ? ' selected' :
-    ''}>${RAILN[r]}</option>`).join('')}</select>`, O.rail ? RAILN[O.rail] + ' (OSM)' : 'métal', !!L.rail, L.rail, O.rail));
+    ''}>${RAILN[r]}</option>`).join('')}</select>`, O.rail ? RAILN[O.rail] + ' (OSM)' : 'métal', !!L.rail, L.rail, O.rail),
+    fldL('railCol', 'Teinte', colSel('railCol', L.railCol, O.railCol ? 'couleur OSM' : 'teinte du matériau', E('LK.rail.c')), O.railCol ? O.railCol + ' (OSM)' : 'teinte du matériau', !!L.railCol, L.railCol, O.railCol));
   h.push('<p class="note">Toute la file ; les barrières pivotantes prennent ce matériau (pierre : vantail en fer entre piliers de pierre). Appliqué tout de suite dans le jeu ; teintes ESTIMÉES. « OSM » : valeur lue dans OpenStreetMap ; « modifié » : renvoyable par « Envoyer vers OSM ».</p>');
   return h.join('');
 }

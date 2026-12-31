@@ -30,7 +30,9 @@ function draw() {
         oc.lineTo(E2[1][0], E2[1][1]); oc.stroke(); oc.setLineDash([]);
       for (const q of E2) { dia(q, 5); oc.strokeStyle = '#3ee0b0'; oc.lineWidth = 1.5; oc.beginPath(); oc.moveTo(q[0], q[1] - 3); oc.lineTo(q[0] + 3, q[1]);
         oc.lineTo(q[0], q[1] + 3); oc.lineTo(q[0] - 3, q[1]); oc.closePath(); oc.stroke(); }
-      const en = P(V.end[0], V.end[1]); oc.strokeStyle = snapped && snapped.k === 'end' ? '#fff' : '#3ee0b0'; oc.lineWidth = 2; oc.beginPath();
+      const v = drag && drag.t === 'qf' && GM().queueEnd, e0 = P(V.end[0], V.end[1]), en = v ? P(v.x, v.z) : e0; // fin glissée : aperçu, tirets depuis la fin actuelle
+      if (v) { oc.strokeStyle = '#3ee0b0'; oc.lineWidth = 2; oc.setLineDash([5, 4]); oc.beginPath(); oc.moveTo(e0[0], e0[1]); oc.lineTo(en[0], en[1]); oc.stroke(); oc.setLineDash([]); }
+      oc.strokeStyle = snapped && snapped.k === 'end' || sel && sel.t === 'qf' ? '#fff' : '#3ee0b0'; oc.lineWidth = 2; oc.beginPath();
         oc.arc(en[0], en[1], SNAP_PX, 0, 7); oc.stroke(); dia(en, 7, '#3ee0b0');
       oc.font = '600 11px system-ui'; oc.strokeStyle = '#0b1120'; oc.lineWidth = 3; oc.fillStyle = '#3ee0b0'; oc.strokeText('fin de file', en[0] + 12, en[1] + 14);
         oc.fillText('fin de file', en[0] + 12, en[1] + 14); } }

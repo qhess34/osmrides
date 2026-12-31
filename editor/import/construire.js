@@ -305,7 +305,7 @@
     const near_queue = q => QP.some(P_ => P_.slice(0, -1).some((a, k) => dseg(q, a, P_[k + 1]) < 2.0));
     for (const [wid, w] of WAY) { const t = tags(w), n_ = nds(w);
       if (['fence', 'handrail', 'wall'].includes(t.barrier) && n_.length && QP.length && n_.every(i => near_queue(xy(i)))) {
-      const a = attr_of('rail', wid, ['barrier', 'material']); if (a && ('material' in a.t || a.t.barrier === 'wall')) attrs.push(a); } }
+      const a = attr_of('rail', wid, ['barrier', 'material', 'colour']); if (a && ('material' in a.t || 'colour' in a.t || a.t.barrier === 'wall')) attrs.push(a); } }
     if (C) for (const m of C.chain_ways) attrs.push(attr_of('track', m, ['colour'], true));
     if (C && !opt.sansNouveaux && C.mv_ways.length) res.movs = C.mv_ways; // rails mobiles du circuit (OSM.movs)
     if (C && (C.rebs || []).length) res.rebs = C.rebs; // aiguillages du circuit à rebroussement (OSM.rebs)

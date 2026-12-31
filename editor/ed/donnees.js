@@ -3,6 +3,7 @@
 // ── données éditées ──
 function draft() { const g = JSON.parse(W.JSON.stringify(GM())); if (g.barriers && !Object.keys(g.barriers).length) delete g.barriers;
   if (Array.isArray(g.boardAreas) && !g.boardAreas.length) delete g.boardAreas; if (g.board && g.board.depth == null) delete g.board;
+  if (g.queueEnd && !(isFinite(g.queueEnd.x) && isFinite(g.queueEnd.z))) delete g.queueEnd;
   if (g.queueEntry && !(isFinite(g.queueEntry.len) && isFinite(g.queueEntry.ang))) delete g.queueEntry; if (g.site && !Object.keys(g.site).length) delete g.site;
   if (g.look && !Object.keys(g.look).length) delete g.look; if (g.labels && !Object.keys(g.labels).length) delete g.labels; return g; }
 // barrières (issue #37) : GAME.barriers = {'b<n>': {x, z, ang, len, open?, sw?}} ; anciennes clés (surcharges, ajouts) lues et converties par le moteur (barSpecs),

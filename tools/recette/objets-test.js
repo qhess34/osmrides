@@ -46,6 +46,7 @@ async function cliquer(p, q) {
   await p.keyboard.press('Escape'); await sleep(40);
   await ED(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${q[0]};cam.z=${q[1]};cam.s=9;0')`); await sleep(120);
   const s = await ED(p, `ED.toScr(${q[0]},${q[1]})`); await p.mouse.click(s[0], s[1]); await sleep(220);
+  if (await p.$('#mSel #bQfChemin') && await p.isVisible('#mSel #bQfChemin')) { await p.click('#mSel #bQfChemin'); await sleep(150); } // chemin court caché par le losange de fin de file : bouton de sa fenêtre
   return { s, titre: await ED(p, 'ED.modal()') ? (await p.textContent('#mSelT')).trim() : null };
 }
 async function pret(p) { await R.editeurPret(p); }

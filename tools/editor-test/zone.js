@@ -77,6 +77,22 @@ module.exports = async (C, { ok, page }) => {
   if (SHOT) { await ouvreB(page, 'b1'); await page.setViewportSize({ width: 800, height: 500 }); await sleep(600);
     await page.screenshot({ path: SHOT, type: 'jpeg', quality: 70 }); await page.setViewportSize({ width: 1200, height: 760 }); await sleep(300);
     await page.keyboard.press('Escape'); await sleep(60); }
+  { const T = JSON.parse(await ed(page, `ED.E('JSON.stringify(trains.map(t=>{const f=mkF();carFrame(t,2,f);return [f.p.x,f.p.z];}))')`)); // trains cliquables, au garage compris (propriétaire 31/12) ; à quai : la gare, même fenêtre
+    const h = []; for (const q of T) h.push(await ed(page, `(()=>{ED.E('cam.s=8;0');const h=ED.hit(${q.join(',')});return h&&h.t+':'+h.id;})()`)); ok(h.length && h.includes('freins:Train') && h.every(x => /^freins:(Train|St)$/.test(x)), `trains : clic sur chacun (${h})`); }
+  // ── fin de la file (GAME.queueEnd, propriétaire 31/12) : le losange passe avant le chemin, se glisse, revient à l'origine ──
+  { const rdy = async () => { await sleep(400); await page.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 }); await sleep(300); };
+    const a0 = await ed(page, `JSON.stringify(ED.draft().boardAreas)`), F0 = (await ed(page, `ED.viaEnd()`)).end, T = [F0[0] + 1.5, F0[1] + 1];
+    const voir = async e => { await ed(page, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${e[0]};cam.z=${e[1]};cam.s=18;0')`); await sleep(100); return ed(page, `ED.toScr(${e.join(',')})`); };
+    const c = await voir((await ed(page, `ED.qe()`)).end); await page.mouse.click(c[0], c[1]); await sleep(200); await page.keyboard.press('Escape'); await sleep(100); // autre chose choisi : la zone d'attente (sommet au même point) ne l'est plus
+    const q = await voir(F0);
+    ok(await ed(page, `(()=>{const h=ED.hit(${F0.join(',')});return !!h&&h.t==='qf';})()`), 'fin de file : le losange prend le clic, pas le chemin');
+    await drag(page, q, await ed(page, `ED.toScr(${T.join(',')})`)); await rdy();
+    const g = await ed(page, `ED.draft().queueEnd`), F1 = (await ed(page, `ED.viaEnd()`)).end;
+    ok(g && Math.hypot(g.x - T[0], g.z - T[1]) < .15 && Math.hypot(F1[0] - g.x, F1[1] - g.z) < .02, `fin de file : losange glissé, file prolongée jusqu'à lui (${F0} → ${F1})`);
+    await ed(page, `ED.openSel()`); await page.click('#mSel #bQfAutoM'); await rdy(); await page.keyboard.press('Escape');
+    ok(!(await ed(page, `'queueEnd' in ED.draft()`)) && JSON.stringify((await ed(page, `ED.viaEnd()`)).end) === JSON.stringify(F0) && a0 === await ed(page, `JSON.stringify(ED.draft().boardAreas)`),
+      'fin de file : retour à l\'origine, zone d\'attente gardée');
+    ok(S.validate({ queueEnd: { x: 1 } }).errors.length === 1 && !S.validate({ queueEnd: { x: 1, z: 2 } }).errors.length, 'fin de file : validation'); }
   // ── entrée de la file (GAME.queueEntry, issue #39) : calcul affiché, poignée glissée (rechargement du cadre), champs, bornes, retour au calcul, réglée de nouveau (écrite) ──
   { const rdy = async () => { await sleep(400); await page.waitForFunction(() => window.ED && window.ED.ready && window.ED.isReady(), null, { timeout: 60000 });
     await sleep(300); };

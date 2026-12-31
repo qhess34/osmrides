@@ -31,6 +31,7 @@ module.exports = async (C) => {
         for (let i = 3; V && i < 10 && !fen; i++) { const L = V[0].pts, q = L[Math.floor(L.length * i / 10)];
           await ed(pn, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${q[0]};cam.z=${q[1]};cam.s=9;0')`); await sleep(150);
             const c = await ed(pn, `ED.toScr(${q[0]},${q[1]})`); await pn.mouse.click(c[0], c[1]); await sleep(250);
+            if ((await ed(pn, 'ED.sel()&&ED.sel().tab')) === 'train') { await pn.click('#mSel #bTGar'); await sleep(250); } // train garé dessus : bouton de sa fenêtre
           fen = (await ed(pn, 'ED.sel()&&ED.sel().id')) === 'voie' && await ed(pn, 'ED.modal()') && /Garage/.test(await pn.textContent('#mSel')) &&
             await pn.isVisible('#mSel [data-p="yard.move.v"]'); await pn.keyboard.press('Escape'); await sleep(100); }
         ok(sansG && fen, `rails ${id} : fenêtre du rail sans réglages du garage ; clic sur la voie de garage = fenêtre « Garage » (vitesses, durée, noms)`); }

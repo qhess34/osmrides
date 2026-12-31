@@ -85,6 +85,7 @@ module.exports = async function modales(T) {
       await p.click('#selBox [data-lall="1"]'); await sleep(150); await p.selectOption('#selBox select[data-l="ways.*.tex"]', 'deck'); await sleep(250);
       const col = await p.$eval('#selBox select[data-l="ways.*.col"] option:nth-child(3)', o => o.value); await p.selectOption('#selBox select[data-l="ways.*.col"]', col); await sleep(250);
       await p.selectOption('#selBox select[data-l="rail"]', 'wood'); await sleep(250);
+      await p.selectOption('#selBox select[data-l="railCol"]', '#4f6b4a'); await sleep(250); ok(await ed(p, `ED.E('GM.look.railCol==="#4f6b4a"&&LK.rail.c==="#4f6b4a"')`), 'file : teinte des garde-corps réglable, à chaud'); await p.selectOption('#selBox select[data-l="railCol"]', ''); await sleep(250);
       ok(await ed(p, `ED.E('GM.look.queue.tex==="deck"&&GM.look.queue.col==="${col}"&&QWAYS.filter(a=>a.q).every(a=>GM.look.ways[a.id].tex==="deck")&&!QWAYS.some(a=>!a.q&&GM.look.ways&&GM.look.ways[a.id])&&GM.look.rail==="wood"&&LK.rail===RAILM.wood')`), 'file : « Tous les chemins » (platelage, teinte de la liste) et garde-corps en bois, à chaud');
       await esc(); }
     // 4 bis) escalier (propriétaire 24/12 : « je ne peux pas sélectionner un escalier et lui mettre une texture ») : clic, matière à chaud, origine OSM, écart renvoyable, écrit dans game.js
