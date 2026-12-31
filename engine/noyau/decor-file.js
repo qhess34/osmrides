@@ -58,7 +58,7 @@ const osmWAt=(x,z,k='w')=>{let w=0;for(const o of OSMW)if(o[k]&&x>o.x0&&x<o.x1&&
    (TRAP_MAX), entre deux largeurs différentes passe de l'une à l'autre sur toute sa longueur ; sinon le plus large se resserre à l'approche du plus étroit (TRAP_PENTE m de largeur par mètre), jamais
    l'escalier, qui garde la sienne. Dessin en tranches fines (tranches) ; garde-corps, visiteurs et barrières suivent q.w. TRAP_MAX, TRAP_PENTE : ESTIMÉS. */
 const TRAP_MAX=12,TRAP_PENTE=.6,surEsc=q=>/^marches /.test(q&&q.wid||''),ecartFile=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
-function trapezes(S){const fixe=q=>q.ow>0||surEsc(q);
+function trapezes(S){const fixe=q=>q.ow>0||q.imp||surEsc(q);
   for(let i=0;i<S.length;i++){if(fixe(S[i]))continue;let j=i,l=0;while(S[j+1]&&S[j+1].pi===S[i].pi&&!fixe(S[j+1])){l+=ecartFile(S[j],S[j+1]);j++;}
     const a=S[i-1],b=S[j+1];if(a&&b&&a.pi===S[i].pi&&b.pi===a.pi&&Math.abs(a.w-b.w)>.05&&l<=TRAP_MAX){const t=l+ecartFile(a,S[i])+ecartFile(S[j],b);let d=0;for(let k=i;k<=j;k++){d+=ecartFile(S[k-1],S[k]);S[k].w=a.w+(b.w-a.w)*d/t;}}
     i=j;}}
@@ -82,7 +82,7 @@ function trapAllee(p,P,w){const N=[];if(P.length<2||p.int)return [P,N];let R=P.m
 function stairWidths(S){
   for(const o of STAIRS){const on=S.filter(q=>q.x>o.x0&&q.x<o.x1&&q.z>o.z0&&q.z<o.z1&&dPl(q.x,q.z,o.p)<.3),qw=on.length?Math.min(...on.map(q=>q.w)):0;
     const E=[o.p[0],o.p[o.p.length-1]],bw=BRIDGE_DEF.filter(b=>E.some(e=>[b.P[0],b.P[b.P.length-1]].some(q=>Math.hypot(q[0]-e[0],q[1]-e[1])<1.5))).map(b=>b.w);
-    if(o.ow===undefined)o.ow=o.w||0;{const g=largeurDe(o);o.w=g.src==='editeur'?g.w:qw||g.w||o.ow||Math.min(EXIT_STW,...bw);if(g.src==='editeur')o.wMax=0;}if(o.app)o.w=Math.min(o.w,APPW);if(o.wMax)o.w=Math.min(o.w,o.wMax);o.qs=on;}
+    if(o.ow===undefined)o.ow=o.w||0;{const g=largeurDe(o);o.w=g.src==='editeur'?g.w:qw||g.w||o.ow||Math.min(EXIT_STW,...bw);if(g.src==='import')o.w=Math.min(qw||o.ow||1e9,...bw,g.w);if(g.src==='editeur')o.wMax=0;}if(o.app)o.w=Math.min(o.w,APPW);if(o.wMax)o.w=Math.min(o.w,o.wMax);o.qs=on;}
   for(const o of STAIRS)for(let i=1;i<o.p.length;i++){const a=o.p[i-1],b=o.p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;
     for(let d=0;d<=l;d+=.3){const x=a[0]+tx*d,z=a[1]+tz*d;
       for(const r of STAIRS){if(r===o||x<r.x0-2||x>r.x1+2||z<r.z0-2||z>r.z1+2)continue;let bd=1e9,bx=0,bz=0;
@@ -201,6 +201,7 @@ function qwpCalc(){const L0=SEGS.map(g=>g.P).concat([(QS.link||[]).concat([ENTRY
   for(let r=0;r<2;r++)for(let i=1;i<S.length-1;i++)if(S[i-1].pi===S[i].pi&&S[i+1].pi===S[i].pi)S[i].w=Math.min(S[i].w,(S[i-1].w+S[i].w+S[i+1].w)/3+.05); // lissage
   if(OSMW.length){let m=1e9;for(const q of S){q.ow=osmWAt(q.x,q.z);m=Math.min(m,osmWAt(q.x,q.z,'lue')||1e9);}
     for(const q of S)q.w=q.ow||(m<1e9?m:q.w);} // largeur de chaque chemin de la file (réglage, OSM), sinon la plus petite width OSM de la file
+  if(LARG_IMP.size)for(const q of S){const L=q.ow?null:largeurDe({id:q.wid});if(L&&L.src==='import'){q.imp=1;q.w=Math.min(q.w,L.w);}} // largeur estimée à l'import (chemin voisin hors de la file) : un maximum, l'adaptation à la densité reste
   // File le long des quais et dans les zones piétonnes (propriétaire, OzIris, 2026-11-16, lot 5, générique) : largeur OSM, sinon 1 m (ESTIMÉ, couloir réel inconnu), et barrières
   // de délimitation (main courante sur poteaux) des DEUX côtés (QSIDE), là où aucune bordure de chemin ne la sépare du sol environnant.
   {const SG=SITE.stationPoly||[],PEDP=OSM.feats.filter(f=>f.k==='highway=pedestrian'&&f.c&&f.p.length>3).map(f=>f.p);
