@@ -107,11 +107,6 @@ const ROCKP=OSM.feats.filter(f=>f.c&&f.p.length>3&&/^natural=(rock|stone)$/.test
 const aBati=f=>/^building(=|$)/.test(f.k)||estAbri(f);
 const BLDP=OSM.feats.filter(f=>f.c&&f.p.length>3&&aBati(f)).map(f=>f.p); // emprises des bâtiments OSM : un tunnel dessous est couvert par le bâtiment (pas de galerie dessinée en plus)
 const pipXZ=(poly,x,z)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++)if((poly[i][1]>z)!==(poly[j][1]>z)&&x<(poly[j][0]-poly[i][0])*(z-poly[i][1])/(poly[j][1]-poly[i][1])+poly[i][0])c=!c;return c;};
-// Tags OSM transportés par un objet importé (f.t = {clé: valeur brute}, format : docs/ref/decor.md « Tags OSM transportés ») ; absent : null
-const tagOf=(f,k)=>f&&f.t&&f.t[k]!=null&&f.t[k]!==''?String(f.t[k]):null;
-const numOf=(f,k)=>{const v=parseFloat(tagOf(f,k));return isFinite(v)?v:null;}; // « 8 », « 8 m », « 8.5 » -> nombre
-// niveau OSM relatif d'un objet (ordre vertical, issue #68) : layer, sinon level (« -1;0 » : le plus bas), sinon f.lv (ancien format), sinon null (inconnu)
-const lvOf=f=>{for(const k of ['layer','level']){const v=tagOf(f,k);if(v!=null){const n=Math.min(...v.split(';').map(parseFloat).filter(isFinite));if(isFinite(n))return n;}}return f&&typeof f.lv==='number'?f.lv:null;};
 // Ordre vertical commun (propriétaire 27/11 et 1/12 : « layer sert juste à savoir les positions verticales », docs/ref/decor.md) : rang = niveau OSM > 0, sinon 0
 // (sans tag, ou niveau négatif : les niveaux négatifs gardent leur dessin propre, PROF_AFF, couloirs couverts). Les objets triés (voie, trains, structures, passerelles, voies voisines…)
 // portent {r, h} : tri par rang, puis par h à rang égal (ordre d'avant) ; aucune hauteur n'est déduite du rang.

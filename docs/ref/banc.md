@@ -97,6 +97,7 @@ Options du constructeur (toutes fausses par défaut) : `railMobile` (rail mobile
 | `file-superposee` | file sur deux étages superposés (visiteurs d'étages différents), bout de file au bord du quai ramené au couloir d'attente ; options `fileEtages`, `fileAuBord` | 30/12 (Pégase Express) |
 | `abri-sous-voie` | abri sur un chemin couvert, sous la voie selon son `layer` ; option `abriSousVoie` | propriétaire 30/12 (Pégase Express) |
 | `escalier-quai` | escalier de sortie posé sur le quai, selon son `layer` ; option `escalierQuai` | propriétaire 30/12 (Pégase Express) |
+| `escalier-niveaux` | import puis moteur : escalier -1 vers 0, 0 vers 1, 1 vers 2, -2 vers -1, avec ou sans `incline` : gardé, visible, haut trouvé, trémie si `layer=-1` ; bout menant à un niveau non affiché assombri, l'autre non ; option `ajout` | propriétaire 31/12 (OzIris) |
 | `ecartement` | écartement des rails d'une voie acier (`SITE.track.gauge`) ; option `ecartement` | propriétaire 30/12 (Pégase Express) |
 | `garde-corps-matiere` | garde-corps de file en métal, bois, pierre : au bord, jamais en travers (bout de chemin sous un escalier court) ; teinte réglée ; paliers et couloirs couverts alignés sur le flanc de l'escalier ; niveau de la gare masqué : le dessous se voit ; trapèze entre deux largeurs | propriétaire 31/12 |
 | `version` | version en bas du menu de droite = première note de `docs/versions.md` |
