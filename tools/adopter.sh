@@ -1,7 +1,7 @@
 #!/bin/sh
 # Adopte une version du moteur dans un dépôt de jeu (docs/versions.md) : change MOTEUR, teste avec le moteur de cette étiquette, commite, pousse.
 #   sh tools/adopter.sh <version> [--parcs=../osmrides_parks] [--tous] [--pousser]
-# Sans --tous : check de la première attraction (rien de changé dans les données). Avec --tous : check, save et mobile des cinq montagnes russes, eau.js des parcours d'eau (cœur du moteur changé).
+# Sans --tous : check de la première attraction (rien de changé dans les données). Avec --tous : check, save et mobile des six montagnes russes, eau.js des parcours d'eau (cœur du moteur changé).
 # Sans --pousser : commité, pas poussé. S'arrête au premier échec ; le changement reste alors dans le dépôt de jeu, non commité.
 set -eu
 LIB=$(cd "$(dirname "$0")/.." && pwd)
@@ -20,12 +20,12 @@ sed -i "s/const MOTEUR='[^']*'/const MOTEUR='$V'/" "$PARCS/jeu.html"
 grep -q "const MOTEUR='$V'" "$PARCS/jeu.html" || { echo "Arrêt : MOTEUR introuvable dans jeu.html."; exit 1; }
 export MOTEUR="../$(basename "$T")/engine/" NODE_PATH="${NODE_PATH:-$(npm root -g)}"
 cd "$PARCS"
-if [ $TOUS = 1 ]; then TESTS="check save mobile"; ELS="zeus goudurix oziris hourra vol-d-icare"; else TESTS=check; ELS=zeus; fi
+if [ $TOUS = 1 ]; then TESTS="check save mobile"; ELS="zeus goudurix oziris hourra vol-d-icare pegase-express"; else TESTS=check; ELS=zeus; fi
 for t in $TESTS; do for e in $ELS; do
   if node "tools/$t.js" "$e" > "$T/log" 2>&1; then echo "PASS $t $e"; else echo "FAIL $t $e"; tail -15 "$T/log"; exit 1; fi
 done; done
 if [ $TOUS = 1 ] && [ -f tools/eau.js ]; then # parcours d'eau : check, save et mobile sont écrits pour des trains
-  for E in menhir-express revanche-des-pirates; do [ -f "lieux/parc/asterix/$E.js" ] || continue
+  for E in menhir-express revanche-des-pirates romus-et-rapidus; do [ -f "lieux/parc/asterix/$E.js" ] || continue
     if OSMRIDES="$LIB" node tools/eau.js $E > "$T/log" 2>&1; then echo "PASS eau $E"; else echo "FAIL eau $E"; grep FAIL "$T/log"; exit 1; fi; done
 fi
 git checkout -q -- lieux 2>/dev/null || true
