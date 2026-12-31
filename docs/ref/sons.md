@@ -38,6 +38,7 @@ Propriétaire, 25/12 : « améliorer les sons et l'ambiance sonore. A l'exceptio
 | pluie, tonnerre | averse, orage | gouttes ; trait de foudre en segments, plus tardif et plus sourd s'il est loin | bruit aigu ; deux bouffées graves |
 | bouton, alarme | clic sur un bouton `data-act` ; défauts, arrêt d'urgence | deux petits déclics ; avertisseur à 4 coups | aucun ; deux bips carrés |
 | freins | inchangés | inchangés | inchangés |
+| freins au garage | train qui se met en marche (desserrage) ou s'arrête (serrage) sur une voie de garage ou à quai en manœuvre : freins automatiques (`freinGarage`, `voies/garage.js`) ; rail du pont ou zone de freinage du raccordement : la zone elle-même (`brakeState`) | sons de freins inchangés | muets (propriétaire, 31/12) |
 
 ## Annonces au micro
 
@@ -78,5 +79,5 @@ Propriétaire, 25/12 ; textes mot pour mot dans `engine/noyau/annonces.js` (`ANN
 
 ## Limites
 
-- Trains en manœuvre au garage et rails mobiles : pas de son propre. Pas d'effet Doppler. Oiseaux et feuillage ne dépendent pas des arbres d'OSM.
+- Trains en manœuvre au garage : freins seulement, pas de roulement. Rails mobiles : pas de son propre. Gare : freins muets hors manœuvre de garage. Pas d'effet Doppler. Oiseaux et feuillage ne dépendent pas des arbres d'OSM.
 - Page du lieu : chaque attraction garde son propre bouton Son.
