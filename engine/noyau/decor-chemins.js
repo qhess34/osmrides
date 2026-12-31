@@ -116,10 +116,11 @@ let tunnelP=null,tunnelC=[5,98];const WATERPTS=[],COV=[],COVLV=[],
     else if(k.startsWith('building:part')){
       if(c&&f.p.length>3)LY.part.push(partie(f,p));} // partie de bâtiment OSM (parties.js) : volume, sous le toit de son bâtiment parent
     else if(k==='man_made=pier')LY.pier.push(p);
+    else if(k==='man_made=scaffold'){if(c)LY.trait.push({p,col:'rgba(78,54,36,.55)',w:.2});} // échafaudage, portique : ajouré, son emprise seulement, aucune dalle (Menhir Express, propriétaire 31/12)
     else if(k==='man_made=structure'){if(c)LY.str.push({p,pts:f.p,lv:lvOf(f),m:tagOf(f,'material')});} // structure sous / sur un rail mobile (issue #68) : drawStruct
     else if(k==='man_made=platform'){if(c)LY.str.push({p,pts:f.p,lv:lvOf(f),m:tagOf(f,'material'),
       pf:1});} // plateforme OSM (plancher plein, pas une charpente ajourée) : même ordre vertical que les structures (strAbove), dessinée par drawPlancher ; railway=platform (quais) traité à part
-    else if(k==='man_made=excavation'){if(c)LY.exc.push({p,lv:lvOf(f),m:tagOf(f,'material')});} // tranchée (issue #68) : drawExc
+    else if(k==='man_made=excavation'){if(c)LY.exc.push({p,pts:f.p,lv:lvOf(f),m:tagOf(f,'material')});} // tranchée (issue #68) : drawExc
     else if(k==='highway=footway'||k==='highway=pedestrian'||k==='highway=steps'){
       if(k==='highway=pedestrian'&&c)LY.footA.push(p);else if(!f.in&&k!=='highway=steps'&&!f.br&&!((p.rk>0||f.cv)&&QIDS.has(f.id))){
         addFoot(c?[p]:cutStairs(f.p).map(q=>mkPath(q)),c?[f.p]:cutStairs(f.p),p.rk,f);

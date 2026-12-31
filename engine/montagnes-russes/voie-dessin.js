@@ -148,7 +148,7 @@ function buildChunks(){
     for(let i=cl[c];i<=cl[c+1];i++){const f=TR[i%N];sm.push({x:f.p.x,y:f.p.y,z:f.p.z,nx:f.R.x,nz:f.R.z,ux:f.U.x,uz:f.U.z,uy:f.U.y,i});} // R projeté (non normalisé) : vue du dessus, la voie qui pivote (dévers, vrilles, loopings) se resserre, largeur ∝ |cos θ|
     const mi=MVI.find(([a,b])=>{const u=((cl[c]-a)%N+N)%N;return u+(cl[c+1]-cl[c])<=((b-a)%N+N)%N;});
     const ag=AGI.find(q=>cl[c]>=q[0]&&cl[c+1]<=q[1]);
-    sm.trk=1;sm.dev=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB||!!mi||!!ag;const o=strip(sm);if(REI.some(q=>cl[c]>=q[0]&&cl[c+1]<=q[1]))Object.assign(o,{x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,vide:1});if(ag)o.ag=ag;o.h=hAff(cl[c]*DS,cl[c+1]*DS,o.h);o.r=rkAt((cl[c]+cl[c+1])/2*DS);o.nv=lvAt((cl[c]+cl[c+1])/2*DS)||0;o.sw=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB?1:0;if(mi){o.mv=mi[2];grow(o,Math.max(...MVS[mi[2]].pos.map(q=>Math.abs(q.d)))+3);}chunks.push(o);
+    sm.trk=1;sm.dev=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB||!!mi||!!ag;const o=strip(sm);if(REI.some(q=>cl[c]>=q[0]&&cl[c+1]<=q[1]))Object.assign(o,{x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,vide:1});if(ag)o.ag=ag;o.sa=cl[c]*DS;o.sb=cl[c+1]*DS;o.h=hAff(cl[c]*DS,cl[c+1]*DS,o.h);o.r=rkAt((cl[c]+cl[c+1])/2*DS);o.nv=lvAt((cl[c]+cl[c+1])/2*DS)||0;o.sw=cl[c]>=iA&&cl[c+1]<=iB&&iA<iB?1:0;if(mi){o.mv=mi[2];grow(o,Math.max(...MVS[mi[2]].pos.map(q=>Math.abs(q.d)))+3);}chunks.push(o);
     if(!o.sw&&o.mv==null&&!o.vide&&!ag&&!AGI.some(q=>q[0]===cl[c+1])&&!REI.some(q=>q[0]===cl[c+1])&&cl[c+1]!==iA&&!MVI.some(m=>((m[0]%N)+N)%N===cl[c+1])){const a=TR[cl[c+1]%N].p,f=TR[(cl[c+1]+1)%N].p;o.deck.lineTo((a.x+f.x)/2,(a.z+f.z)/2);}
     for(let i=cl[c];i<cl[c+1];i++){chunkH[i]=o.h;chunkR[i]=o.r;}}
   // tronçon en S (mobile) et voie de garage

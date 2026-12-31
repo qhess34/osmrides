@@ -63,7 +63,7 @@ function drawWorld(dt){look(); // GAME.look relu à chaque image (éditeur : app
     for(const [w,P,id] of QWP){ctx.lineWidth=w+LK.rail.ew;ctx.strokeStyle=m?LK.qw[id]||LK.q:LK.rail.edge;ctx.stroke(P);if(m){ctx.strokeStyle=QEDGE_OMBRE;ctx.stroke(P);}}
     if(m)drawQwj(LK.rail.ew,QEDGE_OMBRE);
     });}
-  ctx.lineCap='butt';for(const [w,P,e] of nivOff(0)?[]:QJ.stubs){ctx.strokeStyle=footFill(e);ctx.lineWidth=w;ctx.stroke(P);}
+  ctx.lineCap='butt';for(const [w,P,e] of nivOff(0)?[]:QJ.stubs){const T=()=>{ctx.strokeStyle=footFill(e);ctx.lineWidth=w;ctx.stroke(P);};if(solRegle(e))T();else horsPieton(T);} // dans une zone piétonne, la zone est le sol (OzIris, propriétaire 31/12 : carré gris au bout de la file)
     ctx.lineCap='round'; // allées raccordées : sable par-dessus la bordure, sous le sol de la file (QJ)
   for(const [w,P,id] of QWP){ctx.strokeStyle=LK.qw[id]||LK.q;ctx.lineWidth=w;
     ctx.stroke(P);} // largeur adaptée (QWP), sol du chemin OSM (GAME.look.ways) sinon sol des allées

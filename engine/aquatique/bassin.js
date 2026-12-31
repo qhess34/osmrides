@@ -41,10 +41,19 @@ function derive(o,dt){if(!BASSIN||o.at)return;const c=milieu(o),[a,b]=BASSIN.bor
   if(y>b||y<a){const v=o.vy;if(y>b?v>0:v<0){if(Math.abs(v)>.12)choc((y>b?-1:1)*Math.abs(o.v)*.25);o.vy=-.35*v;}y=clamp(y,a,b);} // mur : rebond amorti, la bouée roule contre lui
   o.y=y;}
 /* Dessin, au sol : même eau que les plans d'eau, petites vagues, murs sur les contours, sauf où le parcours entre et sort et entre deux bassins qui se touchent. Les allées qui passent dessus sont dessinées ensuite. */
+// jetées et butoirs (man_made=pier fermé) qui touchent un bassin, hors plateau tournant : le mur du bassin les borde en entier et le canal ne passe pas dessus (Romus et Rapidus, propriétaire 31/12 : butoir qui renvoie les bouées)
+const JETEES=(()=>{if(!BASSIN)return [];const pl=(OSM.polys||{}).plateau,ouvre=P=>P[0]+''===P[P.length-1]+''?P.slice(0,-1):P;
+  return (OSM.feats||[]).filter(f=>f.k==='man_made=pier'&&f.p.length>3).map(f=>ouvre(f.p)).filter(P=>{const c=P.reduce((a,q)=>[a[0]+q[0]/P.length,a[1]+q[1]/P.length],[0,0]);
+    return !(pl&&pipXZ(pl,c[0],c[1]))&&P.some(q=>BASSIN.B.some(B=>dPl(q[0],q[1],B.concat([B[0]]))<.5));});})();
+const surJetee=(x,z,d)=>JETEES.some(P=>dPl(x,z,P.concat([P[0]]))<d);
+let HORS_J=null;const horsJetees=()=>{if(!HORS_J){HORS_J=new Path2D;HORS_J.rect(-5e3,-5e3,1e4,1e4);
+  for(const P of JETEES){const n=P.length,A=P.reduce((s,q,i)=>{const r=P[(i+1)%n];return s+q[0]*r[1]-r[0]*q[1];},0),k=A>0?1:-1,E=.25; // contour écarté de la demi-épaisseur du mur
+    const N_=P.map((q,i)=>{const r=P[(i+1)%n],l=Math.hypot(r[0]-q[0],r[1]-q[1])||1;return [k*(r[1]-q[1])/l,-k*(r[0]-q[0])/l];});
+    P.forEach((q,i)=>{const a=N_[(i+n-1)%n],b=N_[i],c=Math.max(.35,1+a[0]*b[0]+a[1]*b[1]),x=q[0]+(a[0]+b[0])/c*E,z=q[1]+(a[1]+b[1])/c*E;i?HORS_J.lineTo(x,z):HORS_J.moveTo(x,z);});HORS_J.closePath();}}return HORS_J;};
 let BASSIN_D=null;const dessinDe=()=>BASSIN_D||(BASSIN_D=(()=>{const g={eau:new Path2D,murs:new Path2D};for(const P of BASSIN.B)g.eau.addPath(mkPath(P,true));g.trous=BASSIN.I.map(P=>mkPath(P,true));
   const W=EAU.channel/2+.25,ouvert=(x,z,n,P)=>BASSIN.hors.some(t=>(t.x-x)**2+(t.z-z)**2<W*W)||BASSIN.B.some(Q=>Q!==P&&(pipXZ(Q,x+n[0],z+n[1])||pipXZ(Q,x-n[0],z-n[1])));
   for(const P of BASSIN.B.concat(BASSIN.I)){const F=P.concat([P[0]]);let suite=false;for(let i=1;i<F.length;i++){const a=F[i-1],b=F[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.01)continue;const n=Math.max(1,Math.ceil(l/.4)),q=[-(b[1]-a[1])/l*.5,(b[0]-a[0])/l*.5];
-    for(let k=0;k<n;k++){const u=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],c=u((k+.5)/n);if(ouvert(c[0],c[1],q,P)){suite=false;continue;}const d=u(k/n),e=u((k+1)/n);if(!suite)g.murs.moveTo(d[0],d[1]);g.murs.lineTo(e[0],e[1]);suite=true;}}}
+    for(let k=0;k<n;k++){const u=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],c=u((k+.5)/n);if(!surJetee(c[0],c[1],.3)&&ouvert(c[0],c[1],q,P)){suite=false;continue;}const d=u(k/n),e=u((k+1)/n);if(!suite)g.murs.moveTo(d[0],d[1]);g.murs.lineTo(e[0],e[1]);suite=true;}}}
   return g;})()); // au premier dessin : mkPath vient du décor
 function dessinBassins(vis){const g=dessinDe();ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
   if(g.trous.length){const c=new Path2D;c.rect(-5e3,-5e3,1e4,1e4);for(const t of g.trous)c.addPath(t);ctx.save();ctx.clip(c,'evenodd');}

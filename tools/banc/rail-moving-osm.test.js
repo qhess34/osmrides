@@ -25,4 +25,15 @@ const pire = Math.max(...P.cps.slice(i0, i1 + 2).map(ec)); ok(i1 > i0 && pire < 
 // sans relation dans la fiche (fiche écrite à la main) : rien ne change, circuit actuel gardé
 const Bm = I.build(X.actuel, JSON.stringify(Object.assign({}, fiche, { site_rel: undefined })));
 ok(!Bm.ok.circuit && !Bm.fiche && Bm.warnings.some(w => /circuit non importé/.test(w)), 'fiche sans relation : circuit actuel gardé comme avant');
+// abscisses du moteur (OzIris, propriétaire 31/12 : tunnel dessiné 3 m avant ses murs) : un point de contrôle ajouté (rail mobile, arrêt en gare : stp) rend le pas inégal, les bouts d'un tunnel restent sur leurs nœuds
+for (const stp of [false, true]) {
+  const Y = JSON.parse(JSON.stringify(X.actuel)), wy = id => Y.find(e => e.type === 'way' && e.id === id), f2 = Object.assign({}, B.fiche), T = B.fiche.track_ways.filter(id => id !== MOV), W = T.map(wy).filter(q => q && q.nodes.length > 2);
+  const cible = W[Math.floor(W.length / 2)]; cible.tags.tunnel = 'yes'; cible.tags.layer = '-1';
+  if (stp) { for (const q of Y) if (q.type === 'way' && q.tags) for (const k of Object.keys(q.tags)) if (q.tags[k] === 'moving' || k === 'moving') delete q.tags[k]; f2.tags = Object.assign({}, f2.tags, { stp: 7.3 }); }
+  const Q = I.build(Y, JSON.stringify(f2)), O = I.parseData(I.text(I.merge(null, Q, null))), c = O.cps, S = [0];
+  for (let i = 1; i < c.length; i++) S.push(S[i - 1] + Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1], c[i][2] - c[i - 1][2]));
+  const en = s => { let i = 1; while (i < S.length - 1 && S[i] < s) i++; const k = (s - S[i - 1]) / (S[i] - S[i - 1]); return [0, 1, 2].map(j => c[i - 1][j] + k * (c[i][j] - c[i - 1][j])); };
+  const bouts = [xz(cible.nodes[0]), xz(cible.nodes[cible.nodes.length - 1])], t = O.tunnels.find(t => bouts.every(q => t.slice(0, 2).some(s => d(en(s), q) < 12))), e = t ? bouts.map(q => Math.min(...t.slice(0, 2).map(s => d(en(s), q)))) : [99];
+  ok(Math.max(...e) < 1.5 && (!stp || c.some(q => q.includes('stp'))), 'tunnel w' + cible.id + (stp ? ', arrêt en gare ajouté' : ', rail mobile') + ' : bouts sur les nœuds d\'OSM (écart ' + Math.max(...e).toFixed(1) + ' m)');
+}
 console.log(fails ? 'FAIL (' + fails + ')' : 'PASS'); process.exit(fails ? 1 : 0);

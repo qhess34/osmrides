@@ -22,7 +22,12 @@ const TUN=(function(){
     for(const sg of [-1,1]){ // sg=-1 : portail d'entrée (début), +1 : portail de sortie
       if(nm&&nm[sg<0?0:1])continue; // bout accolé à un polygone man_made=tunnel : le portail est celui du polygone
       const ie=sg<0?i0:i1,f=fr(ie),ox=f.tx*sg,oz=f.tz*sg; // ox,oz : vers l'extérieur du tunnel
-      for(const e of [-1,1]){walls.moveTo(f.x+f.nx*w*e,f.z+f.nz*w*e);for(let k=0;k<=RAMP;k++){const g=fr(ie+sg*k);walls.lineTo(g.x+g.nx*(w+k*DS*.05)*e,g.z+g.nz*(w+k*DS*.05)*e);}}
+      // tranchée d'OSM devant le bout du tunnel : elle est la rampe, aucun mur ajouté ; mur d'OSM (barrier=wall fermé) sur ce bout : il est la tête du portail (OzIris, propriétaire 31/12)
+      const at=d=>[f.x+ox*d,f.z+oz*d],tranchee=[.5,1.5,2.5,4].some(d=>LY.exc.some(e=>pipXZ(e.pts,...at(d)))),
+        murO=(OSM.feats||[]).find(q=>q.k==='barrier=wall'&&q.p.length>3&&(q.c||q.p[0]+''===q.p[q.p.length-1]+'')&&[-1,-.5,0,.5,1].some(d=>pipXZ(q.p,...at(d))));
+      if(murO){heads.addPath(mkPath(murO.p,true));let d=0;while(d<4&&[0,.4,.8].some(k=>pipXZ(murO.p,...at(d+k))))d+=.2;mouth.push({x:f.x+ox*d,z:f.z+oz*d,ox,oz,nx:f.nx,nz:f.nz});}
+      if(!tranchee)for(const e of [-1,1]){walls.moveTo(f.x+f.nx*w*e,f.z+f.nz*w*e);for(let k=0;k<=RAMP;k++){const g=fr(ie+sg*k);walls.lineTo(g.x+g.nx*(w+k*DS*.05)*e,g.z+g.nz*(w+k*DS*.05)*e);}}
+      if(murO)continue;
       const hw=w+.45,c=[f.x-ox*.4,f.z-oz*.4]; // tête : dalle de béton de 0,8 m, moitié dedans
       heads.moveTo(c[0]+f.nx*hw+f.tx*.4,c[1]+f.nz*hw+f.tz*.4);heads.lineTo(c[0]-f.nx*hw+f.tx*.4,c[1]-f.nz*hw+f.tz*.4);heads.lineTo(c[0]-f.nx*hw-f.tx*.4,c[1]-f.nz*hw-f.tz*.4);heads.lineTo(c[0]+f.nx*hw-f.tx*.4,c[1]+f.nz*hw-f.tz*.4);heads.closePath();
       mouth.push({x:f.x,z:f.z,ox,oz,nx:f.nx,nz:f.nz});}
@@ -37,11 +42,16 @@ const inTun=s=>{for(const t of TUN)if(s>=t.a-CAR/2&&s<=t.b+CAR/2)return true;ret
 function tunnelsEd(){return TUN.map((t,i)=>{const P=TLIST[i].poly,ax=[];if(!P)for(let s=t.a;s<=t.b+1e-6;s+=Math.max(DS,1)){const q=TR[((Math.round(s/DS)%N)+N)%N].p;ax.push([+q.x.toFixed(2),+q.z.toFixed(2)]);}
   return {i,a:+t.a.toFixed(1),b:+t.b.toFixed(1),under:t.under,w:t.w,poly:P?P.map(q=>[q[0],q[1]]):null,ax,ids:t.ids.map(o=>({id:o.id,v:o.v,t:o.t})),osm:t.osm,mat:t.mat,col:t.col};});}
 function reTunnels(){for(const t of TUN)tunMat(t);return true;}
+// Tunnel sous l'eau, toits en place : la voie et les trains n'y sont pas dessinés, on voit l'eau du bassin telle quelle (avant : un rectangle d'eau repeint, visible ; propriétaire 31/12). Toits effacés : couverture translucide.
+const EAU_PLEINE=.995;
+function sousEau(a,b,fn){if(roofA<EAU_PLEINE)return fn();const L_=TUN.filter(t=>t.under==='water'&&[-L,0,L].some(k=>b+k>t.a&&a+k<t.b));if(!L_.length)return fn();
+  ctx.save();for(const t of L_){if(!t.hors){t.hors=new Path2D;t.hors.rect(-1e5,-1e5,2e5,2e5);t.hors.addPath(t.cover);}ctx.clip(t.hors,'evenodd');}const r=fn();ctx.restore();return r;}
 function drawTunnel(t){
   if(t.under==='rock'||t.under==='bld')return; // sous un rocher ou un bâtiment OSM : la couverture est le rocher (drawRock) ou le bâtiment ; ni galerie, ni portails, ni ombres d'ouverture (propriétaire 03/12 : la galerie ne s'affiche que hors bâtiment et hors relation)
   const ra=roofA,wa=t.under==='water'; // couverture effacée au zoom, par « Toits » et « Masquer la gare », comme les bâtiments (propriétaire 23/12)
   ctx.save();
-  if(wa){ctx.globalAlpha=.42+.5*ra;ctx.fillStyle=TEX.water;ctx.fill(t.cover);ctx.globalAlpha=ra*.5;ctx.strokeStyle='rgba(190,215,225,.55)';lw(.12,.5);ctx.stroke(t.cover);} // dalle de couverture sous l'eau
+  if(wa&&ra>=EAU_PLEINE){} // toits en place : l'eau du bassin elle-même cache le tunnel (sousEau), rien n'est repeint par-dessus
+  else if(wa){ctx.save();if(LY.water.length){const E=new Path2D;for(const q of LY.water)E.addPath(q);ctx.clip(E);}ctx.globalAlpha=.42+.5*ra;ctx.fillStyle=TEX.water;ctx.fill(t.cover);ctx.globalAlpha=ra*.5;ctx.strokeStyle='rgba(190,215,225,.55)';lw(.12,.5);ctx.stroke(t.cover);ctx.restore();} // dalle de couverture sous l'eau, jamais sur la rive
   else if(t.under==='roof'){const a=.08+.92*ra;ctx.globalAlpha=a;ctx.fillStyle=t.col;ctx.fill(t.cover);if(t.conc){ctx.fillStyle=TEX.rows;ctx.globalAlpha*=.3;ctx.fill(t.cover);}ctx.globalAlpha=.3+.7*ra; // galerie couverte : toit de la matière OSM (t.col), texture seulement pour le béton, faîtage
     ctx.strokeStyle='rgba(20,20,18,.5)';lw(.12,.6);ctx.stroke(t.cover);ctx.strokeStyle='rgba(255,255,255,.18)';lw(.15,.5);ctx.stroke(t.ridge);}
   else if(t.under==='rock'||t.under==='bld'){} // sous un rocher ou un bâtiment OSM : couverture = le rocher (drawRock) ou le bâtiment lui-même, pas de galerie dessinée en plus (propriétaire 03/12 : la galerie ne s'affiche que hors bâtiment et hors relation)
@@ -552,9 +562,9 @@ extension({nom:'montagnes-russes',
     if(o.cw){drawCatwalkYd(o.cw);return true;}
     if(o.tw){drawTower(o.tw);return true;}
     if(o.lip){drawLip();return true;}
-    if(o.t){drawCar(o.t,o.k,false,o.part);return true;}
+    if(o.t){const c=o.t.st==='run'?((carS(o.t,o.k)%L)+L)%L:null;if(c==null)drawCar(o.t,o.k,false,o.part);else sousEau(c-CAR/2,c+CAR/2,()=>drawCar(o.t,o.k,false,o.part));return true;}
     const fa=voieAlpha(o,s);
-    if(fa>=1)return dessinTroncon(o,s);
+    if(fa>=1)return o.sa!=null?sousEau(o.sa,o.sb,()=>dessinTroncon(o,s)):dessinTroncon(o,s);
     // voie au-dessus d'un quai : la portion qui recouvre le quai (et seulement elle) est dessinée plus transparente (voieAlpha) ; le reste du tronçon à pleine opacité
     const Q=quaiZone();ctx.save();for(const P of Q.parts){ctx.clip(P.out,'evenodd');}dessinTroncon(o,s);ctx.restore();
     ctx.save();ctx.clip(Q.all);ctx.globalAlpha=fa;dessinTroncon(o,s);ctx.restore();return true;},

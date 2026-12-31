@@ -54,7 +54,7 @@ function bande(o,type,phase,q){const W=EAU.channel;
   trait(o.P,W,'#46484a');trait(o.P,W*.72,'#1d1e1f');travers(o,1.1,phase,(x,z,rx,rz)=>barre(x,z,rx,rz,W*.36,.09,'#3b3d3e'));for(const c of [-1,1])trait(o.P,.06,'rgba(200,198,188,.35)',c*W*.38);}
 function dessinCanal(o){if(o.bassin)return; // eau et murs du bassin (bassin.js)
   const W=EAU.channel,gare=o.t==='station'&&/^(tapis|planches)$/.test(typeGare()),lift=o.t==='lift'||gare,kf=o.t==='frein'?FREINS.findIndex(f=>dans((o.s0+o.s1)/2,f.s0,f.s1)):-1,phG=ATL&&surAval({s:(o.s0+o.s1)/2})?tapisGare2:tapisGare; // gare des bûches : tapis roulant noir (propriétaire 23/12) ; bouées et grandes barques : roues (typeGare)
-  ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
+  ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';if(BASSIN&&JETEES.length&&JETEES.some(P=>P.some(q=>q[0]>o.x0-2&&q[0]<o.x1+2&&q[1]>o.z0-2&&q[1]<o.z1+2)))ctx.clip(horsJetees(),'evenodd');
   for(const q of o.sup){barre(q.x,q.z,q.rx,q.rz,q.e+.2,.42,'#4d4a44');barre(q.x,q.z,q.rx,q.rz,q.e+.14,.26,'#8a857a');} // traverses des supports
   const mur=EAU.shape==='bouee'?'#a19d91':'#8c8779',plein=lift||o.t==='drop'||kf>=0&&/^(tapis|planches)$/.test(typeFrein(kf)),P=!plein&&o.joint||o.P,murets=f=>{if(P!==o.P){ctx.save();ctx.clip(horsBassin(),'evenodd');f();ctx.restore();}else f();}; // aucun muret dans un bassin
   if(plein)trait(o.P,W+.5,lift?'#6c675c':mur);else murets(()=>{for(const c of [-1,1])trait(P,.3,mur,c*(W/2+.1));}); // murets de la goulotte ; de l'eau : les deux bords seulement, sinon un fil gris apparaît entre deux tronçons

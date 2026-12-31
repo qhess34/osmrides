@@ -47,6 +47,7 @@
      rocherTunnel  un rocher natural=rock qui couvre tout le mini-site (test : un tunnel dessous ne dessine rien : ni galerie, ni portails)
      solBat       sol des chemins dans un bâtiment (04/12) : herbe landuse=grass x -70..-20, z 95..130 ; bâtiment w110 (x -60..-48, z 100..110, effaçable : SITE.fade) qui abrite un escalier building_passage w111 (cv, level 1, surface asphalt, width 1) et un chemin w112 (width 2, paving_stones) ; bâtiment w113 (x -60..-48, z 115..125, non effaçable ailleurs) sans chemin ; chemin w114 et escalier w115 hors bâtiment (x -40..-30)
      batTunnel    un bâtiment building=yes qui couvre tout le mini-site (test : une galerie dessous n'est pas dessinée)
+     objets       objets OSM.feats ajoutés tels quels (polygones, chemins)
      tunnelVoie   [[s0, s1]] : OSM.tunnels (tunnel de voie sans galerie) recoupé par les polygones de tunnelPoly
      tunnelAttrs  OSM.attrs (liste) : ways de voie en tunnel [{role:'tunnel', id, v, t:{material}, s:[s0, s1]}] (matière des tunnels de voie, #74)
      tunnelPoly   liste de tags (objets) : un polygone man_made=tunnel de 4 m sur le lift par élément, tags fusionnés (layer, material, tunnel:material), sans tunnel de voie (ids w20…)
@@ -250,6 +251,7 @@ function construire(opt) {
     OSM.others.push([[12, 24], [12, 40]], [[30, -42], [30, -30]]);
     if (o.rangs) { OSM.levels = [[66, 92, 1], [178, 195, 2]]; OSM.othersLv = [1, null]; } } // lift s ~66-93 (4 -> 12 m), retour sur D s ~175-196 (4 m)
   if (o.tunnelVoie) OSM.tunnels = o.tunnelVoie;
+  if (o.objets) OSM.feats.push(...o.objets);
   if (o.tunnelAttrs) OSM.attrs = o.tunnelAttrs; // OSM.attrs rôle 'tunnel' (ways du circuit tagués tunnel : id, version, matière, s ; #74)
   if (o.batBois) {
     const R = (id, p, t) => OSM.feats.push({ k: 'building=yes', n: null, c: 1, p, id, v: 1, t: Object.assign({ building: 'yes', level: '1', 'roof:shape': 'flat', 'roof:material': 'wood' }, t || {}) });

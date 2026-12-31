@@ -277,14 +277,15 @@
     // abscisse du moteur (longueur 3D le long de la spline Catmull-Rom des points de contrôle, comme le moteur)
     const engine_s = sg => {
       const m = cps.length, SUB = 24; let fi;
-      if (inv_ground.length || DROIT.length || SA) { let r = nr - 1; // points de contrôle à pas inégal
+      if (inv_ground.length || DROIT.length || SA || CR.some((c, i) => c !== i * step)) { let r = nr - 1; // points de contrôle à pas inégal (point ajouté à l'arrêt en gare ou au bout d'un rail mobile compris : sinon tunnels et niveaux décalés de 3 m, OzIris, 31/12)
         for (let q = 1; q < nr; q++) if (SG[q] >= sg) { r = q; break; }
         const rf = r - 1 + (sg - SG[r - 1]) / ((SG[r] - SG[r - 1]) || 1); let jj = 0; CR.forEach((c, q) => { if (c <= rf) jj = q; });
         const nx_ = jj + 1 < CR.length ? CR[jj + 1] : nr; fi = jj + (rf - CR[jj]) / (nx_ - CR[jj]); }
       else fi = sg * n / L0 / step;
       const pt = (i, t) => { const P = [-1, 0, 1, 2].map(d => cps[pmod(i + d, m)]), t2 = t * t, t3 = t2 * t;
         return [0, 1, 2].map(k => .5 * ((2 * P[1][k]) + (-P[0][k] + P[2][k]) * t + (2 * P[0][k] - 5 * P[1][k] + 4 * P[2][k] - P[3][k]) * t2 + (-P[0][k] + 3 * P[1][k] - 3 * P[2][k] + P[3][k]) * t3)); };
-      const i0 = Math.trunc(fi), jt = pmod(pyRoundInt((fi - i0) * SUB), SUB); let acc = 0.0, prev = null;
+      let i0 = Math.trunc(fi), jt = pyRoundInt((fi - i0) * SUB); if (jt >= SUB) { i0++; jt = 0; } // arrondi au point de contrôle suivant, pas au début du même (bout de tunnel jusqu'à 3 m trop court, 31/12)
+      let acc = 0.0, prev = null;
       for (let i = 0; i <= i0; i++) for (let j = 0; j < SUB; j++) { const q = pt(i, j / SUB); if (prev) acc += hyp(q[0] - prev[0], q[1] - prev[1], q[2] - prev[2]);
         prev = q; if (i === i0 && j === jt) return acc; }
       return acc;
