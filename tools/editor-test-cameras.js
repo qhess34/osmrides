@@ -71,9 +71,9 @@ module.exports = async function cameras(T) {
       await p.click(await vuBloc(p, '#bCamRev')); await sleep(400); ok((await G()) === null && Object.keys(await CA()).length === ids0.length, 'caméra : « Origine des caméras » retire GAME.site.cams, caméras de SITE.cams rendues');
       ok(await ed(p, 'ED.chargements()') === n0 && await vivant(), 'caméras : tout à chaud, aucun rechargement ni reconstruction du jeu');
       // ── limites ──
-      await esc(p); await p.click(await vuBloc(p, '#bVueSel')).catch(() => { }); await sleep(100);
+      await esc(p); await p.click(await vuBloc(p, '#bVueLim')).catch(() => { }); await sleep(100);
       const V0 = await J(p, 'ED.E("VIEW")'), e = await J(p, `ED.E('empriseBrute()')`).then(a => [Math.floor(a[0]), Math.ceil(a[1]), Math.floor(a[2]), Math.ceil(a[3])]);
-      if (!(await ed(p, `ED.sel()&&ED.sel().t==='secCadrage'`))) { await p.click(await vuBloc(p, '#bVueSel')); await sleep(200); }
+      if (!(await ed(p, `ED.sel()&&ED.sel().t==='secCadrage'`))) { await p.click(await vuBloc(p, '#bVueLim')); await sleep(200); }
       ok(V0.bounds[0] <= e[0] && V0.bounds[1] >= e[1] && V0.bounds[2] <= e[2] && V0.bounds[3] >= e[3], 'limites : celles de Zeus contiennent le circuit, la gare et la file');
       // réduire : coin bas-droit tiré jusqu'au centre de l'emprise => ramené à l'emprise, avertissement, appliqué à chaud
       { const c = await ed(p, `ED.toScr(${V0.bounds[1]},${V0.bounds[3]})`), t = await ed(p, `ED.toScr(${(e[0] + e[1]) / 2},${(e[2] + e[3]) / 2})`);
@@ -90,11 +90,14 @@ module.exports = async function cameras(T) {
       const cir = await J(p, `ED.draft().site.view`), VC = await J(p, 'ED.E("VIEW")');
       ok(JSON.stringify(cir.bounds) === JSON.stringify(VC.bounds) && cir.bounds[0] <= e[0] && cir.bounds[1] >= e[1] && cir.bounds[2] <= e[2] && cir.bounds[3] >= e[3] && cir.bounds[1] < gem.bounds[1], `« Autour du circuit » : limites serrées (${cir.bounds.join(', ')}), sans exclure gare ni file`);
       // déplacer les limites par la poignée du haut (déplacement permis dans la marge de l'emprise)
-      { if (!(await ed(p, `ED.sel()&&ED.sel().t==='secCadrage'`))) { await p.click(await vuBloc(p, '#bVueSel')); await sleep(200); }
+      { if (!(await ed(p, `ED.sel()&&ED.sel().t==='secCadrage'`))) { await p.click(await vuBloc(p, '#bVueLim')); await sleep(200); }
         const b = (await J(p, `ED.draft().site.view`)).bounds; await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${(b[0] + b[1]) / 2};cam.z=${(b[2] + b[3]) / 2};cam.s=Math.min(VW/${b[1] - b[0]},VH/${b[3] - b[2]})*.8;0')`); await sleep(150);
         const h0 = await ed(p, `ED.toScr(${(b[0] + b[1]) / 2},${b[2]})`); await drag(p, h0, [h0[0] + 25, h0[1] - 18]); await settle(p);
         const gb = (await J(p, `ED.draft().site.view`)).bounds, dx = gb[0] - b[0], dz = gb[2] - b[2];
         ok(dx > 1 && dz < -1 && near(gb[1] - gb[0], b[1] - b[0], .02) && near(gb[3] - gb[2], b[3] - b[2], .02) && gb[0] <= e[0] && gb[1] >= e[1] && gb[2] <= e[2] && gb[3] >= e[3], `limites : la poignée du haut déplace le rectangle (${Math.round(dx)} ; ${Math.round(dz)} m), même taille, circuit toujours dedans`); }
+      await esc(p); // la fenêtre couvrait le bord
+      { const b = (await J(p, `ED.draft().site.view`)).bounds, q0 = await ed(p, `ED.toScr(${b[1]},${b[2] + (b[3] - b[2]) * .3})`); await drag(p, q0, [q0[0] + 30, q0[1] + 40]); await settle(p); // un bord tiré : lui seul bouge
+        const gb = (await J(p, `ED.draft().site.view`)).bounds; ok(gb[1] > b[1] + 1 && gb[0] === b[0] && gb[2] === b[2] && gb[3] === b[3], `limites : bord est tiré à la souris (${b[1]} vers ${gb[1]}), les trois autres inchangés`); }
       await p.click(await vuBloc(p, '#bVueRev')); await settle(p); ok(!(await J(p, `(ED.draft().site||{}).view||null`)) && JSON.stringify((await J(p, 'ED.E("VIEW")')).bounds) === JSON.stringify((await J(p, 'ED.E("SITE_BASE.view||vueEmprise()")')).bounds), 'limites : « Origine » retire GAME.site.view, limites d\'origine rendues (SITE.view, sinon emprise du moteur)');
       ok(await vivant(), 'limites : page de l\'éditeur jamais rechargée');
       ok(!errors.length, 'zeus : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));
@@ -134,11 +137,11 @@ module.exports = async function cameras(T) {
       ok(['gare', 'file', 'lift'].every(k => cs.includes(k)) && cs.every(k => C[k].x >= V.bounds[0] && C[k].x <= V.bounds[1] && C[k].z >= V.bounds[2] && C[k].z <= V.bounds[3] && C[k].s >= 2 && C[k].s <= 60), `créée : caméras par défaut lues sur le circuit (${cs.join(', ')}), dans les limites`);
       ok((await p.locator('#cadrageBox [data-cam]').count()) === cs.length && (await BT(p)).length >= cs.length + 1, 'créée : caméras listées dans la section et boutons du jeu');
       // clic sur une caméra (marqueur) : fenêtre
-      await p.click(await vuBloc(p, '#bVueSel')); await sleep(200);
+      await p.click(await vuBloc(p, '#bCamSel')); await sleep(200);
       { const c = C.lift || C[cs[0]]; await voir(p, c.x, c.z, 6); await sleep(150); const q = await ed(p, `ED.toScr(${c.x},${c.z})`); await p.mouse.click(q[0], q[1]); await sleep(300);
         ok(await ed(p, 'ED.modal()') && /Caméra/.test(await p.textContent('#mSelT')), 'créée : clic sur le marqueur d\'une caméra = fenêtre de la caméra'); await esc(p); }
       // limite qui voudrait exclure le circuit : refusée
-      { await p.click(await vuBloc(p, '#bVueSel')).catch(() => { }); if (!(await ed(p, `ED.sel()&&ED.sel().t==='secCadrage'`))) await p.click(await vuBloc(p, '#bVueSel'));
+      { await p.click(await vuBloc(p, '#bVueLim')).catch(() => { }); if (!(await ed(p, `ED.sel()&&ED.sel().t==='secCadrage'`))) await p.click(await vuBloc(p, '#bVueLim'));
         await sleep(200); await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";0')`); await sleep(100);
         const b = (await J(p, 'ED.E("VIEW")')).bounds, c0 = await ed(p, `ED.toScr(${b[0]},${b[2]})`), t = await ed(p, `ED.toScr(${(e[0] + e[1]) / 2},${(e[2] + e[3]) / 2})`);
         await drag(p, c0, t); await settle(p); const gv = (await G()).view, VV = await J(p, 'ED.E("VIEW")');
@@ -151,7 +154,7 @@ module.exports = async function cameras(T) {
       await p.click(await vuBloc(p, '#bCamAdd')); await sleep(200); await voir(p, 50, 10, 8); await p.fill('#bCamNom', 'Garage'); await p.click('#bCamSave'); await sleep(500);
       { const g = (await G()).cams; ok(g && g.garage && g.garage.label === 'Garage' && g.garage.x === 50 && g.garage.s === 8 && g.gare && g.file && g.lift, 'créée : caméra « Garage » ajoutée (identifiant garage), caméras par défaut reprises dans GAME.site.cams'); }
       ok(await ed(p, 'window.__vivant') === 1, 'créée : page de l\'éditeur jamais rechargée');
-      if (process.env.CAPTURE) { await esc(p); await p.click(await vuBloc(p, '#bVueSel')).catch(() => { }); if (!(await ed(p, `ED.sel()&&ED.sel().t==='secCadrage'`))) await p.click(await vuBloc(p, '#bVueSel')); await sleep(300);
+      if (process.env.CAPTURE) { await esc(p); await p.click(await vuBloc(p, '#bVueLim')).catch(() => { }); if (!(await ed(p, `ED.sel()&&ED.sel().t==='secCadrage'`))) await p.click(await vuBloc(p, '#bVueLim')); await sleep(300);
         const bb = (await J(p, 'ED.E("VIEW")')).bounds; await ed(p, `ED.E('cam.g=null;cam.follow=-1;cam.key="";cam.x=${(bb[0] + bb[1]) / 2};cam.z=${(bb[2] + bb[3]) / 2};cam.s=3.2;0')`); await sleep(500);
         await p.locator('#secCadrage').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.CAPTURE, type: process.env.CAPTURE.endsWith('.jpg') ? 'jpeg' : 'png', quality: process.env.CAPTURE.endsWith('.jpg') ? 70 : undefined }); }
       ok(!errors.length, 'créée : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));

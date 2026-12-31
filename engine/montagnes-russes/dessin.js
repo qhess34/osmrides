@@ -79,8 +79,8 @@ const RES_BARS=RES_PER==='row'||RES_PER==='group'?Array.from({length:RES_N},(_,b
    Lift : la passerelle est elle-même l'escalier (marches tous les 20 cm de montée), prolongée en descendant depuis lift0 jusqu'au sol (pied, 20 m au plus ; sinon tour
    d'escalier au pied), paliers de repos tous les 6 m de montée (intermédiaires), palier au sommet. Frein surélevé : tour d'escalier (volées alternées de 2 m de montée,
    vue du dessus : les deux dernières) à une extrémité ; frein collé au sommet du lift : même passerelle que le lift, pas de tour.
-   Côté : SITE.catwalks.side[<zone>] : absent = automatique (le plus dégagé : ni quai / gare, ni autre voie, ni file) ; 1 ou 'right' = droite du sens de marche ;
-   −1 ou 'left' = gauche ; 'both' = les deux côtés (deux passerelles, tour d'escalier une seule fois, du côté le plus dégagé) ; 'none' = aucune ; 'auto' = automatique (annule un côté donné par SITE). Un choix explicite
+   Côté : SITE.catwalks.side[<zone>] : absent = aucune (rien d'inventé, propriétaire 31/12) ; 'auto' = le plus dégagé (ni quai / gare, ni autre voie, ni file) ; 1 ou 'right' = droite du sens de marche ;
+   −1 ou 'left' = gauche ; 'both' = les deux côtés (deux passerelles, tour d'escalier une seule fois, du côté le plus dégagé) ; 'none' = aucune. Un choix explicite
    vaut aussi pour une zone au sol (il remplace l'automatique et ground:false). Coaster inversé : plancher unique, 'both' = comme l'automatique. Les tronçons portés par
    un rail mobile (rail A / rail B, aiguillage) n'ont jamais de passerelle de zone, quel que soit le choix : la leur se règle par rail (SITE.yard.catwalks, plus bas).
    Zone de freinage AU SOL (hors gare) : passerelle au niveau de la voie, sans tour, sur le plus long tronçon libre (ni quai, ni gare,

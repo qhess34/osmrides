@@ -34,6 +34,7 @@ function hit(p) {
     if (hb) break; } // objets étendus des couches, priorité la plus basse (lift, zones de freinage, gare, rail moving)
   if (hb && hb.m !== 'gp') return hb; // tronçons de voie (gare comprise) avant le quai
   if (w) return { t: 'file', w: w.id };
+  if (!cache) for (const d of SECS) if (d.hitFond) { const f = d.hitFond(p, tol, X); if (f) return f; } // rail sans rôle (passerelle à y poser) : après tout autre objet, avant le quai et l'emprise de la gare
   if (quaiPolys().some(P => pipE(P, p[0], p[1]))) return { t: 'quai' }; // quai : fenêtre « Quai » (sol, portillons, zone d'attente), avant l'emprise de la gare
   return hb || null;
 }

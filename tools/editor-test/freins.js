@@ -84,6 +84,20 @@ module.exports = async (C) => {
         const c1 = await ed(pn, `[ED.E('cam').x,ED.E('cam').z]`);
           ok(c1[0] < c0[0] - 3 && !(await ed(pn, `ED.modal()`)) && !(await ed(pn, `!!ED.draft().site`)),
           `freins ${id} : glisser sur une zone déplace la carte, n'écrit rien`); }
+      { // rail nu : clic = fenêtre « Rail du circuit », passerelle posée à gauche (20 m), bout tiré à la souris, retirée (propriétaire 31/12)
+        const s0 = await ed(pn, `(()=>{const F=ED.freins.info(),Z=F.zones.concat(F.lift||[],F.gare).map(z=>[z.a,z.b]),occ=s=>Z.some(z=>s>z[0]-25&&s<z[1]+25);const L=ED.E('L');for(let s=60;s<L-60;s+=2){const f=ED.E('(()=>{const f=TR[Math.round('+s+'/DS)%N];return [f.p.x,f.p.z,f.U.y,inTunS('+s+')];})()');if(occ(s)||f[2]<.9||f[3])continue;const q=ED.toScr(f[0],f[1]);
+          if(ED.E('TR').every((g,i)=>Math.abs(i*ED.E('DS')-s)<8||Math.hypot(g.p.x-f[0],g.p.z-f[1])>7))return [s,f[0],f[1]];}return null;})()`);
+        q = await at([[s0[1], s0[2]]]); await pn.mouse.click(q[0], q[1]); await sleep(250);
+        ok((await pn.textContent('#mSelT')) === 'Rail du circuit' && await pn.isVisible('#mSel [data-fb="cw"][data-v="left"]'), `freins ${id} : clic sur un rail nu (s = ${s0[0]} m) = fenêtre « Rail du circuit » ${await pn.textContent('#mSelT')} ${JSON.stringify(await ed(pn, 'ED.sel()'))}`);
+        await pn.click('#mSel [data-fb="cw"][data-v="left"]'); await rdn();
+        const cw = () => ed(pn, `((ED.draft().site||{}).catwalks||{}).rails||null`), lg = () => ed(pn, `(()=>{const r=ED.E('freinsEd().rails[0]');return r?r.b-r.a:0;})()`), n = () => ed(pn, `ED.E('CATW.walks.filter(w=>w.id==="T0").length')`);
+        const a = await lg(), R = await cw(); ok(R && R.length === 1 && R[0].side === 'left' && Math.abs(a - 20) < .1 && (await n()) === 1 && (await pn.textContent('#mSelT')) === 'Passerelle 1', `freins ${id} : passerelle posée à gauche, ${a.toFixed(1)} m, dessinée ${JSON.stringify(R)} ${await n()} « ${await pn.textContent('#mSelT')} » ${await ed(pn, 'ED.modal()')}`);
+        ok(!S.validate(await ed(pn, `ED.draft()`), ctx).errors.length, `freins ${id} : passerelle de rail : schéma valide`); await esc();
+        const B = await ed(pn, `(()=>{const r=ED.E('freinsEd().rails[0]'),p=s=>ED.E('(()=>{const p=frameAt('+s+',mkF()).p;return [p.x,p.z];})()');return [p(r.b),p(r.b+8)].map(q=>ED.toScr(q[0],q[1]));})()`);
+        await ed(pn, `ED.freins.show('T0')`); await sleep(200); await esc(); await at([[s0[1], s0[2]]]); await drag(pn, B[0], B[1]); await rdn();
+        const b = await lg(); ok(Math.abs(b - 28) < 1.5, `freins ${id} : bout tiré de 8 m : ${b.toFixed(1)} m`);
+        await ed(pn, `ED.freins.show('T0')`); await sleep(200); await pn.click('#mSel [data-fb="cw"][data-v="none"]'); await rdn();
+        ok(!(await ed(pn, `!!ED.draft().site`)) && (await n()) === 0, `freins ${id} : « Aucune » retire la passerelle du rail`); }
       await pn.close();
     } finally { await stopServer(); if (had != null) fs.writeFileSync(gp(id), had); else if (fs.existsSync(gp(id))) fs.unlinkSync(gp(id)); }
     ok(!errors.length, 'freins : aucune erreur de page' + (errors.length ? ' : ' + errors.slice(0, 3).join(' | ') : ''));

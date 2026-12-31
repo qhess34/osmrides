@@ -227,7 +227,8 @@
   const cwRails = () => (pth(GM().site || {}, ['catwalks', 'rails']) || pth(SB(), ['catwalks', 'rails']) || []).map(o => ({ s: o.s.slice(), side: o.side }));
   const sPres = p => E(`(()=>{let b=0,m=1e9;for(let i=0;i<N;i++){const q=TR[i].p,d=Math.hypot(q.x-(${p[0]}),q.z-(${p[1]}));if(d<m&&!nivOff(lvAt(i*DS)||0)){m=d;b=i;}}return [b*DS,m];})()`); // [abscisse du jeu, distance]
   const railLibre = () => { const s = X.getSel(); return s && s.t === 'freins' && s.id === 'Rail' && s.s != null ? { id: 'Rail', name: 'Rail du circuit', s: s.s } : undefined; };
-  function cwEcrire(R, id) { fKeep(); if (fkeep.sel) { fkeep.sel = id ? { t: 'freins', id } : null; if (!id) fkeep = null; }
+  function cwEcrire(R, id) { X.setSel(id ? { t: 'freins', id } : null); // sélection posée avant : gardée à chaud comme après une reconstruction
+    if (id) fKeep(); else { fz = null; X.closeSel && X.closeSel(); }
     siteChange(o => { o.catwalks = o.catwalks || {}; if (R.length) o.catwalks.rails = R; else delSite(o, ['catwalks', 'rails']); }); }
   function cwRail(z, v) { const R = cwRails();
     if (z.id === 'Rail') { if (v === 'none') return; const Lg = E('L'), h = Math.min(CW_LONG, Lg / 2) / 2, inv = s => R2(E('PROF').inv(((s % Lg) + Lg) % Lg)); R.push({ s: [inv(z.s - h), inv(z.s + h)], side: v }); return cwEcrire(R, 'T' + (R.length - 1)); }
@@ -338,8 +339,8 @@
       if (F.lift && vu(F.lift)) return { t: 'freins', id: 'Lift', m: 'l', p };
       if (vu(F.gare)) return { t: 'freins', id: 'St', m: 'g', p };
       if (JSON.parse(E('JSON.stringify(trains.filter(t=>t.st!=="garage").map(t=>[0,.25,.5,.75,1].map(k=>{const p=frameAt((t.s-VL*k+L)%L,mkF()).p;return [p.x,p.z];})))')).some(Q => nearL(Q, p, w))) return { t: 'freins', id: 'Train', m: 't', p }; // train hors d'une zone
-      { const q = sPres(p); if (q[1] < w && !E(`MVS.some(r=>dnS(r.a,${q[0]})<=r.b-r.a)`)) return { t: 'freins', id: 'Rail', m: 'r', s: q[0], p }; } // rail nu : y poser une passerelle
       if (F.gare.poly && pip(F.gare.poly, p)) return { t: 'freins', id: 'St', m: 'gp', p }; }, // emprise de la gare : après le quai (editor.js hit)
+    hitFond(p, tol, x) { X = x; if (!FE()) return; const q = sPres(p); if (q[1] < Math.max(tol, 1.2) && !E(`MVS.some(r=>dnS(r.a,${q[0]})<=r.b-r.a)`)) return { t: 'freins', id: 'Rail', m: 'r', s: q[0], p }; }, // rail nu : y poser une passerelle
     drag(p, x, d) { X = x; if (d && /^b[01]$/.test(d.m)) { const k = +d.m[1], z = fZone(d.id), q = sPres(p); if (!z) return; const Lg = E('L'), o = k ? z.a : z.b, lg = k ? ((q[0] - o) % Lg + Lg) % Lg : ((o - q[0]) % Lg + Lg) % Lg;
       if (lg >= 2 && lg < Lg / 2) cwTire = { i: +d.id.slice(1), k, s: q[0] }; return; } // bout d'une passerelle : suit la voie, 2 m au moins
       const s = fSel(); if (!fpan) { fpan = s && s.p ? s.p : p; E('cam.g=null;cam.follow=-1;cam.key="";0'); } const c = E('cam'); c.x -= p[0] - fpan[0]; c.z -= p[1] - fpan[1]; }, // glisser sur une zone : déplace la carte
