@@ -1,8 +1,7 @@
 'use strict';
 /* ══════════ ÉTAT DU JEU PROPRE AUX MONTAGNES RUSSES ══════════ */
 // état propre au type, ajouté à G (engine/noyau/base.js) : sauvegardé avec lui
-Object.assign(G,{auto:true,estop:false,plat:new Array(SEATS).fill(null),platT:0,platR:[],platRT:0,gatesOpen:false,gate:0,resOpen:false,bypass:false,dev:{pos:DEV0,to:DEV0,k:1},ra:{pos:0,to:0,k:1},zm:{},zk:{},liftOff:false,liftM:false,
-  wear:{chain:45,track:35,brake:40},liftBroken:false,brakeFault:false});
+Object.assign(G,{auto:true,estop:false,plat:new Array(SEATS).fill(null),platT:0,platR:[],platRT:0,gatesOpen:false,gate:0,resOpen:false,bypass:false,dev:{pos:DEV0,to:DEV0,k:1},ra:{pos:0,to:0,k:1},zm:{},zk:{},liftOff:false,liftM:false});
 function mkTrain(i,name,col,col2,wear,st){
   return {i,name,col,col2,wear,st,s:S_ST,v:0,g:0,lane:0,mv:0,blk:false,told:false,seats:new Array(SEATS).fill(null),phase:'board',pt:0,idle:0,
     depReq:false,toPre:false,fdrive:0,outReq:false,hold:0,fault:null,hs:false,entering:false,inBrake:false,inLift:false,failAt:-1,arms:0,rc:new Array(NCARS).fill(0),rcT:0}; // sécurités : rc[k] = ouverture du wagon k (0 verrouillées … 1 ouvertes, animée) ; rcT = wagons à garder ouverts (bits) après le verrouillage, jusqu'au passage d'un opérateur
@@ -60,13 +59,19 @@ const liftArret=()=>G.liftOff||!G.liftM&&liftScript('Lift'); // arrêté au pupi
 const liftBusy=t=>trains.some(o=>o!==t&&o.st==='run'&&o.s>=S_LIFT0&&o.s<S_REL); // un autre train est sur le lift (ou retenu en haut) : un seul train à la fois sur le lift
 const parked=t=>t.st==='garage'||t.st==='station';
 const held=t=>t.st==='run'&&t.v===0&&(zoneOf(t.s)==='brake'||t.blk);
-// travaux de maintenance (engine/noyau/base.js JOBS) : lift, chaîne, voie, freins, train, sécurités
-Object.assign(JOBS,{
-  liftFix:{label:'Dépannage du lift',dur:18,cost:250,ok:()=>G.liftBroken,fin(t){G.liftBroken=false;G.wear.chain=Math.max(0,G.wear.chain-15);log('Lift dépanné, la chaîne repart.','good');}},
-  chainRev:{label:'Révision de la chaîne',dur:30,cost:450,lock:true,ok:()=>!trains.some(o=>o.st==='run'&&o.s>=S_ST&&o.s<S_REL),fin(t){G.liftBroken=false;G.wear.chain=0;log('Chaîne du lift révisée.','good');}},
-  trackRev:{label:'Entretien de la voie',dur:55,cost:900,lock:true,ok:()=>trains.every(o=>parked(o)||held(o)),fin(t){G.wear.track=0;log('Voie remise en état.','good');}},
-  brakeFix:{label:'Déblocage des freins',dur:14,cost:200,ok:()=>G.brakeFault,fin(t){G.brakeFault=false;G.wear.brake=Math.max(0,G.wear.brake-15);log('Freins débloqués.','good');}},
-  brakeRev:{label:'Révision des freins',dur:25,cost:350,lock:true,ok:()=>trains.every(parked),fin(t){G.brakeFault=false;G.wear.brake=0;log('Freins révisés.','good');}},
-  trainRev:{label:'Révision',dur:40,cost:600,ok:t=>t.st==='garage'&&!t.mv,fin(t){t.wear=0;t.hs=false;t.fault=null;log(t.name+' révisé, prêt à rouler.','good');}},
+/* Équipements qui s'usent (engine/noyau/entretien.js : usure, pannes, travaux, cartes du pupitre) et lois des trains, lues ici ET envoyées telles quelles au régime estimé de la page du lieu (noyau/estime.js).
+   satSeuil / satFacteur : au-delà, le plaisir d'un passager est multiplié par satFacteur ; hs : usure d'un train hors service. */
+const RISQUES={chain:Object.assign({panne:'liftBroken'},USURES.lift),brake:Object.assign({panne:'brakeFault'},USURES.frein),
+  track:{parTour:1.1,bloque:100,satSeuil:75,satFacteur:.4},train:{parTour:5,revoir:50,seuil:55,plage:45,p:.3,loi:'lin',panne:'lapbars',hs:100}};
+equipement({cle:'chain',id:'Chain',nom:'Chaîne du lift',u0:45,risque:RISQUES.chain,
+  fix:{type:'liftFix',label:'Dépannage du lift',bouton:'Dépanner',...TRAVAUX.lift.fix,dit:'Lift dépanné, la chaîne repart.'},
+  rev:{type:'chainRev',label:'Révision de la chaîne',bouton:'Réviser',...TRAVAUX.lift.rev,lock:true,ok:()=>!trains.some(o=>o.st==='run'&&o.s>=S_ST&&o.s<S_REL),dit:'Chaîne du lift révisée.'}});
+equipement({cle:'track',id:'Track',nom:SITE.trackName||'Voie',u0:35,risque:RISQUES.track,
+  rev:{type:'trackRev',label:'Entretien de la voie',bouton:'Entretien de la voie',dur:55,cost:900,lock:true,ok:()=>trains.every(o=>parked(o)||held(o)),dit:'Voie remise en état.'}});
+equipement({cle:'brake',id:'Brake',nom:'Zones de freinage',u0:40,risque:RISQUES.brake,
+  fix:{type:'brakeFix',label:'Déblocage des freins',bouton:'Débloquer',...TRAVAUX.frein.fix,dit:'Freins débloqués.'},
+  rev:{type:'brakeRev',label:'Révision des freins',bouton:'Réviser',...TRAVAUX.frein.rev,lock:true,ok:()=>trains.every(parked),dit:'Freins révisés.'}});
+Object.assign(JOBS,{ // travaux d'un train
+  trainRev:{label:'Révision',dur:40,cost:600,ok:t=>t.st==='garage'&&!t.mv,fin(t){t.fault=null;finRevision(t,t.name+' révisé, prêt à rouler.');}},
   rearm:{label:'Réarmement des lapbars',dur:8,cost:0,ok:t=>t.fault==='lapbars',fin(t){t.fault=null;t.phase='ready';for(const o of OPS)o.ok=true;log('Lapbars réarmés sur '+t.name+'.','good');}}
 });

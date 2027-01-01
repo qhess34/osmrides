@@ -50,7 +50,7 @@
     if(!(G.time>=T_OPEN&&G.time<T_CLOSE))G.time=T_OPEN;if(!(G.played>=0))G.played=0;if(!d.hl)G.played/=30; // partie d'avant l'horloge calée sur les trains (0.24.0) : durée comptée 30 fois trop vite
     if(!(G.wage>=0))G.wage=0;
     for(const v of SV)if(v.restaure)v.restaure(d); // places d'attente, véhicules… (couche du type)
-    G.job=d.job?Object.assign({},d.job,{t:d.job.t>=0?fournitSv('cible',undefined,d.job.t):undefined}):null;
+    G.job=d.job?Object.assign({},d.job,{t:d.job.t>=0?fournitSv('cible',undefined,d.job.t):undefined}):null;if(G.job&&!JOBS[G.job.type])G.job=null; // équipement retiré depuis
     G.queue=d.q.map(a=>{const v={ci:a[0],w:a[1],pat:a[2],side:a[3],sp:a[4],ph:a[5],mv:!!a[6],y:0};
       if(a.length<=8){v.mode='q';v.r=a[7];v.x=0;v.z=0;v.pts=[];v.i=1;}
       else{v.mode='app';v.i=a[8];v.x=a[9];v.z=a[10];v.pts=[];for(let j=0;j<a[11].length;j+=2)v.pts.push([a[11][j],0,a[11][j+1]]);}

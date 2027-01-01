@@ -3,7 +3,7 @@
    Propriétaire, 24/12 : le garage de Menhir Express est un local près de la gare, où les bateaux sont rangés sur étagère et réparés.
    Un seul treuil, sur une seule poutre (IPN) : translation perpendiculaire au parcours, le bateau reste parallèle au tapis.
    Le local a deux parties sous la poutre : la réparation (un bateau, côté tapis) et le stockage sur étagères (au fond ; disposition ESTIMÉE). L'équipe du local passe seule les bateaux de l'une à l'autre, tapis en marche (ainsi le treuil est libre quand le joueur arrête le tapis).
-   OSM ne sait pas le décrire : il se pose dans l'éditeur, SITE.water.atelier = {x, z (milieu du local), angle (degrés, grand côté), w, d (m), places}. Sans local : ni usure ni révision des bateaux.
+   OSM ne sait pas le décrire : il se pose dans l'éditeur, SITE.water.atelier = {x, z (milieu du local), angle (degrés, grand côté), w, d (m), places}. Sans local : révision sur l'eau, hors exploitation (entretien.js).
    Tout se fait à la main (propriétaire, 24/12) : le tapis de la gare est en deux parties, en amont du local et devant lui. Sortir : arrêter le tapis devant le local, cliquer sur le bateau, bouton Sortir.
    Remettre : tapis arrêté et place libre devant le local, bouton Retour. Un seul bateau au treuil et un seul en réparation à la fois. Durées, vitesses, usure et prix ESTIMÉS. */
 const ENTRETIEN={parTour:6,revoir:50,seuil:55,plage:45,p:.35,duree:90,prix:80,treuil:.2,accroche:8,places:6}; // usure par tour, usure où la révision est conseillée, avarie (au tour : p × (usure − seuil) / plage), s, €, m/s, s, étagères
@@ -17,7 +17,8 @@ const ATL=(()=>{const a=(SITE.water||{}).atelier;if(!a||!isFinite(a.x)||!isFinit
     cols,col:k=>(cols/2-(k<0?cols:k%cols))*pas2,porte:.8,coupe:(STATION.s0+uc-EAU.len/2-EAU.gap-.5)%L, // porte : écart (m) toléré entre le bateau et la poutre ; coupe : jonction des deux tapis (l'avant des bateaux y attend)
     degage:EAU.channel/2+EAU.width/2+.25};})(); // cols : étagères côte à côte sous la poutre (le fond d'abord), le reste en hauteur ; k = -1 : place de réparation ; col : décalage de l'étagère k le long de la poutre ; degage : distance à l'axe où le bateau ne gêne plus le tapis
 G.convoyeur2=G.convoyeur; // tapis devant le local (G.convoyeur : tapis amont)
-bateaux.forEach((o,i)=>{o.wear=ATL?(i*37)%58:0;o.hs=false;o.at=null;}); // usure de départ étalée : tous les bateaux n'ont pas le même âge
+const USE_BAT=(!!ATL||!!STATION&&EAU.quai)&&!G.sandbox; // les bateaux s'usent si l'on peut les réviser ; jamais en bac à sable
+bateaux.forEach((o,i)=>{o.wear=USE_BAT?(i*37)%58:0;o.rev=0;o.hs=false;o.at=null;}); // usure de départ étalée : tous les bateaux n'ont pas le même âge
 /* o.at : bateau au treuil ou au local {e:'sort'|'stock' (posé)|'mut' (du stockage à la réparation ou l'inverse)|'remise', s (abscisse de son milieu sur le tapis), d (m parcourus le long de la poutre depuis l'axe du tapis), t (s d'accroche restantes), k (étagère, -1 : réparation), rev (s de révision restantes)} */
 const finA=k=>ATL.D+ATL.col(k);
 function poseAtelier(o){const a=o.at,e=a.e==='sort'?(aval(STATION.s0,a.s)-ATL.uc)*clamp(a.t/ENTRETIEN.accroche,0,1):0; // écart au droit de la poutre, rattrapé pendant l'accroche
@@ -35,7 +36,7 @@ function mutation(){if(!tapisAval())return;const r=aReparer(),w=auLocal().find(o
   const o=r||w,k=r?etagere():-1;if(k==null)return;o.at.e='mut';o.at.k=k;o.at.t=ENTRETIEN.accroche;}
 const verrouTreuil=()=>{const o=ATL&&auTreuil();return !!o&&(o.at.e==='remise'||!absent(o));}; // sécurité : le tapis devant le local ne repart pas tant qu'un bateau est au-dessus
 function pasAtelier(dt){if(!ATL)return;
-  {const r=enRevision();if(r){if(r.at.rev===ENTRETIEN.duree)pay(ENTRETIEN.prix);r.at.rev-=dt;if(r.at.rev<=0){r.at.rev=0;r.wear=0;r.hs=false;G.stats.rev=(G.stats.rev||0)+1;log('Bateau '+(r.i+1)+' révisé, prêt à retourner sur le tapis.','good');}}}
+  {const r=enRevision();if(r){if(r.at.rev===ENTRETIEN.duree)pay(ENTRETIEN.prix);r.at.rev-=dt;if(r.at.rev<=0){r.at.rev=0;finRevision(r,'Bateau '+(r.i+1)+' révisé, prêt à retourner sur le tapis.');}}}
   const o=auTreuil();if(G.estop)return;if(!o)return mutation(); // arrêt d'urgence : treuil coupé aussi
   const a=o.at,sens=a.e==='sort'?1:-1;if(a.t>0){a.t-=dt;return;}
   if(a.e==='mut'){const f=finA(a.k),v=ENTRETIEN.treuil*2*dt;if(Math.abs(f-a.d)<=v){a.d=f;a.e='stock';}else a.d+=Math.sign(f-a.d)*v;return;}
@@ -63,9 +64,8 @@ function treuil(q){if(!ATL)return;const non=refusTreuil(q);if(non)return log(non
   if(q==='sortir'){const o=bateaux[G.atelier.sel];o.v=0;o.at={e:'sort',s:(o.s-EAU.len/2+L)%L,d:0,t:ENTRETIEN.accroche,k:placeLocal(),rev:0};G.atelier.sel=-1;log('Bateau '+(o.i+1)+' accroché au treuil.');}
   else{const o=prets()[0],a=o.at;if(choisi(o))G.atelier.sel=-1; /* sélectionné au local : les visiteurs y montent de nouveau */a.s=placeLibre();o.s=(a.s+EAU.len/2)%L;o.v=0;a.e='remise';a.t=ENTRETIEN.accroche;a.d=finA(a.k);log('Bateau '+(o.i+1)+' quitte le local.');}}
 // fin d'un tour : usure, puis avarie possible ; un bateau hors service fait le tour à vide jusqu'à ce qu'il soit sorti
-function useBateau(o){if(!ATL||G.sandbox)return;const E=ENTRETIEN,av=o.wear;o.wear=Math.min(100,o.wear+E.parTour);
-  if(!o.hs&&(o.wear>=100||Math.random()<Math.max(0,(o.wear-E.seuil)/E.plage)*E.p)){o.hs=true;G.stats.avaries=(G.stats.avaries||0)+1;sfx.alarm();log('Bateau '+(o.i+1)+' hors service : il tourne à vide, sortez-le au treuil.','bad');}
-  else if(av<E.revoir&&o.wear>=E.revoir)log('Bateau '+(o.i+1)+' à réviser (usure '+Math.round(o.wear)+' %).','warn');}
+function useBateau(o){if(!USE_BAT)return;const E=ENTRETIEN,n='Bateau '+(o.i+1);useVehicule(o,E,n,ATL?'.':' : l\'équipe s\'en occupe en gare, entrée fermée et sans visiteurs.');
+  if(!o.hs&&(o.wear>=100||Math.random()<Math.max(0,(o.wear-E.seuil)/E.plage)*E.p)){sfx.alarm();horsService(o,n+' hors service : il tourne à vide, '+(ATL?'sortez-le au treuil.':'il sera révisé en gare, entrée fermée et sans visiteurs.'));}}
 /* Dessin : sol du local et étagères ; au-dessus des bateaux, l'IPN et son treuil. Aucun toit (il vient d'OSM s'il existe : bâtiment au-dessus du local, effacé au zoom comme une remise). */
 const repereA=f=>{ctx.save();ctx.translate(ATL.c0[0],ATL.c0[1]);ctx.rotate(Math.atan2(ATL.n[1],ATL.n[0]));f();ctx.restore();}; // x le long de la poutre, y le long du tapis
 function dessinAtelier(){const {w,d}=ATL,l=EAU.len/2,o=auTreuil();ctx.save();ctx.lineCap='butt';ctx.lineJoin='miter';
@@ -83,9 +83,8 @@ function dessinPoutre(){const a=-EAU.channel/2-.2,b=finA(0)+EAU.width/2+.2,o=auT
   repereA(()=>{ctx.fillStyle='#5d6468';ctx.fillRect(a,-.11,b-a,.22);ctx.fillStyle='#8b9296';ctx.fillRect(a,-.035,b-a,.07); // IPN vu de dessus
     ctx.fillStyle='#39434c';ctx.fillRect(x-.3,-.24,.6,.48);ctx.fillStyle='#a08a3e';ctx.fillRect(x-.16,-.17,.32,.34);});} // chariot et treuil
 extension({nom:'aquatique',step:pasAtelier,
-  bacASable(){for(const o of bateaux){o.wear=0;o.hs=false;}},
+  bacASable(){for(const o of bateaux){o.wear=0;o.hs=false;o.rev=0;}},
   couvreVoie(pts){return ATL&&pipXZ(pts,ATL.x,ATL.z)?true:undefined;}, // bâtiment OSM au-dessus du local : toit effacé au zoom
   actions:{treuil(q){treuil(q);}},
-  bilan:()=>ATL&&!G.sandbox?[['Bateaux révisés',G.stats.rev||0],['Bateaux mis hors service',G.stats.avaries||0]]:[],
   objets(items){if(ATL)items.push({h:ATL.h+.02,r:rangEau(ATL.sc),atelier:true},{h:ATL.h+.25,r:rangEau(ATL.sc),poutre:true});},
   dessinObjet(o){if(o.atelier){dessinAtelier();return true;}if(o.poutre){dessinPoutre();return true;}}});

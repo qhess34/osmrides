@@ -73,7 +73,7 @@ function pasQuai(dt){
       walker([[fr.x,0,fr.z],...SITE.board.via.map(P3q),...alleeQuai(QUAI.entree,QUAI.place(i)),placeQuai(i)],r.ci,()=>{r.on=true;},3,0,'wait');
       G.walkers[G.walkers.length-1].place=i;}}
   if(PLATEAU){pasPlateau(dt);return;}if(EAU.arret)pasPortillons(dt);else for(const o of bateaux){const u=dansGare(o);
-    if(u==null){if(o.monte){G.stats.disp++;o.monte=false;}o.descendu=false;continue;}
+    if(u==null){if(o.monte){departBateau();o.monte=false;}o.descendu=false;continue;}
     if(!tapisDe(o))continue; // tapis arrêté : ni descente ni montée
     if(!G.auto)continue; // manuel : sans ordre, les passagers font un tour de plus et le bateau repart vide
     if(!o.descendu&&u>=QUAI.sD&&u<QUAI.sM+1.5){descendre(o);o.descendu=true;}
@@ -87,10 +87,12 @@ function pasQuai(dt){
 }
 // opérateurs : un à la descente (côté sortie), un à la montée (côté file), au bord de l'eau ; bras tendu pendant le signe
 const OPERATEURS=QUAI&&EAU.envoi?[{u:QUAI.place(0)+.95,la:EAU.channel/2+.55,signe:()=>G.portes?1:G.signeM}]:QUAI&&PLATEAU?[{u:QUAI.place(0)-2.4,la:PLATEAU.rb-PLATEAU.rs,signe:()=>G.signeD},{u:QUAI.place(EAU.seats-1)+1.9,la:PLATEAU.rb-PLATEAU.rs,signe:()=>G.signeM}]:QUAI&&!EAU.arret?[{u:QUAI.sD+EAU.len/2+.6,la:-(EAU.channel/2+.55),signe:()=>G.signeD},{u:QUAI.place(EAU.seats-1)+.9,la:EAU.channel/2+.55,signe:()=>G.signeM}]:[];
+const intervallePossible=()=>EAU.arret?cyclePossible():(EAU.len+EAU.gap)/Math.min(EAU.station,...VL0); // s entre deux bateaux au plus court (ESTIMÉ)
+const departBateau=()=>{G.stats.disp++;departMesure();};
 extension({nom:'aquatique',
   embarquement:QUAI?(()=>{const f=frameAt(STATION.s0+QUAI.long/2,mkF()),t=Math.hypot(f.T.x,f.T.z)||1,r=(Math.hypot(f.R.x,f.R.z)||1)*QUAI.cote;return {repere:{x:f.p.x,z:f.p.z,tx:f.T.x/t,tz:f.T.z/t,rx:f.R.x/r,rz:f.R.z/r},ligneOk:(x,z)=>PLATEAU?Math.hypot(x-PLATEAU.x,z-PLATEAU.z)<PLATEAU.rs-.4:latP([x,0,z])>=QUAI.allee-.35};})():null,
   // débit possible (passagers par heure, ESTIMÉ) : un bateau plein après l'autre sur le tapis de la gare, ou au pied du lift le plus lent
-  debitPossible:()=>EAU.arret?EAU.seats*3600/cyclePossible():EAU.seats*3600*Math.min(EAU.station,...VL0)/(EAU.len+EAU.gap),
+  debitPossible:()=>EAU.seats*3600/intervallePossible(),
   step:pasQuai,
   // rang de la gare si la ligne pts passe sur l'un des deux planchers, sinon null (ordre vertical commun)
   // plateau tournant : un accès de niveau OSM supérieur (escalier layer=1) passe au-dessus de lui, avec ses visiteurs
@@ -104,7 +106,7 @@ extension({nom:'aquatique',
       const m=q==='amont'?G.convoyeur:G.convoyeur2;log('Tapis '+(q==='amont'?'amont':'devant le local')+(m?' en marche.':' arrêté.'));},
     liftEau(k){k=+k;if(!LIFTS[k])return;G.lifts[k]=!G.lifts[k];log('Lift '+(k+1)+(G.lifts[k]?' en marche.':' arrêté.'));},
     freinEau(k){k=+k;if(!FREINS[k])return;G.freins[k]=!G.freins[k];G.lacher[k]=false;log('Frein '+(k+1)+(G.freins[k]?' en automatique.':' serré.'));},
-    lacherEau(k){k=+k;if(!FREINS[k])return;if(!surFrein(k))return log('Aucun bateau sur le frein '+(k+1)+'.','warn');G.lacher[k]=true;log('Frein '+(k+1)+(voieLibre(k)?' : bateau lâché.':' : le bateau partira dès que celui de devant sera assez loin.'));},
+    lacherEau(k){k=+k;if(!FREINS[k])return;if(equipArrete('frein'+(k+1)))return log('Frein '+(k+1)+' en panne ou en révision.','warn');if(!surFrein(k))return log('Aucun bateau sur le frein '+(k+1)+'.','warn');G.lacher[k]=true;log('Frein '+(k+1)+(voieLibre(k)?' : bateau lâché.':' : le bateau partira dès que celui de devant sera assez loin.'));},
     vitesseEau(a){const [k,s]=String(a).split(':'),g=k==='g',[lo,hi,pas]=g?VT.gare:VT.lift,v=g?G.vGare:G.vLifts[+k];if(v==null)return; // a = <lift ou g>:<+ ou ->
       const n=Math.round(clamp(v+(s==='-'?-pas:pas),lo,hi)*100)/100;if(g)G.vGare=n;else G.vLifts[+k]=n;},
     estop(){G.estop=!G.estop;if(G.estop)sfx.alarm();log(G.estop?'⛔ Arrêt d\'urgence : '+(EAU.arret?'lift coupé, freins serrés, départs interdits.':PLATEAU?'lift et plateau tournant arrêtés.':'tapis et convoyeur de gare coupés.'):'Arrêt d\'urgence réarmé.',G.estop?'bad':'good');}},
@@ -112,7 +114,7 @@ extension({nom:'aquatique',
   sauvegarde:{horsEtat:['plat'],
     signature:n=>[n.segs,n.loops,n.long,'eau',L.toFixed(1),bateaux.length,EAU.seats,SECT.map(q=>q.t+':'+q.s0+':'+q.s1).join(',')],
     capture(d,R){d.eau={vit:[EAU.station,...VL0],plat:G.plat.map(r=>r?[r.ci,R(r.ph,1),r.on?1:0]:0),
-      b:bateaux.map(o=>[R(o.s,3),R(o.v,3),R(o.dwell,2),+o.served,+o.wet,+!!o.splashed,+o.descendu,+o.monte,o.tours,R(o.ang,3),o.seats.map(s=>s?[s.ci,+s.on]:0),[R(o.wear||0,1),+!!o.hs,o.at?[o.at.e,R(o.at.d,2),R(o.at.t,1),o.at.k,R(o.at.rev,1),R(o.at.s,2)]:0],R(o.tq||0,1),[R(o.y||0,3),R(o.vy||0,3)]])};},
+      b:bateaux.map(o=>[R(o.s,3),R(o.v,3),R(o.dwell,2),+o.served,+o.wet,+!!o.splashed,+o.descendu,+o.monte,o.tours,R(o.ang,3),o.seats.map(s=>s?[s.ci,+s.on]:0),[R(o.wear||0,1),+!!o.hs,o.at?[o.at.e,R(o.at.d,2),R(o.at.t,1),o.at.k,R(o.at.rev,1),R(o.at.s,2)]:0,R(o.rev||0,1)],R(o.tq||0,1),[R(o.y||0,3),R(o.vy||0,3)]])};},
     marcheur(k,o){if(k.place!=null)o.place=k.place;if(k.res!=null)o.res=k.res;},
     restaure(d){const e=d.eau;if(!Array.isArray(d.g.lifts)||d.g.lifts.length!==LIFTS.length)G.lifts=LIFTS.map(()=>true);if(d.g.convoyeur==null)G.convoyeur=true;if(!Array.isArray(d.g.freins)||d.g.freins.length!==FREINS.length){G.freins=FREINS.map(()=>true);G.lacher=FREINS.map(()=>false);}if(!Array.isArray(d.g.vLifts)||d.g.vLifts.length!==LIFTS.length)G.vLifts=VL0.slice();if(!(d.g.vGare>0))G.vGare=EAU.station; // partie d'avant ces commandes : en marche
       if(e.vit){if(e.vit[0]!==EAU.station)G.vGare=EAU.station;VL0.forEach((v,k)=>{if(e.vit[k+1]!==v)G.vLifts[k]=v;});} // vitesse changée dans l'éditeur depuis la sauvegarde : c'est elle qui compte
@@ -123,11 +125,11 @@ extension({nom:'aquatique',
       G.platR=(Array.isArray(G.platR)?G.platR:[]).slice(0,BRES.length);{const v=new Set(d.walkers.filter(o=>o.k==='wait'&&o.res!=null).map(o=>o.res));G.platR.forEach((r,j)=>{if(r&&!r.on&&!v.has(j))r.on=true;});} // zone d'attente
       e.b.forEach((a,i)=>{const o=bateaux[i];[o.s,o.v,o.dwell]=a;[o.served,o.wet,o.splashed,o.descendu,o.monte]=a.slice(3,8).map(Boolean);o.tours=a[8];o.ang=a[9];
         o.seats=a[10].map(s=>s?{ci:s[0],on:!!s[1]}:null);
-        o.tq=a[12]||0;[o.y,o.vy]=a[13]||[0,0];const w=a[11];if(w){o.wear=ATL?w[0]:0;o.hs=!!ATL&&!!w[1];const t=w[2];if(t){if(!ATL)throw new Error('local de maintenance retiré');o.at={e:t[0],d:t[1],t:t[2],k:t[3],rev:t[4],s:t[5]};}}});repriseAtelier();},
+        o.tq=a[12]||0;[o.y,o.vy]=a[13]||[0,0];const w=a[11];if(w){o.wear=USE_BAT?w[0]:0;o.hs=USE_BAT&&!!w[1];o.rev=USE_BAT&&!ATL&&w[3]||0;const t=w[2];if(t){if(!ATL)throw new Error('local de maintenance retiré');o.at={e:t[0],d:t[1],t:t[2],k:t[3],rev:t[4],s:t[5]};}}});repriseAtelier();},
     finMarcheur(o,k){k.place=o.place;k.res=o.res;const v=o.res!=null?(G.platR||[])[o.res]:o.place!=null&&G.plat[o.place]; // place gardée : la partie peut être enregistrée de nouveau pendant le trajet
       return v?()=>{v.on=true;}:null;}},
   // dès l'arrêt d'urgence, même si les bateaux dérivent encore vers un tapis arrêté (propriétaire, 29/12)
-  passagersBloques:()=>G.estop&&bateaux.some(o=>!absent(o)&&o.seats.some(Boolean)&&!(EAU.arret&&o.v<.05&&STATION&&dans(o.s,STATION.s0,STATION.s1))), // bateau arrêté à quai (gare à portillons) : on peut en descendre
+  passagersBloques:()=>bateaux.some(o=>o.v<.05&&!(EAU.arret&&aQuai()===o)&&immobilise(o)&&!absent(o)&&o.seats.some(Boolean))||G.estop&&bateaux.some(o=>!absent(o)&&o.seats.some(Boolean)&&!(EAU.arret&&o.v<.05&&STATION&&dans(o.s,STATION.s0,STATION.s1))), // bateau arrêté à quai (gare à portillons) : on peut en descendre
   aEvacuer:()=>G.plat.some(Boolean)||(G.platR||[]).some(Boolean),
   evacuer(){let n=0;if(!QUAI)return {n};
     G.plat.forEach((r,i)=>{if(!r)return;n++;walker([placeQuai(i),...alleeQuai(QUAI.place(i),QUAI.entree),

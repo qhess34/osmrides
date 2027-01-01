@@ -9,4 +9,4 @@ extension({nom:'montagnes-russes',
   surcharges:['kind','car','trains','track','trough','phys','lap','stopBack','maxRun','zones','yard','plat','dropAfter','loadSide','catwalks','lift','station','movs'], // GAME.site (docs/ARCHITECTURE.md D9), fusionnées ici, avant tout calcul de la couche ; preBrake, holdBack (anciennes clés) : ignorées
   voies:{cantonnement:true}, // un train n'entre dans un canton que s'il est libre (engine/voies/cantons.js)
   fichiers:{modele:['train','quai'],reseau:['zones','etat','exploitation'],interface:['pupitre','essai'],carte:['voie-dessin'],decor:['escaliers','dessin','chaud','sons'],voisine:['voisine']},
-  textes:{bilanCorrect:'Exploitation correcte. Un second train et moins de pannes feraient mieux.',bilanDifficile:'Exploitation difficile. Ouvrez l\'entrée et sortez le second train.'}});
+  textes:{entretien:'Les révisions de la chaîne, de la voie et des freins exigent des trains à l\'arrêt et bloquent les départs.',bilanCorrect:'Exploitation correcte. Un second train et moins de pannes feraient mieux.',bilanDifficile:'Exploitation difficile. Ouvrez l\'entrée et sortez le second train.'}});

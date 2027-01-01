@@ -42,7 +42,7 @@ function ui(){
   for(const b of document.querySelectorAll('#cams button[data-act=cam]'))b.classList.toggle('on',b.dataset.arg===cam.key);uiSuivi();
   $('bRoof').classList.toggle('on',!!G.roofOff);$('bRoof').textContent=G.roofOff?'Toits retirés':'Toits en place';
   $('bHideSt').classList.toggle('on',!!G.hideSt);$('bHideSt').textContent=G.hideSt?'Gare masquée':'Masquer la gare';uiNiveaux();
-  appel('ui'); // pupitre et voyants du type
+  uiEntretien();appel('ui'); // pupitre et voyants du type
   uiEnCours();
   uiBulle();
 }

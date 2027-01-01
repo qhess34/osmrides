@@ -14,6 +14,7 @@ Couche `SITE.extensions=['aquatique']` : de `voies/` elle ne prend que le tracé
 | `plateau.js`, `plateau-quai.js` | gare à plateau tournant : disque, rotation, place des bouées ; descente et montée des voyageurs portés par lui |
 | `bassin.js` | bassins navigables : largeur d'eau, dérive et rebonds, eau et murs |
 | `bouee.js` | bouées (boudin, laçage, bord de couleur, rotation libre), remous, petites vagues, poutre de guidage |
+| `entretien.js` | pannes et entretien des équipements, révision des bateaux sans local (`docs/ref/entretien.md`) |
 | `pupitre.js` | pupitre commun : boutons utiles gardés, ceux des trains masqués |
 
 ## Données
@@ -99,11 +100,11 @@ Tous les parcours d'eau, avec ou sans local : une case par bateau au pupitre (44
 - **Caméra** (29/12, `noyau/carte.js`, la même que pour les trains) : un bouton « Suivre B1 » par bateau, ou au-delà de 8 bateaux un seul bouton « Suivre un bateau » qui passe au suivant à chaque clic. La case du pupitre sélectionne le bateau et le suit ; un second clic arrête les deux. Un clic sur le bateau dans la vue ne déplace pas la carte.
 - **Au local ou au treuil** (30/12) : le bateau se clique aussi, dans la vue comme au pupitre ; le texte dit où il en est (`etatLocal` : en réparation et temps restant, stocké, révisé). Empilés sur une étagère : celui du dessus. Micro-test `camera-suivi`.
 - **Avec un local** : couleur selon l'usure, et plus personne ne monte dans le bateau sélectionné (`cible`), pour le sortir au treuil.
-- **Sans local** : couleur selon l'état lu dans la simulation (`etatBateau` : vert en gare, jaune à l'arrêt ailleurs, gris en marche) ; le texte donne l'état (à quai, frein ou lift et son numéro, descente, canal) et les passagers à bord du bateau sélectionné. Aucun effet sur l'embarquement ni sur la marche. Micro-test `eau-selection`.
+- **Sans local** : couleur selon l'état lu dans la simulation (`etatBateau` : vert en gare, jaune à l'arrêt ailleurs, gris en marche ; en carrière, orange à réviser et rouge hors service) ; le texte donne l'état (à quai, frein ou lift et son numéro, descente, canal) et les passagers à bord du bateau sélectionné. Aucun effet sur l'embarquement ni sur la marche. Micro-test `eau-selection`.
 
 ## Local de maintenance (`atelier.js`, propriétaire 24/12)
 
-`site.water.atelier = {x, z, angle, w, d, places}` (milieu, orientation du grand côté, taille, étagères), posé dans l'éditeur : OSM ne décrit ni treuil ni étagères. Bûches avec gare à tapis seulement ; sans local, ni usure ni révision. Aucun toit dessiné : seul un bâtiment d'OSM le couvre (effacé au zoom).
+`site.water.atelier = {x, z, angle, w, d, places}` (milieu, orientation du grand côté, taille, étagères), posé dans l'éditeur : OSM ne décrit ni treuil ni étagères. Bûches avec gare à tapis seulement ; sans local, révision en gare hors exploitation (`docs/ref/entretien.md`). Aucun toit dessiné : seul un bâtiment d'OSM le couvre (effacé au zoom).
 
 - **Deux tapis** : la gare est coupée juste en amont du bateau en face du treuil (`ATL.coupe`, calculée depuis la position du local). `G.convoyeur` = amont, `G.convoyeur2` = devant le local ; « Tapis gare » commande les deux.
 - **Un seul treuil sur un IPN** perpendiculaire au parcours, au droit du local : le bateau est soulevé, reste parallèle au tapis et va droit aux étagères (tolérance de 0,8 m sous la poutre, estimée).
